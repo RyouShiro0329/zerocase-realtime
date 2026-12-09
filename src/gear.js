@@ -1,0 +1,136 @@
+// 舊版遊戲的道具、武器、背包與音效（資料由 prep.cjs 從 zerocase-tactics 取出）
+import DATA from './gamedata.json';
+export const ITEMS = DATA.items;
+const $ = id => document.getElementById(id);
+
+/* ================= 音效：解碼成 WebAudio 緩衝，有距離衰減與左右聲道 ================= */
+let AC = null, loading = false, master = 1;
+const BUF = {};
+export function initAudio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (AC.state === 'suspended') AC.resume();
+  if (!loading) { synthAll(); loading = true; for (const [k, u] of Object.entries(DATA.sfx)) fetch(u).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { BUF[k] = buf; if (k === 'rain' && rainWanted) rain(true); }).catch(() => { }); }
+  return AC;
+}
+// 舊版沒有的聲音用程式合成：撞門、木門碎裂、玻璃、爆炸、嘶吼、捕獸夾、揮擊破風、倒地
+function synthAll() {
+  const R = AC.sampleRate, mk = (sec, f) => { const n = Math.floor(sec * R), b = AC.createBuffer(1, n, R), d = b.getChannelData(0); let lp = 0, ph = 0; for (let i = 0; i < n; i++) { const t = i / R; const r = f(t, Math.random() * 2 - 1, v => (lp += (v - lp) * .08), dph => (ph += dph / R)); d[i] = r; } let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] *= .89 / (m || 1); return b; };
+  const env = (t, a, k) => (t < a ? t / a : Math.exp(-(t - a) * k));
+  // 撞門：低頻悶響＋木頭共鳴
+  BUF.bang = mk(.45, (t, w, lp, ph) => { const p = ph(70 * Math.exp(-t * 6) + 45); return (Math.sin(p * 6.283) * .9 + lp(w) * 1.6 + Math.sin(ph(0) * 6.283 * 3.1) * .2) * env(t, .004, 11); });
+  // 木門碎裂：多次短促的劈裂聲
+  BUF.crack = mk(.9, (t, w, lp) => { let s = 0; for (const c of [0, .05, .11, .2, .32]) if (t > c) s += w * Math.exp(-(t - c) * 40) * (1 - c); return s + lp(w) * 1.4 * env(t, .005, 5); });
+  // 玻璃碎裂：高頻噪音＋許多隨機叮噹
+  const tones = Array.from({ length: 14 }, () => [.02 + Math.random() * .5, 2500 + Math.random() * 5000]);
+  BUF.glass = mk(1.1, (t, w) => { let s = w * .9 * env(t, .002, 14) * (w > 0 ? 1 : .6); for (const [c, f] of tones) if (t > c) s += Math.sin((t - c) * f * 6.283) * .22 * Math.exp(-(t - c) * 28); return s; });
+  // 爆炸：低通噪音長尾
+  BUF.boom = mk(1.8, (t, w, lp, ph) => (lp(w) * 2.4 + Math.sin(ph(50 * Math.exp(-t * 3) + 25) * 6.283) * .9) * env(t, .006, 2.6));
+  // 嘶吼：鋸齒波＋顫動
+  BUF.roar = mk(1.4, (t, w, lp, ph) => { const p = ph(95 + 25 * Math.sin(t * 31) + 18 * Math.sin(t * 7)); return ((p % 1) * 2 - 1) * .6 * Math.min(1, t * 8) * Math.min(1, (1.4 - t) * 3) + w * .35 * Math.min(1, (1.4 - t) * 3); });
+  // 捕獸夾：金屬咬合
+  BUF.trap = mk(.6, (t, w) => (Math.sin(t * 1870 * 6.283) * .5 + Math.sin(t * 2730 * 6.283) * .35 + w * .6 * Math.exp(-t * 60)) * env(t, .001, 9));
+  // 揮擊破風
+  BUF.whoosh = mk(.4, (t, w, lp) => lp(w) * 3 * Math.sin(Math.min(1, t / .4) * Math.PI));
+  // 倒地
+  BUF.thud = mk(.35, (t, w, lp, ph) => (Math.sin(ph(60 * Math.exp(-t * 8) + 35) * 6.283) + lp(w) * 1.2) * env(t, .003, 14));
+}
+// 總線：輕度壓縮，避免多個聲音疊在一起時爆音
+let OUT = null;
+function out() { if (!OUT) { OUT = AC.createDynamicsCompressor(); OUT.threshold.value = -12; OUT.knee.value = 8; OUT.ratio.value = 4; OUT.attack.value = .003; OUT.release.value = .2; const m = AC.createGain(); m.gain.value = .9; OUT.connect(m); m.connect(AC.destination); } return OUT; }
+export const audioReady = k => !!BUF[k];
+const L = { x: 0, z: 0 };
+export function setListener(x, z) { L.x = x; L.z = z; }
+export function play(k, vol = 1, x, z, opt = {}) {
+  if (!AC || !BUF[k]) return null;
+  if (x !== undefined) { const d = Math.hypot(x - L.x, z - L.z), R = opt.range || 18; vol *= Math.max(0, 1 - d / R) ** 1.3; if (vol < .01) return null; }
+  const s = AC.createBufferSource(); s.buffer = BUF[k]; s.loop = !!opt.loop;
+  s.playbackRate.value = opt.rate || (1 + (Math.random() - .5) * (opt.jit ?? .08));
+  const g = AC.createGain(); g.gain.value = vol * master; s.connect(g);
+  if (x !== undefined && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, ((x - L.x) - (z - L.z)) * .07)); g.connect(p); p.connect(out()); }
+  else g.connect(out());
+  s.start(AC.currentTime + (opt.delay || 0)); return { s, g };
+}
+let rainNode = null, rainWanted = false;
+export function rain(on) { rainWanted = on; if (on && !rainNode && BUF.rain) rainNode = play('rain', .28, undefined, undefined, { loop: true, rate: 1 }); else if (!on && rainNode) { try { rainNode.s.stop(); } catch (e) { } rainNode = null; } }
+// 沒有素材的聲音（感染者低吼）用合成
+export function groan(vol, x, z) {
+  if (!AC) return; const d = Math.hypot(x - L.x, z - L.z); vol *= Math.max(0, 1 - d / 16); if (vol < .02) return;
+  const t = AC.currentTime, o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(), b = 60 + Math.random() * 45;
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(b, t); o.frequency.linearRampToValueAtTime(b * .68, t + 1.2); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 2.5;
+  o.connect(f); f.connect(g); g.connect(out()); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.32 * vol, t + .25); g.gain.linearRampToValueAtTime(0, t + 1.3); o.start(t); o.stop(t + 1.35);
+}
+
+/* ================= 武器（數值沿用舊版 weapon-registry；射速、裝填時間是即時制新增） ================= */
+// spread：[腰射, 完全瞄準] 的半角（弧度）；range：有效射程（格）
+export const WPN = {
+  win_model70: { ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.15, .015], aimTime: 1.3, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, kick: .5 },
+  pistol: { ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.09, .035], aimTime: .5, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', kick: .15 },
+  mp5: { ammo: 'ammo9', cap: 30, mode: 'burst', burst: 5, bi: .075, cycle: .4, reload: 'mag', rt: 2.3, dmg: [29, 41], pel: 1, spread: [.11, .045], aimTime: .7, range: 17, noise: 15, fire: 'mp5_fire', rl: 'mp5_reload', shell: 'casing9', kick: .1 },
+  fal: { ammo: 'ammo762', cap: 20, mode: 'burst', burst: 3, bi: .12, cycle: .55, reload: 'mag', rt: 2.6, dmg: [58, 72], pel: 1, spread: [.13, .028], aimTime: .9, range: 25, noise: 17, fire: 'fal_fire', rl: 'fal_reload', shell: 'casing', kick: .3 },
+  sw_model500: { ammo: 'ammo500', cap: 5, mode: 'semi', cycle: .75, reload: 'mag', rt: 2.8, dmg: [98, 132], pel: 1, spread: [.13, .035], aimTime: .8, range: 15, noise: 17, fire: 'm500_fire', rl: 'm500_reload', pen: 2, kick: .6 },
+  remington870: { ammo: 'shell', cap: 8, mode: 'pump', cycle: .8, reload: 'single', rt: .55, dmg: [19, 35], pel: 8, pelSpread: .12, spread: [.1, .06], aimTime: .5, range: 11, noise: 17, fire: 'sg_fire', cyc: 'sg_pump', cycDelay: .3, rlEach: 'sg_shell', kick: .5 },
+};
+export const MELEE = {
+  championKnuckles: { dmg: [30, 45], cd: .55, reach: .85, snd: 'fist', stag: .9, st: 8, verb: '冠軍指虎打在' },
+  fieldKnife: { dmg: [38, 55], cd: .6, reach: .9, snd: 'knife', stag: .45, st: 7, verb: '野戰軍刀刺進' },
+};
+
+/* ================= 背包：20 格（5×4），步槍類佔兩格 ================= */
+export const INV = { cols: 5, rows: 4, items: [], firearm: 'win_model70', melee: 'championKnuckles', mags: {} };
+const ORDER = ['firearm', 'melee-weapon', 'healing', 'treatment', 'ammunition', 'material'];
+function layout(list) {
+  const occ = Array.from({ length: INV.rows }, () => new Array(INV.cols).fill(null)), pos = [];
+  const sorted = list.map((it, i) => ({ it, i })).sort((a, b) => ORDER.indexOf(ITEMS[a.it.id].cat) - ORDER.indexOf(ITEMS[b.it.id].cat) || a.i - b.i);
+  for (const { it } of sorted) {
+    const w = ITEMS[it.id].w; let ok = false;
+    for (let r = 0; r < INV.rows && !ok; r++) for (let c = 0; c + w <= INV.cols && !ok; c++) { let free = true; for (let k = 0; k < w; k++) if (occ[r][c + k]) free = false; if (free) { for (let k = 0; k < w; k++) occ[r][c + k] = it; pos.push({ it, r, c, w }); ok = true; } }
+    if (!ok) return null;
+  }
+  return { pos, occ };
+}
+export const count = id => INV.items.filter(i => i.id === id).reduce((a, i) => a + i.n, 0);
+export function add(id, n = 1) {
+  const d = ITEMS[id]; if (!d) return 0; let left = n;
+  for (const it of INV.items) if (it.id === id && it.n < d.stack && left > 0) { const k = Math.min(d.stack - it.n, left); it.n += k; left -= k; }
+  while (left > 0) { const k = Math.min(d.stack, left), it = { id, n: k }; INV.items.push(it); if (!layout(INV.items)) { INV.items.pop(); break; } left -= k; }
+  return n - left;
+}
+export function take(id, n = 1) {
+  let left = n; for (let i = INV.items.length - 1; i >= 0 && left > 0; i--) { const it = INV.items[i]; if (it.id !== id) continue; const k = Math.min(it.n, left); it.n -= k; left -= k; if (it.n <= 0) INV.items.splice(i, 1); }
+  return n - left;
+}
+export function usedCells() { const l = layout(INV.items); return l ? l.pos.reduce((a, p) => a + p.w, 0) : INV.cols * INV.rows; }
+
+/* ================= 背包介面 ================= */
+let sel = null, hooks = {};
+export function bindBag(h) { hooks = h; $('bagX').onclick = closeBag; $('bag').addEventListener('pointerdown', e => { if (e.target.id === 'bag') closeBag(); }); }
+export const bagOpen = () => !$('bag').hidden;
+export function openBag() { play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
+export function closeBag() { if ($('bag').hidden) return; play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
+function esc(s) { return String(s).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
+const equipped = id => INV.firearm === id || INV.melee === id;
+export function renderBag() {
+  const L = layout(INV.items), g = $('grid'); let h = '';
+  for (let r = 0; r < INV.rows; r++) for (let c = 0; c < INV.cols; c++) if (!L.occ[r][c]) h += `<div class="slot empty" style="grid-row:${r + 1};grid-column:${c + 1}"></div>`;
+  L.pos.forEach(p => {
+    const d = ITEMS[p.it.id], idx = INV.items.indexOf(p.it), wd = d.weaponId ? WPN[p.it.id] : null;
+    const badge = wd ? `${INV.mags[p.it.id] ?? 0}/${wd.cap}` : d.stack > 1 ? '×' + p.it.n : '';
+    h += `<button class="slot${sel === p.it ? ' sel' : ''}${equipped(p.it.id) ? ' eq' : ''}" data-i="${idx}" style="grid-row:${p.r + 1};grid-column:${p.c + 1}/span ${p.w}">${d.icon ? `<img src="${d.icon}" alt="">` : `<span class="noimg">${esc(d.name)}</span>`}${badge ? `<i>${badge}</i>` : ''}${equipped(p.it.id) ? '<em>裝備中</em>' : ''}</button>`;
+  });
+  g.innerHTML = h;
+  g.querySelectorAll('button.slot').forEach(b => b.onclick = () => { sel = INV.items[+b.dataset.i]; play('click', .6); renderBag(); });
+  $('bagCap').textContent = `${usedCells()} / ${INV.cols * INV.rows} 格`;
+  renderDetail();
+}
+function renderDetail() {
+  const D = $('det'); if (!sel) { D.innerHTML = `<p class="hint2">點一個物品查看。<br>${hooks.hint?.() || '背包打開時，時間是停止的。'}</p>${hooks.statusHtml?.() || ''}`; return; }
+  const d = ITEMS[sel.id], wd = WPN[sel.id], m = MELEE[sel.id];
+  let info = '', acts = [];
+  if (wd) { info = `槍內 ${INV.mags[sel.id] ?? 0} / ${wd.cap} 發　・　備用 ${count(wd.ammo)} 發<br>${{ bolt: '栓動，每發手動拉槍機', semi: '半自動', burst: wd.burst + ' 發點放', pump: '泵動，每發手動上膛' }[wd.mode]}　・　${wd.reload === 'single' ? '逐發填彈' : '更換彈匣'}`; if (INV.firearm !== sel.id) acts.push(['equip', '裝備']); }
+  else if (m) { if (INV.melee !== sel.id) acts.push(['equip', '裝備']); }
+  else if (d.cat === 'ammunition') { const who = Object.entries(WPN).filter(([, w]) => w.ammo === sel.id).map(([k]) => ITEMS[k]?.name).filter(Boolean); info = `${count(sel.id)} 發${who.length ? '　・　' + who.join('、') + ' 使用' : ''}`; }
+  else { info = d.stack > 1 ? `${count(sel.id)} 個` : ''; const u = hooks.useLabel?.(sel.id); if (u) acts.push(['use', u]); }
+  if (hooks.drop && !equipped(sel.id)) acts.push(['drop', '丟在地上']);
+  D.innerHTML = `<div class="dh">${d.icon ? `<img src="${d.icon}" alt="">` : ''}<div><b>${esc(d.name)}</b><small>${info}</small></div></div><p>${esc(d.desc || '')}</p><div class="acts">${acts.map(([k, t]) => `<button data-a="${k}">${t}</button>`).join('')}</div>`;
+  D.querySelectorAll('button[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a, id = sel.id; if (a === 'equip') hooks.equip?.(id); if (a === 'use') hooks.use?.(id); if (a === 'drop') hooks.drop?.(sel); if (!INV.items.includes(sel)) sel = null; if (!bagOpen()) return; renderBag(); });
+}
