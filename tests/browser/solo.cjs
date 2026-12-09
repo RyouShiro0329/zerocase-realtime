@@ -15,10 +15,10 @@ run('單人基本操作', async t => {
   await p.waitForTimeout(1500);
   // 搜索要花時間
   const si = await nearestSpot(p, true); t.check(si >= 0, '找得到有東西的搜索點');
-  await besideSpot(p, si); await p.waitForTimeout(400);
+  await besideSpot(p, si); await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索'));
   t.check((await p.textContent('#bAct')).startsWith('搜索'), '互動鈕顯示「搜索」', await p.textContent('#bAct'));
   const n0 = await sum(p);
-  await p.evaluate(() => document.getElementById('bAct').click()); await p.waitForTimeout(600);
+  await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => !!__G.srch && __G.srch.t > 0);
   t.check(await p.evaluate(() => !!__G.srch && document.getElementById('card').hidden), '按下去不會馬上拿到，進入搜索');
   t.check(await p.evaluate(() => getComputedStyle(document.getElementById('prog')).display) === 'block', '畫面上有搜索進度條');
   await until(p, () => !document.getElementById('card').hidden);
@@ -28,8 +28,8 @@ run('單人基本操作', async t => {
   await p.evaluate(() => document.getElementById('cx').click());
   // 移動會中斷搜索
   const s2 = await nearestSpot(p, false);
-  if (s2 >= 0) { await besideSpot(p, s2); await p.waitForTimeout(300); await p.evaluate(() => document.getElementById('bAct').click()); await p.waitForTimeout(300);
-    const started = await p.evaluate(() => !!__G.srch); await p.keyboard.down('KeyW'); await p.waitForTimeout(300); await p.keyboard.up('KeyW');
+  if (s2 >= 0) { await besideSpot(p, s2); await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索')); await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => !!__G.srch);
+    const started = await p.evaluate(() => !!__G.srch); await p.keyboard.down('KeyW'); await until(p, () => !__G.srch, null, 8000); await p.keyboard.up('KeyW');
     t.check(started && !(await p.evaluate(() => !!__G.srch)) && !(await p.evaluate(i => __G.spots[i].done, s2)), '搜索中移動會中斷，東西還在'); }
   // 背包：丟在地上再撿回來
   await p.evaluate(() => document.getElementById('bBag').click()); await p.waitForTimeout(300);
@@ -42,7 +42,7 @@ run('單人基本操作', async t => {
   await p.evaluate(() => document.querySelector('#det button[data-a="drop"]').click()); await p.waitForTimeout(200);
   await p.evaluate(() => document.getElementById('bagX').click());
   t.check(await sum(p, 'bandage') === 0 && (await p.evaluate(() => __G.gi.map(g => g.id))).includes('bandage'), '繃帶從背包移到地上');
-  await p.evaluate(() => { const g = __G.gi.find(g => g.id === 'bandage'); __G.tp(g.x + .05, g.z); }); await p.waitForTimeout(400);
+  await p.evaluate(() => { const g = __G.gi.find(g => g.id === 'bandage'); __G.tp(g.x + .05, g.z); }); await until(p, () => document.getElementById('bAct').textContent.startsWith('撿起'));
   t.check((await p.textContent('#bAct')).startsWith('撿起'), '站在旁邊時互動鈕顯示「撿起」', await p.textContent('#bAct'));
   await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => __G.gi.length === 0);
   t.check(await sum(p, 'bandage') === before && (await p.evaluate(() => __G.gi.length)) === 0, '撿回來，數量一樣，地上沒了');

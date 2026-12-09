@@ -4,10 +4,11 @@ const relay = process.argv[2] === 'relay', Q = 'net=bc' + (relay ? '&p2p=0' : ''
 run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   const ctx = await t.newContext(); const h = await t.page(Q, null, ctx), c = await t.page(Q, null, ctx);
   await t.room([h, c]);
+  await until(h, r => [...__G.MP.net.links.values()].some(l => r ? l.relay : l.direct), relay, 30000);
   const link = await h.evaluate(() => [...__G.MP.net.links.values()].map(l => l.direct ? 'direct' : l.relay ? 'relay' : '?'));
   t.check(link.length === 1 && link[0] === (relay ? 'relay' : 'direct'), relay ? '走轉送' : '點對點直連成功', link);
   t.check((await c.textContent('#mpBox')).includes('等房主按開始'), '隊友在大廳等房主');
-  await h.click('#mpStart'); await h.waitForTimeout(3500);
+  await h.click('#mpStart'); await until(c, () => __G.MP.started && !__G.switching, null, 20000); await h.waitForTimeout(1000);
   t.check(await c.evaluate(() => __G.MP.started) && await c.evaluate(() => __G.floor) === await h.evaluate(() => __G.floor), '房主開始後隊友進到同一層');
   for (const p of [h, c]) await p.evaluate(() => { __G.P.hp = __G.P.mhp = 5000; for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.INV.rows = 8; });
 
@@ -37,11 +38,12 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   await h.waitForTimeout(1000);
 
   // 搜刮：兩人同時搜同一個櫃子，只有一人拿到
-  const si = await nearestSpot(h, true); await besideSpot(h, si); await besideSpot(c, si); await h.waitForTimeout(800);
+  const si = await nearestSpot(h, true); await besideSpot(h, si); await besideSpot(c, si);
+  for (const p of [h, c]) await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索'));
   await Promise.all([h, c].map(p => p.evaluate(() => document.getElementById('bAct').click())));
-  await h.waitForTimeout(700);
-  t.check(await h.evaluate(() => [...__G.MP.R.values()][0].sr) > 0, '房主看得到隊友的搜索進度');
-  t.check(await c.evaluate(() => [...__G.MP.R.values()][0].sr) > 0, '隊友看得到房主的搜索進度');
+  const seen = await Promise.all([h, c].map(p => until(p, () => [...__G.MP.R.values()][0].sr > 0, null, 8000)));
+  t.check(seen[0], '房主看得到隊友的搜索進度');
+  t.check(seen[1], '隊友看得到房主的搜索進度');
   for (const p of [h, c]) await until(p, () => !__G.srch);
   await h.waitForTimeout(1500);
   const won = [];
@@ -53,10 +55,10 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
 
   // 隊友丟彈藥，房主撿
   const n = await c.evaluate(() => { const it = __G.INV.items.find(i => i.id === 'ammo9'); __G.dropItem(it); return it.n; });
-  await h.waitForTimeout(1500);
+  await until(h, () => __G.gi.some(g => g.id === 'ammo9')); await until(c, () => __G.gi.some(g => g.id === 'ammo9'));
   t.check((await h.evaluate(() => __G.gi.map(g => g.id))).includes('ammo9') && (await c.evaluate(() => __G.gi.map(g => g.id))).includes('ammo9'), '隊友丟的東西兩邊地上都看得到');
   const hb = await sum(h, 'ammo9');
-  await h.evaluate(() => { const g = __G.gi.find(g => g.id === 'ammo9'); __G.tp(g.x + .05, g.z); }); await h.waitForTimeout(400);
+  await h.evaluate(() => { const g = __G.gi.find(g => g.id === 'ammo9'); __G.tp(g.x + .05, g.z); }); await until(h, () => document.getElementById('bAct').textContent.startsWith('撿起'));
   await h.evaluate(() => document.getElementById('bAct').click()); await until(h, () => !__G.srch && !__G.gi.some(g => g.id === 'ammo9')); await h.waitForTimeout(800);
   t.check(await sum(h, 'ammo9') === hb + n, '房主撿到隊友丟的彈藥', [hb, n, await sum(h, 'ammo9')]);
   t.check(!(await c.evaluate(() => __G.gi.some(g => g.id === 'ammo9'))), '撿走後隊友那邊地上也沒了');
@@ -64,22 +66,22 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   // 房主丟手槍（槍裡 7 發），隊友撿（隊友先把自己的手槍拿掉）
   await h.evaluate(() => { __G.INV.mags.pistol = 7; __G.dropItem(__G.INV.items.find(i => i.id === 'pistol')); }); await h.waitForTimeout(1200);
   await c.evaluate(() => { const L = __G.INV.items, k = L.findIndex(i => i.id === 'pistol'); if (k >= 0) L.splice(k, 1); __G.INV.mags.pistol = 0; const g = __G.gi.find(g => g.id === 'pistol'); __G.tp(g.x + .05, g.z); });
-  await c.waitForTimeout(400); await c.evaluate(() => document.getElementById('bAct').click()); await until(c, () => __G.INV.items.some(i => i.id === 'pistol'));
+  await until(c, () => document.getElementById('bAct').textContent.startsWith('撿起')); await c.evaluate(() => document.getElementById('bAct').click()); await until(c, () => __G.INV.items.some(i => i.id === 'pistol'));
   t.check(JSON.stringify(await c.evaluate(() => [!!__G.INV.items.find(i => i.id === 'pistol'), __G.INV.mags.pistol])) === '[true,7]', '隊友撿到手槍，槍裡還是 7 發');
 
   // 門：隊友開關門，房主同步
   const di = await c.evaluate(() => { const P = __G.P; let bi = -1, bd = 1e9; __G.doors.forEach((d, i) => { const dd = Math.hypot(d.x + .5 - P.x, d.y + .5 - P.z); if (dd < bd && !d.broken) { bd = dd; bi = i; } }); const d = __G.doors[bi]; const side = __G.solid(d.x + 1, d.y); __G.tp(d.x + .5 + (side ? 0 : .9), d.y + .5 + (side ? .9 : 0)); return [bi, d.open]; });
-  await c.waitForTimeout(400); await c.evaluate(() => document.getElementById('bAct').click()); await c.waitForTimeout(1500);
+  await until(c, () => /門|關上|打開/.test(document.getElementById('bAct').textContent)); await c.evaluate(() => document.getElementById('bAct').click()); await until(h, a => __G.doors[a[0]].open === !a[1], di, 8000);
   t.check(await c.evaluate(i => __G.doors[i].open, di[0]) === !di[1] && await h.evaluate(i => __G.doors[i].open, di[0]) === !di[1], '隊友開關門，房主那邊同步');
 
   // 換樓層：房主下樓，隊友跟著
   const to = await h.evaluate(() => { const s = __G.stairs.find(s => s.to && s.to !== __G.floor); __G.enterFloor(s.to, s.ax, s.az, '下樓'); return s.to; });
-  await h.waitForTimeout(3500);
+  await until(c, to => __G.floor === to && !__G.switching, to, 15000);
   t.check(await c.evaluate(() => __G.floor) === to, '房主換樓層，隊友跟著到同一層', to);
 
   // 連線時倒下：背包掉在地上
   await c.waitForTimeout(500);
-  const bag = await sum(c); await c.evaluate(() => __G.hurt(999999, '測試')); await h.waitForTimeout(1500);
+  const bag = await sum(c); await c.evaluate(() => __G.hurt(999999, '測試')); await until(h, n => __G.gi.reduce((a, g) => a + g.n, 0) === n, bag, 10000);
   const ground = await h.evaluate(() => __G.gi.reduce((a, g) => a + g.n, 0));
   t.check(await sum(c) === 0 && ground === bag, '隊友倒下，背包東西全部掉在地上（房主看得到）', [bag, ground]);
 });

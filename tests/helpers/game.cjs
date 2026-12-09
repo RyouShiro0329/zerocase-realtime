@@ -22,7 +22,7 @@ async function run(name, fn) {
     async page(q = '', vp = { width: 844, height: 390 }, ctx) {
       const c = ctx || await b.newContext({ viewport: vp }); const p = await c.newPage(); const i = errs.length;
       p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
-      await p.goto(srv.url + 'index.html' + (q ? '?' + q : '')); await p.waitForSelector('#mpHost', { timeout: 90000 }); return p;
+      await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#mpHost', { timeout: 90000 }); return p;
     },
     newContext: vp => b.newContext({ viewport: vp || { width: 844, height: 390 } }),
     // 單人開始：按「進入遊戲」，清掉附近敵人、補血
