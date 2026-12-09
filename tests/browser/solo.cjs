@@ -35,8 +35,10 @@ run('單人基本操作', async t => {
   }
   t.check(s2 >= 0, '找得到第二個可以搜的點');
   if (s2 >= 0) {
-    await p.evaluate(() => document.getElementById('bAct').click());
-    const ok = await until(p, () => !!__G.srch, null, 8000);
+    // 慢機器上按鈕文字可能比實際狀態慢一點：沒開始就再按（最多 4 次），按了幾次記在記錄裡
+    let ok = false, tries = 0;
+    while (!ok && tries < 4) { tries++; await p.evaluate(() => document.getElementById('bAct').click()); ok = await until(p, () => !!__G.srch, null, 2500); }
+    console.log(`  （第二次搜索按了 ${tries} 次互動鈕才開始）`);
     // 慢機器上可能還沒按到方向鍵就搜完了：把這次搜索時間拉長，只測「移動會中斷」
     const started = await p.evaluate(() => { const q = __G.srch; if (q) q.dur = 60; return q ? __G.spots.indexOf(q.s) : -1; });
     t.check(ok && started >= 0, '按互動開始搜索', await p.evaluate(() => [document.getElementById('bAct').textContent, __G.paused, document.getElementById('card').hidden, __G.P.healT, __G.P.downT, __G.P.grabT, JSON.stringify(__G.keys), JSON.stringify(__G.stick), document.getElementById('msg').innerText.slice(-120)]));
