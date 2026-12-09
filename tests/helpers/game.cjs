@@ -1,0 +1,53 @@
+// 瀏覽器測試共用：開本機伺服器（dist/）、開瀏覽器、開房／加入、檢查與結果
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const DIST = path.resolve(__dirname, '../../dist');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
+function serve() {
+  return new Promise(r => {
+    const s = http.createServer((q, res) => {
+      const u = decodeURIComponent(q.url.split('?')[0]); const f = path.join(DIST, u === '/' ? 'index.html' : u);
+      if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
+    }).listen(0, '127.0.0.1', () => r({ url: `http://127.0.0.1:${s.address().port}/`, close: () => s.close() }));
+  });
+}
+const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
+// 一支測試：t.check(條件, 說明) 累積，最後印出結果；有失敗就 exit 1
+async function run(name, fn) {
+  const srv = await serve(), b = await chromium.launch({ args: ARGS }), errs = [], fails = []; let n = 0;
+  const t = {
+    url: srv.url, errs,
+    check(ok, what, info) { n++; if (ok) console.log('  ✓', what); else { fails.push(what); console.log('  ✗', what, info !== undefined ? JSON.stringify(info) : ''); } },
+    async page(q = '', vp = { width: 844, height: 390 }, ctx) {
+      const c = ctx || await b.newContext({ viewport: vp }); const p = await c.newPage(); const i = errs.length;
+      p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
+      // THROTTLE=4：把瀏覽器速度降到 1/4，在本機模擬 GitHub 比較慢的測試機
+      if (process.env.THROTTLE) { const cdp = await c.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.THROTTLE }); }
+      await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#mpHost', { timeout: 90000 }); return p;
+    },
+    newContext: vp => b.newContext({ viewport: vp || { width: 844, height: 390 } }),
+    // 單人開始：按「進入遊戲」，清掉附近敵人、補血
+    async solo(p) { await p.click('#go'); await p.waitForTimeout(1500); await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.P.hp = __G.P.mhp = 99999; }); },
+    // 連線：第一頁開房，其他頁加入，房主按開始
+    async room(pages, waitMs = 6000) {
+      const [h, ...cs] = pages; await h.click('#mpHost'); await h.waitForSelector('#mpBox .mpc b', { timeout: 15000 });
+      const code = await h.textContent('#mpBox .mpc b');
+      for (const c of cs) { await c.click('#mpJoin'); await c.fill('#mpCode', code); await c.click('#mpGo'); }
+      await h.waitForTimeout(waitMs); return code;
+    },
+  };
+  console.log('▶', name);
+  try { await fn(t); } catch (e) { fails.push('執行錯誤：' + e.message); console.log('  ✗ 執行錯誤', e.stack); }
+  t.check(errs.length === 0, '頁面沒有程式錯誤', errs.slice(0, 5));
+  await b.close(); srv.close();
+  console.log(fails.length ? `✗ ${name}：${fails.length}/${n} 項失敗` : `✓ ${name}：${n} 項通過`);
+  process.exit(fails.length ? 1 : 0);
+}
+const sum = (p, id) => p.evaluate(id => __G.INV.items.filter(i => !id || i.id === id).reduce((a, i) => a + i.n, 0), id);
+// 把玩家放到某個搜索點旁邊（不在牆裡）
+const besideSpot = (p, i) => p.evaluate(i => { const s = __G.spots[i], x = s.x + .5, z = s.y + .5; for (const [dx, dz] of [[.6, 0], [-.6, 0], [0, .6], [0, -.6], [.6, .6], [-.6, -.6]]) if (!__G.solid(Math.floor(x + dx), Math.floor(z + dz))) { __G.tp(x + dx, z + dz); return true; } return false; }, i);
+const nearestSpot = (p, needLoot) => p.evaluate(need => { const P = __G.P; let bi = -1, bd = 1e9; __G.spots.forEach((s, i) => { if (s.done || (need && !s.rewards.length)) return; const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.z); if (d < bd) { bd = d; bi = i; } }); return bi; }, needLoot);
+// 等到條件成立（測試機用軟體算圖，遊戲時間可能比真實時間慢，不要用固定秒數）
+async function until(p, fn, arg, ms = 20000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await p.evaluate(fn, arg)) return true; await p.waitForTimeout(200); } return false; }
+module.exports = { run, sum, besideSpot, nearestSpot, until };

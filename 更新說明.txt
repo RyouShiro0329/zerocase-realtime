@@ -1,0 +1,8 @@
+2026-12-09（Asia/Taipei）搬家：即時版有了自己的倉庫（Claude）
+- 主人 2026-12-09 決定：即時版和文字版完全不同，開獨立倉庫 RyouShiro0329/zerocase-realtime，PR 不再互相影響。
+- 從 zerocase-tactics 的 prototypes/realtime-street（分支 ccr-749928d9-pm5q0s）搬來原始碼、素材，地圖改成存在 data/floors.json（原本建置時從戰術版讀），建置不再需要戰術版。
+- 規則體系參考文字版精簡：AGENTS.md、docs/RULES.md（第九節寫了哪些沒搬、為什麼）、docs/HANDOFF.md、docs/MODULE_MAP.md、docs/DESIGN.md。
+- 測試改成有自動判斷對錯的版本：單元測試（建置、文字規則、模組對照、加入房間名單）＋瀏覽器測試（單人、電腦操作、兩人直連、兩人轉送、四人）。GitHub Actions：PR 跑完整測試、合併到 main 自動發布。
+- 加入房間修正加強：除了補送第一份名單，登記好之後再寫一次自己的狀態，確保一定收到一次完整名單（tests/unit/net-peers.test.cjs 用假的 Firebase 重現主人回報的情況）。
+- 遊戲內容與搬家前的網站版（https://ryoushiro0329.github.io/zerocase/realtime/ ，PR #156）相同，只多了上面這一條連線修正。
+- 未測試：正式 Firebase、跨網路直連、Android 實機（待主人實機驗收）。

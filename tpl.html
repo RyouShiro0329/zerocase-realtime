@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>零號病例・即時街區原型</title>
+<meta name="claude:search" content="雨夜街區的即時生存動作遊戲原型，斜俯視 3D 畫面，玩家用左右兩個虛擬搖桿移動與瞄準射擊，躲避或擊倒感染者，搜索地點並逃到十字路口。有手電筒光錐、火光、警燈、路燈、雨水反光與戰爭迷霧，橫向畫面操作。">
+<style>
+/*
+VOICE 硬派、寫實、雨夜求生
+IDEA  一台斜俯視的生存遊戲，介面像沾了雨的戰術裝備
+PICTURE 整個畫面就是 3D 街區
+COLOUR 黑、濕灰、鈉燈橘、警燈紅藍
+TYPE  Noto Sans TC
+*/
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#e6e0d4;font-family:"Noto Sans TC","PingFang TC",sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#root{position:fixed;left:0;top:0;width:100vw;height:100vh;overflow:hidden}
+#root.rot{width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}
+#root.rotL{width:100vh;height:100vw;transform-origin:0 0;transform:rotate(-90deg) translateX(-100%)}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* 介面依螢幕大小等比縮放：以 800×380 為基準，--k 由程式算 */
+#root{--k:1}
+#hud{position:absolute;left:0;top:0;width:calc(100% / var(--k));height:calc(100% / var(--k));transform:scale(var(--k));transform-origin:0 0;pointer-events:none}
+#hud>*{pointer-events:auto}
+.stick{transform:scale(var(--k))}
+.zone{position:absolute;top:0;bottom:0}
+#lz{left:0;width:45%}#rz{right:0;width:55%}
+.stick{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(230,224,212,.25);background:rgba(0,0,0,.18);pointer-events:none;display:none}
+.stick i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:rgba(230,224,212,.35)}
+#stickR{border-color:rgba(230,90,70,.45)}#stickR i{background:rgba(230,90,70,.45)}
+.hint{position:absolute;bottom:18px;font-size:12px;color:rgba(230,224,212,.35);pointer-events:none}
+#hl{left:22px}#hr{right:22px;bottom:118px}
+#tl{position:absolute;left:10px;top:8px;display:flex;gap:8px;align-items:center;pointer-events:none}
+#face{width:46px;height:46px;border-radius:50%;object-fit:cover;object-position:50% 12%;border:2px solid #4f86c6;background:#222}
+.bar{width:150px;height:8px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;margin:3px 0}
+.bar b{display:block;height:100%;background:#d0443a;transition:width .15s}
+.bar.st b{background:#d8c27a}
+#status{font-size:11px;color:#b8b0a0;letter-spacing:.04em}
+#status .lit{color:#ffcf70}
+#tr{position:absolute;right:8px;top:6px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#trm{display:flex;gap:6px;align-items:center}
+#ammo{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(0,0,0,.45);padding:4px 12px 4px 6px;border-radius:8px;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
+#ammo{display:flex;align-items:center;gap:6px;line-height:1.1}#ammo img{height:30px;max-width:64px;object-fit:contain;border-radius:3px;background:rgba(0,0,0,.4)}
+#ammo small{font-size:11px;color:#9a9286;font-weight:400}
+button{font:inherit;color:#e6e0d4;background:rgba(18,17,15,.72);border:1px solid rgba(230,224,212,.25);border-radius:8px}
+#tr button[hidden]{display:none}
+#trm button{height:36px;min-width:40px;font-size:13px;padding:0 8px}
+button.on{border-color:#e0b050;color:#ffe2a0}
+#btns{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:108px 58px 58px 58px;grid-template-rows:46px 46px;gap:6px}
+#btns button{height:46px;font-size:14px;padding:0 8px}
+#bAct{grid-area:2/1;width:108px;font-size:13px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#bMelee{grid-area:2/2}#bRel{grid-area:2/3}#bBag{grid-area:2/4}#bSneak{grid-area:1/4}
+#btns button:disabled{opacity:.35}
+#bAct{grid-column:1/3;height:44px!important;border-color:rgba(120,230,150,.5)!important}
+#msg{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);display:flex;flex-direction:column;justify-content:flex-end;width:min(52%,520px);text-align:center;font-size:13px;line-height:1.5;pointer-events:none;text-shadow:0 1px 3px #000}
+#msg div{transition:opacity 1s}
+#eban{position:absolute;top:6px;right:var(--ebr,300px);display:flex;gap:8px;align-items:center;width:max-content;max-width:calc(100% - var(--ebr,300px) - 236px);background:rgba(14,10,10,.78);border-left:3px solid #a03a2a;border-radius:6px;padding:4px 10px 4px 4px;pointer-events:auto;cursor:pointer;animation:ebin .3s ease-out}
+#eban[hidden]{display:none}
+#eban em{display:block;font-style:normal;font-size:10px;color:#e0b050;margin-top:1px}
+#eban img{height:54px;width:auto;flex:none}
+#eban b{font-size:14px;color:#f2d6c8;letter-spacing:.05em;margin-right:6px}
+#eban small{font-size:11px;color:#e0806a}
+#eban p{margin:2px 0 0;font-size:11px;line-height:1.4;color:#cfc8bc;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@keyframes ebin{from{transform:translate(-50%,16px);opacity:0}}
+#obj{position:absolute;left:12px;top:62px;max-width:218px;line-height:1.35;font-size:12px;color:#bff0c8;pointer-events:none;text-shadow:0 1px 3px #000;display:flex;align-items:center;gap:6px}
+#arrow{display:inline-block;width:16px;height:16px;transition:transform .2s}
+#act{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);font-size:13px;color:#ffe2a0;pointer-events:none;text-shadow:0 1px 3px #000}
+#prog{position:absolute;left:50%;top:58%;transform:translateX(-50%);width:140px;height:6px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden;display:none}
+#prog b{display:block;height:100%;width:0;background:#e6e0d4}
+#hurt{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px rgba(200,20,10,.0);transition:box-shadow .25s}
+#card{position:absolute;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+#card[hidden]{display:none}
+#card>div{max-width:560px;max-height:88%;overflow:auto;background:#12100e;border:1px solid #4a4236;border-top:3px solid #8c3a2e;border-radius:6px;padding:14px 18px}
+#card h3{margin:0 0 8px;font-weight:500;letter-spacing:.08em}
+#card p{margin:0 0 .8em;line-height:1.8;font-size:14px;white-space:pre-wrap}
+#card button{width:100%;height:44px;margin-top:4px}
+#bag{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}
+#bag[hidden]{display:none}
+.bw{width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;background:linear-gradient(145deg,#171815,#070807);border:1px solid #706957;border-radius:8px;box-shadow:0 24px 90px rgba(0,0,0,.72);overflow:hidden}
+.bh{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #3a372f}
+.bh b{font-size:16px;font-weight:500;letter-spacing:.1em}.bh span{font-size:12px;color:#9a9286}.bh .ps{color:#e0b050}
+.bh button{margin-left:auto;height:36px;padding:0 14px;font-size:13px}
+.bb{display:flex;gap:10px;padding:10px;min-height:0;overflow:auto}
+#grid{flex:0 0 auto;display:grid;grid-template-columns:repeat(5,62px);grid-template-rows:repeat(4,62px);gap:5px}
+.slot{position:relative;padding:0;border-radius:3px;background:#0b0c0a;border:1px solid #4a473e;overflow:hidden}
+.slot.empty{border-style:dashed;border-color:#2c2a25;background:transparent}
+.slot img{width:100%;height:100%;object-fit:contain;display:block}
+.slot .noimg{font-size:11px;padding:4px;display:block;color:#cfc8b8}
+.slot i{position:absolute;right:3px;bottom:2px;font-style:normal;font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.slot em{position:absolute;left:0;top:0;font-style:normal;font-size:10px;background:#8c3a2e;color:#fff;padding:1px 4px;border-bottom-right-radius:3px}
+.slot.sel{border-color:#e0b050;box-shadow:0 0 0 1px #e0b050 inset}
+.slot.eq{border-color:#a8554a}
+#det{flex:1 1 auto;min-width:180px;font-size:13px;line-height:1.6;color:#d8d2c4}
+#det .dh{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+#det .dh img{width:96px;height:64px;object-fit:contain;background:#030403;border:1px solid #625e53;border-radius:2px}
+#det .dh b{font-size:15px;font-weight:500;display:block}#det .dh small{color:#a8a090;font-size:12px}
+#det p{margin:0 0 8px}#det .hint2{color:#8b8578}
+#det .acts{display:flex;gap:6px}#det .acts button{flex:1;height:42px;font-size:14px;border-color:#8c7a50}
+#det .st2{border-top:1px solid #3a372f;padding-top:8px;color:#b8b0a0}
+@media(max-height:330px){#grid{grid-template-columns:repeat(5,52px);grid-template-rows:repeat(4,52px)}}
+#rotq{position:fixed;inset:0;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9;font-size:16px;text-align:center;padding:24px}
+#rotq button{height:48px;padding:0 22px}
+#rotq svg{width:70px;height:70px}
+#fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:6}#fade.on{opacity:1;pointer-events:auto}
+#load{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 60%,#1a1410,#000 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:14px;letter-spacing:.1em;color:#9a9286;z-index:7}
+#load .ttl{font-size:30px;letter-spacing:.3em;color:#e6e0d4;text-align:center;font-weight:500}
+#load .ttl small{display:block;font-size:12px;letter-spacing:.2em;color:#8c3a2e;margin-top:6px}
+img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
+.pc #btns button{position:relative}.pc #btns button::after{content:attr(data-k);position:absolute;top:2px;right:5px;font-size:10px;line-height:1;color:rgba(230,224,212,.45);letter-spacing:0}
+#load{overflow-y:auto}#load.lob .tip,#load.lob #go,#load.lob .mpb,#load.lob .mpn,#load.lob .mpj{display:none}
+#load .mpb{display:flex;gap:10px}#load .mpb button,#load #mpStart,#load #mpGo{height:40px;padding:0 18px;font-size:15px}
+#load .mpn,#load .mpj{display:flex;gap:8px;align-items:center;color:#9a9286}#load input{height:34px;width:120px;background:rgba(0,0,0,.5);border:1px solid #5a5248;border-radius:6px;color:#e6e0d4;font-size:16px;padding:0 8px;text-align:center}
+#mpBox{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:20px;color:#c8c0b0}#mpBox .mpc{font-size:15px}#mpBox .mpc b{font-size:28px;letter-spacing:.2em;color:#ffe2a0;margin-left:6px}
+#mpBox .mpl{display:flex;flex-direction:column;gap:4px;min-width:220px}#mpBox .mpp{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.05);padding:4px 10px;border-radius:6px}#mpBox .mpp small{margin-left:auto;color:#9fc79a}#mpBox .mpt{font-size:12px;color:#8a8478}
+#load .pck{text-align:center;line-height:1.8;color:#7d776c}
+#load #go{height:54px;padding:0 44px;font-size:18px;letter-spacing:.2em;border-color:#e0b050;color:#ffe2a0;background:rgba(40,30,18,.8)}
+#load .tip{font-size:11px;color:#6a645a}
+</style>
+</head>
+<body>
+<div id="root">
+ <canvas id="c"></canvas>
+ <div id="hurt"></div>
+ <div class="zone" id="lz"></div><div class="zone" id="rz"></div>
+ <div class="stick" id="stickL"><i></i></div><div class="stick" id="stickR"><i></i></div>
+ <div id="hud">
+ 
+ <div id="tl"><img id="face" alt=""><div><div class="bar"><b id="hpb"></b></div><div class="bar st"><b id="stb"></b></div><div id="status"></div></div></div>
+ <div id="obj"><svg id="arrow" viewBox="0 0 16 16"><path d="M8 1 14 14 8 10 2 14Z" fill="#bff0c8"/></svg><span id="objt"></span></div>
+ <div id="tr"><div id="trm"><button id="mFlip" hidden>翻轉</button><button id="mFl" class="on">手電筒</button><button id="mRain" class="on">雨</button><button id="mQ">畫質高</button><button id="zIn">＋</button><button id="zOut">－</button></div></div>
+ <div id="btns"><button id="bAct">互動</button><button id="bMelee">近戰</button><button id="bRel">裝填</button><button id="bSneak">潛行</button><button id="bBag">背包</button></div>
+ <div id="ammo"></div>
+ <div id="msg"></div>
+ <div id="eban" data-tap hidden></div>
+ <div id="act"></div>
+ <div id="prog"><b></b></div>
+ <div id="bag" hidden><div class="bw">
+  <div class="bh"><b>背包</b><span id="bagCap"></span><span class="ps">時間暫停中</span><button id="bagX">關閉</button></div>
+  <div class="bb"><div id="grid"></div><div id="det"></div></div></div></div>
+ <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
+ </div>
+ <div id="fade"></div>
+ <div id="load">正在建造街區…</div>
+</div>
+<div id="rotq"><svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="44" rx="4" fill="none" stroke="#e6e0d4" stroke-width="3"/><path d="M50 40a18 18 0 0 1-18 18" fill="none" stroke="#e0b050" stroke-width="3"/><path d="M28 54l4 4-4 4" fill="none" stroke="#e0b050" stroke-width="3"/></svg><div>這個遊戲是橫向畫面，請把手機轉成橫向。</div><button id="rotGo">不轉手機，直接橫向顯示</button></div>
+<script>window.__FLOORS=/*FLOOR*/null;window.__FACE=/*FACE*/"";</script>
+<script>/*BUNDLE*/</script>
+</body>
+</html>

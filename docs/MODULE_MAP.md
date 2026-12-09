@@ -1,0 +1,16 @@
+# 模組對照表
+
+只寫「函式在哪個檔案」，不寫行號（要看行號用 `grep -n`）。第三欄列出的名稱，`tests/unit/module-map.test.cjs` 會檢查真的是那個檔案的頂層宣告。搬移、改名、刪除列出的函式時，同一個 PR 改表。
+
+| 檔案 | 用途 | 主要函式、資料 |
+|---|---|---|
+| `src/main.js` | 主程式：渲染（three.js、迷霧、雨、切開牆面）、玩家移動與碰撞、雙搖桿與鍵盤滑鼠、開槍與近戰、背包使用、搜刮與地上物品、樓層切換、介面 | `update`、`frame`、`moveUnit`、`collide`、`vision`、`fire`、`shoot`、`damage`、`punch`、`reload`、`equip`、`useItem`、`hurt`、`enterFloor`、`floorState`、`startGame`、`card`、`log`、`makeNoise`、`astar`、`mouseDown`、`mouseUp`、`mouseAim`、`spotDone`、`grantSpot`、`giAdd`、`giRm`、`dropRaw`、`dropItem`、`takeGround`、`finishSrch`、`srchUpdate`、`hostLoot`、`clientLoot`、`lootSync`、`applyLootSync`、`dropAllOnDeath` |
+| `src/world.js` | 地圖：格子規則、薄牆形狀、門、視線、建築與家具模型、地面分塊烘焙、光源、樓層快取 | `setFloor`、`buildings`、`buildShapes`、`wallShape`、`opaqueP`、`opaqueAt`、`solidAt`、`los`、`applyDoors`、`animateDoors`、`buildBuilding`、`buildObjects`、`indoorObj`、`spotFor`、`bakeChunk`、`paintChunk`、`computeLit`、`M` |
+| `src/enemies.js` | 11 種感染者與人類敵人：察覺、追擊、近戰、槍械、投擲、火焰與腐殖地面、撞門破門、技能（每種 3 招）、模型與血條 | `spawnEnemy`、`updateEnemies`、`renderEnemies`、`think`、`tick`、`hearNoise`、`provoke`、`breakDoor`、`trySkill`、`runSkill`、`endSkill`、`landFire`、`landGoo`、`addFire`、`addTrap`、`nadeAdd`、`updateHazards`、`updateHazardsOnly`、`dropEnemy`、`skillDef`、`EDEF` |
+| `src/gear.js` | 道具與武器數值、背包格子與介面、音效播放（距離衰減、左右聲道、合成音） | `WPN`、`MELEE`、`INV`、`ITEMS`、`add`、`take`、`count`、`layout`、`renderBag`、`renderDetail`、`openBag`、`closeBag`、`play`、`groan`、`initAudio` |
+| `src/mp.js` | 多人同步：大廳、隊友角色、房主送畫面（每秒 15 次）、隊友送狀態、事件轉送、搜刮物品訊息、進度條 | `menu`、`lobby`、`hostRoom`、`joinRoom`、`startHost`、`startClient`、`tick`、`snapshot`、`applySnap`、`myState`、`onMsg`、`hostEv`、`clientEv`、`asP`、`pickTgt`、`remote`、`renderRemotes`、`progBar`、`clientUpdate`、`hostOut`、`myShot`、`hostFloor` |
+| `src/net.js` | 連線傳輸：Firebase 開房（與文字版相同的房間格式）、WebRTC 直連、Firebase 轉送、BroadcastChannel 測試後端 | `openNet`、`fbBackend`、`bcBackend` |
+| `src/gamedata.json` | 道具與敵人資料（從戰術版抽出） | — |
+| `tpl.html` | 網頁外殼：HUD、按鈕、背包、卡片、大廳的 HTML 與 CSS | — |
+| `data/floors.json` | 地圖：街區與旅館 1～3 樓（從戰術版抽出） | — |
+| `tools/build.cjs` | 建置 `dist/` | — |
