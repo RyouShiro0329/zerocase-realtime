@@ -1,9 +1,7 @@
-# 完整測試：開 PR、推分支時自動跑。合併以「總結」為準。
+# 完整測試：開 PR、PR 有新 commit 時自動跑（推分支不另外跑，避免同一份程式跑兩次）。合併以「總結」為準。
 name: 完整測試
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
   workflow_dispatch:
 permissions:
   contents: read

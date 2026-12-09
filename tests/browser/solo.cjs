@@ -28,9 +28,15 @@ run('單人基本操作', async t => {
   await p.evaluate(() => document.getElementById('cx').click());
   // 移動會中斷搜索
   const s2 = await nearestSpot(p, false);
-  if (s2 >= 0) { await besideSpot(p, s2); await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索')); await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => !!__G.srch);
-    const started = await p.evaluate(() => !!__G.srch); await p.keyboard.down('KeyW'); await until(p, () => !__G.srch, null, 8000); await p.keyboard.up('KeyW');
-    t.check(started && !(await p.evaluate(() => !!__G.srch)) && !(await p.evaluate(i => __G.spots[i].done, s2)), '搜索中移動會中斷，東西還在'); }
+  if (s2 >= 0) {
+    await besideSpot(p, s2); await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索'));
+    await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => !!__G.srch);
+    // 慢機器上可能還沒按到方向鍵就搜完了：把這次搜索時間拉長，只測「移動會中斷」
+    const started = await p.evaluate(() => { const q = __G.srch; if (q) q.dur = 60; return q ? __G.spots.indexOf(q.s) : -1; });
+    await p.keyboard.down('KeyW'); await until(p, () => !__G.srch, null, 10000); await p.keyboard.up('KeyW');
+    t.check(started >= 0 && !(await p.evaluate(() => !!__G.srch)), '搜索中移動會中斷');
+    t.check(started < 0 || !(await p.evaluate(i => __G.spots[i].done, started)), '中斷後東西還在，之後還能搜');
+  }
   // 背包：丟在地上再撿回來
   await p.evaluate(() => document.getElementById('bBag').click()); await p.waitForTimeout(300);
   t.check(await p.evaluate(() => !document.getElementById('bag').hidden), '背包打得開');
