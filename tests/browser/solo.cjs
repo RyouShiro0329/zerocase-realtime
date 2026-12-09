@@ -39,7 +39,7 @@ run('單人基本操作', async t => {
     const ok = await until(p, () => !!__G.srch, null, 8000);
     // 慢機器上可能還沒按到方向鍵就搜完了：把這次搜索時間拉長，只測「移動會中斷」
     const started = await p.evaluate(() => { const q = __G.srch; if (q) q.dur = 60; return q ? __G.spots.indexOf(q.s) : -1; });
-    t.check(ok && started >= 0, '按互動開始搜索', await p.evaluate(() => [document.getElementById('bAct').textContent, __G.paused, document.getElementById('card').hidden, __G.P.healT]));
+    t.check(ok && started >= 0, '按互動開始搜索', await p.evaluate(() => [document.getElementById('bAct').textContent, __G.paused, document.getElementById('card').hidden, __G.P.healT, __G.P.downT, __G.P.grabT, JSON.stringify(__G.keys), JSON.stringify(__G.stick), document.getElementById('msg').innerText.slice(-120)]));
     await p.keyboard.down('KeyW'); await until(p, () => !__G.srch, null, 10000); await p.keyboard.up('KeyW');
     t.check(!(await p.evaluate(() => !!__G.srch)), '搜索中移動會中斷', await p.evaluate(() => [__G.paused, __G.keys.KeyW, __G.P.x, __G.P.z]));
     t.check(started < 0 || !(await p.evaluate(i => __G.spots[i].done, started)), '中斷後東西還在，之後還能搜');

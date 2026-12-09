@@ -525,7 +525,7 @@ function finishSrch(q) {
 function srchUpdate(dt, moving) {
   const q = P.srch; if (!q) return false;
   const gone = q.f !== F.id || (q.k === 'spot' ? q.s.done : !giList().includes(q.g));
-  if (gone || P.dead || P.downT > 0 || P.grabT > 0 || moving) { P.srch = null; if (gone && q.f === F.id) log(q.k === 'spot' ? '隊友先搜走了。' : '東西被拿走了。', '#e0a46a'); return false; }
+  if (gone || P.dead || P.downT > 0 || P.grabT > 0 || moving) { P.srch = null; if (gone && q.f === F.id) log(q.k === 'spot' ? '隊友先搜走了。' : '東西被拿走了。', '#e0a46a'); else if (!gone && !P.dead) log(moving ? '你一動，就停下了翻找。' : '翻找被打斷了。', '#e0a46a'); return false; }
   q.t += dt; if (q.t >= q.dur) { P.srch = null; finishSrch(q); return false; }
   return true;
 }
