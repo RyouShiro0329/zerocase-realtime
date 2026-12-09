@@ -27,14 +27,21 @@ run('單人基本操作', async t => {
   t.check(await p.evaluate(i => __G.spots[i].done, si), '搜過的點不能再搜');
   await p.evaluate(() => document.getElementById('cx').click());
   // 移動會中斷搜索
-  const s2 = await nearestSpot(p, false);
+  // 找一個站過去後互動鈕會顯示「搜索」的點（有些點旁邊的門比較近，會變成開門）
+  let s2 = -1;
+  for (const i of await p.evaluate(() => __G.spots.map((s, i) => s.done ? -1 : i).filter(i => i >= 0))) {
+    if (!(await besideSpot(p, i))) continue;
+    if (await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索'), null, 3000)) { s2 = i; break; }
+  }
+  t.check(s2 >= 0, '找得到第二個可以搜的點');
   if (s2 >= 0) {
-    await besideSpot(p, s2); await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索'));
-    await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => !!__G.srch);
+    await p.evaluate(() => document.getElementById('bAct').click());
+    const ok = await until(p, () => !!__G.srch, null, 8000);
     // 慢機器上可能還沒按到方向鍵就搜完了：把這次搜索時間拉長，只測「移動會中斷」
     const started = await p.evaluate(() => { const q = __G.srch; if (q) q.dur = 60; return q ? __G.spots.indexOf(q.s) : -1; });
+    t.check(ok && started >= 0, '按互動開始搜索', await p.evaluate(() => [document.getElementById('bAct').textContent, __G.paused, document.getElementById('card').hidden, __G.P.healT]));
     await p.keyboard.down('KeyW'); await until(p, () => !__G.srch, null, 10000); await p.keyboard.up('KeyW');
-    t.check(started >= 0 && !(await p.evaluate(() => !!__G.srch)), '搜索中移動會中斷');
+    t.check(!(await p.evaluate(() => !!__G.srch)), '搜索中移動會中斷', await p.evaluate(() => [__G.paused, __G.keys.KeyW, __G.P.x, __G.P.z]));
     t.check(started < 0 || !(await p.evaluate(i => __G.spots[i].done, started)), '中斷後東西還在，之後還能搜');
   }
   // 背包：丟在地上再撿回來

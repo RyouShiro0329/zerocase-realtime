@@ -22,6 +22,8 @@ async function run(name, fn) {
     async page(q = '', vp = { width: 844, height: 390 }, ctx) {
       const c = ctx || await b.newContext({ viewport: vp }); const p = await c.newPage(); const i = errs.length;
       p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
+      // THROTTLE=4：把瀏覽器速度降到 1/4，在本機模擬 GitHub 比較慢的測試機
+      if (process.env.THROTTLE) { const cdp = await c.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.THROTTLE }); }
       await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#mpHost', { timeout: 90000 }); return p;
     },
     newContext: vp => b.newContext({ viewport: vp || { width: 844, height: 390 } }),
