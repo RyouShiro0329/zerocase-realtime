@@ -24,7 +24,7 @@ async function run(name, fn) {
       p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
       // THROTTLE=4：把瀏覽器速度降到 1/4，在本機模擬 GitHub 比較慢的測試機
       if (process.env.THROTTLE) { const cdp = await c.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.THROTTLE }); }
-      await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#mpHost', { timeout: 90000 }); return p;
+      await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#enterNoFs:not([disabled])', { timeout: 90000 }); await p.click('#enterNoFs'); await p.waitForSelector('#mpHost', { timeout: 10000 }); return p;   // 開頭畫面第一頁 → 第二頁選單
     },
     newContext: vp => b.newContext({ viewport: vp || { width: 844, height: 390 } }),
     // 單人開始：按「進入遊戲」，清掉附近敵人、補血。2026-12-10 起正式開局是空手，測試另外給一套舊版開局的全武器背包（kit:false 就不給）

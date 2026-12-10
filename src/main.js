@@ -22,7 +22,7 @@ let rotated = 0, rotPref = 90, rotManual = false;
 function orient() {
   const want = innerHeight > innerWidth ? rotPref : 0;
   if (want !== rotated) { rotated = want; root.classList.toggle('rot', rotated === 90); root.classList.toggle('rotL', rotated === -90); }
-  $('rotq').style.display = 'none'; $('mFlip').hidden = !rotated;
+  $('mFlip').hidden = !rotated;   // 直拿手機直接轉成橫向，不再顯示「請轉向」（照文字版）
   resize();
 }
 addEventListener('deviceorientation', e => { if (rotManual || innerHeight <= innerWidth || e.gamma == null || Math.abs(e.gamma) < 40) return; const r = e.gamma < 0 ? 90 : -90; if (r !== rotPref) { rotPref = r; orient(); } });
@@ -251,7 +251,7 @@ const msgs = [];
 function log(t, c = '#e6e0d4') { msgs.push({ t, c, at: performance.now() }); if (msgs.length > 3) msgs.shift(); renderMsg(); }
 function renderMsg() { const now = performance.now(); $('msg').innerHTML = msgs.map(m => `<div style="color:${m.c};opacity:${clamp(1 - (now - m.at - 4000) / 1500, 0, 1)}">${m.t}</div>`).join(''); }
 const esc = s => s.replace(/[<>&]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[m]));
-let paused = false;
+let paused = false, bagUp = false;   // 背包打開時 paused（角色停下、不能操作），但時間照樣流逝（2026-12-10 主人定案）
 function card(title, body, btn = '繼續') { paused = true; return new Promise(r => { $('ch').textContent = title; $('cb').innerHTML = body.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join(''); $('cx').textContent = btn; $('card').hidden = false; $('cx').onclick = () => { $('card').hidden = true; paused = false; last = performance.now(); r(); }; }); }
 $('face').src = window.__FACE;
 
@@ -378,9 +378,9 @@ function useItem(id) {
 }
 bindBag({
   drop: it => { dropItem(it); },
-  hint: () => MP.started ? '連線中，背包打開時世界不會停。' : '背包打開時，時間是停止的。',
-  onOpen() { const ps = document.querySelector('#bag .ps'); if (ps) ps.textContent = MP.started ? '連線中，時間不會暫停' : '時間暫停中'; paused = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
-  onClose() { paused = false; last = performance.now(); hud(); },
+  hint: () => '背包打開時，時間不會停，周圍的感染者照樣會過來。',
+  onOpen() { const ps = document.querySelector('#bag .ps'); if (ps) ps.textContent = '時間不會停'; paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
+  onClose() { paused = false; bagUp = false; last = performance.now(); hud(); },
   equip, use: useItem,
   useLabel: id => HEAL[id]?.lbl,
   statusHtml: () => `<div class="st2">生命 ${P.hp}/${P.mhp}${P.bleed ? '　<b style="color:#e06a5a">流血中</b>' : ''}${P.infect ? `　感染 ${P.infect}%` : ''}${P.painT > 0 ? '　止痛中' : ''}<br>槍械：${INV.firearm ? ITEMS[INV.firearm].name : '沒有'}<br>近戰：${ITEMS[INV.melee]?.name || MELEE[INV.melee]?.name || '徒手'}</div>`,
@@ -593,7 +593,7 @@ function update(dt, now) {
   if (stick.L) { [mx, mz] = scr2w(stick.L.x, stick.L.y); mag = Math.hypot(stick.L.x, stick.L.y); }
   const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), ky = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   if (kx || ky) { [mx, mz] = scr2w(kx, ky); const l = Math.hypot(mx, mz); mx /= l; mz /= l; mag = keys.ShiftLeft || keys.ShiftRight ? 1 : .8; }
-  if (paused) mag = 0;   // 連線時打開背包、看卡片不會暫停世界，但角色停下
+  if (paused) mag = 0;   // 打開背包（單人也一樣）、連線時看卡片：世界不停，但角色停下
   if (mouse.on && aim.on && !stick.R) mouseAim();
   if (mouse.hip > 0) { mouse.hip -= dt; if (mouse.hip <= 0 && !mouse.rmb) { if (P.burst > 0) mouse.hip = .05; else { aim.on = false; aim.t = 0; aim.tgt = null; } } }
   if (stick.R) { const [ax, az] = scr2w(stick.R.x, stick.R.y), l = Math.hypot(ax, az); if (l > .3) { aim.rx = ax / l; aim.rz = az / l; } }
@@ -670,7 +670,7 @@ function updateCutaway(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = Math.min(.05, (now - last) / 1000); last = now; if ((paused && !MP.started) || !started) dt = 0;
+  let dt = Math.min(.05, (now - last) / 1000); last = now; if ((paused && !bagUp && !MP.started) || !started) dt = 0;
   if (dt > 0) update(dt, now);
   visT -= dt; if (visT <= 0 || !started) { visT = .1; vision(); }
   fogStep(dt || .016);
@@ -711,8 +711,8 @@ function frame(now) {
   renderer.render(postScene, postCam);
   uiT -= dt || .016; if (uiT <= 0) { uiT = .15; hud(); }
   frames++; if (now - fpsT > 1000) { fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; if (started && HQ && !qChecked && (qN = (qN || 0) + 1) >= 4) { qChecked = true; if (fps < 28) { setQ(false); log('畫面有點卡，已自動降低畫質。（右上可以切回）', '#e0a46a'); } } }
-  if (!started && pending === 0 && !ready) { ready = true; $('load').innerHTML = '<div class="ttl">零號病例<small>即時原型・廢棄旅館 → 街區</small></div><button id="go">進入遊戲</button><span class="tip">建議戴耳機</span>' + (mouse.on ? '<span class="tip pck">WASD 移動・Shift 跑步・右鍵瞄準・左鍵開槍<br>E 互動・Space 近戰・R 裝填・Tab 背包・C 潛行・F 手電筒・滾輪縮放</span>' : ''); $('go').onclick = startGame; mpMenu($('load'), startGame); }
-  else if (!started && !ready) $('load').textContent = `正在建造場景…（地面 ${CHUNKS.size} 塊）`;
+  if (!started && pending === 0 && !ready) { ready = true; $('enter').disabled = $('enterNoFs').disabled = false; $('enter').textContent = '進入遊戲'; }
+  else if (!started && !ready) $('enter').textContent = `正在建造場景…（${CHUNKS.size}）`;
 }
 
 const aimGeo = new THREE.BufferGeometry(); aimGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(9).fill(0), 3));
@@ -737,7 +737,7 @@ function hud() {
   if (!w) $('ammo').innerHTML = `<span><small>沒有槍</small><br><small>${ITEMS[INV.melee]?.name || '徒手'}</small></span>`; else $('ammo').innerHTML = `${it.icon ? `<img src="${it.icon}" alt="">` : ''}<span><small>${it.name}</small><br>${magOf()}<small> / ${invCount(w.ammo)}</small>${P.swapT > 0 ? '<small>　換槍中</small>' : P.relT > 0 ? '<small>　裝填中</small>' : P.cyc > .2 && w.cyc ? `<small>　${w.mode === 'pump' ? '上膛' : '拉槍機'}</small>` : ''}</span>`;
   const ob = objective(), ex = ob.x - P.x, ez = ob.z - P.z, dist = Math.hypot(ex, ez) * 1.9;
   const sx = .7071 * (ex - ez), sy = .7071 * (ex + ez) * .63; $('arrow').style.transform = `rotate(${Math.atan2(sx, -sy)}rad)`; $('objt').textContent = `${F.indoor ? F.name + '・' : ''}${ob.t}　約 ${Math.round(dist)} 公尺`;
-  $('bAct').textContent = actTarget ? actTarget.label : '互動'; $('bAct').disabled = !actTarget;
+  { const L = actTarget ? actTarget.label : ''; if ($('bAct').dataset.l !== L) { $('bAct').dataset.l = L; $('bAct').innerHTML = `<span class="tag">${esc(L)}</span>${esc(L ? actVerb(L) : '互動')}`; } $('bAct').disabled = !actTarget; }
   $('bRel').disabled = !w || magOf() >= w.cap || !invCount(w.ammo); $('bMelee').textContent = { fieldKnife: '刀', fireaxe: '斧', crowbar: '撬', fists: '拳' }[INV.melee] || '近戰';
   renderMsg();
 }
@@ -747,6 +747,7 @@ function objective() {
   if (EXIT) return { x: EXIT.x - .5, z: EXIT.y - .5, t: '離開旅館' };
   const s = STAIRS.find(s => s.to && FLOORS[s.to] && floorNum(s.to) < floorNum(F.id) && floorNum(s.to) > 0) || STAIRS[0]; return { x: s.x, z: s.z, t: '找到下樓的樓梯' };
 }
+const actVerb = L => (L.split(/[：:]/)[0].match(/^(搜索|撿起|打開|關上|查看|往下|往上|爬|下)/) || [L.slice(0, 2)])[0];
 const s_isFloor = s => !!s.to && s.to !== F.id && !!FLOORS[s.to];
 // 換樓層：畫面淡出 → 收起這層 → 建好（或取回）下一層 → 淡入
 let switching = false;
@@ -777,11 +778,13 @@ function banners(dt) {
   $('eban').hidden = false; banT = d.moves ? 8 : 4.5;
 }
 // 按「進入遊戲」：開全螢幕、鎖橫向（瀏覽器不允許時，改用畫面旋轉）
-function startGame() {
-  audio(); const el = document.documentElement;
-  try { Promise.resolve(el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen?.()).then(() => screen.orientation?.lock?.('landscape')).catch(() => { }).finally(() => setTimeout(orient, 250)); } catch (e) { }
-  started = true; last = performance.now(); $('load').remove();
-}
+// 開頭畫面：第一頁「進入遊戲」開全螢幕、鎖橫向（瀏覽器不允許時改用畫面旋轉）→ 第二頁選單（單人、開房間、加入房間）
+function enterFull() { const el = document.documentElement;
+  try { Promise.resolve(el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen?.()).then(() => screen.orientation?.lock?.('landscape')).catch(() => { }).finally(() => setTimeout(orient, 250)); } catch (e) { } }
+function toMenu(full) { audio(); if (full) enterFull(); $('gate1').hidden = true; $('gate2').hidden = false; $('pcKeys').hidden = !mouse.on; }
+$('enter').onclick = () => toMenu(true); $('enterNoFs').onclick = () => toMenu(false);
+$('go').onclick = () => startGame(); mpMenu($('mpMenu'), () => startGame());
+function startGame() { audio(); started = true; last = performance.now(); $('load').remove(); }
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });

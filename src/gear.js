@@ -127,7 +127,7 @@ export function renderBag() {
   renderDetail();
 }
 function renderDetail() {
-  const D = $('det'); if (!sel) { D.innerHTML = `<p class="hint2">點一個物品查看。<br>${hooks.hint?.() || '背包打開時，時間是停止的。'}</p>${hooks.statusHtml?.() || ''}`; return; }
+  const D = $('det'); if (!sel) { D.innerHTML = `<p class="hint2">點一個物品查看。<br>${hooks.hint?.() || '背包打開時，時間不會停。'}</p>${hooks.statusHtml?.() || ''}`; return; }
   const d = ITEMS[sel.id], wd = WPN[sel.id], m = MELEE[sel.id];
   let info = '', acts = [];
   if (wd) { info = `槍內 ${INV.mags[sel.id] ?? 0} / ${wd.cap} 發　・　備用 ${count(wd.ammo)} 發<br>${{ bolt: '栓動，每發手動拉槍機', semi: '半自動', burst: wd.burst + ' 發點放', pump: '泵動，每發手動上膛' }[wd.mode]}　・　${wd.reload === 'single' ? '逐發填彈' : '更換彈匣'}`; if (INV.firearm !== sel.id) acts.push(['equip', '裝備']); }
