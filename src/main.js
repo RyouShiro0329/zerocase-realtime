@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ITEMS, WPN, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx } from './gear.js';
 import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf } from './world.js';
 import { MP, initMP, asP, curRemote, relay, tick as mpTick, renderRemotes, clientUpdate, myShot, out as mpOut, hostFloor, menu as mpMenu, hostOut } from './mp.js';
+import { BODY, attachBody, updateBody } from './body.js';
 import { landFire, landGoo, initEnemies, spawnEnemy, updateEnemies, renderEnemies, hearNoise, provoke, inGoo, EDEF, hazards, clearHazards, doorAhead } from './enemies.js';
 
 // 樓層：從廢棄旅館三樓開始，走樓梯往下，出了一樓大門就是街區
@@ -132,9 +133,10 @@ function makeHuman(o) {
   if (o.knife) mk(.03, .03, .3, 0xb8b8c0, 0, -.72, .12, armR);
   if (o.blood) { mk(.3, .2, .02, 0x4a0606, .05, 1.1, .125, body); }
   g.userData = { body, legL, legR, armL, armR, gun, head, torso, phase: 0 };
+  if (BODY && o.rig) attachBody(g, o);   // 人物模型試作（?body=proc／kay），見 src/body.js
   return g;
 }
-function setGunLook() { const g = P.mesh?.userData.gun; if (!g) return; g.visible = !!W0(); const len = { win_model70: 1.05, remington870: .95, fal: 1, mp5: .6, pistol: .25, sw_model500: .35 }[INV.firearm] || 1; g.scale.set(1, 1, len); }
+function setGunLook() { const g = P.mesh?.userData.gun; if (!g) return; g.visible = !!W0(); const len = { win_model70: 1.05, remington870: .95, fal: 1, mp5: .6, pistol: .25, sw_model500: .35 }[INV.firearm] || 1; g.scale.set(1, 1, len); g.userData.wid = INV.firearm; }
 function animHuman(u, dt) {
   const d = u.mesh.userData; const sp = u.moveSpeed || 0;
   d.phase += sp * dt * 9;
@@ -153,13 +155,13 @@ function animHuman(u, dt) {
 /* =============== 玩家與敵人 =============== */
 let SPAWN = F.objects.find(o => o.kind === 'spawn'), EXIT = F.objects.find(o => o.kind === 'exit');
 const P = { x: SPAWN.x - .5, z: SPAWN.y - .5, fx: 1, fz: 0, hp: 200, mhp: 200, st: 100, mag: 5, res: 25, band: 1, med: 0, cyc: 0, burst: 0, burstT: 0, kick: 0, swapT: 0, bleed: 0, bleedT: 0, painT: 0, infect: 0, hurtLimb: 0, dazeT: 0, burnT: 0, downT: 0, grabT: 0, grabBy: null, rootT: 0, healMax: 3, healId: null, bolt: 0, punchT: 0, punchCd: 0, sneak: false, relT: 0, healT: 0, r: .22, moveSpeed: 0, hurtT: 0, dead: false };
-P.mesh = makeHuman({ pants: 0x2a3348, shirt: 0x5a4632, skin: 0xe8c4a8, hair: 0xd8b060, longHair: true, gun: true }); scene.add(P.mesh); setTimeout(setGunLook);
+P.mesh = makeHuman({ pants: 0x2a3348, shirt: 0x5a4632, skin: 0xe8c4a8, hair: 0xd8b060, longHair: true, gun: true, rig: true, female: true }); scene.add(P.mesh); setTimeout(setGunLook);
 // 敵人：每個位置照地圖資料的 enemyId 生成（2026-12-10 起不再把街區的感染者換成其他種類測試）
 const Z = [];
 const r2 = v => Math.round(v * 100) / 100;
 function muzzleAt(x, z) { muzzle.position.set(x, .8, z); muzzle.intensity = 26; }
 function decalAt(k, x, z) { extraDecals.push({ k, x, y: z, s: Math.random() * 1e9 }); rebakeAround(x, z); }
-initEnemies({ get scene() { return ACT; }, get P() { return MP.cur || P; }, Z, get isClient() { return MP.client; }, asP, onHaz: (k, a) => { if (MP.host) relay(['hz', k, a]); else if (MP.client && k === 'trapRm') mpOut(['hz', k, a]); }, get cam() { return cam; }, makeHuman, animHuman, los, astar: (...a) => astar(...a), moveUnit: (u, x, z) => moveUnit(u, x, z), collide: u => collide(u), solidAt, opaqueAt, get SOLID() { return SOLID; }, get OPQ() { return OPQ; }, inb, I, get LIGHTS() { return LIGHTS; },
+initEnemies({ updateBody, get scene() { return ACT; }, get P() { return MP.cur || P; }, Z, get isClient() { return MP.client; }, asP, onHaz: (k, a) => { if (MP.host) relay(['hz', k, a]); else if (MP.client && k === 'trapRm') mpOut(['hz', k, a]); }, get cam() { return cam; }, makeHuman, animHuman, los, astar: (...a) => astar(...a), moveUnit: (u, x, z) => moveUnit(u, x, z), collide: u => collide(u), solidAt, opaqueAt, get SOLID() { return SOLID; }, get OPQ() { return OPQ; }, inb, I, get LIGHTS() { return LIGHTS; },
   hurt: (d, t) => { const r = curRemote(); if (r) { r.hp = Math.max(0, r.hp - d); relay(['hurt', d, t], r); return; } hurt(d, t); },
   log: (t, c) => { const r = curRemote(); if (r) relay(['log', t, c], r); else log(t, c); },
   play: (k, v, x, z, o) => { const r = curRemote(); if (x === undefined && r) { relay(['snd', k, v, null, null, o || 0], r); return; } const h = play(k, v, x, z, o); if (MP.host && x !== undefined && !(o && o.local)) relay(['snd', k, v, r2(x), r2(z), o || 0]); return h; },
@@ -708,7 +710,7 @@ function frame(now) {
   camT.x += sk[0]; camT.z += sk[1]; updateCam(); camT.x -= sk[0]; camT.z -= sk[1];
   const pending = chunksFor(now);
   // 角色
-  P.mesh.position.set(P.x, 0, P.z); P.mesh.rotation.y = Math.atan2(P.fx, P.fz); P.mesh.userData.body.position.y = P.sneak ? -.08 : 0; P.mesh.userData.body.scale.y = P.sneak ? .44 : .5; animHuman(P, dt);
+  P.mesh.position.set(P.x, 0, P.z); P.mesh.rotation.y = Math.atan2(P.fx, P.fz); P.mesh.userData.body.position.y = P.sneak ? -.08 : 0; P.mesh.userData.body.scale.y = P.sneak && !P.mesh.userData.rig ? .44 : .5; animHuman(P, dt); updateBody(P, dt);
   if (P.dead) { P.mesh.rotation.x = -Math.PI / 2 * .95; P.mesh.position.y = .12; }
   else { const k = P.downT > 0 ? 1 : 0; P.downA = (P.downA || 0) + (k - (P.downA || 0)) * Math.min(1, (dt || .016) * 10); P.mesh.rotation.order = 'YXZ'; P.mesh.rotation.x = -1.4 * P.downA; P.mesh.position.y = .1 * P.downA; }
   renderEnemies(dt, now); renderRemotes(dt); banners(dt); mpTick(dt);
@@ -790,7 +792,7 @@ async function enterFloor(id, ax, az, text, fromNet) {
   await wait(60); $('fade').classList.remove('on'); paused = false; last = performance.now(); switching = false;
   if (text) log(text);
 }
-initMP({ P, Z, aim, scene, act: () => ACT, floor: () => F.id, makeHuman, animHuman, log, play, groan, hurt, damage, makeNoise, moveUnit, tracer, muzzleAt, decal: decalAt, shake: v => { camShake = Math.max(camShake, v); }, DOORS: () => DOORS, applyDoors, enterFloor, switching: () => switching, card, begin: () => startGame(), solidAt, flOn: () => flOn, hostLoot, clientLoot, lootSync, applyLootSync, srch: () => P.srch ? Math.min(1, P.srch.t / P.srch.dur) : P.healT > 0 ? 1 - P.healT / P.healMax : 0 });
+initMP({ P, Z, aim, scene, act: () => ACT, floor: () => F.id, makeHuman, animHuman, updateBody, log, play, groan, hurt, damage, makeNoise, moveUnit, tracer, muzzleAt, decal: decalAt, shake: v => { camShake = Math.max(camShake, v); }, DOORS: () => DOORS, applyDoors, enterFloor, switching: () => switching, card, begin: () => startGame(), solidAt, flOn: () => flOn, hostLoot, clientLoot, lootSync, applyLootSync, srch: () => P.srch ? Math.min(1, P.srch.t / P.srch.dur) : P.healT > 0 ? 1 - P.healT / P.healMax : 0 });
 // 第一次看到某種敵人：顯示舊版立繪與特性
 const sighted = new Set(), banQ = []; let banT = 0;
 function firstSight(e) { if (sighted.has(e.type)) return; sighted.add(e.type); banQ.push(e); }
@@ -814,4 +816,4 @@ function startGame() { audio(); started = true; last = performance.now(); $('loa
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };

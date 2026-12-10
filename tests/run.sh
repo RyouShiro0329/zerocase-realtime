@@ -16,6 +16,7 @@ if [ "$1" != "fast" ]; then
   step browser-mp-direct node tests/browser/mp.cjs
   step browser-mp-relay node tests/browser/mp.cjs relay
   step browser-mp-4p node tests/browser/mp-4p.cjs
+  step browser-body node tests/browser/body.cjs
   step browser-perf node tests/browser/perf.cjs   # 只記錄畫面張數，不會失敗
 else
   echo "SKIP 瀏覽器測試（fast 模式不跑）" >> "$REPORT"

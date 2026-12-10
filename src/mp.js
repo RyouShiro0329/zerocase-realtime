@@ -28,7 +28,7 @@ function remote(id, name) {
   let R = MP.R.get(id); if (R) { if (name && R.name !== name) { R.name = name; R.tag.removeFromParent(); R.tag = nameTag(name); H.scene.add(R.tag); } return R; }
   const idx = MP.R.size + 1;
   R = { id, name: name || '隊友', x: H.P.x, z: H.P.z, vx: H.P.x, vz: H.P.z, fx: 1, fz: 0, moveSpeed: 0, aimT: 0, hp: 200, mhp: 200, dead: false, downT: 0, grabT: 0, grabBy: null, rootT: 0, bleed: 0, bleedT: 0, burnT: 0, dazeT: 0, hurtLimb: 0, infect: 0, healT: 0, burst: 0, sneak: false, fl: true, r: .22, remote: true, isPlayer: true, f: H.floor(), at: 0, downA: 0 };
-  R.mesh = H.makeHuman({ pants: 0x262626, shirt: COLS[idx % COLS.length], skin: 0xd8b49a, hair: 0x2a2018, gun: true }); H.scene.add(R.mesh);
+  R.mesh = H.makeHuman({ pants: 0x262626, shirt: COLS[idx % COLS.length], skin: 0xd8b49a, hair: 0x2a2018, gun: true, rig: true }); H.scene.add(R.mesh);
   R.tag = nameTag(R.name); H.scene.add(R.tag);
   R.pb = progBar(); H.scene.add(R.pb);
   MP.R.set(id, R); return R;
@@ -46,7 +46,7 @@ export function renderRemotes(dt) {
     if (Math.hypot(R.x - R.vx, R.z - R.vz) > 3) { R.vx = R.x; R.vz = R.z; }
     const m = R.mesh; m.position.set(R.vx, 0, R.vz); m.rotation.y = Math.atan2(R.fx, R.fz);
     m.userData.body.position.y = R.sneak ? -.08 : 0; m.userData.body.scale.y = R.sneak ? .44 : .5;
-    H.animHuman(R, dt || .016);
+    H.animHuman(R, dt || .016); H.updateBody(R, dt || .016);
     if (R.dead) { m.rotation.order = 'YXZ'; m.rotation.x = -Math.PI / 2 * .95; m.position.y = .12; }
     else { R.downA += ((R.downT > 0 ? 1 : 0) - R.downA) * Math.min(1, (dt || .016) * 10); m.rotation.order = 'YXZ'; m.rotation.x = -1.4 * R.downA; m.position.y = .1 * R.downA; }
     R.tag.position.set(R.vx, 1.25, R.vz);
