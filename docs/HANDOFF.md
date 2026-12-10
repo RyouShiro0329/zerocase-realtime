@@ -1,12 +1,12 @@
 # 交接現況
 
 ## 1. 目前版本
-- 2026-12-09 從 zerocase-tactics 的 `prototypes/realtime-street` 搬到這個倉庫（連線第二階段＋加入房間修正）。網址 https://ryoushiro0329.github.io/zerocase-realtime/ （倉庫改公開、開啟 GitHub Pages 之後才有）。
+- 2026-12-09 從 zerocase-tactics 的 `prototypes/realtime-street` 搬到這個倉庫（連線第二階段＋加入房間修正）。網址 https://ryoushiro0329.github.io/zerocase-realtime/ 。
 - 舊網址 https://ryoushiro0329.github.io/zerocase/realtime/ 還在（文字版倉庫裡），之後改成轉址。
-- PR #1（搜索測試穩定化）已合併。合併後的網站版本可以打開背包，看標題列右邊的版本編號（commit 前 7 碼＋建置時間）。
+- PR #1（搜索測試穩定化）、PR #2（規則補充＋版本編號）已合併。合併後的網站版本可以打開背包，看標題列右邊的版本編號（commit 前 7 碼＋建置時間）。
 
 ## 2. 進行中的 PR
-- 2026-12-10 規則與版本編號 PR（分支 `ccr-5ee4b71a-04574z`）：RULES 補開工、素材授權、GitHub 設定與發布規定；建置時把版本編號寫進背包標題列。等「總結」通過、主人說可以合併。
+- 目前沒有其他還開著的 PR。
 
 ## 3. 待主人決定
 - **D-001**：連線第三階段的範圍與順序（倒地救援、全隊換樓層、房主接手）。
@@ -15,7 +15,6 @@
 - **D-004**：要不要像文字版一樣，做一個進入遊戲前的頁面（版本編號可以移到那裡）。新系統，要先提方案給主人選；目前版本編號放在背包標題列。
 
 ## 4. 待辦
-- **T-001**：倉庫改公開後，開啟 GitHub Pages（來源選 GitHub Actions），確認新網址打得開。
 - **T-002**：文字版倉庫的 `realtime/` 改成轉址到新網址，過一陣子再刪。
 - **T-003**：zerocase-tactics 裡的 `prototypes/realtime-street` 與它的開發分支處理（留作備份或移除）。
 - **T-004**：靠在薄牆邊的家具和牆之間有縫，要補。

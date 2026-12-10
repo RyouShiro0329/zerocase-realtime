@@ -1,3 +1,10 @@
+2026-12-10（Asia/Taipei）HANDOFF 寫法修正（Claude）
+- 只改文件，不改遊戲。
+- docs/HANDOFF.md 第 2 段拿掉 PR #2（已合併），改成「目前沒有其他還開著的 PR」。
+- docs/RULES.md 第八節補一條：第 2 段只列其他還開著的 PR，不寫本 PR（PR 寫進 HANDOFF 時一定還沒合併，寫了自己，合併後就一定過時）。
+- T-001 結案：倉庫已公開、GitHub Pages 已開啟，2026-12-10 打開 https://ryoushiro0329.github.io/zerocase-realtime/ 確認是新版（版本 5e32e72）。HANDOFF 第 1 段的「開啟 GitHub Pages 之後才有」一併拿掉。
+- 測試：bash tests/run.sh fast 通過；完整測試見 PR 的「總結」。
+
 2026-12-10（Asia/Taipei）開發規則補充＋版本編號（Claude）
 - 不改遊戲玩法，只改文件、建置與畫面上一行小字。
 - docs/RULES.md 第一節：新增 3～5 條（有問句先回答；開工前先列待做清單，主人說可以才動手；討論告一段落時問結論記到哪裡），原本的第 3、4 條改編為第 6、7 條，內容不變。
