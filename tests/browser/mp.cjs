@@ -38,8 +38,13 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   await h.waitForTimeout(1000);
 
   // 搜刮：兩人同時搜同一個櫃子，只有一人拿到
-  const si = await nearestSpot(h, true); await besideSpot(h, si); await besideSpot(c, si);
+  // 挑一個附近（2.5 格內）沒有其他搜索點的櫃子：新旅館的客房裡床頭櫃、書桌、迷你吧靠得很近，兩人可能各自對到不同的櫃子
+  const si = await h.evaluate(() => { const P = __G.P, S = __G.spots; let bi = -1, bd = 1e9; S.forEach((s, i) => { if (s.done || !s.rewards.length) return; if (S.some((o, j) => j !== i && !o.done && Math.hypot(o.x - s.x, o.y - s.y) < 2.5)) return; const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.z); if (d < bd) { bd = d; bi = i; } }); return bi; });
+  t.check(si >= 0, '找得到附近沒有其他搜索點的櫃子');
+  await besideSpot(h, si); await besideSpot(c, si);
   for (const p of [h, c]) await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索'));
+  const names = await Promise.all([h, c].map(p => p.evaluate(() => document.getElementById('bAct').textContent)));
+  t.check(names[0] === names[1], '兩人對到同一個櫃子', names);
   await Promise.all([h, c].map(p => p.evaluate(() => document.getElementById('bAct').click())));
   const seen = await Promise.all([h, c].map(p => until(p, () => [...__G.MP.R.values()][0].sr > 0, null, 8000)));
   t.check(seen[0], '房主看得到隊友的搜索進度');
