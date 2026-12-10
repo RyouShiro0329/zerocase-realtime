@@ -51,7 +51,7 @@ run('單人基本操作', async t => {
   await p.evaluate(() => document.getElementById('bBag').click()); await p.waitForTimeout(300);
   t.check(await p.evaluate(() => !document.getElementById('bag').hidden), '背包打得開');
   // 2026-12-10：單人打開背包時間也不會停（遊戲時間 GT 繼續走）
-  { const g0 = await p.evaluate(() => __G.gt); await p.waitForTimeout(800); const g1 = await p.evaluate(() => __G.gt); t.check(g1 - g0 > .2, '背包打開時時間照樣流逝', [g0, g1]); }
+  { const g0 = await p.evaluate(() => __G.gt); await until(p, g0 => __G.gt - g0 > .3, g0, 10000); const g1 = await p.evaluate(() => __G.gt); t.check(g1 - g0 > .3, '背包打開時時間照樣流逝', [g0, g1]); }   // 慢機器上遊戲時間走得慢，等到確實走了 0.3 秒
   const before = await sum(p, 'bandage');
   await p.evaluate(() => { const i = __G.INV.items.findIndex(i => i.id === 'bandage'); document.querySelector(`#grid button.slot[data-i="${i}"]`).click(); });
   await p.waitForTimeout(200);

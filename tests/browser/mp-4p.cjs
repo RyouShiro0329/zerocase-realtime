@@ -5,7 +5,7 @@ run('四人連線', async t => {
   for (let i = 0; i < 4; i++) ps.push(await t.page('net=bc', null, ctx));
   await ps[0].fill('#mpName', '房主'); for (let i = 1; i < 4; i++) await ps[i].fill('#mpName', '隊友' + i);
   await t.room(ps, 7000);
-  await until(ps[0], () => document.querySelectorAll('#mpBox .mpp').length === 4 && [...__G.MP.net.links.values()].filter(l => l.direct).length === 3, null, 30000);
+  await until(ps[0], () => document.querySelectorAll('#mpBox .mpp').length === 4 && [...__G.MP.net.links.values()].filter(l => l.direct).length === 3, null, 60000);   // 測試機慢時四頁同時建直連要比較久
   t.check((await ps[0].$$('#mpBox .mpp')).length === 4, '房主大廳有 4 人');
   const links = await ps[0].evaluate(() => [...__G.MP.net.links.values()].map(l => l.direct));
   t.check(links.length === 3 && links.every(Boolean), '三位隊友都直連房主', links);
