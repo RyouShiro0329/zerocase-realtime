@@ -20,7 +20,7 @@ const DEC = (x, y) => inb(x, y) ? (F.decos[I(x, y)] || '') : '';
 const SKIP = new Set(['spawn', 'enemy', 'exit', 'investigation', 'stairs', 'decal', 'blood', 'body', 'gap', 'streetname', 'sign', 'tank', 'escape', 'bikes']);
 function rules() {
 SOLID = new Uint8Array(W * H); OPQ = new Uint8Array(W * H); DOORS = [];
-F.tiles.forEach((t, i) => { if (t === 'wall') SOLID[i] = OPQ[i] = 1; });
+F.tiles.forEach((t, i) => { if (t === 'wall' || t === 'void') SOLID[i] = OPQ[i] = 1; });
 for (const o of F.objects) {
   const x0 = o.x - 1, y0 = o.y - 1;
   if (o.kind === 'door') { DOORS.push({ o, x: x0, y: y0, open: o.state === 'open', a: o.state === 'open' ? 1 : 0 }); continue; }
@@ -203,9 +203,12 @@ const PATS = {
   tile: pat('#8d887c', (g, r) => { const s = PPM / 2; for (let y = 0; y < TP; y += s) for (let x = 0; x < TP; x += s) { const v = ((x + y) / s) % 2 ? 0 : -22, n = (r() - .5) * 8; g.fillStyle = `rgb(${142 + v + n},${136 + v + n},${124 + v + n})`; g.fillRect(x + 1, y + 1, s - 2, s - 2); } noise(g, TP, TP, 6000, .25, ['#5a564e', '#a8a296'], r, 1.5); }),
   wood: pat('#5a3f29', (g, r) => { const s = PPM / 4; for (let y = 0; y < TP; y += s) { let x = -r() * 120; while (x < TP) { const l = 80 + r() * 140, v = (r() - .5) * 26; g.fillStyle = `rgb(${92 + v},${64 + v * .7},${42 + v * .5})`; g.fillRect(x, y + 1, l - 2, s - 2); x += l; } } noise(g, TP, TP, 5000, .2, ['#3a2818', '#7a5a3a'], r, 1.2); }),
   wall: pat('#2a2a2b', (g, r) => noise(g, TP, TP, 4000, .3, ['#222', '#333'], r)),
+  // 旅館走廊的紅地毯：暗紅底、細格紋、磨損和污漬
+  carpet: pat('#5a1c1c', (g, r) => { noise(g, TP, TP, 14000, .35, ['#4a1616', '#6a2424', '#3a1010'], r, 1.4); g.strokeStyle = 'rgba(150,110,60,.22)'; g.lineWidth = 2; for (let k = 0; k <= TP; k += PPM / 2) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, TP); g.moveTo(0, k); g.lineTo(TP, k); g.stroke(); } for (let i = 0; i < 8; i++) { const x = r() * TP, y = r() * TP, rr = 20 + r() * 60; const q = g.createRadialGradient(x, y, 0, x, y, rr); q.addColorStop(0, 'rgba(20,8,6,.35)'); q.addColorStop(1, 'rgba(20,8,6,0)'); g.fillStyle = q; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); } }),
+  void: pat('#050505', () => { }),
 };
 const PATC = {};
-const ROUGH = { road: 130, lot: 140, walk: 175, alley: 150, grass: 245, tile: 120, wood: 190, wall: 230 };
+const ROUGH = { road: 130, lot: 140, walk: 175, alley: 150, grass: 245, tile: 120, wood: 190, wall: 230, carpet: 250, void: 255 };
 
 // 地面貼花（座標都是世界格，像素 = 格 * PPM）
 function decal(g, kind, x, y, r) {
@@ -246,7 +249,7 @@ function paintChunk(cx, cy) {
   for (let y = oy - 1; y <= oy + CH; y++) for (let x = ox - 1; x <= ox + CH; x++) {
     const t = T(x, y);
     if (INDOOR && t === 'wall') {   // 薄牆兩側露出的地板：每個角落取相鄰房間的地板
-      for (const qy of [0, 1]) for (const qx of [0, 1]) { const sx = qx ? 1 : -1, sy = qy ? 1 : -1; let k = [T(x + sx, y), T(x, y + sy), T(x + sx, y + sy)].find(n => n !== 'wall' && PATS[n]) || 'wall';
+      for (const qy of [0, 1]) for (const qx of [0, 1]) { const sx = qx ? 1 : -1, sy = qy ? 1 : -1; let k = [T(x + sx, y), T(x, y + sy), T(x + sx, y + sy)].find(n => n !== 'wall' && n !== 'void' && PATS[n]) || 'wall';
         const px = (x + qx * .5) * PPM, py = (y + qy * .5) * PPM; g.fillStyle = pc[k]; g.fillRect(px, py, PPM / 2, PPM / 2); const rv = ROUGH[k] ?? 200; rg.fillStyle = `rgb(${rv},${rv},${rv})`; rg.fillRect(px, py, PPM / 2, PPM / 2); }
       continue;
     }
@@ -372,7 +375,7 @@ export function buildObjects() {
   for (const o of F.objects) {
     const x0 = o.x - 1, y0 = o.y - 1, cx = x0 + o.w / 2, cz = y0 + o.h / 2, horiz = o.w >= o.h, L = Math.max(o.w, o.h), Wd = Math.min(o.w, o.h);
     const rot = horiz ? 0 : Math.PI / 2, jit = (hash(x0, y0, 4) - .5) * .18, g = new THREE.Group();
-    if (INDOOR && indoorObj(o, g, x0, y0, cx, cz, L, Wd, rot)) { spotFor(o, cx, cz); continue; }
+    if (INDOOR && indoorObj(o, g, x0, y0, cx, cz, L, Wd, rot)) { snapToWall(o, g, x0, y0); spotFor(o, cx, cz); continue; }
     switch (o.kind) {
       case 'car': case 'taxi': case 'police': case 'wreck': {
         const one = o.w === 1 && o.h === 1, len = one ? 2.2 : L * .95, wid = .92;
@@ -466,6 +469,14 @@ export function buildObjects() {
   mergeStatic(OBJ);
   return OBJ;
 }
+// 靠牆的家具貼到薄牆上（薄牆在牆格正中間，家具放在隔壁格會離牆半格；T-004）
+const SNAP = new Set(['bed', 'nightstand', 'wardrobe', 'desk', 'cabinet', 'shelf', 'fridge', 'counter', 'sofa', 'toilet', 'sink']);
+function snapToWall(o, g, x0, y0) {
+  if (!SNAP.has(o.kind)) return; const d = .5 - WT - .02, allW = (xs, ys) => xs.every(x => ys.every(y => T(x, y) === 'wall'));
+  const xr = [...Array(o.w).keys()].map(i => x0 + i), yr = [...Array(o.h).keys()].map(j => y0 + j);
+  const wl = allW([x0 - 1], yr), wr = allW([x0 + o.w], yr), wt = allW(xr, [y0 - 1]), wb = allW(xr, [y0 + o.h]);
+  g.position.x += wl && !wr ? -d : wr && !wl ? d : 0; g.position.z += wt && !wb ? -d : wb && !wt ? d : 0;
+}
 // 可調查的物件：上方浮一顆黃色菱形
 function hasInteract(o) { const it = o.interaction; return !!it && it.enabled !== false && !!(it.text || it.rewards?.some(r => r.kind)); }
 function spotFor(o, cx, cz, force) {
@@ -475,12 +486,18 @@ function spotFor(o, cx, cz, force) {
 }
 // 室內家具（尺寸用公尺換算：1 公尺 = U 單位）
 const mU = v => v * U;
+// 物件的「背面」朝向：模型的 -x 端轉到 N／S／E／W
+const HEADROT = { W: 0, E: Math.PI, N: -Math.PI / 2, S: Math.PI / 2 };
+// 樓層高低：新地圖有 level 欄位；舊地圖從 id 的「3f」取數字
+export const levelOf = id => { const f = window.__FLOORS?.[id]; return f && typeof f.level === 'number' ? f.level : +(String(id).match(/(\d)f/) || [0, 0])[1]; };
 function indoorObj(o, g, x0, y0, cx, cz, L, Wd, rot) {
   const wood = M(0x4a3424, { roughness: .8 }), woodL = M(0x6a4c34, { roughness: .8 }), white = M(0xd8d4c8, { roughness: .9 }), metal = M(0x8a8e92, { metalness: .5, roughness: .45 });
   const r = rng(hash(x0, y0, 41) * 1e9), dirRot = -((o.direction || 0) * Math.PI / 180);
   const onFurniture = () => F.objects.some(p => p !== o && ['desk', 'table', 'counter', 'nightstand', 'cabinet'].includes(p.kind) && o.x >= p.x && o.x < p.x + p.w && o.y >= p.y && o.y < p.y + p.h);
   switch (o.kind) {
-    case 'bed': box(L * .95, mU(.3), Wd * .85, wood, 0, 0, 0, g); box(L * .9, mU(.2), Wd * .8, white, 0, mU(.3), 0, g); box(.25, mU(.12), Wd * .6, M(0xe8e4dc), -L * .36, mU(.5), 0, g); box(L * .55, mU(.05), Wd * .82, M([0x6a2a2a, 0x2a3a5a, 0x4a4a3a][r() * 3 | 0], { roughness: 1 }), L * .2, mU(.5), 0, g); place(g, cx, cz, rot); return true;
+    case 'bed': { // head：床頭朝哪一面牆（N／S／E／W）；舊地圖沒有這個欄位，枕頭在西或北
+      box(L * .95, mU(.3), Wd * .85, wood, 0, 0, 0, g); box(L * .9, mU(.2), Wd * .8, white, 0, mU(.3), 0, g); box(.25, mU(.12), Wd * .6, M(0xe8e4dc), -L * .36, mU(.5), 0, g); box(L * .55, mU(.05), Wd * .82, M([0x6a2a2a, 0x2a3a5a, 0x4a4a3a][r() * 3 | 0], { roughness: 1 }), L * .2, mU(.5), 0, g);
+      box(.06, mU(.9), Wd * .85, wood, -L * .47, 0, 0, g); place(g, cx, cz, o.head ? HEADROT[o.head] : rot); return true; }
     case 'nightstand': box(.42, mU(.55), .4, woodL, 0, 0, 0, g); box(.1, mU(.25), .1, M(0xe8d8b0, { emissive: 0x302010 }), .1, mU(.55), 0, g); place(g, cx, cz, dirRot); return true;
     case 'wardrobe': box(o.w * .9, mU(2), o.h * .55, wood, 0, 0, 0, g); box(.02, mU(1.8), o.h * .56, M(0x2a1e14), 0, mU(.1), 0, g); place(g, cx, cz, 0); return true;
     case 'desk': case 'table': { const w = o.w * .9, d = o.h * (o.kind === 'table' ? .8 : .6); box(w, mU(.04), d, woodL, 0, mU(.74), 0, g); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(.04, mU(.74), .04, M(0x2a2622), a * (w / 2 - .04), 0, b * (d / 2 - .04), g); place(g, cx, cz, 0); return true; }
@@ -504,14 +521,14 @@ function indoorObj(o, g, x0, y0, cx, cz, L, Wd, rot) {
       box(.2, .1, .34, cloth, 0, 0, 0, g); box(.13, .1, .13, skin, 0, 0, -.26, g); for (const sd of [-1, 1]) { box(.07, .08, .4, M(0x1e2228), sd * .055, 0, .36, g); box(.06, .07, .3, cloth, sd * .16, 0, -.05, g).rotation.y = sd * .4; }
       place(g, cx, cz, r() * 6.28); g.position.y = .01; return true;
     }
-    case 'stairs': {   // 樓梯間：往上是一級級台階，往下是黑洞洞的樓梯井加扶手
-      const num = id => +(String(id).match(/(\d)f/) || [0, 0])[1], up = num(o.targetFloor) > num(F.id), conc = M(0x6a6660, { roughness: .95 }), rail = M(0x2a2826, { metalness: .6, roughness: .5 });
+    case 'stairs': {   // 樓梯間：往上是一級級台階，往下是黑洞洞的樓梯井加扶手；ascend：台階往哪個方向升高
+      const up = o.variant === 'blocked' || levelOf(o.targetFloor) > levelOf(F.id), conc = M(0x6a6660, { roughness: .95 }), rail = M(0x2a2826, { metalness: .6, roughness: .5 });
       if (up) for (let k = 0; k < 7; k++) box(o.w * .9 / 7 + .01, WALL_IN * (k + 1) / 8, o.h * .8, conc, -o.w * .45 + (k + .5) * o.w * .9 / 7, 0, 0, g);
       else { const pit = new THREE.Mesh(new THREE.PlaneGeometry(o.w * .9, o.h * .8), new THREE.MeshBasicMaterial({ color: 0x050506 })); pit.rotation.x = -Math.PI / 2; pit.position.y = .012; g.add(pit);
         for (let k = 0; k < 6; k++) box(.05, .006, o.h * .78, M(0x4a4640), -o.w * .4 + k * o.w * .16, .012, 0, g); }
       for (const sd of [-1, 1]) { box(o.w * .9, .04, .04, rail, 0, .55, sd * o.h * .42, g); for (const e of [-1, 1]) box(.04, .55, .04, rail, e * o.w * .44, 0, sd * o.h * .42, g); }
       const t = signTexture(o.name, '#f0e8d0', '#3a2a20'), sg = new THREE.Mesh(new THREE.PlaneGeometry(.7, .22), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); sg.position.set(0, WALL_IN * .78, -o.h * .45); g.add(sg);
-      place(g, cx, cz, 0); return true;
+      place(g, cx, cz, HEADROT[{ N: 'S', S: 'N', E: 'W', W: 'E' }[o.ascend || 'E']]); return true;
     }
     case 'light': box(.3, .04, .3, M(0xfff0c8, { emissive: 0xffe0a0, emissiveIntensity: 2 }, true), 0, WALL_IN - .06, 0, g); place(g, cx, cz, 0); LIGHTS.push({ x: cx, y: WALL_IN - .15, z: cz, col: new THREE.Color(1, .85, .62), int: 7, range: 5.5, k: 'neon', ph: r() * 9 }); return true;
   }

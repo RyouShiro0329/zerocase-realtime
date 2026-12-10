@@ -10,7 +10,7 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   t.check((await c.textContent('#mpBox')).includes('等房主按開始'), '隊友在大廳等房主');
   await h.click('#mpStart'); await until(c, () => __G.MP.started && !__G.switching, null, 20000); await h.waitForTimeout(1000);
   t.check(await c.evaluate(() => __G.MP.started) && await c.evaluate(() => __G.floor) === await h.evaluate(() => __G.floor), '房主開始後隊友進到同一層');
-  for (const p of [h, c]) await p.evaluate(() => { __G.P.hp = __G.P.mhp = 5000; for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.INV.rows = 8; });
+  for (const p of [h, c]) await p.evaluate(() => { __G.P.hp = __G.P.mhp = 5000; for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.INV.rows = 8; __G.giveTestKit(); });
 
   // 敵人由房主計算，會去打隊友
   const cp = await c.evaluate(() => [__G.P.x, __G.P.z]);
@@ -69,8 +69,8 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   await until(c, () => document.getElementById('bAct').textContent.startsWith('撿起')); await c.evaluate(() => document.getElementById('bAct').click()); await until(c, () => __G.INV.items.some(i => i.id === 'pistol'));
   t.check(JSON.stringify(await c.evaluate(() => [!!__G.INV.items.find(i => i.id === 'pistol'), __G.INV.mags.pistol])) === '[true,7]', '隊友撿到手槍，槍裡還是 7 發');
 
-  // 門：隊友開關門，房主同步
-  const di = await c.evaluate(() => { const P = __G.P; let bi = -1, bd = 1e9; __G.doors.forEach((d, i) => { const dd = Math.hypot(d.x + .5 - P.x, d.y + .5 - P.z); if (dd < bd && !d.broken) { bd = dd; bi = i; } }); const d = __G.doors[bi]; const side = __G.solid(d.x + 1, d.y); __G.tp(d.x + .5 + (side ? 0 : .9), d.y + .5 + (side ? .9 : 0)); return [bi, d.open]; });
+  // 門：隊友開關門，房主同步（鎖著的門打不開，挑最近一扇沒鎖的）
+  const di = await c.evaluate(() => { const P = __G.P; let bi = -1, bd = 1e9; __G.doors.forEach((d, i) => { const dd = Math.hypot(d.x + .5 - P.x, d.y + .5 - P.z); if (dd < bd && !d.broken && !d.o.locked) { bd = dd; bi = i; } }); const d = __G.doors[bi]; const side = __G.solid(d.x + 1, d.y); __G.tp(d.x + .5 + (side ? 0 : .9), d.y + .5 + (side ? .9 : 0)); return [bi, d.open]; });
   await until(c, () => /門|關上|打開/.test(document.getElementById('bAct').textContent)); await c.evaluate(() => document.getElementById('bAct').click()); await until(h, a => __G.doors[a[0]].open === !a[1], di, 8000);
   t.check(await c.evaluate(i => __G.doors[i].open, di[0]) === !di[1] && await h.evaluate(i => __G.doors[i].open, di[0]) === !di[1], '隊友開關門，房主那邊同步');
 

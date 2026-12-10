@@ -71,12 +71,16 @@ export const WPN = {
   remington870: { ammo: 'shell', cap: 8, mode: 'pump', cycle: .8, reload: 'single', rt: .55, dmg: [19, 35], pel: 8, pelSpread: .12, spread: [.1, .06], aimTime: .5, range: 11, noise: 17, fire: 'sg_fire', cyc: 'sg_pump', cycDelay: .3, rlEach: 'sg_shell', kick: .5 },
 };
 export const MELEE = {
+  fists: { dmg: [12, 18], cd: .5, reach: .75, snd: 'fist', stag: .6, st: 7, verb: '你一拳打在', name: '徒手' },
   championKnuckles: { dmg: [30, 45], cd: .55, reach: .85, snd: 'fist', stag: .9, st: 8, verb: '冠軍指虎打在' },
+  // 消防斧：很重，一下就能劈開骨頭，揮得慢、耗體力；鐵撬：沉重耐用（數值依文字版的傷害骰換算）
+  fireaxe: { dmg: [55, 75], cd: .95, reach: 1, snd: 'knife', stag: 1, st: 14, verb: '消防斧劈進' },
+  crowbar: { dmg: [35, 50], cd: .7, reach: .95, snd: 'fist', stag: 1, st: 10, verb: '鐵撬砸在' },
   fieldKnife: { dmg: [38, 55], cd: .6, reach: .9, snd: 'knife', stag: .45, st: 7, verb: '野戰軍刀刺進' },
 };
 
 /* ================= 背包：20 格（5×4），步槍類佔兩格 ================= */
-export const INV = { cols: 5, rows: 4, items: [], firearm: 'win_model70', melee: 'championKnuckles', mags: {} };
+export const INV = { cols: 5, rows: 4, items: [], firearm: null, melee: 'fists', mags: {} };
 const ORDER = ['firearm', 'melee-weapon', 'healing', 'treatment', 'ammunition', 'material'];
 function layout(list) {
   const occ = Array.from({ length: INV.rows }, () => new Array(INV.cols).fill(null)), pos = [];
