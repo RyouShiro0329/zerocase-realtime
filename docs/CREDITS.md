@@ -11,6 +11,10 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 ## 開頭畫面
 - 案件封面（`assets/ui/cover.webp`）、零號標誌（`assets/ui/zero-mark.webp`）：主人用 AI 生成，主人擁有（主人 2026-12-10 在對話中說明）。取自文字版的 `img/opening-case-cover.png`、`img/opening-zero-mark.png`，縮小並轉為 WebP。
 
+## 人物模型（驗證用）
+- **KayKit : Adventurers Character Pack 1.0**（`assets/models/kaykit-rogue.glb`）：作者 Kay Lousberg（www.kaylousberg.com）。來源：https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 的 `addons/kaykit_character_pack_adventures/Characters/gltf/Rogue.glb`。授權：Creative Commons Zero（CC0，https://creativecommons.org/publicdomain/zero/1.0/ ），原始包的 `LICENSE.txt` 有標示。修改：只保留 11 個動作（待機、走、跑、瞄準、裝填、使用物品、出拳、受擊、倒地），拿掉武器與斗篷（3.6 MB → 0.6 MB）。只有網址加 `?body=kay` 時才會載入。
+- 程式自製人形（`?body=proc`）沒有用任何外部素材，形狀由 `src/body.js` 用程式產生。
+
 ## 音效、圖示
 音效與道具圖示取自主人的《零號病例》戰術版（RyouShiro0329/zerocase-tactics），用 `tools/prep-from-tactics.cjs` 轉檔。以下授權說明原文照抄自該倉庫的 `THIRD_PARTY_AUDIO_CREDITS.md`（即時版只用到其中一部分）：
 

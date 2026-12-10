@@ -70,7 +70,7 @@ export function spawnEnemy(type, x, z, opt = {}) {
 function buildModel(e) {
   const T = e.type, c = ZC[Math.random() * ZC.length | 0];
   const o = {
-    infected: { pants: c[1], shirt: c[0], skin: 0x9aa08a, hair: 0x2a2620, blood: true, longHair: e.variant === 1 },
+    infected: { pants: c[1], shirt: c[0], skin: 0x9aa08a, hair: 0x2a2620, blood: true, longHair: e.variant === 1, rig: true, tint: 0x8fa088 },
     feral: { pants: 0x6a4038, shirt: 0x7a4a44, skin: 0x9a6a60, hair: 0x5a3030, blood: true },
     experiment: { pants: 0x3a3a2e, shirt: 0x7a4a44, skin: 0x8a5a50, hair: 0x5a3030, blood: true },
     harvester: { pants: 0x3a3a34, shirt: 0x4a4a48, skin: 0xa09a98, hair: 0x3a3a3a, blood: true },
@@ -625,7 +625,7 @@ export function renderEnemies(dt, now) {
     e.mesh.position.set(e.x, vault ? .32 : 0, e.z); e.mesh.rotation.y = Math.atan2(e.fx, e.fz);
     const vis = G.visibleAt(e.x, e.z); e.mesh.visible = vis || (e.dead && G.seenAt(e.x, e.z));
     if (e.dead) { const k = Math.min(1, e.deadT * 3); e.mesh.rotation.order = 'YXZ'; e.mesh.rotation.x = -Math.PI / 2 * k; e.mesh.position.y = .1 * k; }
-    else { G.animHuman(e, dt); postAnim(e, now); if (vis) G.firstSight(e); }
+    else { G.animHuman(e, dt); postAnim(e, now); G.updateBody(e, dt); if (vis) G.firstSight(e); }
     const b = e.bar; b.visible = vis && !e.dead && (e.hp < e.mhp || !!e.def.boss);
     if (b.visible) { const k = Math.max(0, e.hp / e.mhp), s = e.mesh.scale.y; b.position.set(e.x, (e.type === 'feral' ? .62 : 1.08) * s + .12, e.z); b.quaternion.copy(cam.quaternion); b.userData.fg.scale.x = .58 * k; b.userData.fg.position.x = -.29 * (1 - k); }
     if (e.t.gun?.laser) {
