@@ -10,6 +10,9 @@ const ROOT = path.resolve(__dirname, '../..');
 const FL = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/floors.json'), 'utf8'));
 const { build } = require(path.join(ROOT, 'tools/hotel/gen.cjs')), SPEC = require(path.join(ROOT, 'tools/hotel/spec.cjs'));
 const bad = [], ok = [];
+// 暫時跳過（主人 2026-12-10）：旅館要全新設計，定案前先換回戰術版的舊旅館讓主人測連線；舊地圖不是 tools/hotel 產生的，這裡的檢查不適用。
+// 新旅館用 tools/hotel 重新產生、寫回 floors.json 之後（會有 hotel_b1），這個檔案會自動恢復檢查。
+if (!FL.hotel_b1) { console.log('SKIP hotel-map：旅館暫時用舊地圖（重新設計前），這項檢查先跳過'); process.exit(0); }
 const HOTEL = Object.keys(FL).filter(k => k.startsWith('hotel_'));
 const BLOCKING = o => o.blocksMove && !['door', 'stairs', 'exit', 'enemy', 'spawn'].includes(o.kind);
 const at = (F, x, y) => x < 0 || y < 0 || x >= F.cols || y >= F.rows ? 'void' : F.tiles[y * F.cols + x];

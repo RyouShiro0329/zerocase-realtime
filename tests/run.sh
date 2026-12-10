@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.." || exit 1
 mkdir -p test-results
 REPORT=test-results/report.txt; : > "$REPORT"
 FAIL=0
-step() { local name="$1"; shift; echo "== $name"; "$@" > "test-results/$name.log" 2>&1; local rc=$?; cat "test-results/$name.log"; if [ $rc = 0 ]; then echo "PASS $name" >> "$REPORT"; else echo "FAIL $name" >> "$REPORT"; FAIL=1; fi; }
+step() { local name="$1"; shift; echo "== $name"; "$@" > "test-results/$name.log" 2>&1; local rc=$?; cat "test-results/$name.log"; if [ $rc = 0 ] && grep -q "^SKIP " "test-results/$name.log"; then echo "SKIP $name（$(grep -m1 "^SKIP " "test-results/$name.log" | sed "s/^SKIP [^：]*：//")）" >> "$REPORT"; elif [ $rc = 0 ]; then echo "PASS $name" >> "$REPORT"; else echo "FAIL $name" >> "$REPORT"; FAIL=1; fi; }
 step build node tools/build.cjs
 for t in tests/unit/*.test.cjs; do step "unit-$(basename "$t" .test.cjs)" node "$t"; done
 if [ "$1" != "fast" ]; then
