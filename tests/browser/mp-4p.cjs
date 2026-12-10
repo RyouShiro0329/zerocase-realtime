@@ -5,7 +5,7 @@ run('四人連線', async t => {
   for (let i = 0; i < 4; i++) ps.push(await t.page('net=bc&norender=1', null, ctx)   /* 不畫 3D，見 mp.cjs */);
   await ps[0].fill('#mpName', '房主'); for (let i = 1; i < 4; i++) await ps[i].fill('#mpName', '隊友' + i);
   await t.room(ps, 7000);
-  await until(ps[0], () => document.querySelectorAll('#mpBox .mpp').length === 4 && [...__G.MP.net.links.values()].filter(l => l.direct).length === 3, null, 60000);   // 測試機慢時四頁同時建直連要比較久
+  await until(ps[0], () => document.querySelectorAll('#mpBox .mpp').length === 4 && [...__G.MP.net.links.values()].filter(l => l.direct).length === 3, null, 30000);
   t.check((await ps[0].$$('#mpBox .mpp')).length === 4, '房主大廳有 4 人');
   const links = await ps[0].evaluate(() => [...__G.MP.net.links.values()].map(l => l.direct));
   t.check(links.length === 3 && links.every(Boolean), '三位隊友都直連房主', links);
@@ -15,6 +15,6 @@ run('四人連線', async t => {
   for (const p of ps) await until(p, () => __G.MP.started && __G.MP.R.size === 3, null, 20000);
   for (const [i, p] of ps.entries()) t.check(await p.evaluate(() => __G.MP.started && __G.MP.R.size === 3), `第 ${i + 1} 人開始遊戲，看得到其他 3 人`);
   const ex = await ps[0].evaluate(() => { const P = __G.P, e = __G.spawnEnemy('infected', P.x + 3, P.z); e.state = 'chase'; e.alert = 1; return e.id; });
-  for (const p of ps.slice(1)) await until(p, id => __G.Z.some(e => e.id === id), ex, 30000);   // 四頁同時跑時測試機上一張畫面可能好幾秒，最多等 30 秒（原本 10 秒）
+  for (const p of ps.slice(1)) await until(p, id => __G.Z.some(e => e.id === id), ex, 10000);
   for (const [i, p] of ps.slice(1).entries()) t.check(await p.evaluate(id => __G.Z.some(e => e.id === id), ex), `隊友 ${i + 1} 看得到房主生出的敵人`);
 });

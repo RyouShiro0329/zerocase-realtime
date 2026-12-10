@@ -44,8 +44,7 @@ async function fbBackend(code) {
   };
 }
 
-/* ---- 開房後端二：BroadcastChannel（測試用，?net=bc；玩家不會用到） ----
-   30 秒沒收到對方的訊號才算離開：測試機上同時開好幾頁，剛開始的幾十秒畫面一張可能好幾秒（2026-12-10 GitHub 測試機實測） */
+/* ---- 開房後端二：BroadcastChannel（測試用） ---- */
 function bcBackend(code) {
   const ch = new BroadcastChannel('zc-rt-' + code), me = 'b' + rid(), peers = new Map();
   let pres = {}, peersCb = null, evCb = null, first = null, alive = true;
@@ -59,7 +58,7 @@ function bcBackend(code) {
     else if (v.k === 'bye') { if (peers.delete(v.f)) fire(); }
     else if (v.k === 'ev') evCb?.(v.f, v);
   };
-  const iv = setInterval(() => { ch.postMessage({ k: 'pres', f: me, p: pres }); const now = Date.now(); let ch2 = false; for (const [id, x] of peers) if (now - x.at > 30000) { peers.delete(id); ch2 = true; } if (ch2) fire(); }, 1000);
+  const iv = setInterval(() => { ch.postMessage({ k: 'pres', f: me, p: pres }); const now = Date.now(); let ch2 = false; for (const [id, x] of peers) if (now - x.at > 10000) { peers.delete(id); ch2 = true; } if (ch2) fire(); }, 1000);
   ch.postMessage({ k: 'hi', f: me });
   setTimeout(() => { first(list()); fire(); }, 700);
   addEventListener('pagehide', () => ch.postMessage({ k: 'bye', f: me }));
