@@ -1,11 +1,11 @@
-// 人物模型試作：網址加 ?body=proc（程式自製的蒙皮人形）、?body=kay（KayKit 模型）、?body=ual（Quaternius 動作庫的假人）；不加＝原本的方塊人。
+// 人物模型試作：網址加 ?body=proc（程式自製的蒙皮人形）、?body=kay（KayKit 模型）、?body=ual（Quaternius 動作庫的假人）、?body=ubc（Quaternius 寫實比例人物）；不加＝原本的方塊人。
 // 原本方塊人的關節（legL、armL、body…）保留當「動作來源」：animHuman／postAnim 照舊寫角度，
 // updateBody 每張畫面把它們讀出來，套到新身體的骨架上。所以遊戲規則、連線、測試都不用跟著改。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-export const BODY = (/[?&]body=(proc|kay|ual)\b/.exec(location.search) || [])[1] || '';
+export const BODY = (/[?&]body=(proc|kay|ual|ubc)\b/.exec(location.search) || [])[1] || '';
 
 /* =============== 程式自製人形（一個人一次繪製） =============== */
 // 骨頭：名稱、上一層骨頭、綁定位置（身體座標：腳底 0、頭頂約 1.8，面向 +z）
@@ -111,18 +111,47 @@ const MODELS = {
   kay: { file: 'assets/models/kaykit-rogue.glb', slot: 'handslotr', walkAt: .8, runAt: 1.6,
     a: { idle: 'Idle', bare: 'Unarmed_Idle', walk: 'Walking_A', run: 'Running_A', aim: '2H_Ranged_Aiming', aim1: '1H_Ranged_Aiming', reload: '2H_Ranged_Reload', use: 'Use_Item', punch: 'Unarmed_Melee_Attack_Punch_A' } },
   ual: { file: 'assets/models/quaternius-ual-mannequin.glb', slot: 'hand_r', paint: true, walkAt: .75, runAt: 1.6,
-    a: { idle: 'Pistol_Idle_Loop', bare: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', aim: 'Pistol_Aim_Neutral', aim1: 'Pistol_Aim_Neutral', reload: 'Pistol_Reload', use: 'Interact', punch: 'Punch_Jab', cIdle: 'Crouch_Idle_Loop', cWalk: 'Crouch_Fwd_Loop' } },
+    a: null },   // 動作名稱在下面的 UAL_A
 };
+const UAL_A = { idle: 'Pistol_Idle_Loop', bare: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', aim: 'Pistol_Aim_Neutral', aim1: 'Pistol_Aim_Neutral', reload: 'Pistol_Reload', use: 'Interact', punch: 'Punch_Jab', cIdle: 'Crouch_Idle_Loop', cWalk: 'Crouch_Fwd_Loop' };
+MODELS.ual.a = UAL_A;
+// ubc：Quaternius 的寫實比例人物（只有身體和內衣）。骨架和動作庫一樣，動作直接拿來用；衣服、褲子、鞋子照骨頭分區，用著色器直接上色
+MODELS.ubc = { file: o => 'assets/models/quaternius-ubc-' + (o.female ? 'female' : 'male') + '.glb', anims: MODELS.ual.file, hair: 'assets/models/quaternius-ubc-hair-long.glb', slot: 'hand_r', cloth: true, walkAt: .75, runAt: 1.6, a: UAL_A };
 const loads = {}, tintMats = new Map(), MODEL_H = 1.8;
+function loadModel(file) {
+  return loads[file] = loads[file] || new GLTFLoader().loadAsync(file).then(gl => { gl.scene.updateMatrixWorld(true); let top = 0; gl.scene.traverse(x => { if (x.isSkinnedMesh) { x.computeBoundingBox(); top = Math.max(top, x.boundingBox.clone().applyMatrix4(x.matrixWorld).max.y); clothMask(x); } }); gl.h = top || 2; return gl; });
+}
+// 每個頂點算出「上衣、褲子、鞋子」各有多少（照它跟著哪些骨頭動），存進 color，給 clothMat 的著色器用
+function clothMask(mesh) {
+  const g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = mesh.skeleton.bones, col = new Float32Array(si.count * 3);
+  const part = bones.map(b => /^(spine|clavicle|upperarm|lowerarm)/.test(b.name) ? 0 : /^(pelvis|thigh|calf)/.test(b.name) ? 1 : /^(foot|ball)/.test(b.name) ? 2 : -1);
+  const G4 = ['getX', 'getY', 'getZ', 'getW'];
+  for (let v = 0; v < si.count; v++) for (const f of G4) { const p = part[si[f](v)]; if (p >= 0) col[v * 3 + p] += sw[f](v); }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+}
+function clothMat(src, o) {
+  const k = 'c' + src.uuid + [o.shirt, o.pants, o.tint].join(); if (tintMats.has(k)) return tintMats.get(k);
+  const t = src.clone(); t.vertexColors = true; t.roughness = .85; if (o.tint) t.color.set(o.tint);
+  t.onBeforeCompile = sh => {
+    sh.uniforms.uShirt = { value: new THREE.Color(o.shirt) }; sh.uniforms.uPants = { value: new THREE.Color(o.pants) }; sh.uniforms.uShoe = { value: new THREE.Color(0x1c1a18) };
+    sh.fragmentShader = 'uniform vec3 uShirt, uPants, uShoe;\n' + sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = mix(diffuseColor.rgb, uShirt, step(.5, vColor.r)); diffuseColor.rgb = mix(diffuseColor.rgb, uPants, step(.5, vColor.g)); diffuseColor.rgb = mix(diffuseColor.rgb, uShoe, step(.5, vColor.b));');
+  };
+  t.customProgramCacheKey = () => 'cloth'; tintMats.set(k, t); return t;
+}
 function attachModel(g, o, kind) {
-  const d = g.userData, def = MODELS[kind];
-  loads[kind] = loads[kind] || new GLTFLoader().loadAsync(def.file).then(gl => { gl.scene.updateMatrixWorld(true); let top = 0; gl.scene.traverse(x => { if (x.isSkinnedMesh) { x.computeBoundingBox(); top = Math.max(top, x.boundingBox.clone().applyMatrix4(x.matrixWorld).max.y); } }); gl.h = top || 2; return gl; });
-  loads[kind].then(gl => {
-    const m = cloneSkinned(gl.scene); m.scale.setScalar(MODEL_H / gl.h);
-    const mat = src => { const col = def.paint ? (/Joint/.test(src.name) ? o.pants : o.shirt) : o.tint; if (!col) return src; const k = src.uuid + col; if (!tintMats.has(k)) { const t = src.clone(); t.color.set(col); t.roughness = .85; tintMats.set(k, t); } return tintMats.get(k); };
+  const d = g.userData, def = MODELS[kind], file = typeof def.file === 'function' ? def.file(o) : def.file;
+  Promise.all([loadModel(file), def.anims ? loadModel(def.anims) : null, def.hair && o.longHair ? loadModel(def.hair) : null]).then(([gl, an, hair]) => {
+    const m = cloneSkinned(gl.scene); m.scale.setScalar(MODEL_H * (o.female ? .94 : 1) / gl.h);
+    const mat = src => { if (def.cloth) return clothMat(src, o); const col = def.paint ? (/Joint/.test(src.name) ? o.pants : o.shirt) : o.tint; if (!col) return src; const k = src.uuid + col; if (!tintMats.has(k)) { const t = src.clone(); t.color.set(col); t.roughness = .85; tintMats.set(k, t); } return tintMats.get(k); };
     m.traverse(x => { if (!x.isMesh) return; x.castShadow = true; x.frustumCulled = false; x.material = Array.isArray(x.material) ? x.material.map(mat) : mat(x.material); });
     hideBoxes(d); d.body.add(m);
-    const mixer = new THREE.AnimationMixer(m), acts = {}; for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
+    if (hair) {   // 頭毛是另一個不會動的模型：先照身體的位置放好，再掛到頭的骨頭上
+      const h = hair.scene.clone(), head = m.getObjectByName('Head'), hk = 'h' + o.hair;
+      if (!tintMats.has(hk)) tintMats.set(hk, new THREE.MeshStandardMaterial({ color: o.hair, roughness: .8, side: THREE.DoubleSide }));
+      h.traverse(x => { if (x.isMesh) { x.material = tintMats.get(hk); x.castShadow = true; } });
+      m.add(h); d.body.updateWorldMatrix(true, true); head.attach(h);
+    }
+    const mixer = new THREE.AnimationMixer(m), acts = {}; for (const c of (an || gl).animations) acts[c.name] = mixer.clipAction(c);
     d.rig = { kind, def, mixer, acts, cur: null, slot: m.getObjectByName(def.slot) };
   }, e => console.warn('人物模型讀取失敗，沿用方塊人', e));
 }

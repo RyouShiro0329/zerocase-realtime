@@ -21,4 +21,9 @@ run('人物模型', async t => {
   i = await info(p); t.check(i.p?.kind === 'ual' && i.z?.kind === 'ual', 'body=ual：模型載入完成，玩家和感染者換成 Quaternius 假人', i);
   seen = await walk(p, () => /Walk_Loop|Jog_Fwd_Loop/.test(__G.P.mesh.userData.rig.cur?.getClip().name));
   t.check(seen, 'body=ual：玩家走路時播放走路動作'); await p.close();
+  p = await t.page('body=ubc'); await t.solo(p); await spawn(p);
+  await p.waitForFunction(() => __G.P.mesh.userData.rig && __G.Z.find(e => !e.dead)?.mesh.userData.rig?.cur, null, { timeout: 20000 }).catch(() => {});
+  i = await info(p); t.check(i.p?.kind === 'ubc' && i.z?.kind === 'ubc', 'body=ubc：模型載入完成，玩家和感染者換成 Quaternius 寫實人物', i);
+  seen = await walk(p, () => /Walk_Loop|Jog_Fwd_Loop/.test(__G.P.mesh.userData.rig.cur?.getClip().name));
+  t.check(seen, 'body=ubc：玩家走路時播放動作庫的走路動作（動作來自另一個模型檔）'); await p.close();
 });
