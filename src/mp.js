@@ -160,7 +160,7 @@ function onMsg(from, o) {
   if (o.k === 'sn') { if (MP.client && from === MP.net.hostId) applySnap(o); return; }
   if (o.k === 'st') { if (!MP.host) return; const R = remote(from, (MP.net.roster.find(x => x.id === from) || {}).name);
     Object.assign(R, { f: o.f, x: o.x, z: o.z, fx: o.fx, fz: o.fz, moveSpeed: o.ms, aimT: o.a ? 1 : 0, at: o.at, aT: o.aT, hp: o.hp, mhp: o.mh, dead: !!o.d, downT: o.dn, grabT: o.gb, rootT: o.rt, bleed: o.bl, infect: o.inf, hurtLimb: o.hl, sneak: !!o.sn, fl: !!o.fl, burnT: o.bu, dazeT: o.dz2, healT: o.hT, sr: o.sr || 0 });
-    R.grabBy = o.gbi ? H.Z.find(e => e.id === o.gbi) || null : null; return; }
+    R.grabBy = o.gbi ? H.Z.find(e => e.id === o.gbi) || null : null; R.lastSt = performance.now(); return; }   // lastSt：最後一次收到隊友狀態的時間（測試失敗時印出來看）
   if (o.k === 'ev') { for (const ev of o.a) try { MP.host ? hostEv(from, ev) : clientEv(ev); } catch (e) { console.error(e); } return; }
   if (o.k === 'start' && MP.client) return startClient(o);
   if (o.k === 'full') { H.card('房間已滿', `這個房間已經有 ${MAXP} 個人了。`, '回到選單').then(() => location.reload()); }

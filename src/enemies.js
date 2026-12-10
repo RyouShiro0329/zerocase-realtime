@@ -291,7 +291,7 @@ function navBlk(e) {
   if (e._nav) return e._nav; const base = e.blk || G.solidAt;
   return e._nav = (x, z) => { if (!base(x, z)) return false; const d = closedDoorAt(x, z); return !d || (e.t.human && !!d.o.locked); };
 }
-function doorAhead(e) {
+export function doorAhead(e) {
   const tgt = e.path?.[0] || (e.sees ? [G.P.x, G.P.z] : e.tgt); if (!tgt) return null;
   let dx = tgt[0] - e.x, dz = tgt[1] - e.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
   for (const k of [.35, .7]) { const d = closedDoorAt(Math.floor(e.x + dx * k), Math.floor(e.z + dz * k)); if (d) return d; }

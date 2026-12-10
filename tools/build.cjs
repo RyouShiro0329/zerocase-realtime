@@ -11,7 +11,7 @@ const VER = `${commit}・${when}`;
 const floors = fs.readFileSync('data/floors.json', 'utf8'), face = fs.readFileSync('data/face.json', 'utf8');
 execSync(`"${path.join(ROOT, 'node_modules/.bin/esbuild')}" src/main.js --bundle --minify --format=iife --target=es2020 --outfile=dist/bundle.js --log-level=warning`, { stdio: 'inherit' });
 const b = fs.readFileSync('dist/bundle.js', 'utf8').replace(/<\/script/g, '<\\/script'); fs.rmSync('dist/bundle.js');
-const t = fs.readFileSync('tpl.html', 'utf8').replace('/*FLOOR*/null', () => floors).replace('/*FACE*/""', () => face).replace('/*BUNDLE*/', () => b).replace('/*VER*/', () => VER);
+const t = fs.readFileSync('tpl.html', 'utf8').replace('/*FLOOR*/null', () => floors).replace('/*FACE*/""', () => face).replace('/*BUNDLE*/', () => b).replaceAll('/*VER*/', () => VER);   // 背包標題列、開頭畫面角落各一個
 fs.writeFileSync('dist/index.html', t);
 fs.cpSync('assets', 'dist/assets', { recursive: true });
 fs.writeFileSync('dist/.nojekyll', '');

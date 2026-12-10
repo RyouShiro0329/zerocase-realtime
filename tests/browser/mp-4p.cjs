@@ -1,8 +1,8 @@
 // 四人連線：大廳、全員直連、開始後每個人看得到其他三人與房主的敵人
-const { run, until } = require('../helpers/game.cjs');
+const { run, until, settle } = require('../helpers/game.cjs');
 run('四人連線', async t => {
   const ctx = await t.newContext(), ps = [];
-  for (let i = 0; i < 4; i++) ps.push(await t.page('net=bc', null, ctx));
+  for (let i = 0; i < 4; i++) ps.push(await t.page('net=bc&norender=1', null, ctx)   /* 不畫 3D，見 mp.cjs */);
   await ps[0].fill('#mpName', '房主'); for (let i = 1; i < 4; i++) await ps[i].fill('#mpName', '隊友' + i);
   await t.room(ps, 7000);
   await until(ps[0], () => document.querySelectorAll('#mpBox .mpp').length === 4 && [...__G.MP.net.links.values()].filter(l => l.direct).length === 3, null, 30000);
@@ -10,6 +10,8 @@ run('四人連線', async t => {
   const links = await ps[0].evaluate(() => [...__G.MP.net.links.values()].map(l => l.direct));
   t.check(links.length === 3 && links.every(Boolean), '三位隊友都直連房主', links);
   await ps[0].click('#mpStart');
+  for (const p of ps) await until(p, () => __G.MP.started, null, 30000);
+  console.log(`  （等畫面穩定：${(await settle(ps)).map(v => (v / 1000).toFixed(1) + ' 秒').join('、')}）`);
   for (const p of ps) await until(p, () => __G.MP.started && __G.MP.R.size === 3, null, 20000);
   for (const [i, p] of ps.entries()) t.check(await p.evaluate(() => __G.MP.started && __G.MP.R.size === 3), `第 ${i + 1} 人開始遊戲，看得到其他 3 人`);
   const ex = await ps[0].evaluate(() => { const P = __G.P, e = __G.spawnEnemy('infected', P.x + 3, P.z); e.state = 'chase'; e.alert = 1; return e.id; });

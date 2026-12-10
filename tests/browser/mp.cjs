@@ -1,6 +1,6 @@
 // 兩人連線（BroadcastChannel 開房，不連正式 Firebase）。參數 relay：強制走轉送。
-const { run, sum, besideSpot, nearestSpot, until } = require('../helpers/game.cjs');
-const relay = process.argv[2] === 'relay', Q = 'net=bc' + (relay ? '&p2p=0' : '');
+const { run, sum, besideSpot, nearestSpot, until, settle } = require('../helpers/game.cjs');
+const relay = process.argv[2] === 'relay', Q = 'net=bc&norender=1' + (relay ? '&p2p=0' : '');   // norender：只測邏輯與連線，不畫 3D（測試機上兩頁同時軟體算圖會把 CPU 吃光）
 run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   const ctx = await t.newContext(); const h = await t.page(Q, null, ctx), c = await t.page(Q, null, ctx);
   await t.room([h, c]);
@@ -10,6 +10,7 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   t.check((await c.textContent('#mpBox')).includes('等房主按開始'), '隊友在大廳等房主');
   await h.click('#mpStart'); await until(c, () => __G.MP.started && !__G.switching, null, 20000); await h.waitForTimeout(1000);
   t.check(await c.evaluate(() => __G.MP.started) && await c.evaluate(() => __G.floor) === await h.evaluate(() => __G.floor), '房主開始後隊友進到同一層');
+  console.log(`  （等畫面穩定：${(await settle([h, c])).map(v => (v / 1000).toFixed(1) + ' 秒').join('、')}）`);
   for (const p of [h, c]) await p.evaluate(() => { __G.P.hp = __G.P.mhp = 5000; for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.INV.rows = 8; __G.giveTestKit(); });
 
   // 敵人由房主計算，會去打隊友
@@ -24,9 +25,11 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   }, cp);
   await h.waitForTimeout(1500);
   const tid = await h.evaluate(() => __te.id);
-  t.check(await c.evaluate(id => __G.Z.some(e => e.id === id), tid), '隊友看得到房主那邊的敵人');
+  { const ok = await until(c, id => __G.Z.some(e => e.id === id), tid, 8000); t.check(ok, '隊友看得到房主那邊的敵人', ok ? undefined : await c.evaluate(() => ({ Z: __G.Z.length, floor: __G.floor, started: __G.MP.started, card: document.getElementById('card').hidden ? '' : document.getElementById('ch').textContent }))); }
   await until(c, () => __G.P.hp < 5000, null, 15000);
-  t.check(await c.evaluate(() => __G.P.hp) < 5000, '敵人打得到隊友（房主算傷害送給隊友）', [await c.evaluate(() => __G.P.hp), await h.evaluate(() => [__te.tp?.name || '房主', __te.state, Math.hypot(__G.P.x - __te.x, __G.P.z - __te.z).toFixed(1)])]);
+  const rate = p => p.evaluate(() => new Promise(r => { let n = 0, mx = 0, lt = performance.now(); const t0 = lt; const f = () => { n++; const t = performance.now(); mx = Math.max(mx, t - lt); lt = t; if (t - t0 < 3000) requestAnimationFrame(f); else r(`${(n / 3).toFixed(1)} 張／秒，最久 ${mx | 0} 毫秒`); }; requestAnimationFrame(f); setTimeout(() => r(`3.5 秒內 ${n} 張`), 3500); }));
+  if (await c.evaluate(() => __G.P.hp) >= 5000) console.log('  （實測）房主', await rate(h), '／隊友', await rate(c));
+  t.check(await c.evaluate(() => __G.P.hp) < 5000, '敵人打得到隊友（房主算傷害送給隊友）', [await c.evaluate(() => [__G.P.hp, +__G.P.x.toFixed(1), +__G.P.z.toFixed(1), __G.floor, __G.MP.started, __G.paused, document.visibilityState, __G.fps]), await h.evaluate(() => [document.visibilityState, __G.fps, __G.paused]), await h.evaluate(() => [__te.tp?.name || '房主', __te.state, { sees: __te.sees, windup: __te.windup, cd: +__te.cd.toFixed(2), stag: +__te.stag.toFixed(2), door: __G.doorAhead(__te)?.o.name || '', path: (__te.path || []).slice(0, 2), think: +__te.think.toFixed(2), alert: __te.alert }, +__te.x.toFixed(1), +__te.z.toFixed(1), [...__G.MP.R.values()].map(r => [r.name, +r.x.toFixed(1), +r.z.toFixed(1), r.f, r.hp, r.lastSt ? Math.round(performance.now() - r.lastSt) + 'ms 前' : '從沒收到']), __G.fps])]);
 
   // 隊友開槍，房主那邊的敵人扣血
   const hp0 = await h.evaluate(() => __te.hp);
@@ -47,12 +50,13 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   t.check(names[0] === names[1], '兩人對到同一個櫃子', names);
   await Promise.all([h, c].map(p => p.evaluate(() => document.getElementById('bAct').click())));
   const seen = await Promise.all([h, c].map(p => until(p, () => [...__G.MP.R.values()][0].sr > 0, null, 8000)));
-  t.check(seen[0], '房主看得到隊友的搜索進度');
+  const st = p => p.evaluate(() => ({ R: [...__G.MP.R.values()].map(r => [r.name, r.sr]), srch: !!__G.srch, card: document.getElementById('card').hidden ? '' : document.getElementById('ch').textContent, msg: document.getElementById('msg').innerText.split('\n').slice(-3).join('／') }));
+  t.check(seen[0], '房主看得到隊友的搜索進度', seen[0] ? undefined : [await st(h), await st(c)]);
   t.check(seen[1], '隊友看得到房主的搜索進度');
   for (const p of [h, c]) await until(p, () => !__G.srch);
   await h.waitForTimeout(1500);
   const won = [];
-  for (const p of [h, c]) won.push(await p.evaluate(() => { const open = !document.getElementById('card').hidden; if (open) document.getElementById('cx').click(); return open; }));
+  for (const p of [h, c]) won.push(await p.evaluate(() => { const open = !document.getElementById('card').hidden; if (open) { if (!/^搜索|：/.test(document.getElementById('ch').textContent) && !__G.spots.some(s => s.name === document.getElementById('ch').textContent)) console.log('非搜索卡片：' + document.getElementById('ch').textContent); document.getElementById('cx').click(); } return open; }));
   const lost = [];
   for (const p of [h, c]) lost.push(await p.evaluate(() => document.getElementById('msg').innerText.includes('隊友先搜走了')));
   t.check(won.filter(Boolean).length === 1 && lost.filter(Boolean).length === 1 && won.findIndex(Boolean) !== lost.findIndex(Boolean), '同一個櫃子只有一人拿到，另一人看到「隊友先搜走了」', { won, lost });

@@ -15,16 +15,17 @@ function serve() {
 const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
 // 一支測試：t.check(條件, 說明) 累積，最後印出結果；有失敗就 exit 1
 async function run(name, fn) {
-  const srv = await serve(), b = await chromium.launch({ args: ARGS }), errs = [], fails = []; let n = 0;
+  const srv = await serve(), b = await chromium.launch({ args: ARGS }), errs = [], fails = []; let n = 0, n0 = 0;
   const t = {
     url: srv.url, errs,
     check(ok, what, info) { n++; if (ok) console.log('  ✓', what); else { fails.push(what); console.log('  ✗', what, info !== undefined ? JSON.stringify(info) : ''); } },
     async page(q = '', vp = { width: 844, height: 390 }, ctx) {
       const c = ctx || await b.newContext({ viewport: vp }); const p = await c.newPage(); const i = errs.length;
       p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
+      p.on('framenavigated', f => { if (f === p.mainFrame() && p.__loaded) console.log('  （第 ' + p.__n + ' 頁重新載入了）'); p.__loaded = 1; }); p.__n = ++n0; p.on('console', m => { if (m.text().startsWith('非搜索卡片')) console.log(`  （第 ${p.__n} 頁）${m.text()}`); });
       // THROTTLE=4：把瀏覽器速度降到 1/4，在本機模擬 GitHub 比較慢的測試機
       if (process.env.THROTTLE) { const cdp = await c.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.THROTTLE }); }
-      await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#mpHost', { timeout: 90000 }); return p;
+      await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#enterNoFs:not([disabled])', { timeout: 90000 }); await p.click('#enterNoFs'); await p.waitForSelector('#mpHost', { timeout: 10000 }); return p;   // 開頭畫面第一頁 → 第二頁選單
     },
     newContext: vp => b.newContext({ viewport: vp || { width: 844, height: 390 } }),
     // 單人開始：按「進入遊戲」，清掉附近敵人、補血。2026-12-10 起正式開局是空手，測試另外給一套舊版開局的全武器背包（kit:false 就不給）
@@ -50,4 +51,12 @@ const besideSpot = (p, i) => p.evaluate(i => { const s = __G.spots[i], x = s.x +
 const nearestSpot = (p, needLoot) => p.evaluate(need => { const P = __G.P; let bi = -1, bd = 1e9; __G.spots.forEach((s, i) => { if (s.done || (need && !s.rewards.length)) return; const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.z); if (d < bd) { bd = d; bi = i; } }); return bi; }, needLoot);
 // 等到條件成立（測試機用軟體算圖，遊戲時間可能比真實時間慢，不要用固定秒數）
 async function until(p, fn, arg, ms = 20000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await p.evaluate(fn, arg)) return true; await p.waitForTimeout(200); } return false; }
-module.exports = { run, sum, besideSpot, nearestSpot, until };
+// 圓形按鈕（2026-12-10 方案 A）：五顆都在畫面內、彼此不重疊、不壓到右下角的滑動圈
+const btnLayout = p => p.evaluate(() => { const W = innerWidth, H = innerHeight, bs = [...document.querySelectorAll('#btns button')].map(b => { const r = b.getBoundingClientRect(); return { id: b.id, x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2, in: r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= H }; });
+  const ring = document.getElementById('aimRing').getBoundingClientRect(), rg = { x: ring.x + ring.width / 2, y: ring.y + ring.height / 2, r: ring.width / 2 }, bad = [];
+  for (const b of bs) { if (!b.in) bad.push(b.id + ' 超出畫面'); if (ring.width && Math.hypot(b.x - rg.x, b.y - rg.y) < b.r + rg.r - 2) bad.push(b.id + ' 壓到滑動圈'); }
+  for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) if (Math.hypot(bs[i].x - bs[j].x, bs[i].y - bs[j].y) < bs[i].r + bs[j].r) bad.push(bs[i].id + ' 和 ' + bs[j].id + ' 重疊');
+  return bad; });
+// 等畫面穩定：剛開始時建場景、烘地面會有好幾秒的長畫面（測試機上兩頁同時跑可能一張 5 秒），會讓測試用的連線誤判對方離開；等到 3 秒內沒有超過 1 秒的畫面
+const settle = (pages, ms = 60000) => Promise.all(pages.map(p => p.evaluate(ms => new Promise(r => { const t0 = performance.now(); let lt = t0, ok = t0; const f = () => { const t = performance.now(); if (t - lt > 1000) ok = t; lt = t; if (t - ok > 3000 || t - t0 > ms) r(Math.round(t - t0)); else requestAnimationFrame(f); }; requestAnimationFrame(f); }), ms)));
+module.exports = { run, sum, besideSpot, nearestSpot, until, btnLayout, settle };

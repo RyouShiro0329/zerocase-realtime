@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { ITEMS, WPN, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag } from './gear.js';
+import { ITEMS, WPN, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx } from './gear.js';
 import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf } from './world.js';
 import { MP, initMP, asP, curRemote, relay, tick as mpTick, renderRemotes, clientUpdate, myShot, out as mpOut, hostFloor, menu as mpMenu, hostOut } from './mp.js';
-import { landFire, landGoo, initEnemies, spawnEnemy, updateEnemies, renderEnemies, hearNoise, provoke, inGoo, EDEF, hazards, clearHazards } from './enemies.js';
+import { landFire, landGoo, initEnemies, spawnEnemy, updateEnemies, renderEnemies, hearNoise, provoke, inGoo, EDEF, hazards, clearHazards, doorAhead } from './enemies.js';
 
 // 樓層：從廢棄旅館三樓開始，走樓梯往下，出了一樓大門就是街區
-const FLOORS = window.__FLOORS, START_FLOOR = 'hotel_3f';
+const FLOORS = window.__FLOORS, START_FLOOR = 'hotel_3f', NORENDER = /[?&]norender=1/.test(location.search);
 // 同一張地圖的不同狀態：物件可以寫 stages（例如 ['first']），只在那些狀態出現；沒寫就每次都在。現在只有第一次造訪（first），回訪時再加
 const STAGE = 'first';
 for (const f of Object.values(FLOORS)) f.objects = f.objects.filter(o => !o.stages || o.stages.includes(STAGE));
@@ -22,7 +22,7 @@ let rotated = 0, rotPref = 90, rotManual = false;
 function orient() {
   const want = innerHeight > innerWidth ? rotPref : 0;
   if (want !== rotated) { rotated = want; root.classList.toggle('rot', rotated === 90); root.classList.toggle('rotL', rotated === -90); }
-  $('rotq').style.display = 'none'; $('mFlip').hidden = !rotated;
+  $('mFlip').hidden = !rotated;   // 直拿手機直接轉成橫向，不再顯示「請轉向」（照文字版）
   resize();
 }
 addEventListener('deviceorientation', e => { if (rotManual || innerHeight <= innerWidth || e.gamma == null || Math.abs(e.gamma) < 40) return; const r = e.gamma < 0 ? 90 : -90; if (r !== rotPref) { rotPref = r; orient(); } });
@@ -134,7 +134,7 @@ function makeHuman(o) {
   g.userData = { body, legL, legR, armL, armR, gun, head, torso, phase: 0 };
   return g;
 }
-function setGunLook() { const g = P.mesh?.userData.gun; if (!g) return; g.visible = !!INV.firearm; const len = { win_model70: 1.05, remington870: .95, fal: 1, mp5: .6, pistol: .25, sw_model500: .35 }[INV.firearm] || 1; g.scale.set(1, 1, len); }
+function setGunLook() { const g = P.mesh?.userData.gun; if (!g) return; g.visible = !!W0(); const len = { win_model70: 1.05, remington870: .95, fal: 1, mp5: .6, pistol: .25, sw_model500: .35 }[INV.firearm] || 1; g.scale.set(1, 1, len); }
 function animHuman(u, dt) {
   const d = u.mesh.userData; const sp = u.moveSpeed || 0;
   d.phase += sp * dt * 9;
@@ -251,7 +251,7 @@ const msgs = [];
 function log(t, c = '#e6e0d4') { msgs.push({ t, c, at: performance.now() }); if (msgs.length > 3) msgs.shift(); renderMsg(); }
 function renderMsg() { const now = performance.now(); $('msg').innerHTML = msgs.map(m => `<div style="color:${m.c};opacity:${clamp(1 - (now - m.at - 4000) / 1500, 0, 1)}">${m.t}</div>`).join(''); }
 const esc = s => s.replace(/[<>&]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[m]));
-let paused = false;
+let paused = false, bagUp = false;   // 背包打開時 paused（角色停下、不能操作），但時間照樣流逝（2026-12-10 主人定案）
 function card(title, body, btn = '繼續') { paused = true; return new Promise(r => { $('ch').textContent = title; $('cb').innerHTML = body.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join(''); $('cx').textContent = btn; $('card').hidden = false; $('cx').onclick = () => { $('card').hidden = true; paused = false; last = performance.now(); r(); }; }); }
 $('face').src = window.__FACE;
 
@@ -289,9 +289,10 @@ function raycast(ax, az, dx, dz, R, ignore) {
     for (const e of Z.concat([P])) { if (e.dead || e.inv || (ignore && (ignore.has ? ignore.has(e) : e === ignore))) continue; if (Math.hypot(e.x - x, e.z - z) < e.r + (e === P ? .03 : .1)) return { x, z, t, unit: e }; } }
   return { x: ax + dx * R, z: az + dz * R, t: R };
 }
-const W0 = () => INV.firearm ? WPN[INV.firearm] : null;   // 空手時是 null
+const W0 = () => INV.hand === 'gun' && INV.firearm ? WPN[INV.firearm] : null;   // 手上拿的是槍才有；拿近戰武器或空手時是 null
+const MW = () => MELEE[INV.melee] || MELEE.fists;
 function pickTarget() {
-  if (!W0()) return null; const R = W0().range * 1.4, ra = Math.atan2(aim.rz, aim.rx); let best = null, bs = 1e9;
+  const R = W0() ? W0().range * 1.4 : MW().reach * 2.6, ra = Math.atan2(aim.rz, aim.rx); let best = null, bs = 1e9;
   for (const e of Z) {
     if (e.dead || !visibleAt(e.x, e.z)) continue; const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d > R || d < .05) continue;
     let da = Math.abs(Math.atan2(dz, dx) - ra); if (da > Math.PI) da = 2 * Math.PI - da;
@@ -304,6 +305,7 @@ function pickTarget() {
 const spread = () => { const w = W0(), mv = P.moveSpeed > .05 ? .08 : 0, k = clamp(aim.t / w.aimTime, 0, 1); return (P.hurtLimb === 'arm' ? .06 : 0) + (P.dazeT > 0 ? .1 : 0) + w.spread[0] + (w.spread[1] - w.spread[0]) * k + mv + P.kick; };
 const magOf = () => INV.mags[INV.firearm] || 0;
 function fire() {
+  if (INV.hand === 'melee') return meleeAim();   // 拿近戰武器：右搖桿放開＝朝瞄準方向揮
   const w = W0(); if (!w) { log('你手上沒有槍。', '#9a9286'); return; } if (P.cyc > 0 || P.swapT > 0 || P.healT > 0 || P.burst > 0 || P.downT > 0) return;
   if (P.relT > 0) { if (w.reload === 'single' && magOf() > 0) { P.relT = 0; } else return; }
   if (magOf() <= 0) { log(invCount(w.ammo) ? '沒子彈了，先裝填。' : '沒子彈了，背包裡也沒有這種彈藥。', '#e0a46a'); play('dryfire', .8); return; }
@@ -341,6 +343,18 @@ function damage(e, dm, dx, dz, head, o) {
   if (e.hp <= 0 && !e.dead) { e.dead = true; e.deadT = 0; e.moveSpeed = 0; e.aimT = e.lockT = e.windup = e.shotQ = 0; if (visibleAt(e.x, e.z)) log(`${e.name}倒下了。`, '#c0b0a0'); } else if (!e.dead && e.state !== 'chase') provoke(e);
 }
 const G_shake = v => { camShake = Math.max(camShake, v); };
+// 近戰也用瞄準：先轉向瞄準方向（有鎖定就朝鎖定的敵人），再揮
+function meleeAim() { if (aim.on || aim.tgt) { const t = aim.tgt; let dx = aim.dx, dz = aim.dz; if (t) { dx = t.x - P.x; dz = t.z - P.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; } P.fx = dx; P.fz = dz; } punch(); }
+// 切換鈕：槍和近戰之間換手；被抱住時變成掙扎
+function swapHand(to) {
+  if (P.grabT > 0) return punch();
+  const next = to || (INV.hand === 'gun' ? 'melee' : 'gun'); if (next === INV.hand) return;
+  if (next === 'gun' && !INV.firearm) return log('你沒有槍。', '#9a9286');
+  if (P.healT > 0 || P.downT > 0) return;
+  INV.hand = next; P.relT = 0; P.burst = 0; P.cyc = 0; aim.t = 0; P.swapT = .5; play('equip', .7); setGunLook();
+  log(next === 'gun' ? `你拿起${ITEMS[INV.firearm].name}。` : `你改用${ITEMS[INV.melee]?.name || '拳頭'}。`);
+}
+function unequip(k) { if (k === 'gun') { INV.firearm = null; INV.hand = 'melee'; } else INV.melee = 'fists'; P.swapT = .3; setGunLook(); }
 function punch() {
   // 被抱住時：近戰鍵＝掙扎
   if (P.grabT > 0) { if (P.punchCd > 0) return; P.punchCd = .18; P.grabT -= .6; play('fist', .8); G_shake(.08);
@@ -358,7 +372,7 @@ function reload() {
   P.relT = .001; P.burst = 0; if (w.reload === 'mag') { play(w.rl, .9); log('你換上新的彈匣。'); } else log(w.mode === 'pump' ? '你一發一發把霰彈塞進管狀彈倉。' : '你一顆一顆把子彈壓進彈倉。');
 }
 function equip(id) {
-  if (WPN[id]) { if (INV.firearm === id) return; INV.firearm = id; P.relT = 0; P.burst = 0; P.cyc = 0; aim.t = 0; }
+  if (WPN[id]) { if (INV.firearm === id) return; INV.firearm = id; INV.hand = 'gun'; P.relT = 0; P.burst = 0; P.cyc = 0; aim.t = 0; }
   else if (MELEE[id]) INV.melee = id; else return;
   P.swapT = .6; play('equip', .8); log(`你換上${ITEMS[id].name}。`); setGunLook();
 }
@@ -378,17 +392,17 @@ function useItem(id) {
 }
 bindBag({
   drop: it => { dropItem(it); },
-  hint: () => MP.started ? '連線中，背包打開時世界不會停。' : '背包打開時，時間是停止的。',
-  onOpen() { const ps = document.querySelector('#bag .ps'); if (ps) ps.textContent = MP.started ? '連線中，時間不會暫停' : '時間暫停中'; paused = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
-  onClose() { paused = false; last = performance.now(); hud(); },
-  equip, use: useItem,
+  hint: () => '背包打開時，時間不會停，周圍的感染者照樣會過來。',
+  onOpen() { const ps = document.querySelector('#bag .ps'); if (ps) ps.textContent = '時間不會停'; paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
+  onClose() { paused = false; bagUp = false; last = performance.now(); hud(); },
+  equip, use: useItem, unequip, swap: () => swapHand(),
   useLabel: id => HEAL[id]?.lbl,
   statusHtml: () => `<div class="st2">生命 ${P.hp}/${P.mhp}${P.bleed ? '　<b style="color:#e06a5a">流血中</b>' : ''}${P.infect ? `　感染 ${P.infect}%` : ''}${P.painT > 0 ? '　止痛中' : ''}<br>槍械：${INV.firearm ? ITEMS[INV.firearm].name : '沒有'}<br>近戰：${ITEMS[INV.melee]?.name || MELEE[INV.melee]?.name || '徒手'}</div>`,
 });
 // 起始裝備（2026-12-10 主人定案）：空手、手電筒；槍、子彈、武器都要在旅館裡找
 // 測試用：給一套跟舊版開局一樣的全武器背包（只有測試會呼叫，見 tests/helpers/game.cjs）
 const TEST_KIT = [['win_model70', 1], ['remington870', 1], ['fal', 1], ['mp5', 1], ['pistol', 1], ['sw_model500', 1], ['championKnuckles', 1], ['fieldKnife', 1], ['ammo308', 20], ['shell', 16], ['ammo762', 40], ['ammo9', 60], ['ammo500', 10], ['med', 2], ['bandage', 3], ['painkiller', 1]];
-function giveTestKit() { for (const [id, n] of TEST_KIT) invAdd(id, n); for (const k in WPN) INV.mags[k] = WPN[k].cap; INV.firearm = 'win_model70'; INV.melee = 'championKnuckles'; setGunLook(); }
+function giveTestKit() { for (const [id, n] of TEST_KIT) invAdd(id, n); for (const k in WPN) INV.mags[k] = WPN[k].cap; INV.firearm = 'win_model70'; INV.melee = 'championKnuckles'; INV.hand = 'gun'; setGunLook(); }
 
 /* =============== 輸入：雙搖桿 =============== */
 const stick = { L: null, R: null };
@@ -415,7 +429,7 @@ addEventListener('pointercancel', e => tapDown.delete(e.pointerId), true);
 // WASD／方向鍵移動、Shift 跑步；右鍵按住瞄準（越久越準）、左鍵開槍（沒按右鍵就是腰射，比較不準）
 // E 互動、Space／V 近戰、R 裝填、Tab／I 背包、C 潛行、F 手電筒、滾輪縮放
 const keys = {}, mouse = { x: 0, y: 0, on: false, rmb: false, hip: 0 };
-const PCKEY = { bAct: 'E', bMelee: 'Space', bRel: 'R', bBag: 'Tab', bSneak: 'C' };
+const PCKEY = { bAct: 'E', bSwap: 'Q', bRel: 'R', bBag: 'Tab', bSneak: 'C' };
 function pcMode() { if (mouse.on) return; mouse.on = true; root.classList.add('pc'); for (const k in PCKEY) $(k)?.setAttribute('data-k', PCKEY[k]); }
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) pcMode();
 addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
@@ -446,7 +460,10 @@ addEventListener('keydown', e => {
   if (bagOpen()) return;
   if (e.code === 'KeyF') toggleFlash();
   else if (e.code === 'KeyE') $('bAct').click();
-  else if (e.code === 'Space' || e.code === 'KeyV' || e.code === 'KeyQ') punch();
+  else if (e.code === 'KeyQ') swapHand();
+  else if (e.code === 'Digit1') swapHand('gun');
+  else if (e.code === 'Digit2') swapHand('melee');
+  else if (e.code === 'Space' && P.grabT > 0) punch();   // 被抱住時 Space 也能掙扎
   else if (e.code === 'KeyR') $('bRel').click();
   else if (e.code === 'KeyC' || e.code === 'ControlLeft') $('bSneak').click();
 });
@@ -464,7 +481,7 @@ $('mQ').onclick = () => setQ(!HQ);
 $('mRain').onclick = () => { rainOn = !rainOn; $('mRain').classList.toggle('on', rainOn); rainSound(rainOn); };
 $('zIn').onclick = () => { viewH = clamp(viewH / 1.2, 6, 28); updateCam(); };
 $('zOut').onclick = () => { viewH = clamp(viewH * 1.2, 6, 28); updateCam(); };
-$('bMelee').onclick = () => { audio(); punch(); };
+$('bSwap').onclick = () => { audio(); swapHand(); };
 $('bSneak').onclick = () => { P.sneak = !P.sneak; $('bSneak').classList.toggle('on', P.sneak); log(P.sneak ? '你壓低身體，放輕腳步。' : '你站直身體。'); };
 $('bRel').onclick = () => { audio(); reload(); };
 $('bBag').onclick = () => { audio(); if (P.dead || !$('card').hidden) return; openBag(); };
@@ -593,7 +610,7 @@ function update(dt, now) {
   if (stick.L) { [mx, mz] = scr2w(stick.L.x, stick.L.y); mag = Math.hypot(stick.L.x, stick.L.y); }
   const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), ky = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   if (kx || ky) { [mx, mz] = scr2w(kx, ky); const l = Math.hypot(mx, mz); mx /= l; mz /= l; mag = keys.ShiftLeft || keys.ShiftRight ? 1 : .8; }
-  if (paused) mag = 0;   // 連線時打開背包、看卡片不會暫停世界，但角色停下
+  if (paused) mag = 0;   // 打開背包（單人也一樣）、連線時看卡片：世界不停，但角色停下
   if (mouse.on && aim.on && !stick.R) mouseAim();
   if (mouse.hip > 0) { mouse.hip -= dt; if (mouse.hip <= 0 && !mouse.rmb) { if (P.burst > 0) mouse.hip = .05; else { aim.on = false; aim.t = 0; aim.tgt = null; } } }
   if (stick.R) { const [ax, az] = scr2w(stick.R.x, stick.R.y), l = Math.hypot(ax, az); if (l > .3) { aim.rx = ax / l; aim.rz = az / l; } }
@@ -670,7 +687,7 @@ function updateCutaway(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = Math.min(.05, (now - last) / 1000); last = now; if ((paused && !MP.started) || !started) dt = 0;
+  let dt = Math.min(.05, (now - last) / 1000); last = now; if ((paused && !bagUp && !MP.started) || !started) dt = 0;
   if (dt > 0) update(dt, now);
   visT -= dt; if (visT <= 0 || !started) { visT = .1; vision(); }
   fogStep(dt || .016);
@@ -702,17 +719,17 @@ function frame(now) {
   for (const f of FLAMES) { f.quaternion.copy(cam.quaternion); f.material.uniforms.uT.value = now / 1000; }
   for (let i = fx3.length - 1; i >= 0; i--) { const f = fx3[i]; f.t += dt || .016; f.o.material.opacity = 1 - f.t / f.d; if (f.t > f.d) { scene.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); fx3.splice(i, 1); } }
   aimLine();
-  // 繪製
-  renderer.setRenderTarget(rt); renderer.render(scene, cam);
+  // 繪製（測試用 ?norender=1：連線測試只檢查邏輯和連線，不畫 3D 畫面，避免好幾頁同時用軟體算圖把測試機的 CPU 吃光）
+  if (!NORENDER) { renderer.setRenderTarget(rt); renderer.render(scene, cam); }
   const calls = renderer.info.render.calls; renderer.setRenderTarget(null); window.__calls = calls;
   post.uniforms.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
   post.uniforms.uT.value = now / 1000; post.uniforms.uRain.value = rainOn && !INDOOR ? 1 : 0; post.uniforms.uHurt.value = P.hurtT / .6 + (P.hp < 60 ? .35 + .15 * Math.sin(now / 250) : 0);
 
-  renderer.render(postScene, postCam);
+  if (!NORENDER) renderer.render(postScene, postCam);
   uiT -= dt || .016; if (uiT <= 0) { uiT = .15; hud(); }
   frames++; if (now - fpsT > 1000) { fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; if (started && HQ && !qChecked && (qN = (qN || 0) + 1) >= 4) { qChecked = true; if (fps < 28) { setQ(false); log('畫面有點卡，已自動降低畫質。（右上可以切回）', '#e0a46a'); } } }
-  if (!started && pending === 0 && !ready) { ready = true; $('load').innerHTML = '<div class="ttl">零號病例<small>即時原型・廢棄旅館 → 街區</small></div><button id="go">進入遊戲</button><span class="tip">建議戴耳機</span>' + (mouse.on ? '<span class="tip pck">WASD 移動・Shift 跑步・右鍵瞄準・左鍵開槍<br>E 互動・Space 近戰・R 裝填・Tab 背包・C 潛行・F 手電筒・滾輪縮放</span>' : ''); $('go').onclick = startGame; mpMenu($('load'), startGame); }
-  else if (!started && !ready) $('load').textContent = `正在建造場景…（地面 ${CHUNKS.size} 塊）`;
+  if (!started && pending === 0 && !ready) { ready = true; $('enter').disabled = $('enterNoFs').disabled = false; $('enter').textContent = '進入遊戲'; }
+  else if (!started && !ready) $('enter').textContent = `正在建造場景…（${CHUNKS.size}）`;
 }
 
 const aimGeo = new THREE.BufferGeometry(); aimGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(9).fill(0), 3));
@@ -721,11 +738,16 @@ const laser = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE
 const ret = new THREE.Mesh(new THREE.RingGeometry(.34, .42, 32), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: .9, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
 ret.rotation.x = -Math.PI / 2; ret.renderOrder = 997; scene.add(ret);
 function aimLine() {
-  const t = aim.on && aim.tgt && W0(); ret.visible = !!t;   // 空手時不畫瞄準線
-  if (t) { const w = W0(), k = clamp(aim.t / w.aimTime, 0, 1); ret.position.set(t.x, .06, t.z); ret.scale.setScalar(1.6 - .6 * k); ret.material.color.setHex(k >= 1 ? 0xff2010 : 0xffa040); ret.rotation.z = performance.now() / 600; }
-  aimMesh.visible = laser.visible = aim.on && !P.dead && !!W0(); if (!aimMesh.visible) return;
-  const a = Math.atan2(aim.dz, aim.dx), s = spread(), h = raycast(P.x, P.z, aim.dx, aim.dz, 26, P), L = Math.min(h.t, 9);
+  // 右搖桿拖回中心（放開會取消）：搖桿顯示「放開取消」，不畫瞄準線
+  const canc = !!stick.R && Math.hypot(stick.R.x, stick.R.y) <= .35; $('stickR').classList.toggle('cancel', canc);
+  const melee = INV.hand === 'melee', w = W0(), on = aim.on && !P.dead && !canc && (melee || !!w);
+  const t = on && aim.tgt; ret.visible = !!t;
+  if (t) { const k = w ? clamp(aim.t / w.aimTime, 0, 1) : 1; ret.position.set(t.x, .06, t.z); ret.scale.setScalar(1.6 - .6 * k); ret.material.color.setHex(k >= 1 ? 0xff2010 : 0xffa040); ret.rotation.z = performance.now() / 600; }
+  aimMesh.visible = on; laser.visible = on && !melee; if (!on) return;
+  // 近戰：只畫一個短短的扇形（揮得到的範圍）；槍：散布錐＋雷射
+  const a = Math.atan2(aim.dz, aim.dx), s = melee ? .55 : spread(), h = melee ? null : raycast(P.x, P.z, aim.dx, aim.dz, 26, P), L = melee ? MW().reach + .25 : Math.min(h.t, 9);
   const p = aimGeo.attributes.position; p.setXYZ(0, P.x, .05, P.z); p.setXYZ(1, P.x + Math.cos(a - s) * L, .05, P.z + Math.sin(a - s) * L); p.setXYZ(2, P.x + Math.cos(a + s) * L, .05, P.z + Math.sin(a + s) * L); p.needsUpdate = true; aimGeo.computeBoundingSphere();
+  if (melee) return;
   const lp = laser.geometry.attributes.position; lp.setXYZ(0, P.x + aim.dx * .5, .72, P.z + aim.dz * .5); lp.setXYZ(1, h.x, .72, h.z); lp.needsUpdate = true; laser.geometry.computeBoundingSphere();
   laser.material.color.set(h.unit && h.unit !== P ? 0xff2010 : 0xff8060);
 }
@@ -734,11 +756,11 @@ function hud() {
   const lit = LIT[I(P.x | 0, P.z | 0)] > .3;
   $('status').innerHTML = `${P.hp}/${P.mhp}　${lit ? '<span class="lit">站在亮處</span>' : '暗處'}${P.sneak ? '・潛行' : ''}${P.bleed ? '・<b style="color:#e06a5a">流血</b>' : ''}${P.hurtLimb ? `・<b style="color:#e06a5a">${{ arm: '手臂', leg: '腿', torso: '軀幹' }[P.hurtLimb]}重傷</b>` : ''}${P.dazeT > 0 ? '・暈眩' : ''}${P.downT > 0 ? '・<b style="color:#e06a5a">倒地</b>' : ''}${P.grabT > 0 ? '・<b style="color:#e06a5a">被抱住（按近戰掙扎）</b>' : ''}${P.rootT > 0 ? '・<b style="color:#e06a5a">腳被夾住</b>' : ''}${P.infect >= 1 ? `・感染 ${P.infect | 0}%` : ''}${P.painT > 0 ? '・止痛中' : ''}`;
   const w = W0(), it = ITEMS[INV.firearm];
-  if (!w) $('ammo').innerHTML = `<span><small>沒有槍</small><br><small>${ITEMS[INV.melee]?.name || '徒手'}</small></span>`; else $('ammo').innerHTML = `${it.icon ? `<img src="${it.icon}" alt="">` : ''}<span><small>${it.name}</small><br>${magOf()}<small> / ${invCount(w.ammo)}</small>${P.swapT > 0 ? '<small>　換槍中</small>' : P.relT > 0 ? '<small>　裝填中</small>' : P.cyc > .2 && w.cyc ? `<small>　${w.mode === 'pump' ? '上膛' : '拉槍機'}</small>` : ''}</span>`;
+  if (!w) { const mi = ITEMS[INV.melee]; $('ammo').innerHTML = `${mi?.icon ? `<img src="${mi.icon}" alt="">` : ''}<span><small>近戰</small><br>${mi?.name || '徒手'}</span>`; } else $('ammo').innerHTML = `${it.icon ? `<img src="${it.icon}" alt="">` : ''}<span><small>${it.name}</small><br>${magOf()}<small> / ${invCount(w.ammo)}</small>${P.swapT > 0 ? '<small>　換槍中</small>' : P.relT > 0 ? '<small>　裝填中</small>' : P.cyc > .2 && w.cyc ? `<small>　${w.mode === 'pump' ? '上膛' : '拉槍機'}</small>` : ''}</span>`;
   const ob = objective(), ex = ob.x - P.x, ez = ob.z - P.z, dist = Math.hypot(ex, ez) * 1.9;
   const sx = .7071 * (ex - ez), sy = .7071 * (ex + ez) * .63; $('arrow').style.transform = `rotate(${Math.atan2(sx, -sy)}rad)`; $('objt').textContent = `${F.indoor ? F.name + '・' : ''}${ob.t}　約 ${Math.round(dist)} 公尺`;
-  $('bAct').textContent = actTarget ? actTarget.label : '互動'; $('bAct').disabled = !actTarget;
-  $('bRel').disabled = !w || magOf() >= w.cap || !invCount(w.ammo); $('bMelee').textContent = { fieldKnife: '刀', fireaxe: '斧', crowbar: '撬', fists: '拳' }[INV.melee] || '近戰';
+  { const L = actTarget ? actTarget.label : ''; if ($('bAct').dataset.l !== L) { $('bAct').dataset.l = L; $('bAct').innerHTML = `<span class="tag">${esc(L)}</span>${esc(L ? actVerb(L) : '互動')}`; } $('bAct').disabled = !actTarget; }
+  $('bRel').disabled = !w || magOf() >= w.cap || !invCount(w.ammo); $('bSwap').textContent = P.grabT > 0 ? '掙扎' : '切換'; $('bSwap').classList.toggle('on', P.grabT > 0); $('bSwap').disabled = P.grabT <= 0 && !INV.firearm;
   renderMsg();
 }
 // 目前目標：樓上找往下的樓梯 → 一樓找大門 → 街上逃到十字路口
@@ -747,6 +769,7 @@ function objective() {
   if (EXIT) return { x: EXIT.x - .5, z: EXIT.y - .5, t: '離開旅館' };
   const s = STAIRS.find(s => s.to && FLOORS[s.to] && floorNum(s.to) < floorNum(F.id) && floorNum(s.to) > 0) || STAIRS[0]; return { x: s.x, z: s.z, t: '找到下樓的樓梯' };
 }
+const actVerb = L => (L.split(/[：:]/)[0].match(/^(搜索|撿起|打開|關上|查看|往下|往上|爬|下)/) || [L.slice(0, 2)])[0];
 const s_isFloor = s => !!s.to && s.to !== F.id && !!FLOORS[s.to];
 // 換樓層：畫面淡出 → 收起這層 → 建好（或取回）下一層 → 淡入
 let switching = false;
@@ -777,12 +800,14 @@ function banners(dt) {
   $('eban').hidden = false; banT = d.moves ? 8 : 4.5;
 }
 // 按「進入遊戲」：開全螢幕、鎖橫向（瀏覽器不允許時，改用畫面旋轉）
-function startGame() {
-  audio(); const el = document.documentElement;
-  try { Promise.resolve(el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen?.()).then(() => screen.orientation?.lock?.('landscape')).catch(() => { }).finally(() => setTimeout(orient, 250)); } catch (e) { }
-  started = true; last = performance.now(); $('load').remove();
-}
+// 開頭畫面：第一頁「進入遊戲」開全螢幕、鎖橫向（瀏覽器不允許時改用畫面旋轉）→ 第二頁選單（單人、開房間、加入房間）
+function enterFull() { const el = document.documentElement;
+  try { Promise.resolve(el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen?.()).then(() => screen.orientation?.lock?.('landscape')).catch(() => { }).finally(() => setTimeout(orient, 250)); } catch (e) { } }
+function toMenu(full) { audio(); if (full) enterFull(); $('gate1').hidden = true; $('gate2').hidden = false; $('pcKeys').hidden = !mouse.on; }
+$('enter').onclick = () => toMenu(true); $('enterNoFs').onclick = () => toMenu(false);
+$('go').onclick = () => startGame(); mpMenu($('mpMenu'), () => startGame());
+function startGame() { audio(); started = true; last = performance.now(); $('load').remove(); }
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { giveTestKit, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
