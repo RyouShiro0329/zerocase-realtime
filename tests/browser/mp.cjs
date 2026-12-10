@@ -26,6 +26,8 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   const tid = await h.evaluate(() => __te.id);
   { const ok = await until(c, id => __G.Z.some(e => e.id === id), tid, 8000); t.check(ok, '隊友看得到房主那邊的敵人', ok ? undefined : await c.evaluate(() => ({ Z: __G.Z.length, floor: __G.floor, started: __G.MP.started, card: document.getElementById('card').hidden ? '' : document.getElementById('ch').textContent }))); }
   await until(c, () => __G.P.hp < 5000, null, 15000);
+  const rate = p => p.evaluate(() => new Promise(r => { let n = 0, mx = 0, lt = performance.now(); const t0 = lt; const f = () => { n++; const t = performance.now(); mx = Math.max(mx, t - lt); lt = t; if (t - t0 < 3000) requestAnimationFrame(f); else r(`${(n / 3).toFixed(1)} 張／秒，最久 ${mx | 0} 毫秒`); }; requestAnimationFrame(f); setTimeout(() => r(`3.5 秒內 ${n} 張`), 3500); }));
+  if (await c.evaluate(() => __G.P.hp) >= 5000) console.log('  （實測）房主', await rate(h), '／隊友', await rate(c));
   t.check(await c.evaluate(() => __G.P.hp) < 5000, '敵人打得到隊友（房主算傷害送給隊友）', [await c.evaluate(() => [__G.P.hp, +__G.P.x.toFixed(1), +__G.P.z.toFixed(1), __G.floor, __G.MP.started, __G.paused, document.visibilityState, __G.fps]), await h.evaluate(() => [document.visibilityState, __G.fps, __G.paused]), await h.evaluate(() => [__te.tp?.name || '房主', __te.state, +__te.x.toFixed(1), +__te.z.toFixed(1), [...__G.MP.R.values()].map(r => [r.name, +r.x.toFixed(1), +r.z.toFixed(1), r.f, r.hp, r.lastSt ? Math.round(performance.now() - r.lastSt) + 'ms 前' : '從沒收到']), __G.fps])]);
 
   // 隊友開槍，房主那邊的敵人扣血
