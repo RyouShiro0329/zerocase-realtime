@@ -57,4 +57,6 @@ const btnLayout = p => p.evaluate(() => { const W = innerWidth, H = innerHeight,
   for (const b of bs) { if (!b.in) bad.push(b.id + ' 超出畫面'); if (ring.width && Math.hypot(b.x - rg.x, b.y - rg.y) < b.r + rg.r - 2) bad.push(b.id + ' 壓到滑動圈'); }
   for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) if (Math.hypot(bs[i].x - bs[j].x, bs[i].y - bs[j].y) < bs[i].r + bs[j].r) bad.push(bs[i].id + ' 和 ' + bs[j].id + ' 重疊');
   return bad; });
-module.exports = { run, sum, besideSpot, nearestSpot, until, btnLayout };
+// 等畫面穩定：剛開始時建場景、烘地面會有好幾秒的長畫面（測試機上兩頁同時跑可能一張 5 秒），會讓測試用的連線誤判對方離開；等到 3 秒內沒有超過 1 秒的畫面
+const settle = (pages, ms = 60000) => Promise.all(pages.map(p => p.evaluate(ms => new Promise(r => { const t0 = performance.now(); let lt = t0, ok = t0; const f = () => { const t = performance.now(); if (t - lt > 1000) ok = t; lt = t; if (t - ok > 3000 || t - t0 > ms) r(Math.round(t - t0)); else requestAnimationFrame(f); }; requestAnimationFrame(f); }), ms)));
+module.exports = { run, sum, besideSpot, nearestSpot, until, btnLayout, settle };
