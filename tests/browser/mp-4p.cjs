@@ -2,7 +2,7 @@
 const { run, until, settle } = require('../helpers/game.cjs');
 run('四人連線', async t => {
   const ctx = await t.newContext(), ps = [];
-  for (let i = 0; i < 4; i++) ps.push(await t.page('net=bc', null, ctx));
+  for (let i = 0; i < 4; i++) ps.push(await t.page('net=bc&norender=1', null, ctx)   /* 不畫 3D，見 mp.cjs */);
   await ps[0].fill('#mpName', '房主'); for (let i = 1; i < 4; i++) await ps[i].fill('#mpName', '隊友' + i);
   await t.room(ps, 7000);
   await until(ps[0], () => document.querySelectorAll('#mpBox .mpp').length === 4 && [...__G.MP.net.links.values()].filter(l => l.direct).length === 3, null, 60000);   // 測試機慢時四頁同時建直連要比較久

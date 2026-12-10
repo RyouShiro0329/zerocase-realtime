@@ -1,6 +1,6 @@
 // 兩人連線（BroadcastChannel 開房，不連正式 Firebase）。參數 relay：強制走轉送。
 const { run, sum, besideSpot, nearestSpot, until, settle } = require('../helpers/game.cjs');
-const relay = process.argv[2] === 'relay', Q = 'net=bc' + (relay ? '&p2p=0' : '');
+const relay = process.argv[2] === 'relay', Q = 'net=bc&norender=1' + (relay ? '&p2p=0' : '');   // norender：只測邏輯與連線，不畫 3D（測試機上兩頁同時軟體算圖會把 CPU 吃光）
 run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   const ctx = await t.newContext(); const h = await t.page(Q, null, ctx), c = await t.page(Q, null, ctx);
   await t.room([h, c]);
