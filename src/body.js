@@ -1,4 +1,4 @@
-// 人物模型：網址加 ?body=mix 才會換（不加＝原本的方塊人）。玩家、隊友、感染者換成程式產生的身體，
+// 人物模型（預設就是這個；方塊人只在動作檔讀不到、或網址加 ?body=box 時出現）。玩家、隊友、所有敵人都是程式產生的身體，
 // 建在 Quaternius 動作庫的骨架上，播放動作庫的動作；槍也是程式產生的，雙手用反向運動抓在槍上。
 // 原本方塊人的關節（armR、gun…）保留當「狀態來源」：animHuman／postAnim 照舊寫角度，updateBody 讀它來判斷有沒有在瞄準。
 import * as THREE from 'three';
@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export const BODY = (/[?&]body=(mix)\b/.exec(location.search) || [])[1] || '';
+export const BODY = /[?&]body=box\b/.test(location.search) ? '' : 'mix';   // 網址加 ?body=box 可以看原本的方塊人（比較效能用）
 const ANIM_FILE = 'assets/models/quaternius-ual-anims.glb', MODEL_H = 1.8;
 const geoCache = new Map();
 const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
@@ -33,29 +33,52 @@ function builder() {
   return { tube, ball, finish };
 }
 const MIX_BONES = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
+// o 的外觀選項（都可以不給）：female 女性體型、tw／td 軀幹寬度／厚度倍率、belly 腰圍倍率、armW 手臂粗細倍率、vest 背心色、mask 頭罩色、hat 帽子色、pack 背包、
+// veins 皮膚上的鮮紅色血管紋、spikes 背上的骨刺、hump 背上的肉塊、sacs 背上的囊、knife 右手的刀、bottle 右手的瓶子、blood 胸口血跡、longHair 長頭毛
 function buildOnSkeleton(gl, o) {
-  const key = 'mix' + [o.pants, o.shirt, o.skin, o.hair, !!o.longHair, !!o.blood].join();
+  const key = 'mix' + JSON.stringify(o);
   if (geoCache.has(key)) return geoCache.get(key);
   const { tube, ball, finish } = builder(), B = Object.fromEntries(MIX_BONES.map((n, i) => [n, i])), R = gl.rest;
-  const shoe = 0x1c1a18, belt = 0x1a1612, blood = 0x4a0606, chestCol = o.blood ? (sa, ca) => sa > .35 && ca > -.6 ? blood : o.shirt : o.shirt;
+  const shoe = 0x1c1a18, sole = 0x0e0d0c, belt = 0x1a1612, blood = 0x4a0606, RED = 0xb01616, fem = o.female ? 1 : 0;
+  const tw = o.tw || 1, td = o.td || 1, bl = o.belly || 1, aw = o.armW || 1, top = o.vest || o.shirt, vp = o.vest ? .014 : 0;
+  // 皮膚：感染者有鮮紅色的血管紋（照位置算出固定的斑紋，同一種外觀每次都一樣）
+  let seed = 0; const skin = o.veins ? (() => { const k = ++seed * 12.9; return (sa, ca) => { const h = Math.sin(sa * 37.7 + ca * 91.3 + k) * 43758.5453; return h - Math.floor(h) > .74 ? RED : o.skin; }; }) : () => () => o.skin;
+  const chestCol = o.blood ? (sa, ca) => sa > .35 && ca > -.6 ? blood : top : top;
   const N = R.neck_01, H = R.Head, S1 = R.spine_01, S2 = R.spine_02, S3 = R.spine_03, U = R.upperarm_l, T = R.thigh_l;
-  tube([[0, N.y + .01, 0, .06, .055, o.shirt, B.spine_03], [0, U.y + .03, 0, .15, .085, o.shirt, B.spine_03], [0, U.y - .03, 0, .2, .105, o.shirt, B.spine_03], [0, S3.y, 0, .19, .115, chestCol, B.spine_03, B.spine_02, .4],
-    [0, S2.y, 0, .168, .108, chestCol, B.spine_02, B.spine_01, .3], [0, S1.y, 0, .158, .1, o.shirt, B.spine_01], [0, S1.y - .05, 0, .162, .104, belt, B.spine_01, B.pelvis, .5],
-    [0, T.y + .02, 0, .168, .108, o.pants, B.pelvis], [0, T.y - .07, 0, .172, .112, o.pants, B.pelvis], [0, T.y - .13, 0, .1, .09, o.pants, B.pelvis]], 10);
-  tube([[0, H.y + .03, .005, .048, .05, o.skin, B.Head], [0, N.y - .02, 0, .052, .052, o.skin, B.neck_01]], 8);
-  ball(0, H.y + .115, .015, .1, .125, .112, (t, sa) => t < .34 || (t < .7 && sa < .1) ? o.hair : o.skin, B.Head);
-  if (o.longHair) tube([[0, H.y + .06, -.085, .095, .04, o.hair, B.Head], [0, H.y - .06, -.1, .1, .04, o.hair, B.Head], [0, H.y - .2, -.105, .075, .03, o.hair, B.Head, B.spine_03, .5]], 8);
+  const sh = tw * (1 - fem * .1), wa = tw * (1 - fem * .12), hp = tw * (1 + fem * .04);
+  // 軀幹：領口 → 肩 → 胸 → 腰 → 衣服下擺（蓋住皮帶）→ 皮帶 → 褲子
+  tube([[0, N.y + .035, 0, .062, .06, top, B.neck_01], [0, N.y + .005, 0, .075, .068, top, B.spine_03], [0, U.y + .03, 0, .15 * sh, .085 * td, top, B.spine_03], [0, U.y - .03, 0, (.2 + vp) * sh, (.105 + vp) * td, top, B.spine_03],
+    [0, S3.y, 0, (.19 + vp) * sh, (.115 + vp + fem * .012) * td, chestCol, B.spine_03, B.spine_02, .4], [0, S2.y, 0, (.168 + vp) * wa * bl, (.108 + vp) * td * bl, chestCol, B.spine_02, B.spine_01, .3],
+    [0, S1.y, 0, (.158 + vp) * wa * bl, (.1 + vp) * td * bl, top, B.spine_01], [0, S1.y - .075, 0, .176 * hp, .116 * td, o.shirt, B.spine_01, B.pelvis, .5], [0, S1.y - .08, 0, .162 * hp, .106 * td, belt, B.pelvis],
+    [0, T.y + .02, 0, .168 * hp, .108 * td, o.pants, B.pelvis], [0, T.y - .07, 0, .172 * hp, .112 * td, o.pants, B.pelvis], [0, T.y - .13, 0, .1, .09, o.pants, B.pelvis]], 10);
+  tube([[0, H.y + .03, .005, .048, .05, skin(), B.Head], [0, N.y - .02, 0, .052, .052, skin(), B.neck_01]], 8);
+  // 頭：臉、眼、頭毛（頭頂另外蓋一層，才有厚度）；有頭罩就整顆包起來
+  const face = skin(), hairC = o.mask || o.hair;
+  ball(0, H.y + .115, .015, .1, .125, .112, (t, sa, ca) => o.mask || t < .34 || (t < .7 && sa < .1) ? hairC : face(sa + t, ca), B.Head);
+  if (!o.mask) {
+    tube([[0, H.y + .245, -.002, .03, .035, o.hair, B.Head], [0, H.y + .225, -.004, .078, .088, o.hair, B.Head], [0, H.y + .18, -.008, .104, .112, o.hair, B.Head], [0, H.y + .15, -.02, .106, .104, o.hair, B.Head]], 10);
+    for (const s of [1, -1]) tube([[s * .036, H.y + .128, .112, .014, .009, o.veins ? 0xd8d0c0 : 0x14100e, B.Head], [s * .036, H.y + .128, .128, .012, .007, o.veins ? 0xd8d0c0 : 0x14100e, B.Head]], 6, AX, AY);
+  }
+  if (o.longHair && !o.mask) tube([[0, H.y + .1, -.08, .098, .05, o.hair, B.Head], [0, H.y - .03, -.1, .105, .045, o.hair, B.Head], [0, H.y - .2, -.11, .08, .032, o.hair, B.Head, B.spine_03, .5], [0, H.y - .3, -.11, .05, .02, o.hair, B.spine_03]], 8);
+  if (o.hat) { tube([[0, H.y + .205, .012, .2, .21, o.hat, B.Head], [0, H.y + .19, .012, .2, .21, o.hat, B.Head]], 12); tube([[0, H.y + .29, .008, .085, .095, o.hat, B.Head], [0, H.y + .2, .008, .108, .118, o.hat, B.Head]], 10); }
+  if (o.pack) tube([[0, U.y + .01, -.17, .1, .05, 0x34362c, B.spine_03], [0, U.y - .04, -.19, .135, .085, 0x3a3c30, B.spine_03], [0, S2.y, -.2, .14, .09, 0x3a3c30, B.spine_02], [0, S1.y - .02, -.18, .125, .075, 0x2e3026, B.spine_01]], 8);
+  if (o.hump) ball(-.06, S3.y + .06, -.13, .15, .13, .12, skin(), B.spine_03, 5, 8);
+  if (o.sacs) { ball(.1, S3.y, -.15, .12, .12, .11, 0x9a5a4a, B.spine_03, 5, 8); ball(-.12, S2.y, -.16, .1, .1, .09, 0x8a4a40, B.spine_02, 5, 8); ball(.02, S3.y + .16, -.12, .07, .07, .07, 0xa86a58, B.spine_03, 5, 8); }
+  if (o.spikes) for (let i = 0; i < 4; i++) { const y = S1.y + i * .13; tube([[0, y + .07, -.21, .003, .003, 0xc8c0a8, i > 1 ? B.spine_03 : B.spine_02], [0, y, -.1, .026, .026, 0x5a3430, i > 1 ? B.spine_03 : B.spine_02]], 5); }
   for (const s of [1, -1]) {
-    const sd = s > 0 ? '_l' : '_r', cl = B['clavicle' + sd], ua = B['upperarm' + sd], la = B['lowerarm' + sd], hd = B['hand' + sd], th = B['thigh' + sd], ca = B['calf' + sd], ft = B['foot' + sd], bl = B['ball' + sd];
-    const E = R.lowerarm_l, W = R.hand_l, y = U.y, z = U.z, C = R.calf_l, F = R.foot_l, Bz = R.ball_l.z, lx = T.x * s;
-    // 手臂（橫的）：肩 → 肘 → 手
-    tube([[s * (U.x - .03), y, z, .04, .045, o.shirt, cl, ua, .5], [s * (U.x + .03), y, z, .068, .07, o.shirt, ua], [s * (U.x + .14), y, z, .058, .062, o.shirt, ua], [s * (E.x - .05), y, z, .05, .052, o.shirt, ua, la, .2],
-      [s * E.x, y, z, .049, .05, o.shirt, ua, la, .5], [s * (E.x + .05), y, z, .048, .05, o.shirt, la, ua, .2], [s * (E.x + .15), y, z, .044, .046, o.shirt, la], [s * (W.x - .01), y, z, .036, .038, o.shirt, la],
-      [s * W.x, y, z, .03, .036, o.skin, hd], [s * (W.x + .06), y, z, .02, .046, o.skin, hd], [s * (W.x + .12), y, z, .012, .03, o.skin, hd]], 8, [0, s, 0], AZ);
-    // 腿：大腿 → 小腿 → 腳
+    const sd = s > 0 ? '_l' : '_r', cl = B['clavicle' + sd], ua = B['upperarm' + sd], la = B['lowerarm' + sd], hd = B['hand' + sd], th = B['thigh' + sd], ca = B['calf' + sd], ft = B['foot' + sd], bt = B['ball' + sd];
+    const E = R.lowerarm_l, W = R.hand_l, y = U.y, z = U.z, C = R.calf_l, F = R.foot_l, Bz = R.ball_l.z, lx = T.x * s, hand = skin();
+    // 手臂（橫的）：肩 → 肘 → 袖口 → 手
+    tube([[s * (U.x - .03), y, z, .04, .045, o.shirt, cl, ua, .5], [s * (U.x + .03), y, z, .068 * aw, .07 * aw, o.shirt, ua], [s * (U.x + .14), y, z, .058 * aw, .062 * aw, o.shirt, ua], [s * (E.x - .05), y, z, .05 * aw, .052 * aw, o.shirt, ua, la, .2],
+      [s * E.x, y, z, .049 * aw, .05 * aw, o.shirt, ua, la, .5], [s * (E.x + .05), y, z, .048 * aw, .05 * aw, o.shirt, la, ua, .2], [s * (E.x + .15), y, z, .044 * aw, .046 * aw, o.shirt, la], [s * (W.x - .03), y, z, .04 * aw, .042 * aw, o.shirt, la], [s * (W.x - .012), y, z, .041 * aw, .043 * aw, o.shirt, la],
+      [s * (W.x - .01), y, z, .03, .036, hand, hd], [s * (W.x + .06), y, z, .02, .046, hand, hd], [s * (W.x + .12), y, z, .012, .03, hand, hd]], 8, [0, s, 0], AZ);
+    // 腿：大腿 → 小腿 → 褲管 → 鞋
     tube([[lx, T.y + .03, 0, .07, .08, o.pants, B.pelvis, th, .5], [lx, T.y - .07, 0, .092, .1, o.pants, th], [lx, T.y - .24, 0, .08, .086, o.pants, th], [lx, C.y + .05, 0, .068, .072, o.pants, th, ca, .2],
-      [lx, C.y, 0, .066, .07, o.pants, th, ca, .5], [lx, C.y - .05, 0, .064, .068, o.pants, ca, th, .2], [lx, C.y - .17, -.012, .06, .066, o.pants, ca], [lx, F.y + .04, F.z, .046, .05, o.pants, ca], [lx, F.y - .01, F.z, .05, .055, shoe, ft]]);
-    tube([[lx, .05, F.z - .06, .04, .04, shoe, ft], [lx, .058, F.z - .01, .052, .056, shoe, ft], [lx, .05, Bz - .02, .054, .048, shoe, ft, bl, .5], [lx, .036, Bz + .08, .044, .034, shoe, bl]], 8, AX, AY);
+      [lx, C.y, 0, .066, .07, o.pants, th, ca, .5], [lx, C.y - .05, 0, .064, .068, o.pants, ca, th, .2], [lx, C.y - .17, -.012, .06, .066, o.pants, ca], [lx, F.y + .06, F.z, .052, .056, o.pants, ca], [lx, F.y + .045, F.z, .054, .058, o.pants, ca], [lx, F.y + .04, F.z, .046, .05, shoe, ft], [lx, F.y - .01, F.z, .05, .055, shoe, ft]]);
+    tube([[lx, .05, F.z - .06, .04, .04, shoe, ft], [lx, .058, F.z - .01, .052, .056, shoe, ft], [lx, .05, Bz - .02, .054, .048, shoe, ft, bt, .5], [lx, .036, Bz + .08, .044, .034, shoe, bt]], 8, AX, AY);
+    tube([[lx, .012, F.z - .07, .046, .012, sole, ft], [lx, .012, Bz - .02, .058, .012, sole, ft, bt, .5], [lx, .012, Bz + .09, .046, .012, sole, bt]], 6, AX, AY);
+    if (s < 0 && o.knife) tube([[-(W.x + .07), y - .01, z + .02, .007, .016, 0x2a2420, hd], [-(W.x + .07), y - .01, z + .09, .007, .016, 0x2a2420, hd], [-(W.x + .07), y - .01, z + .095, .003, .02, 0xb8b8c0, hd], [-(W.x + .07), y - .01, z + .26, .002, .006, 0xb8b8c0, hd]], 6, AX, AY);
+    if (s < 0 && o.bottle) tube([[-(W.x + .07), y + .2, z + .03, .012, .012, 0xe8e0d0, hd], [-(W.x + .07), y + .13, z + .03, .013, .013, 0x3a6a30, hd], [-(W.x + .07), y + .1, z + .03, .032, .032, 0x3a6a30, hd], [-(W.x + .07), y - .05, z + .03, .032, .032, 0x3a6a30, hd]], 8);
   }
   const g = finish(); geoCache.set(key, g); return g;
 }
@@ -92,23 +115,29 @@ function loadAnims() {
     gl.scene.updateMatrixWorld(true); gl.rest = {};
     gl.scene.traverse(x => { if (x.name) gl.rest[x.name] = x.getWorldPosition(new THREE.Vector3()); });
     gl.h = gl.rest.Head.y + .24;
+    for (const c of gl.animations) c.tracks = c.tracks.filter(t => !t.name.endsWith('.scale'));   // 動作不管骨頭的縮放，特別粗長的手臂才能自己設
     // 拿槍的位置換算成「相對胸口骨頭」的位置與角度，槍掛在胸口骨頭下面，會跟著身體起伏
     const inv = gl.scene.getObjectByName('spine_03').matrixWorld.clone().invert(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1); gl.hold = {};
     for (const k in HOLD) { q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...HOLD[k][1]).normalize()); m.compose(new THREE.Vector3(...HOLD[k][0]), q, one).premultiply(inv); const h = gl.hold[k] = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; m.decompose(h.p, h.q, new THREE.Vector3()); }
     return gl; });
 }
+// 方塊人只當備用：動作檔讀不到時才顯示
+const showBoxes = (d, on) => d.body.traverse(x => { if (x.isMesh && !x.isSkinnedMesh) x.visible = on; });
 export function attachBody(g, o) {
-  if (!BODY) return; const d = g.userData;
+  if (!BODY) return; const d = g.userData; showBoxes(d, false);
+  const look = { ...o }; delete look.rig; delete look.gun; delete look.bones;
   loadAnims().then(gl => {
     const m = cloneSkinned(gl.scene); m.scale.setScalar(MODEL_H * (o.female ? .94 : 1) / gl.h);
-    const mesh = new THREE.SkinnedMesh(buildOnSkeleton(gl, o), bodyMat); m.add(mesh); m.updateMatrixWorld(true);
+    const mesh = new THREE.SkinnedMesh(buildOnSkeleton(gl, look), bodyMat); m.add(mesh); m.updateMatrixWorld(true);
     const b = {}; for (const n of MIX_BONES) b[n] = m.getObjectByName(n);
     mesh.bind(new THREE.Skeleton(MIX_BONES.map(n => b[n]))); mesh.castShadow = true; mesh.frustumCulled = false;
-    d.body.traverse(x => { if (x.isMesh) x.visible = false; }); d.body.add(m);   // 方塊人（含方塊槍）藏起來
+    for (const n in o.bones || {}) b[n].scale.setScalar(o.bones[n]);   // 特別粗長的手臂（巨噬者、收割者）
+    showBoxes(d, false); d.body.add(m);
     const mixer = new THREE.AnimationMixer(m), acts = {}; for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
+    acts.Death01.setLoop(THREE.LoopOnce); acts.Death01.clampWhenFinished = true;
     const hold = new THREE.Group(); b.spine_03.add(hold); hold.position.copy(gl.hold.low.p); hold.quaternion.copy(gl.hold.low.q);
-    d.rig = { kind: BODY, gl, m, b, mixer, acts, cur: null, hold, gunMesh: null, wid: '' };
-  }, e => console.warn('人物模型讀取失敗，沿用方塊人', e));
+    d.rig = { kind: BODY, gl, m, b, mixer, acts, cur: null, hold, gunMesh: null, wid: '', sp: 0, run: false, deadT: 0 };
+  }, e => { showBoxes(d, true); console.warn('人物模型讀取失敗，沿用方塊人', e); });
 }
 
 /* =============== 每張畫面 =============== */
@@ -128,25 +157,39 @@ function armIK(up, lo, hand, target, pole) {
   lo.getWorldPosition(vE); hand.getWorldPosition(vW); vA.copy(vS).addScaledVector(vD, len).sub(vE).normalize();
   rotWorld(lo, qR.setFromUnitVectors(vB.copy(vW).sub(vE).normalize(), vA));
 }
-const A = { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', aim: 'Pistol_Aim_Neutral', use: 'Interact', punch: 'Punch_Jab', cIdle: 'Crouch_Idle_Loop', cWalk: 'Crouch_Fwd_Loop' };
+const A = { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', sprint: 'Sprint_Loop', aim: 'Pistol_Aim_Neutral', use: 'Interact', punch: 'Punch_Jab', smash: 'Punch_Cross', hit: 'Hit_Chest', cIdle: 'Crouch_Idle_Loop', cWalk: 'Crouch_Fwd_Loop', dead: 'Death01' };
+const LEAN = { infected: .3, feral: .5, experiment: .22, harvester: .28, incubator: .12 };
+function play(rig, key) { const act = rig.acts[A[key]]; if (act !== rig.cur) { act.reset().fadeIn(.15).play(); rig.cur?.fadeOut(.15); rig.cur = act; } return act; }
 export function updateBody(u, dt) {
-  const d = u.mesh.userData, rig = d.rig; if (!rig) return;
-  const b = rig.b, sp = u.moveSpeed || 0, armed = !!(d.gun && d.gun.visible), aiming = armed && d.gun.rotation.x < .2 && d.armR.rotation.x < -1.1;
-  // 1. 全身動作（動作庫）
-  const key = u.healT > 0 ? 'use' : !armed && u.punchT > 0 ? 'punch' : u.sneak ? (sp > .05 ? 'cWalk' : 'cIdle') : sp > 1.3 ? 'run' : sp > .05 ? 'walk' : aiming ? 'aim' : 'idle';
-  const act = rig.acts[A[key]];
-  if (act !== rig.cur) { act.reset().fadeIn(.15).play(); rig.cur?.fadeOut(.15); rig.cur = act; }
-  act.timeScale = key === 'walk' || key === 'cWalk' ? Math.min(1.8, Math.max(.5, sp / (u.isZ ? .55 : .75))) : key === 'run' ? Math.min(1.6, sp / 1.6) : 1;
+  const d = u.mesh.userData, rig = d.rig; if (!rig || !u.mesh.visible) return;   // 看不到的人不用算
+  const b = rig.b, T = u.type, raw = u.moveSpeed || 0, armed = !!(d.gun && d.gun.visible), aiming = armed && d.gun.rotation.x < .2 && d.armR.rotation.x < -1.1;
+  d.body.rotation.x = 0; d.body.rotation.z = 0; if (T === 'feral') d.body.position.y = 0;   // 方塊人的前傾、搖晃、四肢著地不用了，改由下面的骨架處理
+  // 0. 倒地：播一次倒地動作，播完就停在地上（之後不再更新，少算一些）
+  if (u.dead) {
+    if (rig.gunMesh) rig.gunMesh.visible = false;
+    if (rig.deadT > rig.acts.Death01.getClip().duration + .3) return;
+    play(rig, 'dead'); rig.deadT += dt; rig.mixer.update(dt); return;
+  }
+  if (rig.deadT) { rig.deadT = 0; if (rig.gunMesh) rig.gunMesh.visible = true; }
+  // 1. 全身動作（動作庫）。速度先平順化，同時「走→跑」「跑→走」的標準不同：體力見底時速度會在跑和走之間快速跳動，不這樣做動作會一直從頭播放
+  rig.sp += (raw - rig.sp) * Math.min(1, dt * 10); const sp = raw > .05 ? Math.max(rig.sp, .06) : rig.sp;
+  rig.run = rig.run ? sp > 1.3 : sp > 1.5;
+  const low = u.sneak || (T === 'feral' && !rig.run), moving = sp > .05;
+  const key = u.healT > 0 ? 'use' : !armed && u.punchT > 0 ? 'punch' : (T === 'experiment' && u.windup > 0) || (T === 'arsonist' && u.lockT > 0) ? 'smash' : !u.isZ && !armed && u.windup > 0 ? 'punch' : u.stag > 0 ? 'hit'
+    : low ? (moving ? 'cWalk' : 'cIdle') : rig.run ? (T === 'feral' ? 'sprint' : 'run') : moving ? 'walk' : aiming ? 'aim' : 'idle';
+  const act = play(rig, key);
+  act.timeScale = key === 'walk' || key === 'cWalk' ? Math.min(1.8, Math.max(.5, sp / (u.isZ ? .55 : .75))) : key === 'run' ? Math.min(1.6, sp / 1.6) : key === 'sprint' ? Math.min(1.5, sp / 2) : 1;
   rig.mixer.update(dt);
   rig.m.getWorldQuaternion(qM);
-  // 2. 感染者：上身前傾、歪頭；追人或出手時雙手往前伸
+  // 2. 感染者：上身前傾、歪頭；追人或出手時雙手往前伸（巨噬者是揮拳，不伸手）
   if (u.isZ) {
-    rotWorld(b.spine_02, qR.setFromAxisAngle(vX.set(1, 0, 0).applyQuaternion(qM), .3));
-    rotWorld(b.Head, qR.setFromAxisAngle(vX.set(.5, 0, 1).normalize().applyQuaternion(qM), .3));
-    if (d.armL.rotation.x < -1) {
-      const s = Math.sin(d.phase * .5) * .06, f = u.windup > 0 ? .12 : 0;
-      armIK(b.upperarm_l, b.lowerarm_l, b.hand_l, rig.m.localToWorld(vT.set(.16, 1.3 + s + f, .66 + f)), vX.set(.5, -1, -.2).applyQuaternion(qM));
-      armIK(b.upperarm_r, b.lowerarm_r, b.hand_r, rig.m.localToWorld(vT.set(-.16, 1.24 - s + f, .62 + f)), vX.set(-.5, -1, -.2).applyQuaternion(qM));
+    rotWorld(b.spine_02, qR.setFromAxisAngle(vX.set(1, 0, 0).applyQuaternion(qM), LEAN[T] ?? .3));
+    rotWorld(b.Head, qR.setFromAxisAngle(vX.set(.5, 0, 1).normalize().applyQuaternion(qM), T === 'feral' ? -.35 : .3));
+    const reach = T === 'experiment' ? false : T === 'feral' ? u.windup > 0 : u.state === 'chase' || u.state === 'attack' || u.windup > 0;
+    if (reach) {
+      const s = Math.sin(d.phase * .5) * .06, f = u.windup > 0 ? .12 : 0, far = T === 'harvester' ? 1.35 : 1;
+      armIK(b.upperarm_l, b.lowerarm_l, b.hand_l, rig.m.localToWorld(vT.set(.16, 1.3 + s + f, (.66 + f) * far)), vX.set(.5, -1, -.2).applyQuaternion(qM));
+      armIK(b.upperarm_r, b.lowerarm_r, b.hand_r, rig.m.localToWorld(vT.set(-.16, 1.24 - s + f, (.62 + f) * far)), vX.set(-.5, -1, -.2).applyQuaternion(qM));
     }
   }
   // 3. 槍：換成手上那一把的模型，位置在「瞄準」和「放低」之間平順移動，雙手抓上去

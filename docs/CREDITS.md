@@ -12,7 +12,7 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 - 案件封面（`assets/ui/cover.webp`）、零號標誌（`assets/ui/zero-mark.webp`）：主人用 AI 生成，主人擁有（主人 2026-12-10 在對話中說明）。取自文字版的 `img/opening-case-cover.png`、`img/opening-zero-mark.png`，縮小並轉為 WebP。
 
 ## 人物的骨架與動作
-- **Universal Animation Library（Standard）**（`assets/models/quaternius-ual-anims.glb`）：作者 Quaternius（https://quaternius.com ）。來源：https://quaternius.itch.io/universal-animation-library 的 `Unreal-Godot/UAL1_Standard.glb`，主人 2026-12-11 下載後提供。授權：CC0 1.0 Universal（壓縮檔內的 `License.txt` 標示）。修改：只保留骨架與 13 個動作（站、走、慢跑、衝刺、蹲著站／走、手槍瞄準、裝填、出拳兩種、互動、受擊、倒地），拿掉假人模型與手指骨頭（7.6 MB → 0.32 MB）。只有網址加 `?body=mix` 時才會讀取。
+- **Universal Animation Library（Standard）**（`assets/models/quaternius-ual-anims.glb`）：作者 Quaternius（https://quaternius.com ）。來源：https://quaternius.itch.io/universal-animation-library 的 `Unreal-Godot/UAL1_Standard.glb`，主人 2026-12-11 下載後提供。授權：CC0 1.0 Universal（壓縮檔內的 `License.txt` 標示）。修改：只保留骨架與 13 個動作（站、走、慢跑、衝刺、蹲著站／走、手槍瞄準、裝填、出拳兩種、互動、受擊、倒地），拿掉假人模型與手指骨頭（7.6 MB → 0.32 MB）。遊戲開始時讀取。
 - 人物的身體和六把槍的外型沒有用任何外部素材，由 `src/body.js` 用程式產生。
 
 ## 音效、圖示

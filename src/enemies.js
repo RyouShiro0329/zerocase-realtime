@@ -70,19 +70,20 @@ export function spawnEnemy(type, x, z, opt = {}) {
 function buildModel(e) {
   const T = e.type, c = ZC[Math.random() * ZC.length | 0];
   const o = {
-    infected: { pants: c[1], shirt: c[0], skin: 0x9aa08a, hair: 0x2a2620, blood: true, longHair: e.variant === 1, rig: true },
-    feral: { pants: 0x6a4038, shirt: 0x7a4a44, skin: 0x9a6a60, hair: 0x5a3030, blood: true },
-    experiment: { pants: 0x3a3a2e, shirt: 0x7a4a44, skin: 0x8a5a50, hair: 0x5a3030, blood: true },
-    harvester: { pants: 0x3a3a34, shirt: 0x4a4a48, skin: 0xa09a98, hair: 0x3a3a3a, blood: true },
-    incubator: { pants: 0x5a3a34, shirt: 0x8a5a52, skin: 0x9a6a60, hair: 0x4a2a28, blood: true },
-    knife: { pants: 0x2a2a2e, shirt: 0x4a4038, skin: 0xd8b49a, hair: 0x2a1a10, knife: true },
-    pistol: { pants: 0x3a4250, shirt: 0x4a5040, skin: 0xd8b49a, hair: 0x2a1a10, gun: true },
-    shotgun: { pants: 0x2a2620, shirt: 0x3a3028, skin: 0xc8a48a, hair: 0x1a1410, gun: true },
-    owlchief: { pants: 0x2a2420, shirt: 0x4a3426, skin: 0xd0a88a, hair: 0x1a1410, gun: true },
-    arsonist: { pants: 0x3a4048, shirt: 0x4a4436, skin: 0xe0b89c, hair: 0x5a3a24, longHair: true },
-    oldhunter: { pants: 0x4a4434, shirt: 0x5a5440, skin: 0xc8a088, hair: 0x9a9690, gun: true },
+    infected: { pants: c[1], shirt: c[0], skin: 0x9aa08a, hair: 0x2a2620, blood: true, longHair: e.variant === 1, rig: true, veins: true },
+    feral: { pants: 0x6a4038, shirt: 0x7a4a44, skin: 0x9a6a60, hair: 0x5a3030, blood: true, rig: true, veins: true, spikes: true },
+    experiment: { pants: 0x3a3a2e, shirt: 0x7a4a44, skin: 0x8a5a50, hair: 0x5a3030, blood: true, rig: true, veins: true, tw: 1.4, td: 1.4, hump: true, bones: { upperarm_r: 1.7 } },
+    harvester: { pants: 0x3a3a34, shirt: 0x4a4a48, skin: 0xa09a98, hair: 0x3a3a3a, blood: true, rig: true, veins: true, tw: .82, armW: .72, mask: 0x3a3a38, bones: { upperarm_l: 1.4, upperarm_r: 1.4 } },
+    incubator: { pants: 0x5a3a34, shirt: 0x8a5a52, skin: 0x9a6a60, hair: 0x4a2a28, blood: true, rig: true, veins: true, tw: 1.35, td: 1.6, belly: 1.5, sacs: true },
+    knife: { pants: 0x2a2a2e, shirt: 0x4a4038, skin: 0xd8b49a, hair: 0x2a1a10, knife: true, rig: true },
+    pistol: { pants: 0x3a4250, shirt: 0x4a5040, skin: 0xd8b49a, hair: 0x2a1a10, gun: true, rig: true },
+    shotgun: { pants: 0x2a2620, shirt: 0x3a3028, skin: 0xc8a48a, hair: 0x1a1410, gun: true, rig: true },
+    owlchief: { pants: 0x2a2420, shirt: 0x4a3426, skin: 0xd0a88a, hair: 0x1a1410, gun: true, rig: true, vest: 0x3a2a1e },
+    arsonist: { pants: 0x3a4048, shirt: 0x4a4436, skin: 0xe0b89c, hair: 0x5a3a24, longHair: true, rig: true, bottle: true },
+    oldhunter: { pants: 0x4a4434, shirt: 0x5a5440, skin: 0xc8a088, hair: 0x9a9690, gun: true, rig: true, hat: 0x4a3a28 },
   }[T] || {};
   const g = G.makeHuman(o), d = g.userData;
+  if (d.gun) d.gun.userData.wid = { pistol: 'sw_model500', owlchief: 'pistol', shotgun: 'remington870', oldhunter: 'win_model70' }[T];   // 新身體拿的槍（src/body.js 的 GUNS）
   const add = (w, h, dd, col, x, y, z, par, em) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), new THREE.MeshStandardMaterial(em ? { color: col, emissive: em, emissiveIntensity: 2.5 } : { color: col, roughness: .85 })); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
   if (d.gun && (T === 'pistol' || T === 'owlchief')) d.gun.scale.z = .3;
   if (T === 'shotgun') d.gun.scale.z = .85;
@@ -624,7 +625,8 @@ export function renderEnemies(dt, now) {
     const vault = e.blk && G.solidAt(Math.floor(e.x), Math.floor(e.z));
     e.mesh.position.set(e.x, vault ? .32 : 0, e.z); e.mesh.rotation.y = Math.atan2(e.fx, e.fz);
     const vis = G.visibleAt(e.x, e.z); e.mesh.visible = vis || (e.dead && G.seenAt(e.x, e.z));
-    if (e.dead) { const k = Math.min(1, e.deadT * 3); e.mesh.rotation.order = 'YXZ'; e.mesh.rotation.x = -Math.PI / 2 * k; e.mesh.position.y = .1 * k; }
+    if (e.dead && e.mesh.userData.rig) G.updateBody(e, dt);   // 新身體：播倒地動作
+    else if (e.dead) { const k = Math.min(1, e.deadT * 3); e.mesh.rotation.order = 'YXZ'; e.mesh.rotation.x = -Math.PI / 2 * k; e.mesh.position.y = .1 * k; }
     else { G.animHuman(e, dt); postAnim(e, now); G.updateBody(e, dt); if (vis) G.firstSight(e); }
     const b = e.bar; b.visible = vis && !e.dead && (e.hp < e.mhp || !!e.def.boss);
     if (b.visible) { const k = Math.max(0, e.hp / e.mhp), s = e.mesh.scale.y; b.position.set(e.x, (e.type === 'feral' ? .62 : 1.08) * s + .12, e.z); b.quaternion.copy(cam.quaternion); b.userData.fg.scale.x = .58 * k; b.userData.fg.position.x = -.29 * (1 - k); }
