@@ -28,7 +28,7 @@ function remote(id, name) {
   let R = MP.R.get(id); if (R) { if (name && R.name !== name) { R.name = name; R.tag.removeFromParent(); R.tag = nameTag(name); H.scene.add(R.tag); } return R; }
   const idx = MP.R.size + 1;
   R = { id, name: name || '隊友', x: H.P.x, z: H.P.z, vx: H.P.x, vz: H.P.z, fx: 1, fz: 0, moveSpeed: 0, aimT: 0, hp: 200, mhp: 200, dead: false, downT: 0, grabT: 0, grabBy: null, rootT: 0, bleed: 0, bleedT: 0, burnT: 0, dazeT: 0, hurtLimb: 0, infect: 0, healT: 0, burst: 0, sneak: false, fl: true, r: .22, remote: true, isPlayer: true, f: H.floor(), at: 0, downA: 0 };
-  R.mesh = H.makeHuman({ pants: 0x262626, shirt: COLS[idx % COLS.length], skin: 0xd8b49a, hair: 0x2a2018, gun: true, rig: true, pack: true }); H.scene.add(R.mesh);
+  R.mesh = H.makeHuman({ pants: 0x262626, shirt: COLS[idx % COLS.length], skin: 0xd8b49a, hair: 0x2a2018, gun: true, rig: true, pack: true, model: 'male_b' }); H.scene.add(R.mesh);
   R.tag = nameTag(R.name); H.scene.add(R.tag);
   R.pb = progBar(); H.scene.add(R.pb);
   MP.R.set(id, R); return R;

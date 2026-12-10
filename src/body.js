@@ -1,4 +1,5 @@
-// 人物模型（預設就是這個；方塊人只在動作檔讀不到、或網址加 ?body=box 時出現）。玩家、隊友、所有敵人都是程式產生的身體，
+// 人物模型。玩家、隊友、所有敵人的身體都是用 Blender（MakeHuman）產生的模型（tools/blender/gen.py → assets/models/mh-*.json），遊戲裡換衣服的色、疊上配件與感染者的外觀；
+// 模型檔讀不到時改用程式產生的身體（buildOnSkeleton），動作檔也讀不到時才是方塊人。身體都
 // 建在 Quaternius 動作庫的骨架上，播放動作庫的動作；槍也是程式產生的，雙手用反向運動抓在槍上。
 // 原本方塊人的關節（armR、gun…）保留當「狀態來源」：animHuman／postAnim 照舊寫角度，updateBody 讀它來判斷有沒有在瞄準。
 import * as THREE from 'three';
@@ -6,8 +7,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-const MH = /[?&]body=mh\b/.test(location.search);   // 試作：玩家改用 Blender（MakeHuman）產生的模型，和程式產生的身體比較
-export const BODY = /[?&]body=box\b/.test(location.search) ? '' : 'mix';   // 網址加 ?body=box 可以看原本的方塊人（比較效能用）
+const MODE = /[?&]body=box\b/.test(location.search) ? '' : /[?&]body=proc\b/.test(location.search) ? 'mix' : 'mh';   // 預設 mh＝Blender（MakeHuman）產生的模型；?body=proc＝程式產生的身體；?body=box＝原本的方塊人（後兩種只留著比較、備用）
+export const BODY = MODE;
 const ANIM_FILE = 'assets/models/quaternius-ual-anims.glb', MODEL_H = 1.8;
 const geoCache = new Map();
 const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
@@ -36,6 +37,16 @@ function builder() {
 const MIX_BONES = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
 // o 的外觀選項（都可以不給）：female 女性體型、tw／td 軀幹寬度／厚度倍率、belly 腰圍倍率、armW 手臂粗細倍率、vest 背心色、mask 頭罩色、hat 帽子色、pack 背包、
 // veins 皮膚上的鮮紅色血管紋、spikes 背上的骨刺、hump 背上的肉塊、sacs 背上的囊、knife 右手的刀、bottle 右手的瓶子、blood 胸口血跡、longHair 長頭毛
+// 疊在身體上的配件與感染者的外觀（兩種身體共用）。R：每根骨頭的位置；skin：回傳皮膚上色的方法
+function addExtras(tube, ball, B, R, o, skin) {
+  const S1 = R.spine_01, S2 = R.spine_02, S3 = R.spine_03, U = R.upperarm_l, W = R.hand_l, y = U.y, z = U.z, hd = B.hand_r;
+  if (o.pack) tube([[0, U.y + .01, -.17, .1, .05, 0x34362c, B.spine_03], [0, U.y - .04, -.19, .135, .085, 0x3a3c30, B.spine_03], [0, S2.y, -.2, .14, .09, 0x3a3c30, B.spine_02], [0, S1.y - .02, -.18, .125, .075, 0x2e3026, B.spine_01]], 8);
+  if (o.hump) ball(-.06, S3.y + .16, -.13, .15, .13, .12, skin(), B.spine_03, 5, 8);
+  if (o.sacs) { ball(.1, S3.y + .1, -.17, .12, .12, .11, 0x9a5a4a, B.spine_03, 5, 8); ball(-.12, S2.y + .06, -.18, .1, .1, .09, 0x8a4a40, B.spine_02, 5, 8); ball(.02, S3.y + .26, -.13, .07, .07, .07, 0xa86a58, B.spine_03, 5, 8); }
+  if (o.spikes) for (let i = 0; i < 4; i++) { const yy = S1.y + i * .13; tube([[0, yy + .07, -.23, .003, .003, 0xc8c0a8, i > 1 ? B.spine_03 : B.spine_02], [0, yy, -.1, .026, .026, 0x5a3430, i > 1 ? B.spine_03 : B.spine_02]], 5); }
+  if (o.knife) tube([[-(W.x + .07), y - .01, z + .02, .007, .016, 0x2a2420, hd], [-(W.x + .07), y - .01, z + .09, .007, .016, 0x2a2420, hd], [-(W.x + .07), y - .01, z + .095, .003, .02, 0xb8b8c0, hd], [-(W.x + .07), y - .01, z + .26, .002, .006, 0xb8b8c0, hd]], 6, AX, AY);
+  if (o.bottle) tube([[-(W.x + .07), y + .2, z + .03, .012, .012, 0xe8e0d0, hd], [-(W.x + .07), y + .13, z + .03, .013, .013, 0x3a6a30, hd], [-(W.x + .07), y + .1, z + .03, .032, .032, 0x3a6a30, hd], [-(W.x + .07), y - .05, z + .03, .032, .032, 0x3a6a30, hd]], 8);
+}
 function buildOnSkeleton(gl, o) {
   const key = 'mix' + JSON.stringify(o);
   if (geoCache.has(key)) return geoCache.get(key);
@@ -62,10 +73,7 @@ function buildOnSkeleton(gl, o) {
   }
   if (o.longHair && !o.mask) tube([[0, H.y + .1, -.08, .098, .05, o.hair, B.Head], [0, H.y - .03, -.1, .105, .045, o.hair, B.Head], [0, H.y - .2, -.11, .08, .032, o.hair, B.Head, B.spine_03, .5], [0, H.y - .3, -.11, .05, .02, o.hair, B.spine_03]], 8);
   if (o.hat) { tube([[0, H.y + .205, .012, .2, .21, o.hat, B.Head], [0, H.y + .19, .012, .2, .21, o.hat, B.Head]], 12); tube([[0, H.y + .29, .008, .085, .095, o.hat, B.Head], [0, H.y + .2, .008, .108, .118, o.hat, B.Head]], 10); }
-  if (o.pack) tube([[0, U.y + .01, -.17, .1, .05, 0x34362c, B.spine_03], [0, U.y - .04, -.19, .135, .085, 0x3a3c30, B.spine_03], [0, S2.y, -.2, .14, .09, 0x3a3c30, B.spine_02], [0, S1.y - .02, -.18, .125, .075, 0x2e3026, B.spine_01]], 8);
-  if (o.hump) ball(-.06, S3.y + .06, -.13, .15, .13, .12, skin(), B.spine_03, 5, 8);
-  if (o.sacs) { ball(.1, S3.y, -.15, .12, .12, .11, 0x9a5a4a, B.spine_03, 5, 8); ball(-.12, S2.y, -.16, .1, .1, .09, 0x8a4a40, B.spine_02, 5, 8); ball(.02, S3.y + .16, -.12, .07, .07, .07, 0xa86a58, B.spine_03, 5, 8); }
-  if (o.spikes) for (let i = 0; i < 4; i++) { const y = S1.y + i * .13; tube([[0, y + .07, -.21, .003, .003, 0xc8c0a8, i > 1 ? B.spine_03 : B.spine_02], [0, y, -.1, .026, .026, 0x5a3430, i > 1 ? B.spine_03 : B.spine_02]], 5); }
+  addExtras(tube, ball, B, R, o, skin);
   for (const s of [1, -1]) {
     const sd = s > 0 ? '_l' : '_r', cl = B['clavicle' + sd], ua = B['upperarm' + sd], la = B['lowerarm' + sd], hd = B['hand' + sd], th = B['thigh' + sd], ca = B['calf' + sd], ft = B['foot' + sd], bt = B['ball' + sd];
     const E = R.lowerarm_l, W = R.hand_l, y = U.y, z = U.z, C = R.calf_l, F = R.foot_l, Bz = R.ball_l.z, lx = T.x * s, hand = skin();
@@ -78,8 +86,6 @@ function buildOnSkeleton(gl, o) {
       [lx, C.y, 0, .066, .07, o.pants, th, ca, .5], [lx, C.y - .05, 0, .064, .068, o.pants, ca, th, .2], [lx, C.y - .17, -.012, .06, .066, o.pants, ca], [lx, F.y + .06, F.z, .052, .056, o.pants, ca], [lx, F.y + .045, F.z, .054, .058, o.pants, ca], [lx, F.y + .04, F.z, .046, .05, shoe, ft], [lx, F.y - .01, F.z, .05, .055, shoe, ft]]);
     tube([[lx, .05, F.z - .06, .04, .04, shoe, ft], [lx, .058, F.z - .01, .052, .056, shoe, ft], [lx, .05, Bz - .02, .054, .048, shoe, ft, bt, .5], [lx, .036, Bz + .08, .044, .034, shoe, bt]], 8, AX, AY);
     tube([[lx, .012, F.z - .07, .046, .012, sole, ft], [lx, .012, Bz - .02, .058, .012, sole, ft, bt, .5], [lx, .012, Bz + .09, .046, .012, sole, bt]], 6, AX, AY);
-    if (s < 0 && o.knife) tube([[-(W.x + .07), y - .01, z + .02, .007, .016, 0x2a2420, hd], [-(W.x + .07), y - .01, z + .09, .007, .016, 0x2a2420, hd], [-(W.x + .07), y - .01, z + .095, .003, .02, 0xb8b8c0, hd], [-(W.x + .07), y - .01, z + .26, .002, .006, 0xb8b8c0, hd]], 6, AX, AY);
-    if (s < 0 && o.bottle) tube([[-(W.x + .07), y + .2, z + .03, .012, .012, 0xe8e0d0, hd], [-(W.x + .07), y + .13, z + .03, .013, .013, 0x3a6a30, hd], [-(W.x + .07), y + .1, z + .03, .032, .032, 0x3a6a30, hd], [-(W.x + .07), y - .05, z + .03, .032, .032, 0x3a6a30, hd]], 8);
   }
   const g = finish(); geoCache.set(key, g); return g;
 }
@@ -107,7 +113,7 @@ function gunGeo(id) {
   const g = mergeGeometries(list); geoCache.set(k, g); return g;
 }
 // 拿槍的四種位置（身體座標，公尺；人面向 +z，右手邊是 -x）：[握把位置, 槍口方向]
-const HOLD = { aim: [[-.11, 1.41, .15], [0, 0, 1]], low: [[-.1, 1.22, .08], [.55, -.4, .73]], aim1: [[-.03, 1.4, .4], [0, 0, 1]], low1: [[-.21, .98, .12], [0, -.75, .65]] };
+const HOLD = { aim: [[-.11, 1.375, .15], [0, 0, 1]], low: [[-.1, 1.22, .08], [.55, -.4, .73]], aim1: [[-.03, 1.4, .4], [0, 0, 1]], low1: [[-.21, .98, .12], [0, -.75, .65]] };
 
 /* =============== 讀取與接上 =============== */
 // 拿槍的位置換算成「相對胸口骨頭」的位置與角度：槍掛在胸口骨頭下面，會跟著身體起伏。每個人的胸口骨頭位置可能不同，所以接上時各算一次
@@ -118,6 +124,7 @@ function makeHold(spine, dy = 0) {
   return out;
 }
 // Blender 產生的模型（tools/blender/gen.py 輸出的 JSON）：頂點、頂點色、骨頭權重，加上每根骨頭的位置
+// 部位代號（tools/blender/gen.py 的 PART）：0 皮膚、1 上衣、2 褲子、3 鞋、4 頭毛、5 眼、6 帽子
 const meshLoads = {};
 function loadMesh(name) {
   const dec = (b64, T) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
@@ -125,9 +132,33 @@ function loadMesh(name) {
     const g = new THREE.BufferGeometry(), c8 = dec(j.color, Uint8Array), col = new Float32Array(c8.length), c = new THREE.Color();
     for (let i = 0; i < c8.length; i += 3) { c.setRGB(c8[i] / 255, c8[i + 1] / 255, c8[i + 2] / 255, THREE.SRGBColorSpace); col[i] = c.r; col[i + 1] = c.g; col[i + 2] = c.b; }
     const w8 = dec(j.skinWeight, Uint8Array), w = new Float32Array(w8.length); for (let i = 0; i < w8.length; i++) w[i] = w8[i] / 255;
-    g.setAttribute('position', new THREE.BufferAttribute(dec(j.position, Float32Array), 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('position', new THREE.BufferAttribute(dec(j.position, Float32Array), 3));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Array.from(dec(j.skinIndex, Uint8Array)), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
-    g.setIndex(new THREE.BufferAttribute(dec(j.index, Uint16Array), 1)); g.computeVertexNormals(); j.geo = g; return j; });
+    g.setIndex(new THREE.BufferAttribute(dec(j.index, Uint16Array), 1)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+    j.geo = g; j.col = col; j.partOf = dec(j.part, Uint8Array); j.R = {}; for (const n in j.joints) j.R[n] = new THREE.Vector3(...j.joints[n]);
+    // 每個部位原本的平常的亮度：換色時只留明暗（衣服的紋路與暗部），乘上新的色
+    j.mean = []; const cnt = []; for (let v = 0; v < j.partOf.length; v++) { const p = j.partOf[v]; j.mean[p] = (j.mean[p] || 0) + (col[v * 3] + col[v * 3 + 1] + col[v * 3 + 2]) / 3; cnt[p] = (cnt[p] || 0) + 1; }
+    for (const p in j.mean) j.mean[p] = Math.max(j.mean[p] / cnt[p], 1e-4);
+    return j; });
+}
+// 同一個模型換色、加配件後的版本（同樣的外觀只做一次）。o.keep：衣服、頭毛照模型原本的色（麥琪）
+function variantGeo(mm, o) {
+  const key = 'mh' + mm.name + JSON.stringify(o); if (geoCache.has(key)) return geoCache.get(key);
+  const src = mm.col, col = new Float32Array(src), pos = mm.geo.attributes.position, c = new THREE.Color(), n = mm.partOf.length, neck = mm.R.neck_01.y + .02, RED = new THREE.Color(0xb01616), BLOOD = new THREE.Color(0x4a0606);
+  const tint = { 1: o.keep ? null : o.shirt, 2: o.keep ? null : o.pants, 4: o.keep ? null : o.hair, 6: o.hat, 0: o.veins ? o.skin : null };
+  for (let v = 0; v < n; v++) {
+    const p = mm.partOf[v], i = v * 3, t = tint[p], y = pos.getY(v);
+    if (o.mask && y > neck) { c.set(o.mask); const k = (src[i] + src[i + 1] + src[i + 2]) / 3 / mm.mean[p]; col[i] = c.r * k; col[i + 1] = c.g * k; col[i + 2] = c.b * k; continue; }
+    if (t != null) { c.set(t); const k = (src[i] + src[i + 1] + src[i + 2]) / 3 / mm.mean[p]; col[i] = c.r * k; col[i + 1] = c.g * k; col[i + 2] = c.b * k; }
+    if (o.veins && p === 0) { const h = Math.sin(v * 12.9898) * 43758.5453; if (h - Math.floor(h) > .8) { col[i] = RED.r; col[i + 1] = RED.g; col[i + 2] = RED.b; } }   // 感染者皮膚上的鮮紅色血管紋
+    if (o.blood && p === 1 && pos.getZ(v) > .04 && y > mm.R.spine_02.y - .02 && y < mm.R.spine_03.y + .2 && Math.abs(pos.getX(v)) < .1) { col[i] = BLOOD.r; col[i + 1] = BLOOD.g; col[i + 2] = BLOOD.b; }
+  }
+  let g = mm.geo.clone(); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (o.pack || o.hump || o.sacs || o.spikes || o.knife || o.bottle) {
+    const { tube, ball, finish } = builder(), B = Object.fromEntries(MIX_BONES.map((nm, i) => [nm, i]));
+    addExtras(tube, ball, B, mm.R, o, () => () => o.skin); g = mergeGeometries([g, finish()]);
+  }
+  geoCache.set(key, g); return g;
 }
 let load = null;
 function loadAnims() {
@@ -143,10 +174,10 @@ const showBoxes = (d, on) => d.body.traverse(x => { if (x.isMesh && !x.isSkinned
 export function attachBody(g, o) {
   if (!BODY) return; const d = g.userData; showBoxes(d, false);
   const look = { ...o }; delete look.rig; delete look.gun; delete look.bones; delete look.model;
-  Promise.all([loadAnims(), MH && o.model ? loadMesh(o.model) : null]).then(([gl, mm]) => {
+  Promise.all([loadAnims(), MODE === 'mh' && o.model ? loadMesh(o.model).catch(e => (console.warn('模型檔讀取失敗，改用程式產生的身體', e), null)) : null]).then(([gl, mm]) => {
     const m = cloneSkinned(gl.scene), b = {}; for (const n of MIX_BONES) b[n] = m.getObjectByName(n);
     if (mm) for (const n of MIX_BONES) { if (n === 'pelvis' || !mm.joints[n]) continue; b[n].parent.updateWorldMatrix(true, false); b[n].position.copy(b[n].parent.worldToLocal(new THREE.Vector3(...mm.joints[n]))); }   // 骨架的關節移到這個模型的關節位置
-    const mesh = new THREE.SkinnedMesh(mm ? mm.geo : buildOnSkeleton(gl, look), bodyMat); m.add(mesh); m.updateMatrixWorld(true);
+    const mesh = new THREE.SkinnedMesh(mm ? variantGeo(mm, look) : buildOnSkeleton(gl, look), bodyMat); m.add(mesh); m.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(MIX_BONES.map(n => b[n]))); mesh.castShadow = true; mesh.frustumCulled = false;
     const holds = makeHold(b.spine_03, mm ? mm.joints.upperarm_l[1] - gl.rest.upperarm_l.y : 0);
     for (const n in o.bones || {}) b[n].scale.setScalar(o.bones[n]);   // 特別粗長的手臂（巨噬者、收割者）
@@ -155,7 +186,7 @@ export function attachBody(g, o) {
     const mixer = new THREE.AnimationMixer(m), acts = {}; for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
     acts.Death01.setLoop(THREE.LoopOnce); acts.Death01.clampWhenFinished = true;
     const hold = new THREE.Group(); b.spine_03.add(hold); hold.position.copy(holds.low.p); hold.quaternion.copy(holds.low.q);
-    d.rig = { kind: mm ? 'mh' : BODY, holds, m, b, mixer, acts, cur: null, hold, gunMesh: null, wid: '', sp: 0, run: false, deadT: 0 };
+    d.rig = { kind: mm ? 'mh' : 'mix', holds, m, b, mixer, acts, cur: null, hold, gunMesh: null, wid: '', sp: 0, run: false, deadT: 0 };
   }, e => { showBoxes(d, true); console.warn('人物模型讀取失敗，沿用方塊人', e); });
 }
 
