@@ -79,7 +79,7 @@ button.on{border-color:#e0b050;color:#ffe2a0}
 .bw{width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;background:linear-gradient(145deg,#171815,#070807);border:1px solid #706957;border-radius:8px;box-shadow:0 24px 90px rgba(0,0,0,.72);overflow:hidden}
 .bh{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #3a372f}
 .bh b{font-size:16px;font-weight:500;letter-spacing:.1em}.bh span{font-size:12px;color:#9a9286}.bh .ps{color:#e0b050}
-.bh button{margin-left:auto;height:36px;padding:0 14px;font-size:13px}
+.bh #ver{font-size:10px;color:#6f695f;margin-left:auto}.bh #ver+button{margin-left:10px}.bh button{margin-left:auto;height:36px;padding:0 14px;font-size:13px}
 .bb{display:flex;gap:10px;padding:10px;min-height:0;overflow:auto}
 #grid{flex:0 0 auto;display:grid;grid-template-columns:repeat(5,62px);grid-template-rows:repeat(4,62px);gap:5px}
 .slot{position:relative;padding:0;border-radius:3px;background:#0b0c0a;border:1px solid #4a473e;overflow:hidden}
@@ -135,7 +135,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="act"></div>
  <div id="prog"><b></b></div>
  <div id="bag" hidden><div class="bw">
-  <div class="bh"><b>背包</b><span id="bagCap"></span><span class="ps">時間暫停中</span><button id="bagX">關閉</button></div>
+  <div class="bh"><b>背包</b><span id="bagCap"></span><span class="ps">時間暫停中</span><span id="ver">版本 /*VER*/</span><button id="bagX">關閉</button></div>
   <div class="bb"><div id="grid"></div><div id="det"></div></div></div></div>
  <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
  </div>
