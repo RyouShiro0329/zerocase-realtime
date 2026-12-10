@@ -15,13 +15,14 @@ function serve() {
 const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
 // 一支測試：t.check(條件, 說明) 累積，最後印出結果；有失敗就 exit 1
 async function run(name, fn) {
-  const srv = await serve(), b = await chromium.launch({ args: ARGS }), errs = [], fails = []; let n = 0;
+  const srv = await serve(), b = await chromium.launch({ args: ARGS }), errs = [], fails = []; let n = 0, n0 = 0;
   const t = {
     url: srv.url, errs,
     check(ok, what, info) { n++; if (ok) console.log('  ✓', what); else { fails.push(what); console.log('  ✗', what, info !== undefined ? JSON.stringify(info) : ''); } },
     async page(q = '', vp = { width: 844, height: 390 }, ctx) {
       const c = ctx || await b.newContext({ viewport: vp }); const p = await c.newPage(); const i = errs.length;
       p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
+      p.on('framenavigated', f => { if (f === p.mainFrame() && p.__loaded) console.log('  （第 ' + p.__n + ' 頁重新載入了）'); p.__loaded = 1; }); p.__n = ++n0; p.on('console', m => { if (m.text().startsWith('非搜索卡片')) console.log(`  （第 ${p.__n} 頁）${m.text()}`); });
       // THROTTLE=4：把瀏覽器速度降到 1/4，在本機模擬 GitHub 比較慢的測試機
       if (process.env.THROTTLE) { const cdp = await c.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.THROTTLE }); }
       await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#enterNoFs:not([disabled])', { timeout: 90000 }); await p.click('#enterNoFs'); await p.waitForSelector('#mpHost', { timeout: 10000 }); return p;   // 開頭畫面第一頁 → 第二頁選單

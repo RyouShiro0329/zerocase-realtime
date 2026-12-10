@@ -24,7 +24,7 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   }, cp);
   await h.waitForTimeout(1500);
   const tid = await h.evaluate(() => __te.id);
-  t.check(await c.evaluate(id => __G.Z.some(e => e.id === id), tid), '隊友看得到房主那邊的敵人');
+  { const ok = await until(c, id => __G.Z.some(e => e.id === id), tid, 8000); t.check(ok, '隊友看得到房主那邊的敵人', ok ? undefined : await c.evaluate(() => ({ Z: __G.Z.length, floor: __G.floor, started: __G.MP.started, card: document.getElementById('card').hidden ? '' : document.getElementById('ch').textContent }))); }
   await until(c, () => __G.P.hp < 5000, null, 15000);
   t.check(await c.evaluate(() => __G.P.hp) < 5000, '敵人打得到隊友（房主算傷害送給隊友）', [await c.evaluate(() => __G.P.hp), await h.evaluate(() => [__te.tp?.name || '房主', __te.state, Math.hypot(__G.P.x - __te.x, __G.P.z - __te.z).toFixed(1)])]);
 
@@ -47,12 +47,13 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   t.check(names[0] === names[1], '兩人對到同一個櫃子', names);
   await Promise.all([h, c].map(p => p.evaluate(() => document.getElementById('bAct').click())));
   const seen = await Promise.all([h, c].map(p => until(p, () => [...__G.MP.R.values()][0].sr > 0, null, 8000)));
-  t.check(seen[0], '房主看得到隊友的搜索進度');
+  const st = p => p.evaluate(() => ({ R: [...__G.MP.R.values()].map(r => [r.name, r.sr]), srch: !!__G.srch, card: document.getElementById('card').hidden ? '' : document.getElementById('ch').textContent, msg: document.getElementById('msg').innerText.split('\n').slice(-3).join('／') }));
+  t.check(seen[0], '房主看得到隊友的搜索進度', seen[0] ? undefined : [await st(h), await st(c)]);
   t.check(seen[1], '隊友看得到房主的搜索進度');
   for (const p of [h, c]) await until(p, () => !__G.srch);
   await h.waitForTimeout(1500);
   const won = [];
-  for (const p of [h, c]) won.push(await p.evaluate(() => { const open = !document.getElementById('card').hidden; if (open) document.getElementById('cx').click(); return open; }));
+  for (const p of [h, c]) won.push(await p.evaluate(() => { const open = !document.getElementById('card').hidden; if (open) { if (!/^搜索|：/.test(document.getElementById('ch').textContent) && !__G.spots.some(s => s.name === document.getElementById('ch').textContent)) console.log('非搜索卡片：' + document.getElementById('ch').textContent); document.getElementById('cx').click(); } return open; }));
   const lost = [];
   for (const p of [h, c]) lost.push(await p.evaluate(() => document.getElementById('msg').innerText.includes('隊友先搜走了')));
   t.check(won.filter(Boolean).length === 1 && lost.filter(Boolean).length === 1 && won.findIndex(Boolean) !== lost.findIndex(Boolean), '同一個櫃子只有一人拿到，另一人看到「隊友先搜走了」', { won, lost });

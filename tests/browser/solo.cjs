@@ -72,13 +72,14 @@ run('單人基本操作', async t => {
   // 切換武器（2026-12-10）：切換鈕在槍和近戰之間換；拿近戰時「放開右搖桿」＝朝瞄準方向揮
   await p.evaluate(() => document.getElementById('bSwap').click());
   t.check(await p.evaluate(() => __G.INV.hand) === 'melee', '按切換鈕改拿近戰武器');
-  await p.waitForTimeout(800);
-  const hit = await p.evaluate(() => { const P = __G.P, m0 = __G.INV.mags[__G.INV.firearm]; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); const e = __G.spawnEnemy('infected', P.x + .6, P.z, { state: 'idle' }); e.hp = e.mhp = 500; const a = __G.aim; a.on = true; a.t = 1; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = e; __G.fire(); a.on = false; window.__ge = e; return [500, e.hp, m0, __G.INV.mags[__G.INV.firearm]]; });
+  await until(p, () => __G.P.swapT <= 0 && __G.P.punchCd <= 0, null, 10000);   // 等換手完成（慢機器上遊戲時間比真實時間慢，不用固定秒數）
+  const hit = await p.evaluate(() => { const P = __G.P, m0 = __G.INV.mags[__G.INV.firearm]; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); const e = __G.spawnEnemy('infected', P.x + .6, P.z, { state: 'idle' }); e.hp = e.mhp = 500; const a = __G.aim; a.on = true; a.t = 1; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = e; __G.fire(); a.on = false; window.__ge = e; return [500, e.hp, m0, __G.INV.mags[__G.INV.firearm], __G.P.swapT, __G.P.punchCd, __G.P.st]; });
   t.check(hit[1] < hit[0], '拿近戰時放開瞄準會揮出去，打中前面的敵人', hit);
   t.check(hit[2] === hit[3], '揮近戰不會用掉子彈', hit);
   // 被抱住時切換鈕變成「掙扎」
   await p.evaluate(() => { __G.P.grabT = 2; __G.P.grabBy = window.__ge; }); await p.waitForTimeout(400);
   t.check((await p.textContent('#bSwap')) === '掙扎', '被抱住時切換鈕變成「掙扎」', await p.textContent('#bSwap'));
+  await until(p, () => __G.P.punchCd <= 0, null, 10000);   // 剛揮過，等出手間隔過了
   const g0 = await p.evaluate(() => __G.P.grabT); await p.evaluate(() => document.getElementById('bSwap').click());
   t.check(await p.evaluate(g0 => __G.P.grabT < g0 - .3, g0), '按掙扎會掙脫一點');
   await p.evaluate(() => { __G.P.grabT = 0; __G.P.grabBy = null; }); await p.waitForTimeout(300);
