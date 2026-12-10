@@ -38,6 +38,7 @@ function synthAll() {
 let OUT = null;
 function out() { if (!OUT) { OUT = AC.createDynamicsCompressor(); OUT.threshold.value = -12; OUT.knee.value = 8; OUT.ratio.value = 4; OUT.attack.value = .003; OUT.release.value = .2; const m = AC.createGain(); m.gain.value = .9; OUT.connect(m); m.connect(AC.destination); } return OUT; }
 export const audioReady = k => !!BUF[k];
+export const audioCtx = () => AC;   // 測試用：效能記錄會暫停聲音比較
 const L = { x: 0, z: 0 };
 export function setListener(x, z) { L.x = x; L.z = z; }
 export function play(k, vol = 1, x, z, opt = {}) {
