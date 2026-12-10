@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+const MH = /[?&]body=mh\b/.test(location.search);   // 試作：玩家改用 Blender（MakeHuman）產生的模型，和程式產生的身體比較
 export const BODY = /[?&]body=box\b/.test(location.search) ? '' : 'mix';   // 網址加 ?body=box 可以看原本的方塊人（比較效能用）
 const ANIM_FILE = 'assets/models/quaternius-ual-anims.glb', MODEL_H = 1.8;
 const geoCache = new Map();
@@ -109,34 +110,52 @@ function gunGeo(id) {
 const HOLD = { aim: [[-.11, 1.41, .15], [0, 0, 1]], low: [[-.1, 1.22, .08], [.55, -.4, .73]], aim1: [[-.03, 1.4, .4], [0, 0, 1]], low1: [[-.21, .98, .12], [0, -.75, .65]] };
 
 /* =============== 讀取與接上 =============== */
+// 拿槍的位置換算成「相對胸口骨頭」的位置與角度：槍掛在胸口骨頭下面，會跟著身體起伏。每個人的胸口骨頭位置可能不同，所以接上時各算一次
+const _hm = new THREE.Matrix4(), _hq = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1), _hz = new THREE.Vector3(0, 0, 1);
+function makeHold(spine, dy = 0) {
+  const inv = spine.matrixWorld.clone().invert(), out = {};
+  for (const k in HOLD) { _hq.setFromUnitVectors(_hz, new THREE.Vector3(...HOLD[k][1]).normalize()); _hm.compose(new THREE.Vector3(HOLD[k][0][0], HOLD[k][0][1] + dy, HOLD[k][0][2]), _hq, _one).premultiply(inv); const h = out[k] = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; _hm.decompose(h.p, h.q, new THREE.Vector3()); }
+  return out;
+}
+// Blender 產生的模型（tools/blender/gen.py 輸出的 JSON）：頂點、頂點色、骨頭權重，加上每根骨頭的位置
+const meshLoads = {};
+function loadMesh(name) {
+  const dec = (b64, T) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
+  return meshLoads[name] = meshLoads[name] || fetch(`assets/models/mh-${name}.json`).then(r => r.json()).then(j => {
+    const g = new THREE.BufferGeometry(), c8 = dec(j.color, Uint8Array), col = new Float32Array(c8.length), c = new THREE.Color();
+    for (let i = 0; i < c8.length; i += 3) { c.setRGB(c8[i] / 255, c8[i + 1] / 255, c8[i + 2] / 255, THREE.SRGBColorSpace); col[i] = c.r; col[i + 1] = c.g; col[i + 2] = c.b; }
+    const w8 = dec(j.skinWeight, Uint8Array), w = new Float32Array(w8.length); for (let i = 0; i < w8.length; i++) w[i] = w8[i] / 255;
+    g.setAttribute('position', new THREE.BufferAttribute(dec(j.position, Float32Array), 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Array.from(dec(j.skinIndex, Uint8Array)), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
+    g.setIndex(new THREE.BufferAttribute(dec(j.index, Uint16Array), 1)); g.computeVertexNormals(); j.geo = g; return j; });
+}
 let load = null;
 function loadAnims() {
   return load = load || new GLTFLoader().loadAsync(ANIM_FILE).then(gl => {
     gl.scene.updateMatrixWorld(true); gl.rest = {};
     gl.scene.traverse(x => { if (x.name) gl.rest[x.name] = x.getWorldPosition(new THREE.Vector3()); });
     gl.h = gl.rest.Head.y + .24;
-    for (const c of gl.animations) c.tracks = c.tracks.filter(t => !t.name.endsWith('.scale'));   // 動作不管骨頭的縮放，特別粗長的手臂才能自己設
-    // 拿槍的位置換算成「相對胸口骨頭」的位置與角度，槍掛在胸口骨頭下面，會跟著身體起伏
-    const inv = gl.scene.getObjectByName('spine_03').matrixWorld.clone().invert(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1); gl.hold = {};
-    for (const k in HOLD) { q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...HOLD[k][1]).normalize()); m.compose(new THREE.Vector3(...HOLD[k][0]), q, one).premultiply(inv); const h = gl.hold[k] = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; m.decompose(h.p, h.q, new THREE.Vector3()); }
+    for (const c of gl.animations) c.tracks = c.tracks.filter(t => !t.name.endsWith('.scale') && (!t.name.endsWith('.position') || /^(root|pelvis)\./.test(t.name)));   // 動作只管轉動（和骨盆的位置）：骨頭的縮放、長度各個人物自己設
     return gl; });
 }
 // 方塊人只當備用：動作檔讀不到時才顯示
 const showBoxes = (d, on) => d.body.traverse(x => { if (x.isMesh && !x.isSkinnedMesh) x.visible = on; });
 export function attachBody(g, o) {
   if (!BODY) return; const d = g.userData; showBoxes(d, false);
-  const look = { ...o }; delete look.rig; delete look.gun; delete look.bones;
-  loadAnims().then(gl => {
-    const m = cloneSkinned(gl.scene); m.scale.setScalar(MODEL_H * (o.female ? .94 : 1) / gl.h);
-    const mesh = new THREE.SkinnedMesh(buildOnSkeleton(gl, look), bodyMat); m.add(mesh); m.updateMatrixWorld(true);
-    const b = {}; for (const n of MIX_BONES) b[n] = m.getObjectByName(n);
+  const look = { ...o }; delete look.rig; delete look.gun; delete look.bones; delete look.model;
+  Promise.all([loadAnims(), MH && o.model ? loadMesh(o.model) : null]).then(([gl, mm]) => {
+    const m = cloneSkinned(gl.scene), b = {}; for (const n of MIX_BONES) b[n] = m.getObjectByName(n);
+    if (mm) for (const n of MIX_BONES) { if (n === 'pelvis' || !mm.joints[n]) continue; b[n].parent.updateWorldMatrix(true, false); b[n].position.copy(b[n].parent.worldToLocal(new THREE.Vector3(...mm.joints[n]))); }   // 骨架的關節移到這個模型的關節位置
+    const mesh = new THREE.SkinnedMesh(mm ? mm.geo : buildOnSkeleton(gl, look), bodyMat); m.add(mesh); m.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(MIX_BONES.map(n => b[n]))); mesh.castShadow = true; mesh.frustumCulled = false;
+    const holds = makeHold(b.spine_03, mm ? mm.joints.upperarm_l[1] - gl.rest.upperarm_l.y : 0);
     for (const n in o.bones || {}) b[n].scale.setScalar(o.bones[n]);   // 特別粗長的手臂（巨噬者、收割者）
+    m.scale.setScalar(MODEL_H * (o.female && !mm ? .94 : 1) / gl.h);
     showBoxes(d, false); d.body.add(m);
     const mixer = new THREE.AnimationMixer(m), acts = {}; for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
     acts.Death01.setLoop(THREE.LoopOnce); acts.Death01.clampWhenFinished = true;
-    const hold = new THREE.Group(); b.spine_03.add(hold); hold.position.copy(gl.hold.low.p); hold.quaternion.copy(gl.hold.low.q);
-    d.rig = { kind: BODY, gl, m, b, mixer, acts, cur: null, hold, gunMesh: null, wid: '', sp: 0, run: false, deadT: 0 };
+    const hold = new THREE.Group(); b.spine_03.add(hold); hold.position.copy(holds.low.p); hold.quaternion.copy(holds.low.q);
+    d.rig = { kind: mm ? 'mh' : BODY, holds, m, b, mixer, acts, cur: null, hold, gunMesh: null, wid: '', sp: 0, run: false, deadT: 0 };
   }, e => { showBoxes(d, true); console.warn('人物模型讀取失敗，沿用方塊人', e); });
 }
 
@@ -196,7 +215,7 @@ export function updateBody(u, dt) {
   const wid = armed ? (GUNS[d.gun.userData.wid] ? d.gun.userData.wid : 'win_model70') : '';
   if (wid !== rig.wid) { rig.gunMesh?.removeFromParent(); rig.gunMesh = null; if (wid) { rig.gunMesh = new THREE.Mesh(gunGeo(wid), gunMat); rig.gunMesh.castShadow = true; rig.gunMesh.scale.set(1.25, 1.25, 1); rig.hold.add(rig.gunMesh); } rig.wid = wid; }
   if (!wid) return;
-  const G = GUNS[wid], h = rig.gl.hold[(aiming ? 'aim' : 'low') + (G.short ? '1' : '')], k = 1 - Math.exp(-dt * 14);
+  const G = GUNS[wid], h = rig.holds[(aiming ? 'aim' : 'low') + (G.short ? '1' : '')], k = 1 - Math.exp(-dt * 14);
   rig.hold.position.lerp(h.p, k); rig.hold.quaternion.slerp(h.q, k); rig.hold.updateWorldMatrix(true, true);
   const gm = rig.gunMesh, rel = u.relT > 0;
   armIK(b.upperarm_r, b.lowerarm_r, b.hand_r, gm.localToWorld(vT.set(0, -.03, -.07)), vX.set(-.5, -1, -.4).applyQuaternion(qM));
