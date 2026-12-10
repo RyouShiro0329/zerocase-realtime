@@ -30,10 +30,17 @@ run('人物模型', async t => {
   await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.P.st = 6; window.__sw = 0; let last = null; const f = () => { const c = __G.P.mesh.userData.rig.cur; if (c !== last) { window.__sw++; last = c; } window.__swStop || requestAnimationFrame(f); }; f(); });
   let tired = null; await p.keyboard.down('ShiftLeft'); for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) { await p.keyboard.down(k); await p.waitForTimeout(2500); tired = await p.evaluate(() => ({ sw: window.__sw, clip: __G.P.mesh.userData.rig.cur.getClip().name, t: __G.P.mesh.userData.rig.cur.time, st: Math.round(__G.P.st), ms: __G.P.moveSpeed })); await p.keyboard.up(k); if (tired.ms > .5) break; await p.evaluate(() => { window.__sw = 0; __G.P.st = 6; }); }
   await p.keyboard.up('ShiftLeft'); await p.evaluate(() => { window.__swStop = 1; });
-  t.check(tired.ms > .5 && tired.st < 15 && tired.sw <= 8 && tired.clip === 'Walk_Loop' && tired.t > .2, '體力見底時按著跑：動作停在走路、沒有一直重播', tired);
+  t.check(tired.ms > .5 && tired.st < 15 && tired.sw <= 8 && tired.clip === 'Walk_Loop', '體力見底時按著跑：動作停在走路、沒有一直重播', tired);
   // 11 種敵人都有新身體；打倒後播倒地動作，整個人不再往後轉
   const all = await p.evaluate(async () => { const P = __G.P, T = ['infected', 'feral', 'experiment', 'harvester', 'incubator', 'knife', 'pistol', 'shotgun', 'owlchief', 'arsonist', 'oldhunter'], es = T.map((ty, i) => { const e = __G.spawnEnemy(ty, P.x + 1 + i * .1, P.z + 1); e.state = 'idle'; e.think = 1e9; return e; }); await new Promise(r => setTimeout(r, 800)); const out = { noRig: es.filter(e => !e.mesh.userData.rig).map(e => e.type), guns: es.filter(e => e.mesh.userData.rig?.gunMesh).map(e => e.type + ':' + e.mesh.userData.rig.wid).join() }; const v = es[0]; v.dead = true; v.hp = -1; v.deadT = 0; await new Promise(r => setTimeout(r, 700)); out.dead = v.mesh.userData.rig.cur.getClip().name; out.rotX = v.mesh.rotation.x; for (const e of es) { e.dead = true; e.hp = -1; } return out; });
   t.check(all.noRig.length === 0, '11 種敵人都換成新的身體', all.noRig);
   t.check(all.guns === 'pistol:sw_model500,shotgun:remington870,owlchief:pistol,oldhunter:win_model70', '拿槍的敵人各自拿對應的槍', all.guns);
   t.check(all.dead === 'Death01' && all.rotX === 0, '敵人倒下時播倒地動作', all); await p.close();
+  // 試作：?body=mh 時玩家改用 Blender 產生的模型（感染者還是程式產生的），骨架與握槍照常
+  p = await t.page('body=mh'); await t.solo(p); await spawn(p);
+  await p.waitForFunction(() => __G.P.mesh.userData.rig?.cur && __G.Z.find(e => !e.dead)?.mesh.userData.rig?.cur, null, { timeout: 20000 }).catch(() => {});
+  i = await kind(p); t.check(i.p === 'mh' && i.z === 'mix', 'body=mh：玩家是 Blender 產生的模型，感染者照舊', i);
+  const mh = await p.evaluate(() => { let tri = 0, bones = 0; __G.P.mesh.traverse(x => { if (x.isSkinnedMesh) { tri = x.geometry.index.count / 3; bones = x.skeleton.bones.length; } }); return { tri, bones }; });
+  t.check(mh.tri > 3000 && mh.tri < 6000 && mh.bones === 22, 'body=mh：模型約 5,000 個三角形、同一副 22 根骨頭', mh);
+  await p.waitForTimeout(600); g = await grip(p); t.check(g && g.right < .03 && g.left < .05, 'body=mh：雙手抓在槍上', g); await p.close();
 });

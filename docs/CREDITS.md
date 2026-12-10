@@ -13,6 +13,7 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 
 ## 人物的骨架與動作
 - **Universal Animation Library（Standard）**（`assets/models/quaternius-ual-anims.glb`）：作者 Quaternius（https://quaternius.com ）。來源：https://quaternius.itch.io/universal-animation-library 的 `Unreal-Godot/UAL1_Standard.glb`，主人 2026-12-11 下載後提供。授權：CC0 1.0 Universal（壓縮檔內的 `License.txt` 標示）。修改：只保留骨架與 13 個動作（站、走、慢跑、衝刺、蹲著站／走、手槍瞄準、裝填、出拳兩種、互動、受擊、倒地），拿掉假人模型與手指骨頭（7.6 MB → 0.32 MB）。遊戲開始時讀取。
+- **MakeHuman 人物（試作）**（`assets/models/mh-player.json`）：用 MPFB 2.0.18（MakeHuman 的 Blender 外掛，https://extensions.blender.org/add-ons/mpfb/ ，程式本身 GPL-3.0，只在產生模型時使用、沒有放進遊戲）加上 MakeHuman system assets（https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip ，CC0）產生：身體、皮膚 young_caucasian_female、衣服 female_casualsuit01、鞋 shoes04、頭毛 long01、眼 low-poly。修改：擺成 T 字站姿、減面到約 5,000 個三角形、貼圖色轉成頂點色、頭毛改成金色、上衣改成白色（原本的圖案拿掉）、輸出成 JSON（`tools/blender/gen.py`）。只有網址加 `?body=mh` 時才會讀取。
 - 人物的身體和六把槍的外型沒有用任何外部素材，由 `src/body.js` 用程式產生。
 
 ## 音效、圖示
