@@ -70,7 +70,7 @@ export function spawnEnemy(type, x, z, opt = {}) {
 function buildModel(e) {
   const T = e.type, c = ZC[Math.random() * ZC.length | 0];
   const o = {
-    infected: { pants: c[1], shirt: c[0], skin: 0x9aa08a, hair: 0x2a2620, blood: true, longHair: e.variant === 1, rig: true, tint: 0x8fa088 },
+    infected: { pants: c[1], shirt: c[0], skin: 0x9aa08a, hair: 0x2a2620, blood: true, longHair: e.variant === 1, rig: true },
     feral: { pants: 0x6a4038, shirt: 0x7a4a44, skin: 0x9a6a60, hair: 0x5a3030, blood: true },
     experiment: { pants: 0x3a3a2e, shirt: 0x7a4a44, skin: 0x8a5a50, hair: 0x5a3030, blood: true },
     harvester: { pants: 0x3a3a34, shirt: 0x4a4a48, skin: 0xa09a98, hair: 0x3a3a3a, blood: true },

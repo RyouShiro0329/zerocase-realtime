@@ -1,22 +1,18 @@
-// 人物模型試作：網址加 ?body=proc（程式自製的蒙皮人形）、?body=kay（KayKit 模型）、?body=ual（Quaternius 動作庫的假人）、?body=ubc（Quaternius 寫實比例人物）、?body=mix（程式自製的身體＋動作庫的骨架與動作）；不加＝原本的方塊人。
-// 原本方塊人的關節（legL、armL、body…）保留當「動作來源」：animHuman／postAnim 照舊寫角度，
-// updateBody 每張畫面把它們讀出來，套到新身體的骨架上。所以遊戲規則、連線、測試都不用跟著改。
+// 人物模型：網址加 ?body=mix 才會換（不加＝原本的方塊人）。玩家、隊友、感染者換成程式產生的身體，
+// 建在 Quaternius 動作庫的骨架上，播放動作庫的動作；槍也是程式產生的，雙手用反向運動抓在槍上。
+// 原本方塊人的關節（armR、gun…）保留當「狀態來源」：animHuman／postAnim 照舊寫角度，updateBody 讀它來判斷有沒有在瞄準。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export const BODY = (/[?&]body=(proc|kay|ual|ubc|mix)\b/.exec(location.search) || [])[1] || '';
-
-/* =============== 程式自製人形（一個人一次繪製） =============== */
-// 骨頭：名稱、上一層骨頭、綁定位置（身體座標：腳底 0、頭頂約 1.8，面向 +z）
-const BONES = [['hips', -1, 0, .9, 0], ['spine', 0, 0, 1.04, 0], ['chest', 1, 0, 1.22, 0], ['head', 2, 0, 1.5, 0],
-  ['uaL', 2, -.26, 1.43, 0], ['laL', 4, -.26, 1.13, 0], ['uaR', 2, .26, 1.43, 0], ['laR', 6, .26, 1.13, 0],
-  ['ulL', 0, -.1, .88, 0], ['llL', 8, -.1, .47, 0], ['ulR', 0, .1, .88, 0], ['llR', 10, .1, .47, 0]];
-const BI = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
-const L1 = .3, L2 = .29;   // 上臂、前臂長度
+export const BODY = (/[?&]body=(mix)\b/.exec(location.search) || [])[1] || '';
+const ANIM_FILE = 'assets/models/quaternius-ual-anims.glb', MODEL_H = 1.8;
 const geoCache = new Map();
 const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
+const gunMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .25 });
 
+/* =============== 身體 =============== */
 // 建模工具：一圈一圈疊成管子。rings：[x, y, z, 半徑a, 半徑b, 色（或 (b 方向, a 方向) => 色）, 骨頭, 第二骨頭, 第二骨頭權重]
 // A、Bv 是每一圈的兩個方向（a × b 要等於管子前進的方向）。預設 A＝左右、Bv＝前後，管子由上往下排；鞋子用 A＝左右、Bv＝上下，由後往前排
 const AX = [1, 0, 0], AY = [0, 1, 0], AZ = [0, 0, 1];
@@ -36,151 +32,6 @@ function builder() {
     g.setIndex(idx); g.computeVertexNormals(); return g; };
   return { tube, ball, finish };
 }
-function buildGeo(o) {
-  const key = [o.pants, o.shirt, o.skin, o.hair, !!o.longHair, !!o.blood].join();
-  if (geoCache.has(key)) return geoCache.get(key);
-  const { tube, ball, finish } = builder();
-  const B = BI, shoe = 0x1c1a18, belt = 0x1a1612, blood = 0x4a0606;
-  // 軀幹：骨盆 → 腰 → 胸 → 肩 → 脖子
-  const chestCol = o.blood ? (sa, ca) => sa > .35 && ca > -.6 ? blood : o.shirt : o.shirt;
-  tube([[0, 1.5, 0, .06, .055, o.shirt, B.chest], [0, 1.46, 0, .15, .085, o.shirt, B.chest], [0, 1.4, 0, .2, .105, o.shirt, B.chest], [0, 1.27, 0, .19, .115, chestCol, B.chest],
-    [0, 1.13, 0, .165, .105, chestCol, B.spine, B.chest, .5], [0, 1.02, 0, .158, .1, o.shirt, B.spine], [0, .985, 0, .162, .104, belt, B.hips, B.spine, .5],
-    [0, .95, 0, .168, .108, o.pants, B.hips], [0, .86, 0, .172, .112, o.pants, B.hips], [0, .8, 0, .1, .09, o.pants, B.hips]], 10);
-  tube([[0, 1.57, .005, .048, .05, o.skin, B.head], [0, 1.47, 0, .052, .052, o.skin, B.chest, B.head, .5]], 8);
-  // 頭：上面和後面是頭毛的色，前面是臉
-  ball(0, 1.675, .01, .1, .125, .112, (t, sa) => t < .34 || (t < .7 && sa < .1) ? o.hair : o.skin, B.head);
-  if (o.longHair) tube([[0, 1.62, -.085, .095, .04, o.hair, B.head], [0, 1.5, -.1, .1, .04, o.hair, B.head], [0, 1.36, -.105, .075, .03, o.hair, B.head, B.chest, .5]], 8);
-  for (const s of [-1, 1]) {
-    const x = .26 * s, ua = s < 0 ? B.uaL : B.uaR, la = s < 0 ? B.laL : B.laR, ul = s < 0 ? B.ulL : B.ulR, ll = s < 0 ? B.llL : B.llR, lx = .1 * s;
-    // 手臂：肩 → 肘（兩根骨頭各分一半權重，折起來才圓順）→ 手
-    tube([[x - .02 * s, 1.49, 0, .04, .045, o.shirt, B.chest, ua, .5], [x, 1.44, 0, .068, .07, o.shirt, ua], [x, 1.3, 0, .058, .062, o.shirt, ua], [x, 1.18, 0, .05, .052, o.shirt, ua, la, .2],
-      [x, 1.13, 0, .049, .05, o.shirt, ua, la, .5], [x, 1.08, 0, .048, .05, o.shirt, la, ua, .2], [x, .97, 0, .044, .046, o.shirt, la], [x, .86, 0, .036, .038, o.shirt, la],
-      [x, .85, 0, .03, .036, o.skin, la], [x, .79, 0, .026, .046, o.skin, la], [x, .735, 0, .016, .03, o.skin, la]]);
-    // 腿：大腿 → 小腿 → 腳
-    tube([[lx, .93, 0, .07, .08, o.pants, B.hips, ul, .5], [lx, .85, 0, .092, .1, o.pants, ul], [lx, .66, 0, .08, .086, o.pants, ul], [lx, .52, 0, .068, .072, o.pants, ul, ll, .2],
-      [lx, .47, 0, .066, .07, o.pants, ul, ll, .5], [lx, .42, 0, .064, .068, o.pants, ll, ul, .2], [lx, .3, -.008, .06, .066, o.pants, ll], [lx, .13, 0, .046, .05, o.pants, ll], [lx, .08, 0, .05, .055, shoe, ll]]);
-    tube([[lx, .05, -.075, .04, .04, shoe, ll], [lx, .058, -.03, .052, .056, shoe, ll], [lx, .05, .08, .054, .048, shoe, ll], [lx, .036, .17, .044, .034, shoe, ll]], 8, AX, AY);
-  }
-  const g = finish(); geoCache.set(key, g); return g;
-}
-
-function attachProc(g, o) {
-  const d = g.userData, bones = BONES.map(b => { const n = new THREE.Bone(); n.name = b[0]; return n; });
-  BONES.forEach((b, i) => { const p = b[1]; bones[i].position.set(b[2] - (p < 0 ? 0 : BONES[p][2]), b[3] - (p < 0 ? 0 : BONES[p][3]), b[4] - (p < 0 ? 0 : BONES[p][4])); if (p >= 0) bones[p].add(bones[i]); });
-  const mesh = new THREE.SkinnedMesh(buildGeo(o), bodyMat); mesh.add(bones[0]); mesh.bind(new THREE.Skeleton(bones)); mesh.castShadow = true; mesh.frustumCulled = false;
-  hideBoxes(d); d.body.add(mesh);
-  d.rig = { proc: true, mesh, b: Object.fromEntries(bones.map(n => [n.name, n])) };
-}
-function hideBoxes(d) { d.body.traverse(m => { if (m.isMesh) m.visible = false; }); d.gun?.traverse(m => { if (m.isMesh) m.visible = true; }); }
-
-const DOWN = new THREE.Vector3(0, -1, 0), vT = new THREE.Vector3(), vD = new THREE.Vector3(), vP = new THREE.Vector3(), vE = new THREE.Vector3(), vF = new THREE.Vector3(), qI = new THREE.Quaternion(), qW = new THREE.Quaternion(), mC = new THREE.Matrix4();
-// 兩節手臂的反向運動：讓手碰到 target（胸口座標），手肘往 pole 的方向折
-function armIK(ua, la, target, px, py, pz) {
-  vD.copy(target).sub(ua.position); const len = Math.min(Math.max(vD.length(), .08), L1 + L2 - .004); vD.normalize();
-  const a = (L1 * L1 - L2 * L2 + len * len) / (2 * len), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
-  vP.set(px, py, pz); vP.addScaledVector(vD, -vP.dot(vD)).normalize();
-  vE.copy(vD).multiplyScalar(a).addScaledVector(vP, h);            // 手肘（相對肩膀）
-  ua.quaternion.setFromUnitVectors(DOWN, vF.copy(vE).normalize());
-  vF.copy(vD).multiplyScalar(len).sub(vE).normalize().applyQuaternion(qI.copy(ua.quaternion).invert());
-  la.quaternion.setFromUnitVectors(DOWN, vF);
-}
-// 槍上的一點（槍的座標）→ 胸口座標
-function gunPoint(gun, x, y, z, out) { const r = gun.rotation.x, c = Math.cos(r), s = Math.sin(r); z *= gun.scale.z; return out.set(gun.position.x + x, gun.position.y + y * c - z * s, gun.position.z + y * s + z * c).applyMatrix4(mC); }
-
-function updateProc(u, d, rig) {
-  const b = rig.b, sp = u.moveSpeed || 0, a = Math.min(1, sp * 1.4), ph = d.phase, sneak = u.sneak ? 1 : 0, z = u.isZ ? 1 : 0;
-  // 腿：大腿照原本的擺動，往前跨的那條小腿會往後折
-  b.hips.position.y = .9 - sneak * .1 - a * .018 * Math.abs(Math.cos(ph));
-  b.ulL.rotation.x = d.legL.rotation.x * .85 - sneak * .55; b.llL.rotation.x = a * 1.05 * Math.max(0, -Math.cos(ph)) + .06 + sneak;
-  b.ulR.rotation.x = d.legR.rotation.x * .85 - sneak * .55; b.llR.rotation.x = a * 1.05 * Math.max(0, Math.cos(ph)) + .06 + sneak;
-  b.spine.rotation.x = z * .2 + sneak * .28; b.chest.rotation.x = z * .12; b.chest.rotation.y = 0;
-  b.head.rotation.set(z * .22 - sneak * .2, 0, z * .2);
-  const gun = d.gun && d.gun.visible ? d.gun : null;
-  if (gun) {   // 拿槍：雙手用反向運動抓在槍上（瞄準、放低、裝填都跟著槍走）
-    b.hips.updateMatrix(); b.spine.updateMatrix(); b.chest.updateMatrix();
-    mC.multiplyMatrices(b.hips.matrix, b.spine.matrix).multiply(b.chest.matrix).invert();
-    const short = gun.scale.z < .45, rel = u.relT > 0;
-    armIK(b.uaR, b.laR, gunPoint(gun, .01, -.07, -.05, vT), .5, -1, -.5);
-    armIK(b.uaL, b.laL, rel ? gunPoint(gun, -.01, -.14 + Math.sin(performance.now() / 120) * .03, .12, vT) : short ? gunPoint(gun, -.035, -.09, -.02, vT) : gunPoint(gun, -.01, -.045, .34, vT), -.6, -1, -.3);
-    if (u.healT > 0) { b.uaL.rotation.set(-.7, 0, 0); b.laL.rotation.set(-1.2, 0, 0); }
-  } else {
-    b.chest.rotation.y = Math.sin(ph) * .1 * a * (1 - z);
-    const raise = x => Math.min(1, Math.max(0, -x / 1.4));
-    for (const [ua, la, src] of [[b.uaL, b.laL, d.armL], [b.uaR, b.laR, d.armR]]) { const k = raise(src.rotation.x); ua.rotation.set(src.rotation.x, src.rotation.y, 0); la.rotation.set(-(.3 + .25 * a) * (1 - k) - (z ? .45 : .2) * k, 0, 0); }
-  }
-}
-
-/* =============== 模型檔（?body=kay KayKit、?body=ual Quaternius 動作庫的假人） =============== */
-// file：模型檔；slot：槍掛在哪根骨頭；paint：true＝整個人照衣服、褲子的色重新上色（假人沒有貼圖），false＝只有 o.tint 時整體染色
-// 動作名稱：idle 拿槍站著、bare 空手站著、walk、run、aim 長槍瞄準、aim1 短槍瞄準、reload、use 用物品、punch、cIdle／cWalk 蹲著（沒有就用站著的）
-const MODELS = {
-  kay: { file: 'assets/models/kaykit-rogue.glb', slot: 'handslotr', walkAt: .8, runAt: 1.6,
-    a: { idle: 'Idle', bare: 'Unarmed_Idle', walk: 'Walking_A', run: 'Running_A', aim: '2H_Ranged_Aiming', aim1: '1H_Ranged_Aiming', reload: '2H_Ranged_Reload', use: 'Use_Item', punch: 'Unarmed_Melee_Attack_Punch_A' } },
-  ual: { file: 'assets/models/quaternius-ual-mannequin.glb', slot: 'hand_r', paint: true, walkAt: .75, runAt: 1.6,
-    a: null },   // 動作名稱在下面的 UAL_A
-};
-const UAL_A = { idle: 'Pistol_Idle_Loop', bare: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', aim: 'Pistol_Aim_Neutral', aim1: 'Pistol_Aim_Neutral', reload: 'Pistol_Reload', use: 'Interact', punch: 'Punch_Jab', cIdle: 'Crouch_Idle_Loop', cWalk: 'Crouch_Fwd_Loop' };
-MODELS.ual.a = UAL_A;
-// ubc：Quaternius 的寫實比例人物（只有身體和內衣）。骨架和動作庫一樣，動作直接拿來用；衣服、褲子、鞋子照骨頭分區，用著色器直接上色
-MODELS.ubc = { file: o => 'assets/models/quaternius-ubc-' + (o.female ? 'female' : 'male') + '.glb', anims: MODELS.ual.file, hair: 'assets/models/quaternius-ubc-hair-long.glb', slot: 'hand_r', cloth: true, walkAt: .75, runAt: 1.6, a: UAL_A };
-// mix：程式自製的身體，建在動作庫的骨架上，動作用動作庫的
-MODELS.mix = { file: MODELS.ual.file, procBody: true, slot: 'hand_r', walkAt: .75, runAt: 1.6, a: UAL_A };
-const loads = {}, tintMats = new Map(), MODEL_H = 1.8;
-function loadModel(file) {
-  return loads[file] = loads[file] || new GLTFLoader().loadAsync(file).then(gl => { gl.scene.updateMatrixWorld(true); let top = 0; gl.scene.traverse(x => { if (x.isSkinnedMesh) { x.computeBoundingBox(); top = Math.max(top, x.boundingBox.clone().applyMatrix4(x.matrixWorld).max.y); clothMask(x); } }); gl.h = top || 2; gl.rest = {}; gl.scene.traverse(x => { if (x.isBone) gl.rest[x.name] = x.getWorldPosition(new THREE.Vector3()); }); return gl; });
-}
-// 每個頂點算出「上衣、褲子、鞋子」各有多少（照它跟著哪些骨頭動），存進 color，給 clothMat 的著色器用
-function clothMask(mesh) {
-  const g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = mesh.skeleton.bones, col = new Float32Array(si.count * 3);
-  const part = bones.map(b => /^(spine|clavicle|upperarm|lowerarm)/.test(b.name) ? 0 : /^(pelvis|thigh|calf)/.test(b.name) ? 1 : /^(foot|ball)/.test(b.name) ? 2 : -1);
-  const G4 = ['getX', 'getY', 'getZ', 'getW'];
-  for (let v = 0; v < si.count; v++) for (const f of G4) { const p = part[si[f](v)]; if (p >= 0) col[v * 3 + p] += sw[f](v); }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-}
-function clothMat(src, o) {
-  const k = 'c' + src.uuid + [o.shirt, o.pants, o.tint].join(); if (tintMats.has(k)) return tintMats.get(k);
-  const t = src.clone(); t.vertexColors = true; t.roughness = .85; if (o.tint) t.color.set(o.tint);
-  t.onBeforeCompile = sh => {
-    sh.uniforms.uShirt = { value: new THREE.Color(o.shirt) }; sh.uniforms.uPants = { value: new THREE.Color(o.pants) }; sh.uniforms.uShoe = { value: new THREE.Color(0x1c1a18) };
-    sh.fragmentShader = 'uniform vec3 uShirt, uPants, uShoe;\n' + sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = mix(diffuseColor.rgb, uShirt, step(.5, vColor.r)); diffuseColor.rgb = mix(diffuseColor.rgb, uPants, step(.5, vColor.g)); diffuseColor.rgb = mix(diffuseColor.rgb, uShoe, step(.5, vColor.b));');
-  };
-  t.customProgramCacheKey = () => 'cloth'; tintMats.set(k, t); return t;
-}
-function attachModel(g, o, kind) {
-  const d = g.userData, def = MODELS[kind], file = typeof def.file === 'function' ? def.file(o) : def.file;
-  Promise.all([loadModel(file), def.anims ? loadModel(def.anims) : null, def.hair && o.longHair ? loadModel(def.hair) : null]).then(([gl, an, hair]) => {
-    const m = cloneSkinned(gl.scene); m.scale.setScalar(MODEL_H * (o.female ? .94 : 1) / gl.h);
-    const mat = src => { if (def.cloth) return clothMat(src, o); const col = def.paint ? (/Joint/.test(src.name) ? o.pants : o.shirt) : o.tint; if (!col) return src; const k = src.uuid + col; if (!tintMats.has(k)) { const t = src.clone(); t.color.set(col); t.roughness = .85; tintMats.set(k, t); } return tintMats.get(k); };
-    if (!def.procBody) m.traverse(x => { if (!x.isMesh) return; x.castShadow = true; x.frustumCulled = false; x.material = Array.isArray(x.material) ? x.material.map(mat) : mat(x.material); });
-    if (def.procBody) {   // 拿掉原本的假人和手指骨頭，換上程式自製的身體
-      const kill = []; m.traverse(x => { if (x.isMesh || /^(index|middle|pinky|ring|thumb)_01/.test(x.name)) kill.push(x); }); for (const x of kill) x.removeFromParent();
-      const mesh = new THREE.SkinnedMesh(buildOnSkeleton(gl, o), bodyMat); m.add(mesh); m.updateMatrixWorld(true);
-      mesh.bind(new THREE.Skeleton(MIX_BONES.map(n => m.getObjectByName(n)))); mesh.castShadow = true; mesh.frustumCulled = false;
-      gl.lite = gl.lite || gl.animations.map(c => new THREE.AnimationClip(c.name, c.duration, c.tracks.filter(t => t.name.startsWith('root.') || MIX_BONES.includes(t.name.split('.')[0]))));
-    }
-    hideBoxes(d); d.body.add(m);
-    if (hair) {   // 頭毛是另一個不會動的模型：先照身體的位置放好，再掛到頭的骨頭上
-      const h = hair.scene.clone(), head = m.getObjectByName('Head'), hk = 'h' + o.hair;
-      if (!tintMats.has(hk)) tintMats.set(hk, new THREE.MeshStandardMaterial({ color: o.hair, roughness: .8, side: THREE.DoubleSide }));
-      h.traverse(x => { if (x.isMesh) { x.material = tintMats.get(hk); x.castShadow = true; } });
-      m.add(h); d.body.updateWorldMatrix(true, true); head.attach(h);
-    }
-    const mixer = new THREE.AnimationMixer(m), acts = {}; for (const c of def.procBody ? gl.lite : (an || gl).animations) acts[c.name] = mixer.clipAction(c);
-    d.rig = { kind, def, mixer, acts, cur: null, slot: m.getObjectByName(def.slot) };
-  }, e => console.warn('人物模型讀取失敗，沿用方塊人', e));
-}
-function updateModel(u, d, rig, dt) {
-  const A = rig.def.a, sp = u.moveSpeed || 0, gun = d.gun && d.gun.visible ? d.gun : null, aiming = gun && d.gun.rotation.x < .2 && d.armR.rotation.x < -1.1, low = u.sneak && A.cIdle;
-  const key = u.relT > 0 ? 'reload' : u.healT > 0 ? 'use' : u.punchT > 0 || (u.isZ && u.windup > 0) ? 'punch' : aiming ? (gun.scale.z < .45 ? 'aim1' : 'aim') : low ? (sp > .05 ? 'cWalk' : 'cIdle') : sp > 1.3 ? 'run' : sp > .05 ? 'walk' : gun ? 'idle' : 'bare';
-  const act = rig.acts[A[key]] || rig.acts[A.idle];
-  if (act !== rig.cur) { act.reset().fadeIn(.15).play(); rig.cur?.fadeOut(.15); rig.cur = act; }
-  act.timeScale = key === 'walk' || key === 'cWalk' ? Math.min(1.8, Math.max(.5, sp / rig.def.walkAt)) : key === 'run' ? Math.min(1.6, sp / rig.def.runAt) : 1;
-  rig.mixer.update(dt);
-  if (d.gun && rig.slot) { if (d.gun.parent !== rig.slot) rig.slot.add(d.gun); d.gun.position.set(0, 0, 0); rig.slot.getWorldQuaternion(qI).invert(); d.gun.quaternion.copy(qI).multiply(d.body.getWorldQuaternion(qW)); }   // 槍口固定朝人物正前方
-}
-
-/* =============== 程式自製的身體，建在動作庫的骨架上（?body=mix） =============== */
-// 骨架的預設動作是雙手平舉（T 字），所以手臂的管子是橫的；每一圈跟著哪根骨頭動，就填那根骨頭在 MIX_BONES 裡的位置
 const MIX_BONES = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
 function buildOnSkeleton(gl, o) {
   const key = 'mix' + [o.pants, o.shirt, o.skin, o.hair, !!o.longHair, !!o.blood].join();
@@ -209,6 +60,104 @@ function buildOnSkeleton(gl, o) {
   const g = finish(); geoCache.set(key, g); return g;
 }
 
-/* =============== 對外 =============== */
-export function attachBody(g, o) { if (BODY === 'proc') attachProc(g, o); else if (MODELS[BODY]) attachModel(g, o, BODY); }
-export function updateBody(u, dt) { const d = u.mesh.userData, rig = d.rig; if (!rig) return; if (rig.proc) updateProc(u, d, rig); else updateModel(u, d, rig, dt); }
+/* =============== 槍（一把一塊模型） =============== */
+// 座標：原點在握把（右手握的地方），+z 是槍口，+y 朝上，單位公尺。零件：[b 方塊, 寬, 高, 長, x, y, z, 色, 繞 x 轉] 或 [c 圓管, 半徑, 長, x, y, z, 色]
+// fore：左手扶的位置；short：短槍（手槍的拿法）
+const STEEL = 0x1e1e22, WOOD = 0x5a3a22, POLY = 0x141416, DARK = 0x0c0c0e;
+const GUNS = {
+  win_model70: { fore: [0, -.035, .28], parts: [['b', .045, .11, .32, 0, -.035, -.25, WOOD, -.12], ['b', .04, .06, .14, 0, -.01, -.04, WOOD], ['b', .045, .05, .42, 0, 0, .22, WOOD], ['b', .035, .045, .2, 0, .035, .03, STEEL], ['c', .011, .62, 0, .04, .42, STEEL], ['c', .018, .3, 0, .085, .06, DARK], ['c', .023, .05, 0, .085, .2, DARK], ['b', .05, .012, .012, -.035, .03, -.02, STEEL]] },
+  remington870: { fore: [0, -.025, .3], parts: [['b', .045, .11, .3, 0, -.035, -.24, WOOD, -.12], ['b', .04, .07, .2, 0, .02, .02, STEEL], ['c', .012, .6, 0, .045, .42, STEEL], ['c', .012, .42, 0, .015, .33, STEEL], ['b', .05, .045, .18, 0, .012, .3, WOOD]] },
+  fal: { fore: [0, -.025, .3], parts: [['b', .04, .1, .27, 0, -.02, -.25, POLY], ['b', .04, .075, .26, 0, .02, .03, STEEL], ['b', .035, .1, .04, 0, -.07, -.03, POLY, .25], ['b', .03, .13, .06, 0, -.08, .09, STEEL, -.1], ['b', .045, .05, .26, 0, .02, .3, POLY], ['c', .01, .3, 0, .025, .56, STEEL], ['b', .01, .03, .02, 0, .07, .4, STEEL]] },
+  mp5: { fore: [0, -.03, .2], parts: [['b', .035, .07, .2, 0, 0, -.2, POLY], ['b', .04, .07, .22, 0, .02, .03, STEEL], ['b', .035, .09, .04, 0, -.06, -.03, POLY, .25], ['b', .028, .15, .045, 0, -.09, .1, STEEL, -.2], ['b', .045, .055, .14, 0, .015, .2, POLY], ['c', .009, .08, 0, .025, .3, STEEL]] },
+  pistol: { short: true, fore: [.02, -.06, 0], parts: [['b', .028, .035, .2, 0, .035, .05, STEEL], ['b', .026, .025, .15, 0, .008, .04, POLY], ['b', .03, .1, .045, 0, -.05, -.015, POLY, .2]] },
+  sw_model500: { short: true, fore: [.02, -.06, 0], parts: [['b', .026, .04, .21, 0, .04, .17, STEEL], ['c', .024, .055, 0, .03, .03, STEEL], ['b', .022, .05, .08, 0, .02, 0, STEEL], ['b', .03, .09, .04, 0, -.05, -.03, WOOD, .3]] },
+};
+function gunGeo(id) {
+  const k = 'gun' + id; if (geoCache.has(k)) return geoCache.get(k);
+  const c = new THREE.Color(), list = GUNS[id].parts.map(p => {
+    const g = (p[0] === 'b' ? new THREE.BoxGeometry(p[1], p[2], p[3]) : new THREE.CylinderGeometry(p[1], p[1], p[2], 8).rotateX(Math.PI / 2)).toNonIndexed(), o = p[0] === 'b' ? 4 : 3;
+    if (p[0] === 'b' && p[8]) g.rotateX(p[8]);
+    g.translate(p[o], p[o + 1], p[o + 2]); c.set(p[o + 3]);
+    const n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('uv'); return g; });
+  const g = mergeGeometries(list); geoCache.set(k, g); return g;
+}
+// 拿槍的四種位置（身體座標，公尺；人面向 +z，右手邊是 -x）：[握把位置, 槍口方向]
+const HOLD = { aim: [[-.11, 1.41, .15], [0, 0, 1]], low: [[-.1, 1.22, .08], [.55, -.4, .73]], aim1: [[-.03, 1.4, .4], [0, 0, 1]], low1: [[-.21, .98, .12], [0, -.75, .65]] };
+
+/* =============== 讀取與接上 =============== */
+let load = null;
+function loadAnims() {
+  return load = load || new GLTFLoader().loadAsync(ANIM_FILE).then(gl => {
+    gl.scene.updateMatrixWorld(true); gl.rest = {};
+    gl.scene.traverse(x => { if (x.name) gl.rest[x.name] = x.getWorldPosition(new THREE.Vector3()); });
+    gl.h = gl.rest.Head.y + .24;
+    // 拿槍的位置換算成「相對胸口骨頭」的位置與角度，槍掛在胸口骨頭下面，會跟著身體起伏
+    const inv = gl.scene.getObjectByName('spine_03').matrixWorld.clone().invert(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1); gl.hold = {};
+    for (const k in HOLD) { q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...HOLD[k][1]).normalize()); m.compose(new THREE.Vector3(...HOLD[k][0]), q, one).premultiply(inv); const h = gl.hold[k] = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; m.decompose(h.p, h.q, new THREE.Vector3()); }
+    return gl; });
+}
+export function attachBody(g, o) {
+  if (!BODY) return; const d = g.userData;
+  loadAnims().then(gl => {
+    const m = cloneSkinned(gl.scene); m.scale.setScalar(MODEL_H * (o.female ? .94 : 1) / gl.h);
+    const mesh = new THREE.SkinnedMesh(buildOnSkeleton(gl, o), bodyMat); m.add(mesh); m.updateMatrixWorld(true);
+    const b = {}; for (const n of MIX_BONES) b[n] = m.getObjectByName(n);
+    mesh.bind(new THREE.Skeleton(MIX_BONES.map(n => b[n]))); mesh.castShadow = true; mesh.frustumCulled = false;
+    d.body.traverse(x => { if (x.isMesh) x.visible = false; }); d.body.add(m);   // 方塊人（含方塊槍）藏起來
+    const mixer = new THREE.AnimationMixer(m), acts = {}; for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
+    const hold = new THREE.Group(); b.spine_03.add(hold); hold.position.copy(gl.hold.low.p); hold.quaternion.copy(gl.hold.low.q);
+    d.rig = { kind: BODY, gl, m, b, mixer, acts, cur: null, hold, gunMesh: null, wid: '' };
+  }, e => console.warn('人物模型讀取失敗，沿用方塊人', e));
+}
+
+/* =============== 每張畫面 =============== */
+const vS = new THREE.Vector3(), vE = new THREE.Vector3(), vW = new THREE.Vector3(), vD = new THREE.Vector3(), vP = new THREE.Vector3(), vT = new THREE.Vector3(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), vX = new THREE.Vector3();
+const qP = new THREE.Quaternion(), qT = new THREE.Quaternion(), qR = new THREE.Quaternion(), qM = new THREE.Quaternion();
+// 讓骨頭在世界座標裡多轉 qW
+function rotWorld(bone, qW) { bone.parent.getWorldQuaternion(qP); bone.quaternion.premultiply(qT.copy(qP).invert().multiply(qW).multiply(qP)); bone.updateWorldMatrix(false, true); }
+// 兩節手臂的反向運動（世界座標）：讓手碰到 target，手肘往 pole 的方向折
+function armIK(up, lo, hand, target, pole) {
+  up.getWorldPosition(vS); lo.getWorldPosition(vE); hand.getWorldPosition(vW);
+  const l1 = vE.distanceTo(vS), l2 = vW.distanceTo(vE);
+  vD.copy(target).sub(vS); const len = Math.min(Math.max(vD.length(), l1 * .2), (l1 + l2) * .995); vD.normalize();
+  const a = (l1 * l1 - l2 * l2 + len * len) / (2 * len), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  vP.copy(pole).addScaledVector(vD, -pole.dot(vD)).normalize();
+  vA.copy(vD).multiplyScalar(a).addScaledVector(vP, h).normalize();            // 新的上臂方向
+  rotWorld(up, qR.setFromUnitVectors(vB.copy(vE).sub(vS).normalize(), vA));
+  lo.getWorldPosition(vE); hand.getWorldPosition(vW); vA.copy(vS).addScaledVector(vD, len).sub(vE).normalize();
+  rotWorld(lo, qR.setFromUnitVectors(vB.copy(vW).sub(vE).normalize(), vA));
+}
+const A = { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', aim: 'Pistol_Aim_Neutral', use: 'Interact', punch: 'Punch_Jab', cIdle: 'Crouch_Idle_Loop', cWalk: 'Crouch_Fwd_Loop' };
+export function updateBody(u, dt) {
+  const d = u.mesh.userData, rig = d.rig; if (!rig) return;
+  const b = rig.b, sp = u.moveSpeed || 0, armed = !!(d.gun && d.gun.visible), aiming = armed && d.gun.rotation.x < .2 && d.armR.rotation.x < -1.1;
+  // 1. 全身動作（動作庫）
+  const key = u.healT > 0 ? 'use' : !armed && u.punchT > 0 ? 'punch' : u.sneak ? (sp > .05 ? 'cWalk' : 'cIdle') : sp > 1.3 ? 'run' : sp > .05 ? 'walk' : aiming ? 'aim' : 'idle';
+  const act = rig.acts[A[key]];
+  if (act !== rig.cur) { act.reset().fadeIn(.15).play(); rig.cur?.fadeOut(.15); rig.cur = act; }
+  act.timeScale = key === 'walk' || key === 'cWalk' ? Math.min(1.8, Math.max(.5, sp / (u.isZ ? .55 : .75))) : key === 'run' ? Math.min(1.6, sp / 1.6) : 1;
+  rig.mixer.update(dt);
+  rig.m.getWorldQuaternion(qM);
+  // 2. 感染者：上身前傾、歪頭；追人或出手時雙手往前伸
+  if (u.isZ) {
+    rotWorld(b.spine_02, qR.setFromAxisAngle(vX.set(1, 0, 0).applyQuaternion(qM), .3));
+    rotWorld(b.Head, qR.setFromAxisAngle(vX.set(.5, 0, 1).normalize().applyQuaternion(qM), .3));
+    if (d.armL.rotation.x < -1) {
+      const s = Math.sin(d.phase * .5) * .06, f = u.windup > 0 ? .12 : 0;
+      armIK(b.upperarm_l, b.lowerarm_l, b.hand_l, rig.m.localToWorld(vT.set(.16, 1.3 + s + f, .66 + f)), vX.set(.5, -1, -.2).applyQuaternion(qM));
+      armIK(b.upperarm_r, b.lowerarm_r, b.hand_r, rig.m.localToWorld(vT.set(-.16, 1.24 - s + f, .62 + f)), vX.set(-.5, -1, -.2).applyQuaternion(qM));
+    }
+  }
+  // 3. 槍：換成手上那一把的模型，位置在「瞄準」和「放低」之間平順移動，雙手抓上去
+  const wid = armed ? (GUNS[d.gun.userData.wid] ? d.gun.userData.wid : 'win_model70') : '';
+  if (wid !== rig.wid) { rig.gunMesh?.removeFromParent(); rig.gunMesh = null; if (wid) { rig.gunMesh = new THREE.Mesh(gunGeo(wid), gunMat); rig.gunMesh.castShadow = true; rig.gunMesh.scale.set(1.25, 1.25, 1); rig.hold.add(rig.gunMesh); } rig.wid = wid; }
+  if (!wid) return;
+  const G = GUNS[wid], h = rig.gl.hold[(aiming ? 'aim' : 'low') + (G.short ? '1' : '')], k = 1 - Math.exp(-dt * 14);
+  rig.hold.position.lerp(h.p, k); rig.hold.quaternion.slerp(h.q, k); rig.hold.updateWorldMatrix(true, true);
+  const gm = rig.gunMesh, rel = u.relT > 0;
+  armIK(b.upperarm_r, b.lowerarm_r, b.hand_r, gm.localToWorld(vT.set(0, -.03, -.07)), vX.set(-.5, -1, -.4).applyQuaternion(qM));
+  if (u.healT > 0 || (G.short && !aiming && !rel)) return;   // 用物品、單手拿短槍放低時，左手照動作庫的動作
+  if (rel) vT.set(0, -.13 + Math.sin(performance.now() / 120) * .025, G.short ? -.01 : .1); else vT.set(G.fore[0] + .02, G.fore[1] - .02, G.fore[2] - .07);
+  armIK(b.upperarm_l, b.lowerarm_l, b.hand_l, gm.localToWorld(vT), vX.set(.5, -1, -.3).applyQuaternion(qM));
+}
