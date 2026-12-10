@@ -10,7 +10,7 @@ run('單人基本操作', async t => {
   // 開槍：槍內子彈少一發
   const m0 = await p.evaluate(() => __G.INV.mags[__G.INV.firearm]);
   await p.evaluate(() => { const a = __G.aim; a.on = true; a.t = 5; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = null; __G.fire(); });
-  await p.waitForTimeout(300);
+  await until(p, m0 => __G.INV.mags[__G.INV.firearm] < m0, m0, 10000);   // 慢機器上遊戲時間走得慢，等子彈真的少了（原本固定等 0.3 秒；main 在 2026-12-10 的 GitHub 測試機上也因此失敗）
   t.check(await p.evaluate(() => __G.INV.mags[__G.INV.firearm]) === m0 - 1, '開一槍，槍內子彈少一發');
   await p.evaluate(() => { __G.aim.on = false; __G.INV.rows = 8; });
   await p.waitForTimeout(1500);
