@@ -27,8 +27,8 @@ async function run(name, fn) {
       await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#mpHost', { timeout: 90000 }); return p;
     },
     newContext: vp => b.newContext({ viewport: vp || { width: 844, height: 390 } }),
-    // 單人開始：按「進入遊戲」，清掉附近敵人、補血
-    async solo(p) { await p.click('#go'); await p.waitForTimeout(1500); await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.P.hp = __G.P.mhp = 99999; }); },
+    // 單人開始：按「進入遊戲」，清掉附近敵人、補血。2026-12-10 起正式開局是空手，測試另外給一套舊版開局的全武器背包（kit:false 就不給）
+    async solo(p, o = {}) { await p.click('#go'); await p.waitForTimeout(1500); await p.evaluate(kit => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.P.hp = __G.P.mhp = 99999; if (kit) __G.giveTestKit(); }, o.kit !== false); },
     // 連線：第一頁開房，其他頁加入，房主按開始
     async room(pages, waitMs = 6000) {
       const [h, ...cs] = pages; await h.click('#mpHost'); await h.waitForSelector('#mpBox .mpc b', { timeout: 15000 });

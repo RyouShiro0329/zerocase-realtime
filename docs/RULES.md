@@ -14,12 +14,13 @@
 ## 二、主人定案的鐵律
 - **用語**：台灣繁體中文用語，禁簡體字與中國大陸用語（視頻→影片、激活→啟用、默認→預設、信息→訊息、菜單→選單、用戶→玩家、點擊→點、質量→品質、反饋→回饋、屏幕→螢幕、暴擊→爆擊、優化→改善、鼠標→滑鼠）。`tests/unit/text-rules.test.cjs` 會擋常見的。
 - **世界觀**：跟文字版同一個世界：2038 年美國城市；敵人統稱**感染者**（禁寫喪屍、殭屍）；腐殖的菌絲寫成鮮紅色、像血管在跳；A.C.R.U. 一般文字只寫「穿黑色制服的人」；沒有靈異。不自創新角色、新陣營、新地名。
-- **美術與資料**：地圖（`data/floors.json`）、道具、敵人立繪、音效都來自主人的戰術版（zerocase-tactics）。要換素材先問主人。
+- **美術與資料**：街區地圖、道具、敵人立繪、音效來自主人的戰術版（zerocase-tactics）；旅館地圖 2026-12-10 主人核准重做，照文字版的格局，由 `tools/hotel/` 產生。要換素材先問主人。
 - **素材授權**：授權不明的素材一律不准放進倉庫。新增素材時，同一個 PR 在 `docs/CREDITS.md` 寫明作者、來源、授權。
 - **硬核方向**：主人偏好寫實、硬核。數值或機制有「方便」與「寫實」兩種做法時，提方案讓主人選，不要自己挑方便的。
 
 ## 三、原始碼與建置
-- 正本：`src/*.js`（ES 模組，esbuild 打包）、`tpl.html`（外殼、CSS）、`data/floors.json`（四層地圖）、`data/face.json`（主角頭像）、`assets/`（圖示、音效、敵人圖）。
+- 正本：`src/*.js`（ES 模組，esbuild 打包）、`tpl.html`（外殼、CSS）、`data/floors.json`（街區＋旅館六層地圖）、`data/face.json`（主角頭像）、`assets/`（圖示、音效、敵人圖）。
+- 旅館地圖的正本是 `tools/hotel/plan.cjs`（房間格局，也拿來畫平面圖）＋`tools/hotel/spec.cjs`（門、窗、家具、敵人、文字）。改完執行 `node tools/hotel/gen.cjs` 寫回 `data/floors.json`；不要手改 floors.json 裡的旅館（`tests/unit/hotel-map.test.cjs` 會檢查兩邊一致）。畫平面圖：`node tools/hotel/render-plan.cjs <輸出目錄>`。
 - `node tools/build.cjs` → `dist/index.html` + `dist/assets/`。`dist/` 不進倉庫，GitHub Actions 會在合併到 main 時自己建置、發布。
 - 新增或搬移 `docs/MODULE_MAP.md` 裡列出的函式時，同一個 PR 改表（`tests/unit/module-map.test.cjs` 會檢查表裡的名稱真的在那個檔案）。
 - 加全域名稱、CSS class 前先 `grep` 防撞名。
