@@ -26,7 +26,7 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   const tid = await h.evaluate(() => __te.id);
   { const ok = await until(c, id => __G.Z.some(e => e.id === id), tid, 8000); t.check(ok, '隊友看得到房主那邊的敵人', ok ? undefined : await c.evaluate(() => ({ Z: __G.Z.length, floor: __G.floor, started: __G.MP.started, card: document.getElementById('card').hidden ? '' : document.getElementById('ch').textContent }))); }
   await until(c, () => __G.P.hp < 5000, null, 15000);
-  t.check(await c.evaluate(() => __G.P.hp) < 5000, '敵人打得到隊友（房主算傷害送給隊友）', [await c.evaluate(() => __G.P.hp), await h.evaluate(() => [__te.tp?.name || '房主', __te.state, Math.hypot(__G.P.x - __te.x, __G.P.z - __te.z).toFixed(1)])]);
+  t.check(await c.evaluate(() => __G.P.hp) < 5000, '敵人打得到隊友（房主算傷害送給隊友）', [await c.evaluate(() => [__G.P.hp, +__G.P.x.toFixed(1), +__G.P.z.toFixed(1), __G.floor, __G.MP.started, __G.paused]), await h.evaluate(() => [__te.tp?.name || '房主', __te.state, +__te.x.toFixed(1), +__te.z.toFixed(1), [...__G.MP.R.values()].map(r => [r.name, +r.x.toFixed(1), +r.z.toFixed(1), r.f, r.hp, r.lastSt ? Math.round(performance.now() - r.lastSt) + 'ms 前' : '從沒收到']), __G.fps])]);
 
   // 隊友開槍，房主那邊的敵人扣血
   const hp0 = await h.evaluate(() => __te.hp);
