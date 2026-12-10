@@ -1,5 +1,5 @@
 // 單人：開始、薄牆碰撞、開槍、搜索（要時間、移動中斷）、背包丟東西再撿回來
-const { run, sum, besideSpot, nearestSpot, until, btnLayout } = require('../helpers/game.cjs');
+const { run, sum, besideSpot, nearestSpot, until, btnLayout, gameTime } = require('../helpers/game.cjs');
 run('單人基本操作', async t => {
   const p = await t.page(); await t.solo(p);
   t.check(await p.evaluate(() => __G.floor) === 'hotel_3f', '從旅館三樓開始');
@@ -13,7 +13,7 @@ run('單人基本操作', async t => {
   await until(p, m0 => __G.INV.mags[__G.INV.firearm] < m0, m0, 10000);   // 慢機器上遊戲時間走得慢，等子彈真的少了（原本固定等 0.3 秒；main 在 2026-12-10 的 GitHub 測試機上也因此失敗）
   t.check(await p.evaluate(() => __G.INV.mags[__G.INV.firearm]) === m0 - 1, '開一槍，槍內子彈少一發');
   await p.evaluate(() => { __G.aim.on = false; __G.INV.rows = 8; });
-  await p.waitForTimeout(1500);
+  await gameTime(p, 1.5);   // 等拉槍機、收槍的動作做完（遊戲時間 1.5 秒）
   // 搜索要花時間
   const si = await nearestSpot(p, true); t.check(si >= 0, '找得到有東西的搜索點');
   await besideSpot(p, si); await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索'));
@@ -48,16 +48,16 @@ run('單人基本操作', async t => {
     t.check(started < 0 || !(await p.evaluate(i => __G.spots[i].done, started)), '中斷後東西還在，之後還能搜');
   }
   // 背包：丟在地上再撿回來
-  await p.evaluate(() => document.getElementById('bBag').click()); await p.waitForTimeout(300);
+  await p.evaluate(() => document.getElementById('bBag').click()); await until(p, () => !document.getElementById('bag').hidden, null, 5000);
   t.check(await p.evaluate(() => !document.getElementById('bag').hidden), '背包打得開');
   // 2026-12-10：單人打開背包時間也不會停（遊戲時間 GT 繼續走）
   { const g0 = await p.evaluate(() => __G.gt); await until(p, g0 => __G.gt - g0 > .3, g0, 10000); const g1 = await p.evaluate(() => __G.gt); t.check(g1 - g0 > .3, '背包打開時時間照樣流逝', [g0, g1]); }   // 慢機器上遊戲時間走得慢，等到確實走了 0.3 秒
   const before = await sum(p, 'bandage');
   await p.evaluate(() => { const i = __G.INV.items.findIndex(i => i.id === 'bandage'); document.querySelector(`#grid button.slot[data-i="${i}"]`).click(); });
-  await p.waitForTimeout(200);
+  await until(p, () => document.querySelectorAll('#det button[data-a]').length > 0, null, 5000);
   const btn = await p.evaluate(() => [...document.querySelectorAll('#det button[data-a]')].map(b => b.textContent));
   t.check(btn.includes('丟在地上'), '沒裝備的物品有「丟在地上」', btn);
-  await p.evaluate(() => document.querySelector('#det button[data-a="drop"]').click()); await p.waitForTimeout(200);
+  await p.evaluate(() => document.querySelector('#det button[data-a="drop"]').click()); await until(p, () => __G.gi.some(g => g.id === 'bandage'), null, 5000);
   await p.evaluate(() => document.getElementById('bagX').click());
   t.check(await sum(p, 'bandage') === 0 && (await p.evaluate(() => __G.gi.map(g => g.id))).includes('bandage'), '繃帶從背包移到地上');
   await p.evaluate(() => { const g = __G.gi.find(g => g.id === 'bandage'); __G.tp(g.x + .05, g.z); }); await until(p, () => document.getElementById('bAct').textContent.startsWith('撿起'));
@@ -65,7 +65,7 @@ run('單人基本操作', async t => {
   await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => __G.gi.length === 0);
   t.check(await sum(p, 'bandage') === before && (await p.evaluate(() => __G.gi.length)) === 0, '撿回來，數量一樣，地上沒了');
   // 裝備中的槍不能丟
-  await p.evaluate(() => document.getElementById('bBag').click()); await p.waitForTimeout(200);
+  await p.evaluate(() => document.getElementById('bBag').click()); await until(p, () => !document.getElementById('bag').hidden, null, 5000);
   await p.evaluate(() => { const i = __G.INV.items.findIndex(i => i.id === __G.INV.firearm); document.querySelector(`#grid button.slot[data-i="${i}"]`).click(); });
   t.check(!(await p.evaluate(() => [...document.querySelectorAll('#det button[data-a]')].map(b => b.textContent))).includes('丟在地上'), '裝備中的槍沒有「丟在地上」');
   await p.evaluate(() => document.getElementById('bagX').click());

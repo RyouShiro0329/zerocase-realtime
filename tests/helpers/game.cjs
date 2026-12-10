@@ -29,13 +29,16 @@ async function run(name, fn) {
     },
     newContext: vp => b.newContext({ viewport: vp || { width: 844, height: 390 } }),
     // 單人開始：按「進入遊戲」，清掉附近敵人、補血。2026-12-10 起正式開局是空手，測試另外給一套舊版開局的全武器背包（kit:false 就不給）
-    async solo(p, o = {}) { await p.click('#go'); await p.waitForTimeout(1500); await p.evaluate(kit => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.P.hp = __G.P.mhp = 99999; if (kit) __G.giveTestKit(); }, o.kit !== false); },
+    async solo(p, o = {}) { await p.click('#go'); await until(p, () => !document.getElementById('load') && __G.gt > .3, null, 60000); await p.evaluate(kit => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.P.hp = __G.P.mhp = 99999; if (kit) __G.giveTestKit(); }, o.kit !== false); },
     // 連線：第一頁開房，其他頁加入，房主按開始
     async room(pages, waitMs = 6000) {
       const [h, ...cs] = pages; await h.click('#mpHost'); await h.waitForSelector('#mpBox .mpc b', { timeout: 15000 });
       const code = await h.textContent('#mpBox .mpc b');
       for (const c of cs) { await c.click('#mpJoin'); await c.fill('#mpCode', code); await c.click('#mpGo'); }
-      await h.waitForTimeout(waitMs); return code;
+      // 等房主連上每一位隊友、每位隊友都進到大廳（waitMs 是原本固定等待的秒數，現在當成最長等待時間的基準）
+      await until(h, n => !!__G.MP.net && __G.MP.net.links.size >= n, cs.length, waitMs * 5);
+      for (const c of cs) await until(c, () => document.getElementById('mpBox').textContent.includes('等房主按開始'), null, waitMs * 5);
+      return code;
     },
   };
   console.log('▶', name);
@@ -50,7 +53,12 @@ const sum = (p, id) => p.evaluate(id => __G.INV.items.filter(i => !id || i.id ==
 const besideSpot = (p, i) => p.evaluate(i => { const s = __G.spots[i], x = s.x + .5, z = s.y + .5; for (const [dx, dz] of [[.6, 0], [-.6, 0], [0, .6], [0, -.6], [.6, .6], [-.6, -.6]]) if (!__G.solid(Math.floor(x + dx), Math.floor(z + dz))) { __G.tp(x + dx, z + dz); return true; } return false; }, i);
 const nearestSpot = (p, needLoot) => p.evaluate(need => { const P = __G.P; let bi = -1, bd = 1e9; __G.spots.forEach((s, i) => { if (s.done || (need && !s.rewards.length)) return; const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.z); if (d < bd) { bd = d; bi = i; } }); return bi; }, needLoot);
 // 等到條件成立（測試機用軟體算圖，遊戲時間可能比真實時間慢，不要用固定秒數）
-async function until(p, fn, arg, ms = 20000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await p.evaluate(fn, arg)) return true; await p.waitForTimeout(200); } return false; }
+const nap = () => new Promise(r => setTimeout(r, 200));   // 每 0.2 秒再看一次（這是輪詢的間隔，不是「等固定秒數就當作好了」）
+async function until(p, fn, arg, ms = 20000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await p.evaluate(fn, arg)) return true; await nap(); } return false; }
+// 同上，但條件在測試這一邊算（要同時看兩頁、或要呼叫別的工具時用）
+async function untilDo(f, ms = 20000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await nap(); } return false; }
+// 等遊戲時間走過 sec 秒（用來確認「這段時間內沒有發生某件事」；慢機器上遊戲時間走得比真實時間慢，所以不用真實秒數）
+const gameTime = async (p, sec, ms = 30000) => { const g0 = await p.evaluate(() => __G.gt); return until(p, a => __G.gt - a[0] >= a[1], [g0, sec], ms); };
 // 圓形按鈕（2026-12-10 方案 A）：五顆都在畫面內、彼此不重疊、不壓到右下角的滑動圈
 const btnLayout = p => p.evaluate(() => { const W = innerWidth, H = innerHeight, bs = [...document.querySelectorAll('#btns button')].map(b => { const r = b.getBoundingClientRect(); return { id: b.id, x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2, in: r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= H }; });
   const ring = document.getElementById('aimRing').getBoundingClientRect(), rg = { x: ring.x + ring.width / 2, y: ring.y + ring.height / 2, r: ring.width / 2 }, bad = [];
@@ -59,4 +67,4 @@ const btnLayout = p => p.evaluate(() => { const W = innerWidth, H = innerHeight,
   return bad; });
 // 等畫面穩定：剛開始時建場景、烘地面會有好幾秒的長畫面（測試機上兩頁同時跑可能一張 5 秒），會讓測試用的連線誤判對方離開；等到 3 秒內沒有超過 1 秒的畫面
 const settle = (pages, ms = 60000) => Promise.all(pages.map(p => p.evaluate(ms => new Promise(r => { const t0 = performance.now(); let lt = t0, ok = t0; const f = () => { const t = performance.now(); if (t - lt > 1000) ok = t; lt = t; if (t - ok > 3000 || t - t0 > ms) r(Math.round(t - t0)); else requestAnimationFrame(f); }; requestAnimationFrame(f); }), ms)));
-module.exports = { run, sum, besideSpot, nearestSpot, until, btnLayout, settle };
+module.exports = { run, sum, besideSpot, nearestSpot, until, untilDo, gameTime, btnLayout, settle };
