@@ -2,7 +2,7 @@
 const { run } = require('../helpers/game.cjs');
 run('人物模型', async t => {
   const spawn = p => p.evaluate(() => { window.__forceVis = 1; const P = __G.P, e = __G.spawnEnemy('infected', P.x + 1, P.z); e.state = 'idle'; e.think = 1e9; e.moveSpeed = .5; });
-  const info = p => p.evaluate(() => { const r = u => { const g = u.mesh.userData.rig; return g ? { kind: g.proc ? 'proc' : 'kay', knee: g.b ? Math.max(g.b.llL.rotation.x, g.b.llR.rotation.x) : 0, anim: g.cur ? g.cur.getClip().name : '' } : null; }; return { p: r(__G.P), z: r(__G.Z.find(e => !e.dead)) }; });
+  const info = p => p.evaluate(() => { const r = u => { const g = u.mesh.userData.rig; return g ? { kind: g.proc ? 'proc' : g.kind, knee: g.b ? Math.max(g.b.llL.rotation.x, g.b.llR.rotation.x) : 0, anim: g.cur ? g.cur.getClip().name : '' } : null; }; return { p: r(__G.P), z: r(__G.Z.find(e => !e.dead)) }; });
   // 按住方向鍵走路（四個方向輪流試，避免剛好被牆擋住），期間只要有一張畫面符合條件就算過
   const walk = async (p, fn) => { for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) { await p.keyboard.down(k); const ok = await p.waitForFunction(fn, null, { timeout: 2500 }).then(() => true, () => false); await p.keyboard.up(k); if (ok) return true; } return false; };
   let p = await t.page(); await t.solo(p); await spawn(p); await p.waitForTimeout(800);
@@ -16,4 +16,9 @@ run('人物模型', async t => {
   i = await info(p); t.check(i.p?.kind === 'kay' && i.z?.kind === 'kay', 'body=kay：模型載入完成，玩家和感染者換成 KayKit 模型', i);
   seen = await walk(p, () => /Walking_A|Running_A/.test(__G.P.mesh.userData.rig.cur?.getClip().name));
   t.check(seen, 'body=kay：玩家走路時播放走路動作'); await p.close();
+  p = await t.page('body=ual'); await t.solo(p); await spawn(p);
+  await p.waitForFunction(() => __G.P.mesh.userData.rig && __G.Z.find(e => !e.dead)?.mesh.userData.rig?.cur, null, { timeout: 20000 }).catch(() => {});
+  i = await info(p); t.check(i.p?.kind === 'ual' && i.z?.kind === 'ual', 'body=ual：模型載入完成，玩家和感染者換成 Quaternius 假人', i);
+  seen = await walk(p, () => /Walk_Loop|Jog_Fwd_Loop/.test(__G.P.mesh.userData.rig.cur?.getClip().name));
+  t.check(seen, 'body=ual：玩家走路時播放走路動作'); await p.close();
 });

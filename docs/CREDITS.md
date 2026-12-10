@@ -13,6 +13,7 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 
 ## 人物模型（驗證用）
 - **KayKit : Adventurers Character Pack 1.0**（`assets/models/kaykit-rogue.glb`）：作者 Kay Lousberg（www.kaylousberg.com）。來源：https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 的 `addons/kaykit_character_pack_adventures/Characters/gltf/Rogue.glb`。授權：Creative Commons Zero（CC0，https://creativecommons.org/publicdomain/zero/1.0/ ），原始包的 `LICENSE.txt` 有標示。修改：只保留 11 個動作（待機、走、跑、瞄準、裝填、使用物品、出拳、受擊、倒地），拿掉武器與斗篷（3.6 MB → 0.6 MB）。只有網址加 `?body=kay` 時才會載入。
+- **Universal Animation Library（Standard）**（`assets/models/quaternius-ual-mannequin.glb`）：作者 Quaternius（https://quaternius.com ）。來源：https://quaternius.itch.io/universal-animation-library 的 `Unreal-Godot/UAL1_Standard.glb`，主人 2026-12-11 下載後提供。授權：CC0 1.0 Universal（壓縮檔內的 `License.txt` 標示；另見 `docs/HANDOFF.md` D-012 關於作者網站新授權的說明）。修改：只保留 11 個動作（站、走、慢跑、蹲、手槍待機／瞄準／裝填、出拳、互動、倒地），假人減面 13,744 → 4,120 個三角形（7.6 MB → 0.75 MB）。只有網址加 `?body=ual` 時才會載入。
 - 程式自製人形（`?body=proc`）沒有用任何外部素材，形狀由 `src/body.js` 用程式產生。
 
 ## 音效、圖示

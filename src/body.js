@@ -1,11 +1,11 @@
-// 人物模型試作：網址加 ?body=proc（程式自製的蒙皮人形）或 ?body=kay（KayKit 模型）；不加＝原本的方塊人。
+// 人物模型試作：網址加 ?body=proc（程式自製的蒙皮人形）、?body=kay（KayKit 模型）、?body=ual（Quaternius 動作庫的假人）；不加＝原本的方塊人。
 // 原本方塊人的關節（legL、armL、body…）保留當「動作來源」：animHuman／postAnim 照舊寫角度，
 // updateBody 每張畫面把它們讀出來，套到新身體的骨架上。所以遊戲規則、連線、測試都不用跟著改。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-export const BODY = (/[?&]body=(proc|kay)\b/.exec(location.search) || [])[1] || '';
+export const BODY = (/[?&]body=(proc|kay|ual)\b/.exec(location.search) || [])[1] || '';
 
 /* =============== 程式自製人形（一個人一次繪製） =============== */
 // 骨頭：名稱、上一層骨頭、綁定位置（身體座標：腳底 0、頭頂約 1.8，面向 +z）
@@ -104,30 +104,38 @@ function updateProc(u, d, rig) {
   }
 }
 
-/* =============== KayKit 模型（?body=kay） =============== */
-let kayLoad = null; const tintMats = new Map();
-const KAY_H = 1.8;
-function attachKay(g, o) {
-  const d = g.userData;
-  kayLoad = kayLoad || new GLTFLoader().loadAsync('assets/models/kaykit-rogue.glb').then(gl => { gl.scene.updateMatrixWorld(true); let top = 0; gl.scene.traverse(x => { if (x.isSkinnedMesh) { x.computeBoundingBox(); top = Math.max(top, x.boundingBox.clone().applyMatrix4(x.matrixWorld).max.y); } }); gl.h = top || 2.4; return gl; });
-  kayLoad.then(gl => {
-    const m = cloneSkinned(gl.scene); m.scale.setScalar(KAY_H / gl.h);
-    m.traverse(x => { if (!x.isMesh) return; x.castShadow = true; x.frustumCulled = false; if (o.tint) { const k = x.material.uuid + o.tint; if (!tintMats.has(k)) { const t = x.material.clone(); t.color.set(o.tint); tintMats.set(k, t); } x.material = tintMats.get(k); } });
+/* =============== 模型檔（?body=kay KayKit、?body=ual Quaternius 動作庫的假人） =============== */
+// file：模型檔；slot：槍掛在哪根骨頭；paint：true＝整個人照衣服、褲子的色重新上色（假人沒有貼圖），false＝只有 o.tint 時整體染色
+// 動作名稱：idle 拿槍站著、bare 空手站著、walk、run、aim 長槍瞄準、aim1 短槍瞄準、reload、use 用物品、punch、cIdle／cWalk 蹲著（沒有就用站著的）
+const MODELS = {
+  kay: { file: 'assets/models/kaykit-rogue.glb', slot: 'handslotr', walkAt: .8, runAt: 1.6,
+    a: { idle: 'Idle', bare: 'Unarmed_Idle', walk: 'Walking_A', run: 'Running_A', aim: '2H_Ranged_Aiming', aim1: '1H_Ranged_Aiming', reload: '2H_Ranged_Reload', use: 'Use_Item', punch: 'Unarmed_Melee_Attack_Punch_A' } },
+  ual: { file: 'assets/models/quaternius-ual-mannequin.glb', slot: 'hand_r', paint: true, walkAt: .75, runAt: 1.6,
+    a: { idle: 'Pistol_Idle_Loop', bare: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', aim: 'Pistol_Aim_Neutral', aim1: 'Pistol_Aim_Neutral', reload: 'Pistol_Reload', use: 'Interact', punch: 'Punch_Jab', cIdle: 'Crouch_Idle_Loop', cWalk: 'Crouch_Fwd_Loop' } },
+};
+const loads = {}, tintMats = new Map(), MODEL_H = 1.8;
+function attachModel(g, o, kind) {
+  const d = g.userData, def = MODELS[kind];
+  loads[kind] = loads[kind] || new GLTFLoader().loadAsync(def.file).then(gl => { gl.scene.updateMatrixWorld(true); let top = 0; gl.scene.traverse(x => { if (x.isSkinnedMesh) { x.computeBoundingBox(); top = Math.max(top, x.boundingBox.clone().applyMatrix4(x.matrixWorld).max.y); } }); gl.h = top || 2; return gl; });
+  loads[kind].then(gl => {
+    const m = cloneSkinned(gl.scene); m.scale.setScalar(MODEL_H / gl.h);
+    const mat = src => { const col = def.paint ? (/Joint/.test(src.name) ? o.pants : o.shirt) : o.tint; if (!col) return src; const k = src.uuid + col; if (!tintMats.has(k)) { const t = src.clone(); t.color.set(col); t.roughness = .85; tintMats.set(k, t); } return tintMats.get(k); };
+    m.traverse(x => { if (!x.isMesh) return; x.castShadow = true; x.frustumCulled = false; x.material = Array.isArray(x.material) ? x.material.map(mat) : mat(x.material); });
     hideBoxes(d); d.body.add(m);
     const mixer = new THREE.AnimationMixer(m), acts = {}; for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
-    d.rig = { kay: true, mixer, acts, cur: null, slot: m.getObjectByName('handslotr') || m.getObjectByName('handslot.r') };
+    d.rig = { kind, def, mixer, acts, cur: null, slot: m.getObjectByName(def.slot) };
   }, e => console.warn('人物模型讀取失敗，沿用方塊人', e));
 }
-function updateKay(u, d, rig, dt) {
-  const sp = u.moveSpeed || 0, gun = d.gun && d.gun.visible ? d.gun : null, aiming = gun && d.gun.rotation.x < .2 && d.armR.rotation.x < -1.1;
-  const name = u.relT > 0 ? '2H_Ranged_Reload' : u.healT > 0 ? 'Use_Item' : u.punchT > 0 || (u.isZ && u.windup > 0) ? 'Unarmed_Melee_Attack_Punch_A' : aiming ? (gun.scale.z < .45 ? '1H_Ranged_Aiming' : '2H_Ranged_Aiming') : sp > 1.3 ? 'Running_A' : sp > .05 ? 'Walking_A' : gun ? 'Idle' : 'Unarmed_Idle';
-  const act = rig.acts[name] || rig.acts.Idle;
+function updateModel(u, d, rig, dt) {
+  const A = rig.def.a, sp = u.moveSpeed || 0, gun = d.gun && d.gun.visible ? d.gun : null, aiming = gun && d.gun.rotation.x < .2 && d.armR.rotation.x < -1.1, low = u.sneak && A.cIdle;
+  const key = u.relT > 0 ? 'reload' : u.healT > 0 ? 'use' : u.punchT > 0 || (u.isZ && u.windup > 0) ? 'punch' : aiming ? (gun.scale.z < .45 ? 'aim1' : 'aim') : low ? (sp > .05 ? 'cWalk' : 'cIdle') : sp > 1.3 ? 'run' : sp > .05 ? 'walk' : gun ? 'idle' : 'bare';
+  const act = rig.acts[A[key]] || rig.acts[A.idle];
   if (act !== rig.cur) { act.reset().fadeIn(.15).play(); rig.cur?.fadeOut(.15); rig.cur = act; }
-  act.timeScale = name === 'Walking_A' ? Math.min(1.8, Math.max(.5, sp / .8)) : name === 'Running_A' ? Math.min(1.6, sp / 1.6) : 1;
+  act.timeScale = key === 'walk' || key === 'cWalk' ? Math.min(1.8, Math.max(.5, sp / rig.def.walkAt)) : key === 'run' ? Math.min(1.6, sp / rig.def.runAt) : 1;
   rig.mixer.update(dt);
   if (d.gun && rig.slot) { if (d.gun.parent !== rig.slot) rig.slot.add(d.gun); d.gun.position.set(0, 0, 0); rig.slot.getWorldQuaternion(qI).invert(); d.gun.quaternion.copy(qI).multiply(d.body.getWorldQuaternion(qW)); }   // 槍口固定朝人物正前方
 }
 
 /* =============== 對外 =============== */
-export function attachBody(g, o) { if (BODY === 'proc') attachProc(g, o); else if (BODY === 'kay') attachKay(g, o); }
-export function updateBody(u, dt) { const d = u.mesh.userData, rig = d.rig; if (!rig) return; if (rig.proc) updateProc(u, d, rig); else updateKay(u, d, rig, dt); }
+export function attachBody(g, o) { if (BODY === 'proc') attachProc(g, o); else if (MODELS[BODY]) attachModel(g, o, BODY); }
+export function updateBody(u, dt) { const d = u.mesh.userData, rig = d.rig; if (!rig) return; if (rig.proc) updateProc(u, d, rig); else updateModel(u, d, rig, dt); }

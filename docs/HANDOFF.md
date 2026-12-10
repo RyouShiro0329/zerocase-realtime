@@ -4,7 +4,7 @@
 - 2026-12-09 從 zerocase-tactics 的 `prototypes/realtime-street` 搬到這個倉庫。網址 https://ryoushiro0329.github.io/zerocase-realtime/ ，開背包看標題列右邊的版本編號（commit 前 7 碼＋建置時間）。
 - 舊網址 https://ryoushiro0329.github.io/zerocase/realtime/ 還在（文字版倉庫裡），之後改成轉址。
 - 已合併：PR #1（搜索測試穩定化）、#2（規則補充＋版本編號）、#3（HANDOFF 寫法修正）、#4（旅館重做）、#5（UI 改版、切換武器）。網站目前是 `f35c6a4`。
-- 2026-12-11：人物模型驗證（網址加 `?body=proc` 或 `?body=kay` 才會換，預設還是方塊人），見 D-012、T-012、K-004。
+- 2026-12-11：人物模型驗證（網址加 `?body=proc`、`?body=kay` 或 `?body=ual` 才會換，預設還是方塊人），見 D-012、T-012、K-004。
 - 2026-12-10 晚：旅館暫時換回戰術版的舊地圖（三層），讓主人先測連線；PR #4 那版照搬文字版太多，要全新設計（T-010）。
 - 2026-12-10 旅館重做（照文字版格局、教學地圖兼真結局入口）：設計在 `docs/DESIGN.md`「旅館」，平面圖與產生器在 `tools/hotel/`。
 
@@ -22,7 +22,7 @@
 - **D-009**：瞄準還沒穩（準星還沒變紅）就放開，要不要也算取消（比較硬核，但可能覺得「明明放開了卻沒開槍」）。目前只有拖回中心放開才取消。
 - **D-010**：搜到東西跳出的結果卡片，單人時要不要也不暫停（背包已經改成不暫停）。
 - **D-011**：正式版開局要不要回到「空手、在旅館裡找武器」。目前（測連線期間，主人 2026-12-10 晚指示）開局背包塞滿所有槍械、子彈、補血用品。
-- **D-012**：人物模型要用哪一種（2026-12-11 驗證，經過見 `更新說明.txt`）。目前可以試的：網址加 `?body=proc`（程式自製人形，沒有授權問題、最省效能）、`?body=kay`（KayKit，CC0，卡通 Q 版）。Quaternius 的兩種還沒試成（T-012）；它的新授權（QAL）不准把素材本身再散布，模型檔放進公開倉庫是灰色地帶，要主人決定能不能接受。決定後：其他 10 種敵人也要換、倒地動作、槍的模型、不用的那一種和 glTF 載入器要拿掉。
+- **D-012**：人物模型要用哪一種（2026-12-11 驗證，經過見 `更新說明.txt`）。目前可以試的：網址加 `?body=proc`（程式自製人形，沒有授權問題、最省效能）、`?body=kay`（KayKit，CC0，卡通 Q 版）、`?body=ual`（Quaternius 動作庫附的假人，寫實比例、動作最自然，但沒有衣服和臉、效能約方塊人的一半）。Quaternius 的感染者素材包、寫實比例人物還沒試（T-012）；它的新授權（QAL）不准把素材本身再散布，模型檔放進公開倉庫是灰色地帶，要主人決定能不能接受。決定後：其他 10 種敵人也要換、倒地動作、槍的模型、不用的那一種和 glTF 載入器要拿掉。
 
 ## 4. 待辦
 - **T-002**：文字版倉庫的 `realtime/` 改成轉址到新網址，過一陣子再刪。
@@ -32,10 +32,10 @@
 - **T-009**：消防斧、鐵撬沒有圖示（背包裡只顯示文字）。主人 2026-12-10 說明：文字版 v0.71.0 的 120 項道具圖示是主人用 Grok 生成，可以搬 `img/item/fireaxe.webp`、`crowbar.webp`；CREDITS 寫「道具圖示：主人以 Grok 生成（來自文字版 v0.71.0）」。另開一個 PR 做。
 - **T-010**：旅館全新設計（主人 2026-12-10）：格局、房間、調查文字都重新做，文字版只在需要時參考；先出平面圖、教學路線、調查文字清單給主人定案再蓋。規模（層數、調查點數量）要先問主人。定案後用 tools/hotel 產生，tests/unit/hotel-map.test.cjs 會自動恢復檢查。
 - **T-011**：開發流程寫進 RULES、瀏覽器測試拿掉固定秒數的等待：已做好在本機分支 `pending-docs-tests`（還沒推），這個 PR 合併後再做成獨立的 PR。
-- **T-012**：Quaternius 素材要請主人用手機下載後上傳給 Claude（這裡下載不到）：感染者素材包 https://quaternius.com/packs/zombieapocalypsekit.html （按 Download 會開 Google 雲端資料夾，要 `Characters/glTF` 裡的 `Characters_Matt_SingleWeapon.gltf`、`Zombie_Basic.gltf` 和最上層的 `License.txt`）；寫實比例人物 https://quaternius.itch.io/universal-base-characters 與動作庫 https://quaternius.itch.io/universal-animation-library （各下載標 Standard 的 zip）。拿到後接進 `src/body.js`（做法同 `?body=kay`）。
+- **T-012**：（動作庫主人 2026-12-11 已提供，做成 `?body=ual`。）其餘 Quaternius 素材要請主人用手機下載後上傳給 Claude（這裡下載不到；單檔上限 30 MB，大的壓縮檔要先在手機解開、只傳 glTF 資料夾裡的檔案與 License.txt）：感染者素材包 https://quaternius.com/packs/zombieapocalypsekit.html （按 Download 會開 Google 雲端資料夾，要 `Characters/glTF` 裡的 `Characters_Matt_SingleWeapon.gltf`、`Zombie_Basic.gltf` 和最上層的 `License.txt`）；寫實比例人物 https://quaternius.itch.io/universal-base-characters 與動作庫 https://quaternius.itch.io/universal-animation-library （各下載標 Standard 的 zip）。拿到後接進 `src/body.js`（做法同 `?body=kay`）。
 
 ## 5. 已知問題
 - **K-001**：正式 Firebase、跨網路直連、Android 實機都還沒實測（待主人實機驗收）。2026-12-09 主人回報「加入的人一直連線中、找不到房間」，已修正但還沒在正式 Firebase 上驗證。
 - **K-002**：手機實機的流暢度待主人實機驗收（GitHub 測試機每次完整測試都會跑效能記錄）。
-- **K-004**：人物模型驗證（`?body=`）的已知缺口：只換了玩家、隊友、感染者；倒地沿用整個人往後倒；KayKit 的槍只是固定朝前、沒有對準手；為了 `?body=kay` 打包進了 glTF 載入器，不加參數也會多下載。
+- **K-004**：人物模型驗證（`?body=`）的已知缺口：只換了玩家、隊友、感染者；倒地沿用整個人往後倒；KayKit 和假人的槍只是掛在右手、固定朝前；假人的感染者沒有專用動作；為了 `?body=kay`／`ual` 打包進了 glTF 載入器，不加參數也會多下載。
 - **K-003**：目前的舊旅館有已知問題（當初要重做的原因）：樓梯方向不對、床壓到牆、研究所的門走不到、1 樓出口在地圖外（走到附近就會觸發）。T-010 重做時一起解決。

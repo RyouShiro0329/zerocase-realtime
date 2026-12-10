@@ -8,7 +8,7 @@
 | `src/world.js` | 地圖：格子規則、薄牆形狀、門、視線、建築與家具模型、地面分塊烘焙、光源、樓層快取 | `setFloor`、`levelOf`、`buildings`、`buildShapes`、`wallShape`、`opaqueP`、`opaqueAt`、`solidAt`、`los`、`applyDoors`、`animateDoors`、`buildBuilding`、`buildObjects`、`indoorObj`、`spotFor`、`bakeChunk`、`paintChunk`、`computeLit`、`M` |
 | `src/enemies.js` | 11 種感染者與人類敵人：察覺、追擊、近戰、槍械、投擲、火焰與腐殖地面、撞門破門、技能（每種 3 招）、模型與血條 | `spawnEnemy`、`updateEnemies`、`renderEnemies`、`think`、`tick`、`hearNoise`、`provoke`、`breakDoor`、`trySkill`、`runSkill`、`endSkill`、`landFire`、`landGoo`、`addFire`、`addTrap`、`nadeAdd`、`updateHazards`、`updateHazardsOnly`、`dropEnemy`、`skillDef`、`EDEF` |
 | `src/gear.js` | 道具與武器數值、背包格子與介面、音效播放（距離衰減、左右聲道、合成音） | `WPN`、`MELEE`、`INV`、`ITEMS`、`add`、`take`、`count`、`layout`、`renderBag`、`renderDetail`、`openBag`、`closeBag`、`renderEquip`、`play`、`groan`、`initAudio` |
-| `src/body.js` | 人物模型驗證（網址加 `?body=proc` 程式自製人形、`?body=kay` KayKit 模型；不加＝方塊人）：讀方塊人關節的姿勢，套到新身體的骨架 | `BODY`、`attachBody`、`updateBody`、`buildGeo`、`attachProc`、`updateProc`、`armIK`、`attachKay`、`updateKay` |
+| `src/body.js` | 人物模型驗證（網址加 `?body=proc` 程式自製人形、`?body=kay` KayKit 模型、`?body=ual` Quaternius 假人；不加＝方塊人）：讀方塊人關節的姿勢，套到新身體的骨架 | `BODY`、`attachBody`、`updateBody`、`buildGeo`、`attachProc`、`updateProc`、`armIK`、`MODELS`、`attachModel`、`updateModel` |
 | `src/mp.js` | 多人同步：大廳、隊友角色、房主送畫面（每秒 15 次）、隊友送狀態、事件轉送、搜刮物品訊息、進度條 | `menu`、`lobby`、`hostRoom`、`joinRoom`、`startHost`、`startClient`、`tick`、`snapshot`、`applySnap`、`myState`、`onMsg`、`hostEv`、`clientEv`、`asP`、`pickTgt`、`remote`、`renderRemotes`、`progBar`、`clientUpdate`、`hostOut`、`myShot`、`hostFloor` |
 | `src/net.js` | 連線傳輸：Firebase 開房（與文字版相同的房間格式）、WebRTC 直連、Firebase 轉送、BroadcastChannel 測試後端 | `openNet`、`fbBackend`、`bcBackend` |
 | `src/gamedata.json` | 道具與敵人資料（從戰術版抽出） | — |
