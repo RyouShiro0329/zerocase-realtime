@@ -15,6 +15,6 @@ run('四人連線', async t => {
   for (const p of ps) await until(p, () => __G.MP.started && __G.MP.R.size === 3, null, 20000);
   for (const [i, p] of ps.entries()) t.check(await p.evaluate(() => __G.MP.started && __G.MP.R.size === 3), `第 ${i + 1} 人開始遊戲，看得到其他 3 人`);
   const ex = await ps[0].evaluate(() => { const P = __G.P, e = __G.spawnEnemy('infected', P.x + 3, P.z); e.state = 'chase'; e.alert = 1; return e.id; });
-  for (const p of ps.slice(1)) await until(p, id => __G.Z.some(e => e.id === id), ex, 10000);
+  for (const p of ps.slice(1)) await until(p, id => __G.Z.some(e => e.id === id), ex, 30000);   // 四頁同時跑時測試機上一張畫面可能好幾秒，最多等 30 秒（原本 10 秒）
   for (const [i, p] of ps.slice(1).entries()) t.check(await p.evaluate(id => __G.Z.some(e => e.id === id), ex), `隊友 ${i + 1} 看得到房主生出的敵人`);
 });
