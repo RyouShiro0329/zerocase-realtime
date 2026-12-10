@@ -8,9 +8,10 @@ from bl_ext.user_default.mpfb.services.humanservice import HumanService
 from bl_ext.user_default.mpfb.services.locationservice import LocationService
 D = LocationService.get_user_data()
 CFG = {
-  'player': dict(macro={'gender': 0.0, 'age': 0.5, 'muscle': 0.55, 'weight': 0.45, 'proportions': 0.6, 'height': 0.5, 'cupsize': 0.45, 'firmness': 0.6, 'race': {'asian': 0.2, 'caucasian': 0.7, 'african': 0.1}},
-    skin='skins/young_caucasian_female/young_caucasian_female.mhmat', hair='hair/ponytail01/ponytail01.mhclo', hairTint=(.78, .62, .3), clothes=['clothes/male_casualsuit05/male_casualsuit05.mhclo', 'clothes/shoes04/shoes04.mhclo'],
-    budget={'body': 1500, 'hair': 500, 'clothes': 2200, 'shoes': 500}),
+  # 麥琪：照遊戲裡的頭像，金色長頭毛、白色上衣、牛仔褲，纖細的女性體型
+  'player': dict(macro={'gender': 0.0, 'age': 0.45, 'muscle': 0.35, 'weight': 0.38, 'proportions': 0.85, 'height': 0.5, 'cupsize': 0.62, 'firmness': 0.7, 'race': {'asian': 0.2, 'caucasian': 0.7, 'african': 0.1}},
+    skin='skins/young_caucasian_female/young_caucasian_female.mhmat', hair='hair/long01/long01.mhclo', hairTint=(.86, .68, .34), clothes=['clothes/female_casualsuit01/female_casualsuit01.mhclo', 'clothes/shoes04/shoes04.mhclo'],
+    topTint=(.86, .84, .8), budget={'body': 1500, 'hair': 900, 'clothes': 1900, 'shoes': 500}),
 }
 name, out = sys.argv[-2], sys.argv[-1]; cfg = CFG[name]
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -80,6 +81,8 @@ for tag, o in parts:
         acc /= 25; col[:, :3] = acc[:, :3]
         if img.channels == 4: col[:, 3] = acc[:, 3]
     if tag == 'eyes': col[:, :3] = (.08, .07, .06)
+    if tag == 'clothes' and cfg.get('topTint'):   # 上衣改色：腰以上只留貼圖的明暗，乘上指定的色（原本的圖案也會消失）
+        top = pos[:, 2] > joints['pelvis'].z + .06; lum = col[top, :3].mean(axis=1, keepdims=True); lum = lum / max(float(lum.mean()), 1e-4); col[top, :3] = np.clip(lum * np.array(cfg['topTint'], dtype=np.float32), 0, 1)
     if tag == 'hair' and cfg.get('hairTint'):   # 頭毛改色：只留貼圖的明暗，乘上指定的色
         lum = col[:, :3].mean(axis=1, keepdims=True); lum = lum / max(float(lum.mean()), 1e-4); col[:, :3] = np.clip(lum * np.array(cfg['hairTint'], dtype=np.float32), 0, 1)
     # 權重：只留我們的 22 根骨頭，最多 4 根
@@ -95,7 +98,7 @@ for tag, o in parts:
         for k, (b, x) in enumerate(top): wi[v.index, k] = OURS.index(b); ww[v.index, k] = x / s
     tris = np.array([t.vertices[:] for t in me.loop_triangles], dtype=np.int64)
     if tag == 'hair':   # 透明的頭毛片拿掉
-        keep = col[tris, 3].mean(axis=1) > .35; tris = tris[keep]
+        keep = col[tris, 3].mean(axis=1) > .2; tris = tris[keep]
     dg_stats[tag] = dg_stats.get(tag, 0) + len(tris)
     P.append(pos); C.append(col[:, :3]); W.append(ww); K.append(wi); I.append(tris + base_i); base_i += nv
     ev.to_mesh_clear()

@@ -41,6 +41,6 @@ run('人物模型', async t => {
   await p.waitForFunction(() => __G.P.mesh.userData.rig?.cur && __G.Z.find(e => !e.dead)?.mesh.userData.rig?.cur, null, { timeout: 20000 }).catch(() => {});
   i = await kind(p); t.check(i.p === 'mh' && i.z === 'mix', 'body=mh：玩家是 Blender 產生的模型，感染者照舊', i);
   const mh = await p.evaluate(() => { let tri = 0, bones = 0; __G.P.mesh.traverse(x => { if (x.isSkinnedMesh) { tri = x.geometry.index.count / 3; bones = x.skeleton.bones.length; } }); return { tri, bones }; });
-  t.check(mh.tri > 3000 && mh.tri < 6000 && mh.bones === 22, 'body=mh：模型約 4,800 個三角形、同一副 22 根骨頭', mh);
+  t.check(mh.tri > 3000 && mh.tri < 6000 && mh.bones === 22, 'body=mh：模型約 5,000 個三角形、同一副 22 根骨頭', mh);
   await p.waitForTimeout(600); g = await grip(p); t.check(g && g.right < .03 && g.left < .05, 'body=mh：雙手抓在槍上', g); await p.close();
 });
