@@ -1,11 +1,11 @@
-// 人物模型試作：網址加 ?body=proc（程式自製的蒙皮人形）、?body=kay（KayKit 模型）、?body=ual（Quaternius 動作庫的假人）、?body=ubc（Quaternius 寫實比例人物）；不加＝原本的方塊人。
+// 人物模型試作：網址加 ?body=proc（程式自製的蒙皮人形）、?body=kay（KayKit 模型）、?body=ual（Quaternius 動作庫的假人）、?body=ubc（Quaternius 寫實比例人物）、?body=mix（程式自製的身體＋動作庫的骨架與動作）；不加＝原本的方塊人。
 // 原本方塊人的關節（legL、armL、body…）保留當「動作來源」：animHuman／postAnim 照舊寫角度，
 // updateBody 每張畫面把它們讀出來，套到新身體的骨架上。所以遊戲規則、連線、測試都不用跟著改。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-export const BODY = (/[?&]body=(proc|kay|ual|ubc)\b/.exec(location.search) || [])[1] || '';
+export const BODY = (/[?&]body=(proc|kay|ual|ubc|mix)\b/.exec(location.search) || [])[1] || '';
 
 /* =============== 程式自製人形（一個人一次繪製） =============== */
 // 骨頭：名稱、上一層骨頭、綁定位置（身體座標：腳底 0、頭頂約 1.8，面向 +z）
@@ -17,20 +17,29 @@ const L1 = .3, L2 = .29;   // 上臂、前臂長度
 const geoCache = new Map();
 const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
 
-function buildGeo(o) {
-  const key = [o.pants, o.shirt, o.skin, o.hair, !!o.longHair, !!o.blood].join();
-  if (geoCache.has(key)) return geoCache.get(key);
+// 建模工具：一圈一圈疊成管子。rings：[x, y, z, 半徑a, 半徑b, 色（或 (b 方向, a 方向) => 色）, 骨頭, 第二骨頭, 第二骨頭權重]
+// A、Bv 是每一圈的兩個方向（a × b 要等於管子前進的方向）。預設 A＝左右、Bv＝前後，管子由上往下排；鞋子用 A＝左右、Bv＝上下，由後往前排
+const AX = [1, 0, 0], AY = [0, 1, 0], AZ = [0, 0, 1];
+function builder() {
   const pos = [], col = [], si = [], sw = [], idx = [], c = new THREE.Color();
   const vert = (x, y, z, color, b0, b1 = 0, w1 = 0) => { c.set(color); pos.push(x, y, z); col.push(c.r, c.g, c.b); si.push(b0, b1, 0, 0); sw.push(1 - w1, w1, 0, 0); return pos.length / 3 - 1; };
-  // 一圈一圈疊成管子。rings：[x, y, z, 半徑a, 半徑b, 色（或 (前後, 左右) => 色）, 骨頭, 第二骨頭, 第二骨頭權重]
-  // axis 'y'：由上往下排；axis 'z'：由後往前排（鞋子）
-  const tube = (rings, N = 8, axis = 'y') => {
+  const tube = (rings, N = 8, A = AX, Bv = AZ) => {
     const st = [], cv = (r, s, k) => typeof r[5] === 'function' ? r[5](s, k) : r[5];
-    for (const r of rings) { st.push(pos.length / 3); for (let k = 0; k < N; k++) { const a = k / N * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); if (axis === 'y') vert(r[0] + ca * r[3], r[1], r[2] + sa * r[4], cv(r, sa, ca), r[6], r[7], r[8]); else vert(r[0] + ca * r[3], r[1] + sa * r[4], r[2], cv(r, sa, ca), r[6], r[7], r[8]); } }
+    for (const r of rings) { st.push(pos.length / 3); for (let k = 0; k < N; k++) { const a = k / N * Math.PI * 2, ca = Math.cos(a) * r[3], sa = Math.sin(a) * r[4]; vert(r[0] + ca * A[0] + sa * Bv[0], r[1] + ca * A[1] + sa * Bv[1], r[2] + ca * A[2] + sa * Bv[2], cv(r, Math.sin(a), Math.cos(a)), r[6], r[7], r[8]); } }
     for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < N; k++) { const a = st[i] + k, b = st[i] + (k + 1) % N, e = st[i + 1] + k, f = st[i + 1] + (k + 1) % N; idx.push(a, b, e, b, f, e); }
     for (const [ri, first] of [[0, true], [rings.length - 1, false]]) { const r = rings[ri], cc = vert(r[0], r[1], r[2], cv(r, 0, 0), r[6], r[7], r[8]); for (let k = 0; k < N; k++) { const a = st[ri] + k, b = st[ri] + (k + 1) % N; first ? idx.push(cc, b, a) : idx.push(cc, a, b); } }
   };
   const ball = (cx, cy, cz, rx, ry, rz, color, bone, M = 7, N = 10) => { const rings = []; for (let j = 1; j < M; j++) { const t = j / M * Math.PI, s = Math.sin(t); rings.push([cx, cy + ry * Math.cos(t), cz, rx * s, rz * s, typeof color === 'function' ? (sa, ca) => color(t / Math.PI, sa, ca) : color, bone]); } tube(rings, N); };
+  const finish = () => { const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    g.setIndex(idx); g.computeVertexNormals(); return g; };
+  return { tube, ball, finish };
+}
+function buildGeo(o) {
+  const key = [o.pants, o.shirt, o.skin, o.hair, !!o.longHair, !!o.blood].join();
+  if (geoCache.has(key)) return geoCache.get(key);
+  const { tube, ball, finish } = builder();
   const B = BI, shoe = 0x1c1a18, belt = 0x1a1612, blood = 0x4a0606;
   // 軀幹：骨盆 → 腰 → 胸 → 肩 → 脖子
   const chestCol = o.blood ? (sa, ca) => sa > .35 && ca > -.6 ? blood : o.shirt : o.shirt;
@@ -50,12 +59,9 @@ function buildGeo(o) {
     // 腿：大腿 → 小腿 → 腳
     tube([[lx, .93, 0, .07, .08, o.pants, B.hips, ul, .5], [lx, .85, 0, .092, .1, o.pants, ul], [lx, .66, 0, .08, .086, o.pants, ul], [lx, .52, 0, .068, .072, o.pants, ul, ll, .2],
       [lx, .47, 0, .066, .07, o.pants, ul, ll, .5], [lx, .42, 0, .064, .068, o.pants, ll, ul, .2], [lx, .3, -.008, .06, .066, o.pants, ll], [lx, .13, 0, .046, .05, o.pants, ll], [lx, .08, 0, .05, .055, shoe, ll]]);
-    tube([[lx, .05, -.075, .04, .04, shoe, ll], [lx, .058, -.03, .052, .056, shoe, ll], [lx, .05, .08, .054, .048, shoe, ll], [lx, .036, .17, .044, .034, shoe, ll]], 8, 'z');
+    tube([[lx, .05, -.075, .04, .04, shoe, ll], [lx, .058, -.03, .052, .056, shoe, ll], [lx, .05, .08, .054, .048, shoe, ll], [lx, .036, .17, .044, .034, shoe, ll]], 8, AX, AY);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-  g.setIndex(idx); g.computeVertexNormals(); geoCache.set(key, g); return g;
+  const g = finish(); geoCache.set(key, g); return g;
 }
 
 function attachProc(g, o) {
@@ -117,9 +123,11 @@ const UAL_A = { idle: 'Pistol_Idle_Loop', bare: 'Idle_Loop', walk: 'Walk_Loop', 
 MODELS.ual.a = UAL_A;
 // ubc：Quaternius 的寫實比例人物（只有身體和內衣）。骨架和動作庫一樣，動作直接拿來用；衣服、褲子、鞋子照骨頭分區，用著色器直接上色
 MODELS.ubc = { file: o => 'assets/models/quaternius-ubc-' + (o.female ? 'female' : 'male') + '.glb', anims: MODELS.ual.file, hair: 'assets/models/quaternius-ubc-hair-long.glb', slot: 'hand_r', cloth: true, walkAt: .75, runAt: 1.6, a: UAL_A };
+// mix：程式自製的身體，建在動作庫的骨架上，動作用動作庫的
+MODELS.mix = { file: MODELS.ual.file, procBody: true, slot: 'hand_r', walkAt: .75, runAt: 1.6, a: UAL_A };
 const loads = {}, tintMats = new Map(), MODEL_H = 1.8;
 function loadModel(file) {
-  return loads[file] = loads[file] || new GLTFLoader().loadAsync(file).then(gl => { gl.scene.updateMatrixWorld(true); let top = 0; gl.scene.traverse(x => { if (x.isSkinnedMesh) { x.computeBoundingBox(); top = Math.max(top, x.boundingBox.clone().applyMatrix4(x.matrixWorld).max.y); clothMask(x); } }); gl.h = top || 2; return gl; });
+  return loads[file] = loads[file] || new GLTFLoader().loadAsync(file).then(gl => { gl.scene.updateMatrixWorld(true); let top = 0; gl.scene.traverse(x => { if (x.isSkinnedMesh) { x.computeBoundingBox(); top = Math.max(top, x.boundingBox.clone().applyMatrix4(x.matrixWorld).max.y); clothMask(x); } }); gl.h = top || 2; gl.rest = {}; gl.scene.traverse(x => { if (x.isBone) gl.rest[x.name] = x.getWorldPosition(new THREE.Vector3()); }); return gl; });
 }
 // 每個頂點算出「上衣、褲子、鞋子」各有多少（照它跟著哪些骨頭動），存進 color，給 clothMat 的著色器用
 function clothMask(mesh) {
@@ -143,7 +151,13 @@ function attachModel(g, o, kind) {
   Promise.all([loadModel(file), def.anims ? loadModel(def.anims) : null, def.hair && o.longHair ? loadModel(def.hair) : null]).then(([gl, an, hair]) => {
     const m = cloneSkinned(gl.scene); m.scale.setScalar(MODEL_H * (o.female ? .94 : 1) / gl.h);
     const mat = src => { if (def.cloth) return clothMat(src, o); const col = def.paint ? (/Joint/.test(src.name) ? o.pants : o.shirt) : o.tint; if (!col) return src; const k = src.uuid + col; if (!tintMats.has(k)) { const t = src.clone(); t.color.set(col); t.roughness = .85; tintMats.set(k, t); } return tintMats.get(k); };
-    m.traverse(x => { if (!x.isMesh) return; x.castShadow = true; x.frustumCulled = false; x.material = Array.isArray(x.material) ? x.material.map(mat) : mat(x.material); });
+    if (!def.procBody) m.traverse(x => { if (!x.isMesh) return; x.castShadow = true; x.frustumCulled = false; x.material = Array.isArray(x.material) ? x.material.map(mat) : mat(x.material); });
+    if (def.procBody) {   // 拿掉原本的假人和手指骨頭，換上程式自製的身體
+      const kill = []; m.traverse(x => { if (x.isMesh || /^(index|middle|pinky|ring|thumb)_01/.test(x.name)) kill.push(x); }); for (const x of kill) x.removeFromParent();
+      const mesh = new THREE.SkinnedMesh(buildOnSkeleton(gl, o), bodyMat); m.add(mesh); m.updateMatrixWorld(true);
+      mesh.bind(new THREE.Skeleton(MIX_BONES.map(n => m.getObjectByName(n)))); mesh.castShadow = true; mesh.frustumCulled = false;
+      gl.lite = gl.lite || gl.animations.map(c => new THREE.AnimationClip(c.name, c.duration, c.tracks.filter(t => t.name.startsWith('root.') || MIX_BONES.includes(t.name.split('.')[0]))));
+    }
     hideBoxes(d); d.body.add(m);
     if (hair) {   // 頭毛是另一個不會動的模型：先照身體的位置放好，再掛到頭的骨頭上
       const h = hair.scene.clone(), head = m.getObjectByName('Head'), hk = 'h' + o.hair;
@@ -151,7 +165,7 @@ function attachModel(g, o, kind) {
       h.traverse(x => { if (x.isMesh) { x.material = tintMats.get(hk); x.castShadow = true; } });
       m.add(h); d.body.updateWorldMatrix(true, true); head.attach(h);
     }
-    const mixer = new THREE.AnimationMixer(m), acts = {}; for (const c of (an || gl).animations) acts[c.name] = mixer.clipAction(c);
+    const mixer = new THREE.AnimationMixer(m), acts = {}; for (const c of def.procBody ? gl.lite : (an || gl).animations) acts[c.name] = mixer.clipAction(c);
     d.rig = { kind, def, mixer, acts, cur: null, slot: m.getObjectByName(def.slot) };
   }, e => console.warn('人物模型讀取失敗，沿用方塊人', e));
 }
@@ -163,6 +177,36 @@ function updateModel(u, d, rig, dt) {
   act.timeScale = key === 'walk' || key === 'cWalk' ? Math.min(1.8, Math.max(.5, sp / rig.def.walkAt)) : key === 'run' ? Math.min(1.6, sp / rig.def.runAt) : 1;
   rig.mixer.update(dt);
   if (d.gun && rig.slot) { if (d.gun.parent !== rig.slot) rig.slot.add(d.gun); d.gun.position.set(0, 0, 0); rig.slot.getWorldQuaternion(qI).invert(); d.gun.quaternion.copy(qI).multiply(d.body.getWorldQuaternion(qW)); }   // 槍口固定朝人物正前方
+}
+
+/* =============== 程式自製的身體，建在動作庫的骨架上（?body=mix） =============== */
+// 骨架的預設動作是雙手平舉（T 字），所以手臂的管子是橫的；每一圈跟著哪根骨頭動，就填那根骨頭在 MIX_BONES 裡的位置
+const MIX_BONES = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
+function buildOnSkeleton(gl, o) {
+  const key = 'mix' + [o.pants, o.shirt, o.skin, o.hair, !!o.longHair, !!o.blood].join();
+  if (geoCache.has(key)) return geoCache.get(key);
+  const { tube, ball, finish } = builder(), B = Object.fromEntries(MIX_BONES.map((n, i) => [n, i])), R = gl.rest;
+  const shoe = 0x1c1a18, belt = 0x1a1612, blood = 0x4a0606, chestCol = o.blood ? (sa, ca) => sa > .35 && ca > -.6 ? blood : o.shirt : o.shirt;
+  const N = R.neck_01, H = R.Head, S1 = R.spine_01, S2 = R.spine_02, S3 = R.spine_03, U = R.upperarm_l, T = R.thigh_l;
+  tube([[0, N.y + .01, 0, .06, .055, o.shirt, B.spine_03], [0, U.y + .03, 0, .15, .085, o.shirt, B.spine_03], [0, U.y - .03, 0, .2, .105, o.shirt, B.spine_03], [0, S3.y, 0, .19, .115, chestCol, B.spine_03, B.spine_02, .4],
+    [0, S2.y, 0, .168, .108, chestCol, B.spine_02, B.spine_01, .3], [0, S1.y, 0, .158, .1, o.shirt, B.spine_01], [0, S1.y - .05, 0, .162, .104, belt, B.spine_01, B.pelvis, .5],
+    [0, T.y + .02, 0, .168, .108, o.pants, B.pelvis], [0, T.y - .07, 0, .172, .112, o.pants, B.pelvis], [0, T.y - .13, 0, .1, .09, o.pants, B.pelvis]], 10);
+  tube([[0, H.y + .03, .005, .048, .05, o.skin, B.Head], [0, N.y - .02, 0, .052, .052, o.skin, B.neck_01]], 8);
+  ball(0, H.y + .115, .015, .1, .125, .112, (t, sa) => t < .34 || (t < .7 && sa < .1) ? o.hair : o.skin, B.Head);
+  if (o.longHair) tube([[0, H.y + .06, -.085, .095, .04, o.hair, B.Head], [0, H.y - .06, -.1, .1, .04, o.hair, B.Head], [0, H.y - .2, -.105, .075, .03, o.hair, B.Head, B.spine_03, .5]], 8);
+  for (const s of [1, -1]) {
+    const sd = s > 0 ? '_l' : '_r', cl = B['clavicle' + sd], ua = B['upperarm' + sd], la = B['lowerarm' + sd], hd = B['hand' + sd], th = B['thigh' + sd], ca = B['calf' + sd], ft = B['foot' + sd], bl = B['ball' + sd];
+    const E = R.lowerarm_l, W = R.hand_l, y = U.y, z = U.z, C = R.calf_l, F = R.foot_l, Bz = R.ball_l.z, lx = T.x * s;
+    // 手臂（橫的）：肩 → 肘 → 手
+    tube([[s * (U.x - .03), y, z, .04, .045, o.shirt, cl, ua, .5], [s * (U.x + .03), y, z, .068, .07, o.shirt, ua], [s * (U.x + .14), y, z, .058, .062, o.shirt, ua], [s * (E.x - .05), y, z, .05, .052, o.shirt, ua, la, .2],
+      [s * E.x, y, z, .049, .05, o.shirt, ua, la, .5], [s * (E.x + .05), y, z, .048, .05, o.shirt, la, ua, .2], [s * (E.x + .15), y, z, .044, .046, o.shirt, la], [s * (W.x - .01), y, z, .036, .038, o.shirt, la],
+      [s * W.x, y, z, .03, .036, o.skin, hd], [s * (W.x + .06), y, z, .02, .046, o.skin, hd], [s * (W.x + .12), y, z, .012, .03, o.skin, hd]], 8, [0, s, 0], AZ);
+    // 腿：大腿 → 小腿 → 腳
+    tube([[lx, T.y + .03, 0, .07, .08, o.pants, B.pelvis, th, .5], [lx, T.y - .07, 0, .092, .1, o.pants, th], [lx, T.y - .24, 0, .08, .086, o.pants, th], [lx, C.y + .05, 0, .068, .072, o.pants, th, ca, .2],
+      [lx, C.y, 0, .066, .07, o.pants, th, ca, .5], [lx, C.y - .05, 0, .064, .068, o.pants, ca, th, .2], [lx, C.y - .17, -.012, .06, .066, o.pants, ca], [lx, F.y + .04, F.z, .046, .05, o.pants, ca], [lx, F.y - .01, F.z, .05, .055, shoe, ft]]);
+    tube([[lx, .05, F.z - .06, .04, .04, shoe, ft], [lx, .058, F.z - .01, .052, .056, shoe, ft], [lx, .05, Bz - .02, .054, .048, shoe, ft, bl, .5], [lx, .036, Bz + .08, .044, .034, shoe, bl]], 8, AX, AY);
+  }
+  const g = finish(); geoCache.set(key, g); return g;
 }
 
 /* =============== 對外 =============== */

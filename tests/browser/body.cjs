@@ -26,4 +26,11 @@ run('人物模型', async t => {
   i = await info(p); t.check(i.p?.kind === 'ubc' && i.z?.kind === 'ubc', 'body=ubc：模型載入完成，玩家和感染者換成 Quaternius 寫實人物', i);
   seen = await walk(p, () => /Walk_Loop|Jog_Fwd_Loop/.test(__G.P.mesh.userData.rig.cur?.getClip().name));
   t.check(seen, 'body=ubc：玩家走路時播放動作庫的走路動作（動作來自另一個模型檔）'); await p.close();
+  p = await t.page('body=mix'); await t.solo(p); await spawn(p);
+  await p.waitForFunction(() => __G.P.mesh.userData.rig && __G.Z.find(e => !e.dead)?.mesh.userData.rig?.cur, null, { timeout: 20000 }).catch(() => {});
+  i = await info(p); t.check(i.p?.kind === 'mix' && i.z?.kind === 'mix', 'body=mix：玩家和感染者換成「程式自製的身體＋動作庫的骨架」', i);
+  const mix = await p.evaluate(() => { let n = 0, bones = 0, tri = 0; __G.P.mesh.traverse(x => { if (x.isSkinnedMesh) { n++; bones = x.skeleton.bones.length; tri = x.geometry.index.count / 3; } }); return { n, bones, tri }; });
+  t.check(mix.n === 1 && mix.bones === 22 && mix.tri > 500, 'body=mix：一個人只有一塊模型、22 根骨頭（沒有手指骨頭）', mix);
+  seen = await walk(p, () => /Walk_Loop|Jog_Fwd_Loop/.test(__G.P.mesh.userData.rig.cur?.getClip().name));
+  t.check(seen, 'body=mix：玩家走路時播放動作庫的走路動作'); await p.close();
 });
