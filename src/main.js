@@ -399,10 +399,14 @@ bindBag({
   useLabel: id => HEAL[id]?.lbl,
   statusHtml: () => `<div class="st2">生命 ${P.hp}/${P.mhp}${P.bleed ? '　<b style="color:#e06a5a">流血中</b>' : ''}${P.infect ? `　感染 ${P.infect}%` : ''}${P.painT > 0 ? '　止痛中' : ''}<br>槍械：${INV.firearm ? ITEMS[INV.firearm].name : '沒有'}<br>近戰：${ITEMS[INV.melee]?.name || MELEE[INV.melee]?.name || '徒手'}</div>`,
 });
-// 起始裝備（2026-12-10 主人定案）：空手、手電筒；槍、子彈、武器都要在旅館裡找
-// 測試用：給一套跟舊版開局一樣的全武器背包（只有測試會呼叫，見 tests/helpers/game.cjs）
+// 起始裝備（主人 2026-12-10 晚指示，測連線期間）：背包塞滿六把槍、五種子彈、五種補血用品（剛好 20 格），彈匣全滿，手上拿 Model 70；近戰是拳頭
+// 正式版開局要不要回到「空手、在旅館裡找」之後再決定（HANDOFF D-011）
+const START_KIT = [['win_model70', 1], ['remington870', 1], ['fal', 1], ['mp5', 1], ['pistol', 1], ['sw_model500', 1], ['ammo308', 999], ['shell', 999], ['ammo762', 999], ['ammo9', 999], ['ammo500', 999], ['med', 5], ['bandage', 5], ['painkiller', 5], ['splint', 2], ['antibiotic', 3]];
+function giveStartKit() { for (const [id, n] of START_KIT) invAdd(id, n); for (const k in WPN) INV.mags[k] = WPN[k].cap; INV.firearm = 'win_model70'; INV.hand = 'gun'; setTimeout(setGunLook); }
+giveStartKit();
+// 測試用：清空背包，換成跟舊版開局一樣的全武器背包（含兩把近戰武器；tests/helpers/game.cjs 會呼叫）
 const TEST_KIT = [['win_model70', 1], ['remington870', 1], ['fal', 1], ['mp5', 1], ['pistol', 1], ['sw_model500', 1], ['championKnuckles', 1], ['fieldKnife', 1], ['ammo308', 20], ['shell', 16], ['ammo762', 40], ['ammo9', 60], ['ammo500', 10], ['med', 2], ['bandage', 3], ['painkiller', 1]];
-function giveTestKit() { for (const [id, n] of TEST_KIT) invAdd(id, n); for (const k in WPN) INV.mags[k] = WPN[k].cap; INV.firearm = 'win_model70'; INV.melee = 'championKnuckles'; INV.hand = 'gun'; setGunLook(); }
+function giveTestKit() { INV.items.length = 0; for (const [id, n] of TEST_KIT) invAdd(id, n); for (const k in WPN) INV.mags[k] = WPN[k].cap; INV.firearm = 'win_model70'; INV.melee = 'championKnuckles'; INV.hand = 'gun'; setGunLook(); }
 
 /* =============== 輸入：雙搖桿 =============== */
 const stick = { L: null, R: null };
