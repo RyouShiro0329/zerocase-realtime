@@ -77,12 +77,12 @@ run('單人基本操作', async t => {
   t.check(hit[1] < hit[0], '拿近戰時放開瞄準會揮出去，打中前面的敵人', hit);
   t.check(hit[2] === hit[3], '揮近戰不會用掉子彈', hit);
   // 被抱住時切換鈕變成「掙扎」
-  await p.evaluate(() => { __G.P.grabT = 2; __G.P.grabBy = window.__ge; }); await p.waitForTimeout(400);
+  await p.evaluate(() => { __G.P.grabT = 2; __G.P.grabBy = window.__ge; }); await until(p, () => document.getElementById('bSwap').textContent === '掙扎', null, 10000);   // 介面每 0.15 秒遊戲時間更新一次，等按鈕真的變了
   t.check((await p.textContent('#bSwap')) === '掙扎', '被抱住時切換鈕變成「掙扎」', await p.textContent('#bSwap'));
   await until(p, () => __G.P.punchCd <= 0, null, 10000);   // 剛揮過，等出手間隔過了
   const g0 = await p.evaluate(() => __G.P.grabT); await p.evaluate(() => document.getElementById('bSwap').click());
   t.check(await p.evaluate(g0 => __G.P.grabT < g0 - .3, g0), '按掙扎會掙脫一點');
-  await p.evaluate(() => { __G.P.grabT = 0; __G.P.grabBy = null; }); await p.waitForTimeout(300);
+  await p.evaluate(() => { __G.P.grabT = 0; __G.P.grabBy = null; }); await until(p, () => document.getElementById('bSwap').textContent === '切換', null, 10000);   // 等按鈕變回「切換」
   await p.evaluate(() => document.getElementById('bSwap').click());
   t.check(await p.evaluate(() => __G.INV.hand) === 'gun', '再按一次切回槍');
 });
