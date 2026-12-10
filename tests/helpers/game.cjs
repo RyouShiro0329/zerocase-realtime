@@ -50,4 +50,10 @@ const besideSpot = (p, i) => p.evaluate(i => { const s = __G.spots[i], x = s.x +
 const nearestSpot = (p, needLoot) => p.evaluate(need => { const P = __G.P; let bi = -1, bd = 1e9; __G.spots.forEach((s, i) => { if (s.done || (need && !s.rewards.length)) return; const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.z); if (d < bd) { bd = d; bi = i; } }); return bi; }, needLoot);
 // 等到條件成立（測試機用軟體算圖，遊戲時間可能比真實時間慢，不要用固定秒數）
 async function until(p, fn, arg, ms = 20000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await p.evaluate(fn, arg)) return true; await p.waitForTimeout(200); } return false; }
-module.exports = { run, sum, besideSpot, nearestSpot, until };
+// 圓形按鈕（2026-12-10 方案 A）：五顆都在畫面內、彼此不重疊、不壓到右下角的滑動圈
+const btnLayout = p => p.evaluate(() => { const W = innerWidth, H = innerHeight, bs = [...document.querySelectorAll('#btns button')].map(b => { const r = b.getBoundingClientRect(); return { id: b.id, x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2, in: r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= H }; });
+  const ring = document.getElementById('aimRing').getBoundingClientRect(), rg = { x: ring.x + ring.width / 2, y: ring.y + ring.height / 2, r: ring.width / 2 }, bad = [];
+  for (const b of bs) { if (!b.in) bad.push(b.id + ' 超出畫面'); if (ring.width && Math.hypot(b.x - rg.x, b.y - rg.y) < b.r + rg.r - 2) bad.push(b.id + ' 壓到滑動圈'); }
+  for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) if (Math.hypot(bs[i].x - bs[j].x, bs[i].y - bs[j].y) < bs[i].r + bs[j].r) bad.push(bs[i].id + ' 和 ' + bs[j].id + ' 重疊');
+  return bad; });
+module.exports = { run, sum, besideSpot, nearestSpot, until, btnLayout };

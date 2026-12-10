@@ -1,7 +1,8 @@
 // 電腦操作：WASD 移動、按住右鍵瞄準時還能走、左鍵開槍、右鍵放開不開槍、Tab 背包、右鍵不跳出選單
-const { run, until } = require('../helpers/game.cjs');
+const { run, until, btnLayout } = require('../helpers/game.cjs');
 run('電腦鍵盤滑鼠', async t => {
   const p = await t.page('', { width: 1280, height: 720 }); await t.solo(p);
+  { const bad = await btnLayout(p); t.check(!bad.length, '電腦畫面：圓形按鈕都在畫面內、不重疊', bad); }
   await p.evaluate(() => __G.tp(13.5, 9.5));
   const st = () => p.evaluate(() => ({ x: __G.P.x, z: __G.P.z, aim: __G.aim.on, mag: __G.INV.mags[__G.INV.firearm] }));
   const a = await st();

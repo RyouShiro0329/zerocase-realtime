@@ -80,7 +80,8 @@ export const MELEE = {
 };
 
 /* ================= 背包：20 格（5×4），步槍類佔兩格 ================= */
-export const INV = { cols: 5, rows: 4, items: [], firearm: null, melee: 'fists', mags: {} };
+// 裝備欄兩格：槍、近戰（2026-12-10 主人定案）；hand＝現在拿在手上的是哪一格（gun／melee）
+export const INV = { cols: 5, rows: 4, items: [], firearm: null, melee: 'fists', hand: 'melee', mags: {} };
 const ORDER = ['firearm', 'melee-weapon', 'healing', 'treatment', 'ammunition', 'material'];
 function layout(list) {
   const occ = Array.from({ length: INV.rows }, () => new Array(INV.cols).fill(null)), pos = [];
@@ -121,10 +122,21 @@ export function renderBag() {
     const badge = wd ? `${INV.mags[p.it.id] ?? 0}/${wd.cap}` : d.stack > 1 ? '×' + p.it.n : '';
     h += `<button class="slot${sel === p.it ? ' sel' : ''}${equipped(p.it.id) ? ' eq' : ''}" data-i="${idx}" style="grid-row:${p.r + 1};grid-column:${p.c + 1}/span ${p.w}">${d.icon ? `<img src="${d.icon}" alt="">` : `<span class="noimg">${esc(d.name)}</span>`}${badge ? `<i>${badge}</i>` : ''}${equipped(p.it.id) ? '<em>裝備中</em>' : ''}</button>`;
   });
-  g.innerHTML = h;
+  g.innerHTML = h; renderEquip();
   g.querySelectorAll('button.slot').forEach(b => b.onclick = () => { sel = INV.items[+b.dataset.i]; play('click', .6); renderBag(); });
   $('bagCap').textContent = `${usedCells()} / ${INV.cols * INV.rows} 格`;
   renderDetail();
+}
+// 裝備欄（參考文字版：欄位名稱、圖示、名字與一行說明、收起）；手上那一格標金色
+function renderEquip() {
+  const E = $('eqc'); if (!E) return; const gun = INV.firearm, mel = INV.melee, wd = gun && WPN[gun], m = MELEE[mel];
+  const ico = id => ITEMS[id]?.icon ? `<img src="${ITEMS[id].icon}" alt="">` : '<span class="noico"></span>';
+  const row = (k, lab, id, name, sub, canOff) => `<div class="erow${INV.hand === k ? ' on' : ''}"><span class="sl">${lab}${INV.hand === k ? '<em>手上</em>' : ''}</span>${ico(id)}<div class="in"><b>${esc(name)}</b><small>${sub}</small></div>${canOff ? `<button data-off="${k}">收起</button>` : ''}</div>`;
+  E.innerHTML = '<div class="cat">裝備</div>' + row('gun', '槍', gun, gun ? ITEMS[gun].name : '沒有', wd ? `槍內 ${INV.mags[gun] ?? 0} / ${wd.cap}　備用 ${count(wd.ammo)}` : '在背包點槍，按「裝備」', !!gun)
+    + row('melee', '近戰', mel, ITEMS[mel]?.name || m?.name || '徒手', m ? `傷害 ${m.dmg[0]}～${m.dmg[1]}` : '', mel !== 'fists')
+    + `<button class="swap" data-swap ${gun ? '' : 'disabled'}>換手上的武器</button>`;
+  E.querySelectorAll('button[data-off]').forEach(b => b.onclick = () => { hooks.unequip?.(b.dataset.off); renderBag(); });
+  const sw = E.querySelector('[data-swap]'); if (sw) sw.onclick = () => { hooks.swap?.(); renderBag(); };
 }
 function renderDetail() {
   const D = $('det'); if (!sel) { D.innerHTML = `<p class="hint2">點一個物品查看。<br>${hooks.hint?.() || '背包打開時，時間不會停。'}</p>${hooks.statusHtml?.() || ''}`; return; }

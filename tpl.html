@@ -58,7 +58,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 button.on{border-color:var(--gold);color:var(--gold)}
 #btns{position:absolute;right:0;bottom:0;width:0;height:0}
 #btns button{position:absolute;width:calc(var(--r) * 2);height:calc(var(--r) * 2);right:calc(var(--x) - var(--r));bottom:calc(var(--y) - var(--r));border-radius:50%;padding:0;font-size:15px;display:flex;align-items:center;justify-content:center;background:radial-gradient(#292a26,#111210)}
-#bSneak{--x:219.5px;--y:57.8px;--r:27px}#bRel{--x:219.5px;--y:126.2px;--r:27px}#bAct{--x:185.3px;--y:185.3px;--r:31px;font-size:17px!important}#bMelee{--x:126.2px;--y:219.5px;--r:31px;font-size:17px!important}#bBag{--x:57.8px;--y:219.5px;--r:27px}
+#bSneak{--x:219.5px;--y:57.8px;--r:27px}#bRel{--x:219.5px;--y:126.2px;--r:27px}#bAct{--x:185.3px;--y:185.3px;--r:31px;font-size:17px!important}#bSwap{--x:126.2px;--y:219.5px;--r:31px;font-size:17px!important}#bBag{--x:57.8px;--y:219.5px;--r:27px}
 #bAct:not(:disabled){border-color:var(--gold)}
 #bAct .tag{position:absolute;right:calc(100% + 76px);top:50%;transform:translateY(-50%);white-space:nowrap;font-size:12px;color:var(--gold);background:rgba(6,6,5,.85);border:1px solid rgba(200,173,112,.7);border-radius:3px;padding:2px 8px;pointer-events:none}
 #bAct .tag:empty{display:none}
@@ -102,6 +102,15 @@ button.on{border-color:var(--gold);color:var(--gold)}
 .slot em{position:absolute;left:0;top:0;font-style:normal;font-size:10px;background:#8c3a2e;color:#fff;padding:1px 4px;border-bottom-right-radius:3px}
 .slot.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
 .slot.eq{border-color:#a8554a}
+#eqc{flex:0 0 172px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+#eqc .cat{font-size:11px;letter-spacing:2px;color:#777469}
+#eqc .erow{display:grid;grid-template-columns:auto 44px 1fr;grid-template-rows:auto auto;gap:2px 6px;align-items:center;padding:5px 6px;border:1px solid var(--line);border-radius:3px;background:rgba(0,0,0,.35)}
+#eqc .erow.on{border-color:var(--gold)}
+#eqc .sl{grid-row:1/3;writing-mode:vertical-rl;font-size:11px;color:var(--muted);letter-spacing:2px}#eqc .sl em{font-style:normal;color:var(--gold);margin-top:4px}
+#eqc .erow img,#eqc .noico{grid-row:1/3;width:44px;height:34px;object-fit:contain;background:#030403;border:1px solid #2c2a25;border-radius:2px;display:block}
+#eqc .in b{display:block;font-weight:500;font-size:13px}#eqc .in small{color:#a8a090;font-size:11px}
+#eqc .erow button{grid-column:3;height:28px;font-size:12px;padding:0 8px;justify-self:start}
+#eqc .swap{height:38px;font-size:13px;border-color:var(--gold);color:var(--gold)}
 #det{flex:1 1 auto;min-width:180px;font-size:13px;line-height:1.6;color:#d8d2c4}
 #det .dh{display:flex;gap:10px;align-items:center;margin-bottom:6px}
 #det .dh img{width:96px;height:64px;object-fit:contain;background:#030403;border:1px solid #625e53;border-radius:2px}
@@ -109,10 +118,11 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #det p{margin:0 0 8px}#det .hint2{color:#8b8578}
 #det .acts{display:flex;gap:6px}#det .acts button{flex:1;height:42px;font-size:14px;border-color:#8c7a50}
 #det .st2{border-top:1px solid #3a372f;padding-top:8px;color:#b8b0a0}
+@media(max-width:700px){#eqc{flex-basis:150px}}
 @media(max-height:330px){#grid{grid-template-columns:repeat(5,52px);grid-template-rows:repeat(4,52px)}}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:6}#fade.on{opacity:1;pointer-events:auto}
 img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
-.pc #btns button{position:relative}.pc #btns button::after{content:attr(data-k);position:absolute;top:2px;right:5px;font-size:10px;line-height:1;color:rgba(230,224,212,.45);letter-spacing:0}
+.pc #btns button::after{content:attr(data-k);position:absolute;top:4px;right:10px;font-size:10px;line-height:1;color:rgba(230,224,212,.45);letter-spacing:0}
 /* 開頭畫面：第一頁封面（進入遊戲）→ 第二頁選單（單人、開房間、加入房間），照文字版 */
 #load{position:absolute;inset:0;z-index:7;overflow-y:auto;background:var(--bg) url(assets/ui/cover.webp) center/cover no-repeat;color:var(--ink)}
 #load .pg{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;background:radial-gradient(ellipse at 50% 50%,rgba(6,6,5,.55),rgba(6,6,5,.15) 70%)}
@@ -148,7 +158,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="obj"><svg id="arrow" viewBox="0 0 16 16"><path d="M8 1 14 14 8 10 2 14Z" fill="#bff0c8"/></svg><span id="objt"></span></div>
  <div id="tr"><div id="trm"><button id="mFlip" hidden>翻轉</button><button id="mFl" class="on">手電筒</button><button id="mRain" class="on">雨</button><button id="mQ">畫質高</button><button id="zIn">＋</button><button id="zOut">－</button></div></div>
  <div id="aimRing">右手滑動瞄準</div>
- <div id="btns"><button id="bAct">互動</button><button id="bMelee">近戰</button><button id="bRel">裝填</button><button id="bSneak">潛行</button><button id="bBag">背包</button></div>
+ <div id="btns"><button id="bAct">互動</button><button id="bSwap">切換</button><button id="bRel">裝填</button><button id="bSneak">潛行</button><button id="bBag">背包</button></div>
  <div id="ammo"></div>
  <div id="msg"></div>
  <div id="eban" data-tap hidden></div>
@@ -156,14 +166,14 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="prog"><b></b></div>
  <div id="bag" hidden><div class="bw">
   <div class="bh"><b>背包</b><span id="bagCap"></span><span class="ps">時間不會停</span><span id="ver">版本 /*VER*/</span><button id="bagX">關閉</button></div>
-  <div class="bb"><div id="grid"></div><div id="det"></div></div></div></div>
+  <div class="bb"><div id="eqc"></div><div id="grid"></div><div id="det"></div></div></div></div>
  <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
  </div>
  <div id="fade"></div>
  <div id="load">
   <div class="pg" id="gate1"><img class="mark" src="assets/ui/zero-mark.webp" alt=""><div class="k">ZeroCase · Chapter One</div><h1>零號病例</h1><div class="sub">即時版</div>
    <button id="enter" disabled>正在建造場景…</button><div class="tip">會切換成橫向全螢幕並開啟音效</div><button id="enterNoFs" class="ghost" disabled>不要全螢幕，直接進入</button><div class="ver">版本 /*VER*/</div></div>
-  <div class="pg" id="gate2" hidden><h2>零號病例</h2><button id="go">單人開始</button><div id="mpMenu"></div><div class="tip pck" id="pcKeys" hidden>WASD 移動・Shift 跑步・右鍵瞄準・左鍵開槍<br>E 互動・Space 近戰・R 裝填・Tab 背包・C 潛行・F 手電筒・滾輪縮放</div></div>
+  <div class="pg" id="gate2" hidden><h2>零號病例</h2><button id="go">單人開始</button><div id="mpMenu"></div><div class="tip pck" id="pcKeys" hidden>WASD 移動・Shift 跑步・右鍵瞄準・左鍵開槍<br>E 互動・Q 切換武器（1 槍、2 近戰）・R 裝填・Tab 背包・C 潛行・F 手電筒・滾輪縮放</div></div>
  </div>
 </div>
 <script>window.__FLOORS=/*FLOOR*/null;window.__FACE=/*FACE*/"";</script>
