@@ -3,7 +3,6 @@ import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as i
 import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf } from './world.js';
 import { MP, initMP, asP, curRemote, relay, tick as mpTick, renderRemotes, clientUpdate, myShot, out as mpOut, hostFloor, menu as mpMenu, hostOut } from './mp.js';
 import { BODY, attachBody, updateBody } from './body.js';
-import { initTune } from './tune.js';
 import { landFire, landGoo, initEnemies, spawnEnemy, updateEnemies, renderEnemies, hearNoise, provoke, inGoo, EDEF, hazards, clearHazards, doorAhead } from './enemies.js';
 
 // 樓層：從廢棄旅館三樓開始，走樓梯往下，出了一樓大門就是街區
@@ -185,7 +184,7 @@ function floorState() {
   let st = FST[F.id]; if (st) return st;
   st = FST[F.id] = { act: new THREE.Group(), z: [], seen: null, fogC: null };
   const prevAct = ACT; ACT = st.act; const keep = Z.splice(0);
-  F.objects.filter(o => o.kind === 'enemy').forEach(o => { if (MP.client) return; const e = spawnEnemy(o.enemyId || 'infected', o.x - .5, o.y - .5, o.state ? { state: o.state } : {}); if (o.name && o.name !== e.def.name) e.name = o.name; if (o.dummy) { e.dummy = o.dummy; e.fx = -.7071; e.fz = .7071; }   // dummy＝試玩版靶場的靶：不會動、打不死
+  F.objects.filter(o => o.kind === 'enemy').forEach(o => { if (MP.client) return; const e = spawnEnemy(o.enemyId || 'infected', o.x - .5, o.y - .5, o.state ? { state: o.state } : {}); if (o.name && o.name !== e.def.name) e.name = o.name;
     if (o.aggro) { e.state = 'chase'; e.tgt = [P.x, P.z]; e.alert = 1; } });
   st.z = Z.splice(0); Z.push(...keep); ACT = prevAct;
   st.spots = SPOTMARK.map(s => ({ ...s, x: s.cx - .5, y: s.cz - .5, done: false, name: s.o.name, text: s.o.interaction?.text || '', rewards: fixRewards(s.o.interaction?.rewards) }));
@@ -323,8 +322,8 @@ function shoot() {
   INV.mags[INV.firearm]--; P.burst--;
   const st = aim.shotTgt; if (st && !st.dead && los(P.x, P.z, st.x, st.z)) { const dx = st.x - P.x, dz = st.z - P.z, l = Math.hypot(dx, dz) || 1; aim.dx = dx / l; aim.dz = dz / l; }
   const tk = clamp(aim.t / w.aimTime, 0, 1);   // 開槍當下瞄準線合起的比例（1＝合完，這一槍打中會爆頭）
-  aim.off = (TUNE?.old ? Math.random() + Math.random() - 1 : Math.random() * 2 - 1) * spread();   // 這一槍偏離瞄準方向的角度（測試會讀）
-  const a0 = Math.atan2(aim.dz, aim.dx) + aim.off;   // 子彈在兩條瞄準線之間平均分布（TUNE.old：試玩版切回舊的「多半落在中間」來比較）
+  aim.off = (Math.random() * 2 - 1) * spread();   // 這一槍偏離瞄準方向的角度（測試會讀）
+  const a0 = Math.atan2(aim.dz, aim.dx) + aim.off;   // 子彈在兩條瞄準線之間平均分布
   play(w.fire, 1, undefined, undefined, { jit: .05 }); muzzle.position.set(P.x + Math.cos(a0) * .5, .8, P.z + Math.sin(a0) * .5); muzzle.intensity = 34;
   if (w.shell) play(w.shell, .5, undefined, undefined, { delay: .25 + Math.random() * .2 });
   const hits = new Map(), trs = [];
@@ -337,13 +336,11 @@ function shoot() {
   myShot(w.fire, trs, [r2(P.x + Math.cos(a0) * .5), r2(P.z + Math.sin(a0) * .5)]);
   for (const [u, dm0] of hits) { const head = w.pel === 1 && tk >= 1 && u === st,   // 爆頭不擲骰：瞄準線合完（準心出現）那一槍打中鎖定的目標才算；沒合完只會打到身體或打空
     dm = Math.round(dm0 * (head ? 2 : 1)); const dx = u.x - P.x, dz = u.z - P.z, l = Math.hypot(dx, dz) || 1; damage(u, dm, dx / l, dz / l, head); log(head ? `爆頭。${u.name}${u.dead ? '直接倒下' : '晃了一下'}。（-${dm}）` : `命中${u.name}。（-${dm}）`, '#ffd0a0'); }
-  TUNE?.shot(INV.firearm, st, hits, tk);
   makeNoise(P.x, P.z, w.noise); P.kick = Math.min(.25, P.kick + w.kick * .3); aim.t *= .35;
   if (P.burst <= 0) { P.cyc = w.cycle; if (w.cyc) play(w.cyc, .8, undefined, undefined, { delay: w.cycDelay || 0 }); }
   else P.burstT = w.bi;
 }
 function damage(e, dm, dx, dz, head, o) {
-  if (e.dummy) { play('flesh', .85, e.x, e.z); return; }   // 試玩版靶場的靶：只出聲音
   if (MP.client) {   // 隊友：只做打中的手感（聲音、血），傷害交給房主結算
     play(head ? 'headshot' : 'flesh', head ? .95 : .85, e.x, e.z); if (Math.random() < .6) decalAt('blood', e.x + dx * .3, e.z + dz * .3);
     mpOut(['dmg', e.id, dm, r2(dx), r2(dz), head ? 1 : 0, o?.stag || 0, o?.push || 0]); return;
@@ -418,8 +415,6 @@ function giveStartKit() { for (const [id, n] of START_KIT) invAdd(id, n); for (c
 { const sf = FLOORS[START_FLOOR];
   if (sf.startKit) { for (const [id, n] of sf.startKit) { invAdd(id, n); if (WPN[id]) { INV.mags[id] = WPN[id].cap; INV.firearm = id; INV.hand = 'gun'; } } setTimeout(setGunLook); }
   else if (!sf.startEmpty) giveStartKit(); }
-// 試玩版用（tools/tune/range.cjs）：地圖標了 tune 才開調整面板與靶場統計
-const TUNE = FLOORS[START_FLOOR].tune ? initTune({ WPN, AIM, INV, P, aim, equip, setGunLook, scene, cam, canvas, T3: { BufferGeometry: THREE.BufferGeometry, Float32BufferAttribute: THREE.Float32BufferAttribute, MeshBasicMaterial: THREE.MeshBasicMaterial, Mesh: THREE.Mesh, DoubleSide: THREE.DoubleSide, Vector3: THREE.Vector3 } }) : null;
 // 測試用：清空背包，換成跟舊版開局一樣的全武器背包（含兩把近戰武器；tests/helpers/game.cjs 會呼叫）
 const TEST_KIT = [['win_model70', 1], ['remington870', 1], ['fal', 1], ['mp5', 1], ['pistol', 1], ['sw_model500', 1], ['championKnuckles', 1], ['fieldKnife', 1], ['ammo308', 20], ['shell', 16], ['ammo762', 40], ['ammo9', 60], ['ammo500', 10], ['med', 2], ['bandage', 3], ['painkiller', 1]];
 function giveTestKit() { INV.items.length = 0; for (const [id, n] of TEST_KIT) invAdd(id, n); for (const k in WPN) INV.mags[k] = WPN[k].cap; INV.firearm = 'win_model70'; INV.melee = 'championKnuckles'; INV.hand = 'gun'; setGunLook(); }
@@ -732,7 +727,7 @@ function frame(now) {
   P.mesh.position.set(P.x, 0, P.z); P.mesh.rotation.y = Math.atan2(P.fx, P.fz); P.mesh.userData.body.position.y = P.sneak ? -.08 : 0; P.mesh.userData.body.scale.y = P.sneak && !P.mesh.userData.rig ? .44 : .5; animHuman(P, dt); updateBody(P, dt);
   if (P.dead && !P.mesh.userData.rig) { P.mesh.rotation.x = -Math.PI / 2 * .95; P.mesh.position.y = .12; }   // 新身體自己播倒地動作
   else { const k = P.downT > 0 ? 1 : 0; P.downA = (P.downA || 0) + (k - (P.downA || 0)) * Math.min(1, (dt || .016) * 10); P.mesh.rotation.order = 'YXZ'; P.mesh.rotation.x = -1.4 * P.downA; P.mesh.position.y = .1 * P.downA; }
-  renderEnemies(dt, now); renderRemotes(dt); banners(dt); mpTick(dt); TUNE?.frame(W0() ? spread() : 0);
+  renderEnemies(dt, now); renderRemotes(dt); banners(dt); mpTick(dt);
   for (const s of SPOTS) if (!s.done || s.text) { s.m.visible = visibleAt(s.x + .5, s.y + .5); s.m.rotation.y = now / 600; s.m.position.y = .55 + Math.sin(now / 400) * .06; }
   for (const g of giList()) { g.m.visible = visibleAt(g.x, g.z); const mk = g.m.children[g.m.children.length - 1]; mk.rotation.y = now / 500; mk.position.y = .48 + Math.sin(now / 380 + g.gid) * .04; }
   animateDoors(dt);
@@ -762,18 +757,34 @@ const aimMesh = new THREE.Mesh(aimGeo, new THREE.MeshBasicMaterial({ color: 0xff
 const laser = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xff3020, transparent: true, opacity: .7 })); scene.add(laser);
 const ret = new THREE.Mesh(new THREE.RingGeometry(.34, .42, 32), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: .9, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
 ret.rotation.x = -Math.PI / 2; ret.renderOrder = 997; scene.add(ret);
+// 槍的準心（主人 2026-12-12 定案）：地上的紅色扇形＋槍口高度兩條短白線（感染者多、地上都是紅線時的瞄準參照）；
+// 鎖定目標時，目標身上一個圈隨著瞄準慢慢縮，合完換成黃色準心＝這一槍打中會爆頭（霰彈槍不會爆頭，只有圈）
+const aimWGeo = new THREE.BufferGeometry(); aimWGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(36).fill(0), 3));
+const aimW = new THREE.Mesh(aimWGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); aimW.frustumCulled = false; aimW.renderOrder = 5; aimW.visible = false; scene.add(aimW);
+const aimO = $('aimO'), aimH = $('aimH'), aimV = new THREE.Vector3();
+function aimMarks(a, s, far, t, k, w) {
+  // 白線：從槍口（槍口火光開始的位置）往前，最長到 3.4 公尺；畫成細長的四邊形，手機上才看得清楚
+  const p = aimWGeo.attributes.position, L0 = .45, L1 = Math.min(Math.max(far, 1.2), 3.4), y = .72, wd = .04; let i = 0;
+  for (const g of [-s, s]) { const c = Math.cos(a + g), sn = Math.sin(a + g), x1 = P.x + c * L0, z1 = P.z + sn * L0, x2 = P.x + c * L1, z2 = P.z + sn * L1, nx = -sn * wd / 2, nz = c * wd / 2;
+    p.setXYZ(i++, x1 + nx, y, z1 + nz); p.setXYZ(i++, x1 - nx, y, z1 - nz); p.setXYZ(i++, x2 + nx, y, z2 + nz); p.setXYZ(i++, x2 + nx, y, z2 + nz); p.setXYZ(i++, x1 - nx, y, z1 - nz); p.setXYZ(i++, x2 - nx, y, z2 - nz); }
+  p.needsUpdate = true; aimW.visible = true; aimW.material.opacity = k >= 1 ? 1 : .8;
+  if (!t) return;
+  const at = (el, x, yy, z) => { aimV.set(x, yy, z).project(cam); el.hidden = false; el.style.transform = `translate(${((aimV.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px,${((1 - aimV.y) / 2 * canvas.clientHeight).toFixed(1)}px)`; };
+  if (k >= 1 && w.pel === 1) at(aimH, t.x, .8, t.z);
+  else { at(aimO, t.x, .5, t.z); const d = Math.max(16, (2.6 - 1.7 * k) * canvas.clientWidth / (cam.right - cam.left) * cam.zoom), c = aimO.firstChild; c.style.width = c.style.height = d + 'px'; c.style.left = c.style.top = -d / 2 + 'px'; }
+}
 function aimLine() {
   // 右搖桿拖回中心（放開會取消）：搖桿顯示「放開取消」，不畫瞄準線
   const canc = !!stick.R && Math.hypot(stick.R.x, stick.R.y) <= .35; $('stickR').classList.toggle('cancel', canc);
   const melee = INV.hand === 'melee', w = W0(), on = aim.on && !P.dead && !canc && (melee || !!w);
-  const t = on && aim.tgt; ret.visible = !!t;
+  const t = on && aim.tgt; ret.visible = !!t && melee;   // 腳下的圈只給近戰；槍改用目標身上的縮圈與準心
   if (t) { const k = w ? clamp(aim.t / w.aimTime, 0, 1) : 1; ret.position.set(t.x, .06, t.z); ret.scale.setScalar(1.6 - .6 * k); ret.material.color.setHex(k >= 1 ? 0xff2010 : 0xffa040); ret.rotation.z = performance.now() / 600; }
-  aimMesh.visible = on; laser.visible = on && !melee; TUNE?.hideAim(); if (!on) return;
+  aimMesh.visible = on; laser.visible = on && !melee && !!w.laser; aimW.visible = false; aimO.hidden = aimH.hidden = true; if (!on) return;   // 雷射線：槍有改造（laser）才有，目前沒有這種槍；敵人狙擊手的紅線在 enemies.js，不受影響
   // 近戰：只畫一個短短的扇形（揮得到的範圍）；槍：散布錐＋雷射
   const a = Math.atan2(aim.dz, aim.dx), s = melee ? .55 : spread(), h = melee ? null : raycast(P.x, P.z, aim.dx, aim.dz, 26, P), L = melee ? MW().reach + .25 : Math.min(h.t, 9);
   const p = aimGeo.attributes.position; p.setXYZ(0, P.x, .05, P.z); p.setXYZ(1, P.x + Math.cos(a - s) * L, .05, P.z + Math.sin(a - s) * L); p.setXYZ(2, P.x + Math.cos(a + s) * L, .05, P.z + Math.sin(a + s) * L); p.needsUpdate = true; aimGeo.computeBoundingSphere();
   if (melee) return;
-  if (TUNE) { const r = TUNE.drawAim({ a, s, far: h.t, t, k: clamp(aim.t / w.aimTime, 0, 1), pel: w.pel }); aimMesh.visible = r.fan; aimMesh.material.opacity = r.fanOp; laser.visible = r.laser; if (!r.ring) ret.visible = false; }   // 試玩版：準心樣式切換
+  aimMarks(a, s, h.t, t, clamp(aim.t / w.aimTime, 0, 1), w); if (!laser.visible) return;
   const lp = laser.geometry.attributes.position; lp.setXYZ(0, P.x + aim.dx * .5, .72, P.z + aim.dz * .5); lp.setXYZ(1, h.x, .72, h.z); lp.needsUpdate = true; laser.geometry.computeBoundingSphere();
   laser.material.color.set(h.unit && h.unit !== P ? 0xff2010 : 0xff8060);
 }

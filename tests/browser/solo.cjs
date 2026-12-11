@@ -111,6 +111,14 @@ run('單人基本操作', async t => {
       await until(p, b => __G.INV.mags.pistol < b, b, 10000);
       return p.evaluate(() => { __G.aim.on = false; const d = 5000 - window.__he.hp; window.__he.dead = true; return d; });
     };
+    // 準心：鎖定目標、還沒合完時目標身上有一個圈；合完換成黃色準心；玩家的雷射線預設沒有（槍有改造才有）
+    // 這支測試前面用滑鼠點過按鈕，遊戲是電腦模式：瞄準方向每張畫面跟著滑鼠走，所以先把滑鼠移到敵人那一側（世界的 +x 在畫面上是右下）
+    const mark = async tt => { await p.mouse.move(422 + 100, 195 + 63); await p.evaluate(tt => { const P = __G.P, I = __G.INV, a = __G.aim; for (const e of __G.Z) e.dead = true; P.grabT = 0; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; const e = __G.spawnEnemy('infected', P.x + .9, P.z, { state: 'idle' }); e.hp = e.mhp = 5000; e.stag = e.cd = 999; window.__me = e;   /* 僵直中、不會出手：被抱住時不能鎖定目標 */ a.on = true; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = e; window.__mt = tt; a.t = tt; }, tt);
+      const sel = tt ? '#aimH' : '#aimO'; const ok = await until(p, sel => { __G.aim.t = window.__mt; return !document.querySelector(sel).hidden; }, sel, 10000);
+      const r = await p.evaluate(() => ({ 圈: !document.getElementById('aimO').hidden, 準心: !document.getElementById('aimH').hidden, 瞄準中: __G.aim.on, 有鎖定: !!__G.aim.tgt, 暫停: __G.paused, 被抓: +(__G.P.grabT || 0).toFixed(2), 手上: __G.INV.hand, 瞄準方向: [__G.aim.rx, __G.aim.rz], 敵人: [+__me.x.toFixed(2), +__me.z.toFixed(2), __me.dead], 玩家: [+__G.P.x.toFixed(2), +__G.P.z.toFixed(2)], 視線: __G.los(__G.P.x, __G.P.z, __me.x, __me.z), 樓層: __G.floor })); await p.evaluate(() => { __G.aim.on = false; window.__me.dead = true; }); return { ok, ...r }; };
+    const m0 = await mark(0), m1 = await mark(99);
+    t.check(m0.ok && m0.圈 && !m0.準心, '瞄準鎖定的目標、還沒合完：目標身上出現縮圈，沒有準心', m0);
+    t.check(m1.ok && m1.準心 && !m1.圈, '瞄準線合完：縮圈換成準心', m1);
     const dm = await p.evaluate(() => __G.WPN.pistol.dmg), body = await shot(false), head = await shot(true);
     t.check(body > 0 && body <= dm[1], '瞄準線沒合完就開槍：打中只算身體，不會爆頭', { 傷害: body, 手槍傷害: dm });
     t.check(head >= dm[0] * 2, '瞄準線合完才開槍：打中鎖定的目標就是爆頭（傷害兩倍）', { 傷害: head, 手槍傷害: dm });

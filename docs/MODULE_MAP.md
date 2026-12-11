@@ -4,14 +4,13 @@
 
 | 檔案 | 用途 | 主要函式、資料 |
 |---|---|---|
-| `src/main.js` | 主程式：渲染（three.js、迷霧、雨、切開牆面）、玩家移動與碰撞、雙搖桿與鍵盤滑鼠、開槍與近戰、背包使用、搜刮與地上物品、樓層切換、介面 | `update`、`frame`、`moveUnit`、`collide`、`vision`、`fire`、`shoot`、`damage`、`punch`、`reload`、`equip`、`useItem`、`swapHand`、`meleeAim`、`unequip`、`enterFull`、`toMenu`、`hurt`、`enterFloor`、`floorState`、`startGame`、`card`、`log`、`makeNoise`、`astar`、`mouseDown`、`mouseUp`、`mouseAim`、`pcMode`、`touchMode`、`spotDone`、`grantSpot`、`giAdd`、`giRm`、`dropRaw`、`dropItem`、`takeGround`、`finishSrch`、`srchUpdate`、`hostLoot`、`clientLoot`、`lootSync`、`applyLootSync`、`dropAllOnDeath` |
+| `src/main.js` | 主程式：渲染（three.js、迷霧、雨、切開牆面）、玩家移動與碰撞、雙搖桿與鍵盤滑鼠、開槍與近戰、背包使用、搜刮與地上物品、樓層切換、介面 | `update`、`frame`、`moveUnit`、`collide`、`vision`、`fire`、`shoot`、`damage`、`punch`、`reload`、`equip`、`useItem`、`swapHand`、`meleeAim`、`unequip`、`enterFull`、`toMenu`、`hurt`、`enterFloor`、`floorState`、`startGame`、`card`、`log`、`makeNoise`、`astar`、`mouseDown`、`mouseUp`、`mouseAim`、`aimLine`、`aimMarks`、`spread`、`tracer`、`pcMode`、`touchMode`、`spotDone`、`grantSpot`、`giAdd`、`giRm`、`dropRaw`、`dropItem`、`takeGround`、`finishSrch`、`srchUpdate`、`hostLoot`、`clientLoot`、`lootSync`、`applyLootSync`、`dropAllOnDeath` |
 | `src/world.js` | 地圖：格子規則、薄牆形狀、門、視線、建築與家具模型、地面分塊烘焙、光源、樓層快取 | `setFloor`、`levelOf`、`buildings`、`buildShapes`、`wallShape`、`opaqueP`、`opaqueAt`、`solidAt`、`los`、`applyDoors`、`animateDoors`、`buildBuilding`、`buildObjects`、`indoorObj`、`spotFor`、`bakeChunk`、`paintChunk`、`computeLit`、`M` |
 | `src/enemies.js` | 11 種感染者與人類敵人：察覺、追擊、近戰、槍械、投擲、火焰與腐殖地面、撞門破門、技能（每種 3 招）、模型與血條 | `spawnEnemy`、`updateEnemies`、`renderEnemies`、`think`、`tick`、`hearNoise`、`provoke`、`breakDoor`、`trySkill`、`runSkill`、`endSkill`、`landFire`、`landGoo`、`addFire`、`addTrap`、`nadeAdd`、`updateHazards`、`updateHazardsOnly`、`dropEnemy`、`skillDef`、`EDEF` |
 | `src/gear.js` | 道具與武器數值、背包格子與介面、音效播放（距離衰減、左右聲道、合成音） | `WPN`、`MELEE`、`INV`、`ITEMS`、`add`、`take`、`count`、`layout`、`renderBag`、`renderDetail`、`openBag`、`closeBag`、`renderEquip`、`play`、`groan`、`initAudio` |
 | `src/body.js` | 人物模型：讀 Blender（MakeHuman）產生的模型（`assets/models/mh-*.json`）、換衣服的色、疊上配件與感染者的外觀，綁在動作庫的骨架上播放動作（含倒地）；程式產生的槍、雙手抓槍（反向運動）、感染者的姿態。備用：`?body=proc` 程式產生的身體、`?body=box` 方塊人 | `BODY`、`attachBody`、`updateBody`、`builder`、`addExtras`、`MIX_BONES`、`buildOnSkeleton`、`GUNS`、`gunGeo`、`HOLD`、`makeHold`、`loadMesh`、`variantGeo`、`loadAnims`、`showBoxes`、`rotWorld`、`armIK`、`play` |
 | `src/mp.js` | 多人同步：大廳、隊友角色、房主送畫面（每秒 15 次）、隊友送狀態、事件轉送、搜刮物品訊息、進度條 | `menu`、`lobby`、`hostRoom`、`joinRoom`、`startHost`、`startClient`、`tick`、`snapshot`、`applySnap`、`myState`、`onMsg`、`hostEv`、`clientEv`、`asP`、`pickTgt`、`remote`、`renderRemotes`、`progBar`、`clientUpdate`、`hostOut`、`myShot`、`hostFloor` |
 | `src/net.js` | 連線傳輸：Firebase 開房（與文字版相同的房間格式）、WebRTC 直連、Firebase 轉送、BroadcastChannel 測試後端 | `openNet`、`fbBackend`、`bcBackend` |
-| `src/tune.js` | 試玩版專用（T-017 瞄準手感）：調整面板與靶場統計；只有地圖標了 `tune` 才啟用，定案後拿掉 | `initTune` |
 | `src/gamedata.json` | 道具與敵人資料（從戰術版抽出） | — |
 | `tpl.html` | 網頁外殼：HUD、按鈕、背包、卡片、大廳的 HTML 與 CSS | — |
 | `data/floors.json` | 地圖：街區（從戰術版抽出）＋旅館六層（由 `tools/hotel/gen.cjs` 產生） | — |
@@ -19,7 +18,6 @@
 | `tools/hotel/spec.cjs` | 旅館細節：門（鎖、描述）、窗、開口、家具、敵人、搜索文字 | — |
 | `tools/hotel/gen.cjs` | 把 plan＋spec 產生成 floors.json 的旅館樓層 | — |
 | `tools/hotel/render-plan.cjs` | 畫平面圖 PNG（給主人看格局） | — |
-| `tools/tune/range.cjs` | 試玩版專用（T-017）：產生靶場地圖（5、10、20 公尺的靶），定案後拿掉 | — |
 | `tools/font/subset.py` | 產生楷體子集 `assets/fonts/zc-kai.woff2`（遊戲用到的字） | — |
 | `tools/blender/gen.py` | 用 Blender＋MPFB（MakeHuman）產生人物模型的 JSON（9 種人物的設定在 `CFG`）；安裝步驟在同資料夾的 README.md | — |
 | `tools/build.cjs` | 建置 `dist/` | — |
