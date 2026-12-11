@@ -63,6 +63,9 @@ export function groan(vol, x, z) {
 
 /* ================= 武器（數值沿用舊版 weapon-registry；射速、裝填時間是即時制新增） ================= */
 // spread：[腰射, 完全瞄準] 的半角（弧度），子彈在這個範圍內平均分布；range：有效射程（格）
+// 移動中開槍（T-017，主人 2026-12-11：停下來花時間瞄準才是槍的正確用法，邊走邊打只有很近才稍微打得中）
+// move：移動時瞄準線多張開的半角（弧度）；hold：移動時瞄準線合不起來，已經合的會退回去
+export const AIM = { move: .17, hold: true };
 export const WPN = {
   win_model70: { ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.22, .008], aimTime: 1.8, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, kick: .5 },
   pistol: { ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.07, .03], aimTime: .4, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', kick: .15 },
