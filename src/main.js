@@ -431,7 +431,8 @@ function bindZone(zone, side) {
   zone.addEventListener('pointerdown', e => { audio(); if (e.pointerType === 'mouse') return; e.preventDefault();   // 觸控：不讓瀏覽器在輕點之後補發滑鼠事件（否則會被當成滑鼠左鍵：切成電腦模式還開一槍，K-006）
     if (paused) return; zone.setPointerCapture(e.pointerId); const [x, y] = local(e); stick[side] = { id: e.pointerId, ox: x, oy: y, x: 0, y: 0 }; el.style.display = 'block'; el.style.left = x + 'px'; el.style.top = y + 'px'; el.firstChild.style.transform = ''; if (side === 'R') { aim.on = true; aim.t = 0; } });
   zone.addEventListener('pointermove', e => { const s = stick[side]; if (!s || s.id !== e.pointerId) return; const [x, y] = local(e); let dx = x - s.ox, dy = y - s.oy; const d = Math.hypot(dx, dy), m = 55; if (d > m) { dx *= m / d; dy *= m / d; } s.x = dx / m; s.y = dy / m; el.firstChild.style.transform = `translate(${dx}px,${dy}px)`; });
-  const up = e => { if (e.pointerType === 'mouse') return; const s = stick[side]; if (!s || s.id !== e.pointerId) return; if (side === 'R') { if (Math.hypot(s.x, s.y) > .35 && !paused) fire(); else if (!paused) log('取消射擊。', '#9a9286'); aim.on = false; aim.t = 0; aim.tgt = null; } stick[side] = null; el.style.display = 'none'; };
+  const up = e => { if (e.pointerType === 'mouse') return; const s = stick[side]; if (!s || s.id !== e.pointerId) return; if (side === 'R') { if (Math.hypot(s.x, s.y) > .35 && !paused) fire(); else if (!paused) log('取消射擊。', '#9a9286'); aim.on = false; aim.tgt = null; if (P.burst <= 0) aim.t = 0; } stick[side] = null; el.style.display = 'none'; };
+  // ↑ 放開就開槍：子彈下一張畫面才射出去，瞄準進度要留到那時候（原本放開時直接歸零，觸控每一槍都變成沒瞄準的寬度）；下次開始瞄準時會歸零
   zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
 }
 bindZone($('lz'), 'L'); bindZone($('rz'), 'R');

@@ -148,5 +148,16 @@ run('假橫向觸控（直立 390×844）', async t => {
   { const c2 = await t.newContext({ width: LW, height: LH }, { isMobile: true, hasTouch: true }); p = await t.page('', null, c2); cdp = await c2.newCDPSession(p);
     await t.solo(p); await settle([p]); await watchEvents();
     t.check(await rot() === 0 && !(await mode()).電腦模式, '橫向 844×390：畫面沒有轉、是觸控模式', { 轉向: await rot() });
-    await tapZones('橫向 844×390', 0); await backToTouch('橫向 844×390', 0); }
+    await tapZones('橫向 844×390', 0); await backToTouch('橫向 844×390', 0);
+    // 觸控瞄準到合完才放開：子彈要用「合完」的寬度射出去（T-017，主人 2026-12-12 回報縮到最小還是打偏）。
+    // 原本手指放開的瞬間瞄準進度被歸零，子彈下一張畫面才射出去，變成沒瞄準的寬度。不靠運氣：亂數固定成 0.9、0.1 輪流出，子彈一定偏在 0.8 倍半角
+    { const rp = await zonePoint(0, 'rz', [[560, 170], [520, 150], [600, 120], [480, 200]]), [sx, sy] = pos(0, ...(rp || [560, 170]));
+      await p.evaluate(() => { for (const e of __G.Z) e.dead = true; const I = __G.INV; I.firearm = 'pistol'; I.hand = 'gun'; I.mags.pistol = 5; __G.P.kick = 0; __G.P.cyc = 0; __G.P.swapT = 0; });
+      await touch('touchStart', [[sx, sy]]); for (let i = 1; i <= 6; i++) { await pace(); await touch('touchMove', [[sx + 60 * i / 6, sy]]); }
+      const full = await until(p, () => __G.aim.on && __G.aim.t >= __G.WPN.pistol.aimTime && __G.P.kick <= 0, null, 20000);
+      const m0 = await p.evaluate(() => { let n = 0; window.__rnd = Math.random; Math.random = () => (n++ % 2 ? .1 : .9); return __G.INV.mags.pistol; });
+      await touch('touchEnd', []); const shot = await until(p, m0 => __G.INV.mags.pistol < m0, m0, 10000);
+      const r = await p.evaluate(() => { Math.random = window.__rnd; const w = __G.WPN.pistol; return { 偏離角度: +Math.abs(__G.aim.off).toFixed(4), 合完半角: w.spread[1], 腰射半角: w.spread[0] }; });
+      t.check(full && shot && r.偏離角度 <= r.合完半角, '橫向 844×390：觸控瞄準到合完才放開，子彈用合完的寬度射出去（不是沒瞄準的寬度）', { ...r, 有合完: !!full, 有開槍: !!shot }); }
+  }
 });

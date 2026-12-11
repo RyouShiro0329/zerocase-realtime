@@ -118,7 +118,7 @@ ${FIELDS.map((f, i) => `<div class="tnr"><label>${f[0]}</label><button class="tn
     if (st === 'fan') return out;
     const { a, s, t, k } = o, L = Math.max(1, o.far), D = t ? Math.hypot(t.x - P.x, t.z - P.z) : Math.min(L, 8), full = k >= 1;
     const pt = (ang, d) => [P.x + Math.cos(ang) * d, P.z + Math.sin(ang) * d], two = (len, w, y, from = .5) => { for (const g of [-s, s]) { const [x1, z1] = pt(a + g, from), [x2, z2] = pt(a + g, len); seg(x1, z1, x2, z2, w, y); } };
-    const white = () => { lm.color.setHex(0xffffff); lm.opacity = full ? 1 : .8; two(Math.min(Math.max(L, 1.6), 3.4), .04, .72, 1.2); };   // 主人指定：雷射線的高度、離角色一段距離、兩條短短的白色邊線，慢慢合起來
+    const white = () => { lm.color.setHex(0xffffff); lm.opacity = full ? 1 : .8; two(Math.min(Math.max(L, 1.2), 3.4), .04, .72, .7); };   // 主人指定：雷射線的高度、離角色一段距離、兩條短短的白色邊線，慢慢合起來
     nq = 0;
     if (st === 'A' || st === 'B') { lm.color.setHex(full ? 0xff2010 : 0xffa040); lm.opacity = .9; two(L, .045); if (st === 'B') { const [x1, z1] = pt(a - s, D), [x2, z2] = pt(a + s, D); seg(x1, z1, x2, z2, .045); } }
     else if (st === 'D') { lm.color.setHex(full ? 0xff2010 : 0xffa040); lm.opacity = .55; two(Math.min(L, 9), .03); }
