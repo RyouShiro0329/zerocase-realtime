@@ -12,6 +12,13 @@ run('單人基本操作', async t => {
   await p.evaluate(() => { const a = __G.aim; a.on = true; a.t = 5; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = null; __G.fire(); });
   await until(p, m0 => __G.INV.mags[__G.INV.firearm] < m0, m0, 10000);   // 慢機器上遊戲時間走得慢，等子彈真的少了（原本固定等 0.3 秒；main 在 2026-12-10 的 GitHub 測試機上也因此失敗）
   t.check(await p.evaluate(() => __G.INV.mags[__G.INV.firearm]) === m0 - 1, '開一槍，槍內子彈少一發');
+  // 子彈在兩條瞄準線之間平均分布（T-017）。不靠運氣：把亂數固定成 0.9、0.1 輪流出，平均分布的子彈一定偏在 0.8 倍半角的地方；
+  // 舊算法（兩個亂數相加）在這組亂數下一定打在正中間。量的是遊戲記下的「這一槍偏離瞄準方向的角度」（aim.off）。
+  await until(p, () => __G.P.cyc <= 0 && __G.P.kick <= 0 && __G.P.moveSpeed < .01, null, 15000);
+  const m1 = await p.evaluate(() => { const a = __G.aim, R = Math.random; let n = 0; window.__rnd = R; Math.random = () => (n++ % 2 ? .1 : .9); a.on = true; a.t = 0; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = null; __G.fire(); return __G.INV.mags[__G.INV.firearm]; });
+  await until(p, m1 => __G.INV.mags[__G.INV.firearm] < m1, m1, 10000);
+  const sp = await p.evaluate(() => { Math.random = window.__rnd; const w = __G.WPN[__G.INV.firearm]; __G.aim.on = false; return { 偏離角度: +Math.abs(__G.aim.off).toFixed(4), 腰射半角: w.spread[0], 合完半角: w.spread[1] }; });
+  t.check(sp.偏離角度 > sp.腰射半角 * .6 && sp.偏離角度 < sp.腰射半角 * .85, '子彈在兩條瞄準線之間平均分布（固定亂數下偏在約 0.8 倍半角，不是正中間）', sp);
   await p.evaluate(() => { __G.aim.on = false; __G.INV.rows = 8; });
   await gameTime(p, 1.5);   // 等拉槍機、收槍的動作做完（遊戲時間 1.5 秒）
   // 搜索要花時間
@@ -95,6 +102,39 @@ run('單人基本操作', async t => {
   await p.evaluate(() => { __G.P.grabT = 0; __G.P.grabBy = null; }); await until(p, () => document.getElementById('bSwap').textContent === '切換', null, 10000);   // 等按鈕變回「切換」
   await p.evaluate(() => document.getElementById('bSwap').click());
   t.check(await p.evaluate(() => __G.INV.hand) === 'gun', '再按一次切回槍');
+  // 爆頭不擲骰（T-017）：瞄準線合完那一槍打中鎖定的目標才爆頭（傷害兩倍）；沒合完打中只算身體。敵人貼在面前，兩槍都一定打中，不靠運氣
+  {
+    const shot = async full => {
+      await until(p, () => __G.P.cyc <= 0 && __G.P.swapT <= 0 && __G.P.burst <= 0 && __G.P.relT <= 0, null, 15000);
+      const b = await p.evaluate(full => { const P = __G.P, I = __G.INV, a = __G.aim; for (const e of __G.Z) e.dead = true; P.grabT = 0; P.grab = null; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; I.mags.pistol = 5; P.kick = 0;
+        const e = __G.spawnEnemy('infected', P.x + .9, P.z, { state: 'idle' }); e.hp = e.mhp = 5000; window.__he = e; a.on = true; a.t = full ? 99 : 0; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = e; __G.fire(); return I.mags.pistol; }, full);
+      await until(p, b => __G.INV.mags.pistol < b, b, 10000);
+      return p.evaluate(() => { const left = __G.aim.t; __G.aim.on = false; const d = 5000 - window.__he.hp; window.__he.dead = true; window.__left = left; return d; });
+    };
+    // 準心：鎖定目標、還沒合完時沒有準心；合完才出現黃色準心（原本還沒合完時有一個白圈，主人 2026-12-12 拿掉）
+    // 這支測試前面用滑鼠點過按鈕，遊戲是電腦模式：瞄準方向每張畫面跟著滑鼠走，所以先把滑鼠移到敵人那一側（世界的 +x 在畫面上是右下）
+    const mark = async tt => { await p.mouse.move(422 + 100, 195 + 63); await p.evaluate(tt => { const P = __G.P, I = __G.INV, a = __G.aim; for (const e of __G.Z) e.dead = true; P.grabT = 0; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; const e = __G.spawnEnemy('infected', P.x + .9, P.z, { state: 'idle' }); e.hp = e.mhp = 5000; e.stag = e.cd = 999; window.__me = e;   /* 僵直中、不會出手：被抱住時不能鎖定目標 */ a.on = true; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = e; window.__mt = tt; a.t = tt; }, tt);
+      const ok = tt ? await until(p, () => { __G.aim.t = window.__mt; return !document.getElementById('aimH').hidden; }, null, 10000) : await until(p, () => { __G.aim.t = 0; return !!__G.aim.tgt; }, null, 10000);   // 還沒合完：等到真的鎖定目標再看
+      const r = await p.evaluate(() => ({ 準心: !document.getElementById('aimH').hidden, 瞄準中: __G.aim.on, 有鎖定: !!__G.aim.tgt, 暫停: __G.paused, 被抓: +(__G.P.grabT || 0).toFixed(2), 手上: __G.INV.hand, 瞄準方向: [__G.aim.rx, __G.aim.rz], 敵人: [+__me.x.toFixed(2), +__me.z.toFixed(2), __me.dead], 玩家: [+__G.P.x.toFixed(2), +__G.P.z.toFixed(2)], 視線: __G.los(__G.P.x, __G.P.z, __me.x, __me.z), 樓層: __G.floor })); await p.evaluate(() => { __G.aim.on = false; window.__me.dead = true; }); return { ok, ...r }; };
+    const m0 = await mark(0), m1 = await mark(99);
+    t.check(m0.ok && m0.有鎖定 && !m0.準心, '瞄準鎖定的目標、還沒合完：沒有準心', m0);
+    t.check(m1.ok && m1.準心, '瞄準線合完：目標頭上出現準心', m1);
+    const dm = await p.evaluate(() => __G.WPN.pistol.dmg), body = await shot(false), head = await shot(true);
+    t.check(body > 0 && body <= dm[1], '瞄準線沒合完就開槍：打中只算身體，不會爆頭', { 傷害: body, 手槍傷害: dm });
+    t.check(head >= dm[0] * 2, '瞄準線合完才開槍：打中鎖定的目標就是爆頭（傷害兩倍）', { 傷害: head, 手槍傷害: dm });
+    // 瞄準再久，進度也只累積到「合完」：開完一槍就掉回去，下一槍要重新合（獨立審查發現：原本瞄久一點，連發會好幾發都爆頭）
+    { const r = await p.evaluate(() => ({ 開槍後的瞄準進度: +window.__left.toFixed(3), 合起時間: __G.WPN.pistol.aimTime }));
+      t.check(r.開槍後的瞄準進度 < r.合起時間, '合完開一槍之後瞄準進度掉回去，下一槍不會再爆頭（瞄準時間不會無限累積）', r); }
+    // 移動中開槍加重：邊走邊瞄，瞄準線合不起來（已經合的會退回去），而且比站著腰射還寬。不靠運氣：亂數固定，子彈一定偏在 0.8 倍半角
+    { await until(p, () => __G.P.cyc <= 0 && __G.P.swapT <= 0 && __G.P.burst <= 0, null, 15000);
+      await p.evaluate(() => { const P = __G.P, I = __G.INV, a = __G.aim; for (const e of __G.Z) e.dead = true; P.grabT = 0; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; I.mags.pistol = 5; P.kick = 0; a.on = true; a.tgt = null; a.t = 99; });
+      await p.keyboard.down('KeyW'); const back = await until(p, () => __G.P.moveSpeed > .05 && __G.aim.on && __G.aim.t <= 0, null, 15000);
+      const m0 = await p.evaluate(() => { let n = 0; window.__rnd = Math.random; Math.random = () => (n++ % 2 ? .1 : .9); __G.P.kick = 0; __G.fire(); return __G.INV.mags.pistol; });
+      const shot = await until(p, m0 => __G.INV.mags.pistol < m0, m0, 10000); await p.keyboard.up('KeyW');
+      const r = await p.evaluate(() => { Math.random = window.__rnd; __G.aim.on = false; const w = __G.WPN.pistol; return { 偏離角度: +Math.abs(__G.aim.off).toFixed(4), 站著腰射半角: w.spread[0], 移動多張開: __G.AIM.move }; });
+      t.check(!!back, '邊走邊瞄：已經合完的瞄準線會退回去、合不起來', { 有退到零: !!back });
+      t.check(shot && r.偏離角度 >= (r.站著腰射半角 + r.移動多張開) * .8 * .9, '邊走邊開槍：瞄準線比站著腰射多張開一大截（移動中開槍加重）', { ...r, 有開槍: !!shot }); }
+  }
   // 版本號三處（開頭第一頁、第二頁、遊戲中左下角）：文字相同、前 7 碼是目前的 commit；遊戲中的不壓到其他介面（主人 2026-12-11）
   { const head = require('child_process').execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim(), fs = require('fs');
     // 截圖是給人看的，不是判斷對錯：加 ZC_SHOT=1 才拍（GitHub 測試機軟體繪圖，1280×720 的截圖 30 秒拍不出來，2026-12-11 因此整支測試中斷）
