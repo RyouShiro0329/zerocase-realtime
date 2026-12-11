@@ -13,6 +13,7 @@ for (const id of ['hotel_3f', 'hotel_2f', 'hotel_1f', 'district_street']) if (!f
 // 道具圖示
 const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/gamedata.json'), 'utf8'));
 for (const it of Object.values(data.items || {})) if (it.icon && !fs.existsSync(path.join(DIST, it.icon))) bad.push(`道具 ${it.id} 的圖示 ${it.icon} 不存在`);
+for (const id of ['fireaxe', 'crowbar']) if (!data.items[id]?.icon) bad.push(`道具 ${id} 沒有圖示（T-009）`);
 // 程式裡寫死的素材路徑
 const src = fs.readdirSync(path.join(ROOT, 'src')).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n') + fs.readFileSync(path.join(ROOT, 'tpl.html'), 'utf8');
 const refs = new Set([...src.matchAll(/['"`](assets\/[\w\-./]+\.(?:mp3|ogg|wav|webp|png|jpg))['"`]/g)].map(m => m[1]));
