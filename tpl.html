@@ -50,6 +50,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:var(
 #ammo{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(0,0,0,.45);padding:4px 12px 4px 6px;border-radius:8px;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
 #ammo{display:flex;align-items:center;gap:6px;line-height:1.1}#ammo img{height:30px;max-width:64px;object-fit:contain;border-radius:3px;background:rgba(0,0,0,.4)}
 #ammo small{font-size:11px;color:#9a9286;font-weight:400}
+#hver{position:absolute;left:8px;bottom:3px;font-size:10px;line-height:1.2;color:rgba(230,224,212,.4);white-space:nowrap;pointer-events:none}
 button{font:inherit;color:var(--ink);background:var(--btn);border:1px solid #5a574e;border-radius:3px;box-shadow:inset 0 0 15px #000,0 2px 8px rgba(0,0,0,.8)}
 button:active{border-color:var(--gold)}button:disabled{opacity:.38}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -160,6 +161,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="aimRing">右手滑動瞄準</div>
  <div id="btns"><button id="bAct">互動</button><button id="bSwap">切換</button><button id="bRel">裝填</button><button id="bSneak">潛行</button><button id="bBag">背包</button></div>
  <div id="ammo"></div>
+ <div id="hver">/*VER*/</div>
  <div id="msg"></div>
  <div id="eban" data-tap hidden></div>
  <div id="act"></div>
@@ -172,8 +174,9 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="fade"></div>
  <div id="load">
   <div class="pg" id="gate1"><img class="mark" src="assets/ui/zero-mark.webp" alt=""><div class="k">ZeroCase · Chapter One</div><h1>零號病例</h1><div class="sub">即時版</div>
-   <button id="enter" disabled>正在建造場景…</button><div class="tip">會切換成橫向全螢幕並開啟音效</div><button id="enterNoFs" class="ghost" disabled>不要全螢幕，直接進入</button><div class="ver">版本 /*VER*/</div></div>
+   <button id="enter" disabled>正在建造場景…</button><div class="tip">會切換成橫向全螢幕並開啟音效</div><button id="enterNoFs" class="ghost" disabled>不要全螢幕，直接進入</button></div>
   <div class="pg" id="gate2" hidden><h2>零號病例</h2><button id="go">單人開始</button><div id="mpMenu"></div><div class="tip pck" id="pcKeys" hidden>WASD 移動・Shift 跑步・右鍵瞄準・左鍵開槍<br>E 互動・Q 切換武器（1 槍、2 近戰）・R 裝填・Tab 背包・C 潛行・F 手電筒・滾輪縮放</div></div>
+  <div class="ver">版本 /*VER*/</div><!-- 版本號：第一頁、第二頁共用，固定在 #load 右下角；第二頁改版也不要動這個位置 -->
  </div>
 </div>
 <script>window.__FLOORS=/*FLOOR*/null;window.__FACE=/*FACE*/"";</script>

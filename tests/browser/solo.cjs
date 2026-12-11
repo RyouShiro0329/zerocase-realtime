@@ -95,4 +95,26 @@ run('單人基本操作', async t => {
   await p.evaluate(() => { __G.P.grabT = 0; __G.P.grabBy = null; }); await until(p, () => document.getElementById('bSwap').textContent === '切換', null, 10000);   // 等按鈕變回「切換」
   await p.evaluate(() => document.getElementById('bSwap').click());
   t.check(await p.evaluate(() => __G.INV.hand) === 'gun', '再按一次切回槍');
+  // 版本號三處（開頭第一頁、第二頁、遊戲中左下角）：文字相同、前 7 碼是目前的 commit；遊戲中的不壓到其他介面（主人 2026-12-11）
+  { const head = require('child_process').execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim(), fs = require('fs'); fs.mkdirSync('test-results', { recursive: true });
+    // 看得到：有顯示、不透明度大於 0、整個在畫面內
+    const seen = (q, sel) => q.evaluate(sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(), c = getComputedStyle(e); return { text: e.textContent.replace(/^版本\s*/, ''), ok: c.display !== 'none' && c.visibility !== 'hidden' && +c.opacity > 0 && r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
+    for (const [w, h] of [[844, 390], [1280, 720]]) {
+      const tag = `${w}×${h}`, c = await t.newContext({ width: w, height: h }), q = await c.newPage(); q.on('pageerror', e => t.errs.push(e.message));
+      await q.goto(t.url + 'index.html', { timeout: 120000 }); await q.waitForSelector('#enterNoFs:not([disabled])', { timeout: 90000 });
+      const v1 = await seen(q, '#load > .ver'); await q.screenshot({ path: `test-results/ver-${w}x${h}-1-gate1.png` });
+      await q.click('#enterNoFs'); await q.waitForSelector('#mpHost', { timeout: 10000 });
+      const g2 = await q.evaluate(() => document.getElementById('gate1').hidden && !document.getElementById('gate2').hidden), v2 = await seen(q, '#load > .ver'); await q.screenshot({ path: `test-results/ver-${w}x${h}-2-gate2.png` });
+      await t.solo(q); await until(q, () => document.getElementById('ammo').getBoundingClientRect().width > 0, null, 10000);
+      const v3 = await seen(q, '#hver'); await q.screenshot({ path: `test-results/ver-${w}x${h}-3-game.png` });
+      t.check(v1 && v1.ok && new RegExp(`^${head}・\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$`).test(v1.text), `${tag}：開頭第一頁右下角看得到版本號，前 7 碼是目前的 commit`, [v1, head]);
+      t.check(g2 && v2 && v2.ok && v2.text === v1.text, `${tag}：換到第二頁版本號還在，文字相同`, [g2, v2]);
+      t.check(v3 && v3.ok && v3.text === v1.text, `${tag}：遊戲中左下角看得到版本號，文字相同`, v3);
+      const lay = await q.evaluate(() => { const v = document.getElementById('hver').getBoundingClientRect(), bad = [], got = [];
+        for (const sel of ['#btns button', '#ammo', '#tl', '#hl']) for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue; got.push(e.id); if (r.left < v.right && v.left < r.right && r.top < v.bottom && v.top < r.bottom) bad.push(e.id); }
+        return { bad, got, sticks: [...document.querySelectorAll('.stick')].map(s => getComputedStyle(s).display), v: [v.left, v.top, v.right, v.bottom].map(Math.round) }; });
+      t.check(!lay.bad.length && ['bAct', 'bSwap', 'bRel', 'bSneak', 'bBag', 'ammo', 'tl'].every(id => lay.got.includes(id)), `${tag}：遊戲中的版本號不壓到按鈕、彈藥欄、左上狀態列、左下提示`, lay);
+      t.check(lay.sticks.every(d => d === 'none') && v3 && v3.ok, `${tag}：放開搖桿時版本號看得到`, lay);
+      await c.close();
+    } }
 });
