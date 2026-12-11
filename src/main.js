@@ -758,28 +758,26 @@ const laser = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE
 const ret = new THREE.Mesh(new THREE.RingGeometry(.34, .42, 32), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: .9, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
 ret.rotation.x = -Math.PI / 2; ret.renderOrder = 997; scene.add(ret);
 // 槍的準心（主人 2026-12-12 定案）：地上的紅色扇形＋槍口高度兩條短白線（感染者多、地上都是紅線時的瞄準參照）；
-// 鎖定目標時，目標身上一個圈隨著瞄準慢慢縮，合完換成黃色準心＝這一槍打中會爆頭（霰彈槍不會爆頭，只有圈）
+// 鎖定目標、瞄準線合完時，目標頭上出現黃色準心＝這一槍打中會爆頭（霰彈槍不會爆頭，沒有準心）。原本還有一個慢慢縮的白圈，主人 2026-12-12 試玩後拿掉（提醒已經夠多）
 const aimWGeo = new THREE.BufferGeometry(); aimWGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(36).fill(0), 3));
 const aimW = new THREE.Mesh(aimWGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); aimW.frustumCulled = false; aimW.renderOrder = 5; aimW.visible = false; scene.add(aimW);
-const aimO = $('aimO'), aimH = $('aimH'), aimV = new THREE.Vector3();
+const aimH = $('aimH'), aimV = new THREE.Vector3();
 function aimMarks(a, s, far, t, k, w) {
   // 白線：從槍口（槍口火光開始的位置）往前，最長到 3.4 公尺；畫成細長的四邊形，手機上才看得清楚
   const p = aimWGeo.attributes.position, L0 = .45, L1 = Math.min(Math.max(far, 1.2), 3.4), y = .72, wd = .04; let i = 0;
   for (const g of [-s, s]) { const c = Math.cos(a + g), sn = Math.sin(a + g), x1 = P.x + c * L0, z1 = P.z + sn * L0, x2 = P.x + c * L1, z2 = P.z + sn * L1, nx = -sn * wd / 2, nz = c * wd / 2;
     p.setXYZ(i++, x1 + nx, y, z1 + nz); p.setXYZ(i++, x1 - nx, y, z1 - nz); p.setXYZ(i++, x2 + nx, y, z2 + nz); p.setXYZ(i++, x2 + nx, y, z2 + nz); p.setXYZ(i++, x1 - nx, y, z1 - nz); p.setXYZ(i++, x2 - nx, y, z2 - nz); }
   p.needsUpdate = true; aimW.visible = true; aimW.material.opacity = k >= 1 ? 1 : .8;
-  if (!t) return;
-  const at = (el, x, yy, z) => { aimV.set(x, yy, z).project(cam); el.hidden = false; el.style.transform = `translate(${((aimV.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px,${((1 - aimV.y) / 2 * canvas.clientHeight).toFixed(1)}px)`; };
-  if (k >= 1 && w.pel === 1) at(aimH, t.x, .8, t.z);
-  else { at(aimO, t.x, .5, t.z); const d = Math.max(16, (2.6 - 1.7 * k) * canvas.clientWidth / (cam.right - cam.left) * cam.zoom), c = aimO.firstChild; c.style.width = c.style.height = d + 'px'; c.style.left = c.style.top = -d / 2 + 'px'; }
+  if (!t || k < 1 || w.pel !== 1) return;
+  aimV.set(t.x, .8, t.z).project(cam); aimH.hidden = false; aimH.style.transform = `translate(${((aimV.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px,${((1 - aimV.y) / 2 * canvas.clientHeight).toFixed(1)}px)`;
 }
 function aimLine() {
   // 右搖桿拖回中心（放開會取消）：搖桿顯示「放開取消」，不畫瞄準線
   const canc = !!stick.R && Math.hypot(stick.R.x, stick.R.y) <= .35; $('stickR').classList.toggle('cancel', canc);
   const melee = INV.hand === 'melee', w = W0(), on = aim.on && !P.dead && !canc && (melee || !!w);
-  const t = on && aim.tgt; ret.visible = !!t && melee;   // 腳下的圈只給近戰；槍改用目標身上的縮圈與準心
+  const t = on && aim.tgt; ret.visible = !!t && melee;   // 腳下的圈只給近戰；槍改用白線與合完的準心
   if (t) { const k = w ? clamp(aim.t / w.aimTime, 0, 1) : 1; ret.position.set(t.x, .06, t.z); ret.scale.setScalar(1.6 - .6 * k); ret.material.color.setHex(k >= 1 ? 0xff2010 : 0xffa040); ret.rotation.z = performance.now() / 600; }
-  aimMesh.visible = on; laser.visible = on && !melee && !!w.laser; aimW.visible = false; aimO.hidden = aimH.hidden = true; if (!on) return;   // 雷射線：槍有改造（laser）才有，目前沒有這種槍；敵人狙擊手的紅線在 enemies.js，不受影響
+  aimMesh.visible = on; laser.visible = on && !melee && !!w.laser; aimW.visible = false; aimH.hidden = true; if (!on) return;   // 雷射線：槍有改造（laser）才有，目前沒有這種槍；敵人狙擊手的紅線在 enemies.js，不受影響
   // 近戰：只畫一個短短的扇形（揮得到的範圍）；槍：散布錐＋雷射
   const a = Math.atan2(aim.dz, aim.dx), s = melee ? .55 : spread(), h = melee ? null : raycast(P.x, P.z, aim.dx, aim.dz, 26, P), L = melee ? MW().reach + .25 : Math.min(h.t, 9);
   const p = aimGeo.attributes.position; p.setXYZ(0, P.x, .05, P.z); p.setXYZ(1, P.x + Math.cos(a - s) * L, .05, P.z + Math.sin(a - s) * L); p.setXYZ(2, P.x + Math.cos(a + s) * L, .05, P.z + Math.sin(a + s) * L); p.needsUpdate = true; aimGeo.computeBoundingSphere();
