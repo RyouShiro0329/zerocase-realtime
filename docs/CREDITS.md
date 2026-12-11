@@ -16,6 +16,9 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 - **MakeHuman 人物**（`assets/models/mh-*.json`，9 個：player、male_a、male_b、boss、female_b、hunter、brute、thin、fat）：用 MPFB 2.0.18（MakeHuman 的 Blender 外掛，https://extensions.blender.org/add-ons/mpfb/ ，程式本身 GPL-3.0，只在產生模型時使用、沒有放進遊戲）加上 MakeHuman system assets（https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip ，CC0）產生。用到的素材：皮膚 young／middleage／old_caucasian_male、young_caucasian_female、young_caucasian_female2；衣服 female_casualsuit01、male_casualsuit01～06、fedora01、shoes01、shoes04；頭毛 long01、short01～04；眼 low-poly。每個人物的組合寫在 `tools/blender/gen.py` 的 `CFG`。修改：擺成 T 字站姿、手指握起、減面（麥琪約 5,000、其他約 3,000 個三角形）、貼圖色轉成頂點色、輸出成 JSON；麥琪的頭毛改金色、上衣改白色；其他人物的衣服與頭毛在遊戲裡換色。
 - 六把槍的外型、背包、感染者身上的骨刺／肉塊／囊、刀與瓶子沒有用任何外部素材，由 `src/body.js` 用程式產生。
 
+## 道具圖示（消防斧、鐵撬）
+- 道具圖示：主人以 Grok 生成（來自文字版 v0.71.0）。`assets/icons/fireaxe.webp`、`assets/icons/crowbar.webp` 取自文字版（RyouShiro0329/zerocase）的 `img/item/fireaxe.webp`、`img/item/crowbar.webp`，64×64，原檔照搬沒有修改（主人 2026-12-10 在對話中說明）。
+
 ## 音效、圖示
 音效與道具圖示取自主人的《零號病例》戰術版（RyouShiro0329/zerocase-tactics），用 `tools/prep-from-tactics.cjs` 轉檔。以下授權說明原文照抄自該倉庫的 `THIRD_PARTY_AUDIO_CREDITS.md`（即時版只用到其中一部分）：
 
