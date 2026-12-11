@@ -1,11 +1,10 @@
-// 假橫向的觸控（T-016）：直拿手機 390×844，畫面用 CSS 轉 90 度成橫向。用觸控模擬檢查轉向、搖桿方向、點按。
-// 背包、卡片的捲動檢查會讓遊戲噴程式錯誤（K-007），跟修正一起放進修遊戲的 PR；這裡的 scrollCheck 目前只給開頭第二頁用（內容有超出才量）。
+// 假橫向的觸控（T-016）：直拿手機 390×844，畫面用 CSS 轉 90 度成橫向。用觸控模擬檢查轉向、搖桿方向、點按、輕點（K-006）、捲動；最後用橫向 844×390 再測一次輕點。
 // 「畫面座標」＝玩家看到的橫向畫面（844×390，左上角是原點）；「螢幕座標」＝瀏覽器實際的直立畫面（手指真正碰到的位置）。
-const { run, until, settle, besideSpot } = require('../helpers/game.cjs');
+const { run, until, settle, besideSpot, gameTime } = require('../helpers/game.cjs');
 const LW = 844, LH = 390;
 run('假橫向觸控（直立 390×844）', async t => {
   const ctx = await t.newContext({ width: LH, height: LW }, { isMobile: true, hasTouch: true });
-  const p = await t.page('', null, ctx), cdp = await ctx.newCDPSession(p);
+  let p = await t.page('', null, ctx), cdp = await ctx.newCDPSession(p);
   const pace = () => new Promise(r => setTimeout(r, 16));   // 手指每一步之間隔一張畫面的時間（模擬手指移動本身需要的時間，不是等結果）
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], i) => ({ x, y, id: i + 1 })) });
   const rot = () => p.evaluate(() => { const c = document.getElementById('root').classList; return c.contains('rot') ? 90 : c.contains('rotL') ? -90 : 0; });
@@ -18,7 +17,8 @@ run('假橫向觸控（直立 390×844）', async t => {
   async function swipe(x, y, dx, dy) { await touch('touchStart', [[x, y]]); for (let i = 1; i <= 12; i++) { await pace(); await touch('touchMove', [[x + dx * i / 12, y + dy * i / 12]]); } await pace(); await touch('touchEnd', []); }
   const scrollOf = sel => p.evaluate(sel => { const e = document.querySelector(sel); return [Math.round(e.scrollTop), Math.round(e.scrollLeft)]; }, sel);
   // 等捲動停下來（放開後可能還會滑一小段）
-  async function scrollRest(sel) { let a = await scrollOf(sel); for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 150)); const b = await scrollOf(sel); if (b[0] === a[0] && b[1] === a[1]) return b; a = b; } return a; }
+  // 用 until 等「連續兩次讀到的捲動位置一樣」。不用 settle：settle 等的是畫面張數穩定，不看捲動位置
+  async function scrollRest(sel) { await p.evaluate(() => { window.__sr = null; }); await until(p, sel => { const e = document.querySelector(sel), k = e.scrollTop + ',' + e.scrollLeft, same = window.__sr === k; window.__sr = k; return same; }, sel, 8000); return scrollOf(sel); }
   // 捲動檢查：內容超出才量得到；沒超出回傳 null（由呼叫的地方寫「未測試」）
   async function scrollCheck(name, sel) {
     const r = await rot(), m = await p.evaluate(sel => { const e = document.querySelector(sel), b = e.getBoundingClientRect(); e.scrollTop = 0; return { 超出: e.scrollHeight - e.clientHeight, x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, sel);
@@ -52,9 +52,37 @@ run('假橫向觸控（直立 390×844）', async t => {
   // 世界座標裡的一段位移，在玩家看到的畫面上是往哪個方向（x 往右為正、y 往下為正，長度 1）
   const onScreen = (a, b) => p.evaluate(([a, b]) => { const c = __G.cam, v = c.position.clone(), A = v.clone().set(a[0], 0, a[1]).project(c), B = v.clone().set(b[0], 0, b[1]).project(c), dx = (B.x - A.x) * (c.right - c.left) / (c.top - c.bottom), dy = -(B.y - A.y), l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; }, [a, b]);
   const DIRS = [['上', 0, -1], ['下', 0, 1], ['左', -1, 0], ['右', 1, 0]];
+  // 記下頁面收到的觸控、滑鼠事件（失敗時印出來看順序）
+  const watchEvents = () => p.evaluate(() => { window.__ev = []; for (const n of ['pointerdown', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'click']) addEventListener(n, e => __ev.push(n + (e.pointerType ? '(' + e.pointerType + ')' : '') + '→' + (e.target.id || e.target.tagName)), true); });
+  const mode = () => p.evaluate(() => ({ 電腦模式: document.getElementById('root').classList.contains('pc'), 鍵盤提示: [...document.querySelectorAll('#btns button[data-k]')].length, 槍內: __G.INV.mags[__G.INV.firearm], 瞄準中: __G.aim.on, 暫停: __G.paused, 事件: window.__ev.splice(0) }));
+  // K-006：輕點搖桿區（按下馬上放開、沒有拖）不會被當成滑鼠
+  async function tapZones(label, r) {
+    for (const [name, id, cands] of [['左', 'lz', [[150, 230], [120, 200], [200, 180]]], ['右', 'rz', [[560, 170], [520, 150], [600, 120], [480, 200]]]]) {
+      const lp = await zonePoint(r, id, cands); if (!lp) { t.check(false, `${label}：找得到${name}搖桿區可以輕點的位置`, { 轉向: r }); continue; }
+      const [sx, sy] = pos(r, ...lp), a = await mode();
+      await touch('touchStart', [[sx, sy]]); await pace(); await pace(); await touch('touchEnd', []);
+      await until(p, () => !__G.stick.L && !__G.stick.R, null, 5000); await gameTime(p, .6);   // 等遊戲時間 0.6 秒，確認這段時間內沒有開槍、沒有切模式
+      const b = await mode(), shot = b.槍內 !== a.槍內;
+      t.check(!b.電腦模式 && !shot && !b.事件.some(e => e.startsWith('mouse')), `${label}：輕點${name}搖桿區，不會切成電腦模式、不會開槍`, { 轉向: r, 手指在螢幕上: [sx, sy], 輕點前: { 電腦模式: a.電腦模式, 槍內: a.槍內 }, 輕點後: { 電腦模式: b.電腦模式, 槍內: b.槍內, 瞄準中: b.瞄準中, 暫停: b.暫停 }, 收到的事件: b.事件,
+        判讀: b.事件.some(e => e.startsWith('mouse')) ? (b.電腦模式 || shot ? '瀏覽器補發了滑鼠事件，遊戲把它當成滑鼠' + (b.電腦模式 ? '、切成電腦模式' : '') + (shot ? '、開了一槍' : '') : '瀏覽器還是補發了滑鼠事件（這次沒有造成後果）') : b.電腦模式 ? '沒有滑鼠事件卻變成電腦模式' : shot ? '沒有滑鼠事件卻少了子彈' : '正常' });
+    }
+  }
+  // 保險：已經在電腦模式時，手指一碰就切回觸控模式
+  async function backToTouch(label, r) {
+    await p.keyboard.press('ShiftLeft');   // 按一下鍵盤會切成電腦模式（遊戲原本的規則）
+    const on = await until(p, () => document.getElementById('root').classList.contains('pc'), null, 5000), a = await mode();
+    t.check(on && a.鍵盤提示 > 0, `${label}：按鍵盤後是電腦模式（按鈕上有鍵盤提示）`, { 轉向: r, ...a });
+    const lp = await zonePoint(r, 'lz', [[150, 230], [120, 200], [200, 180]]), [sx, sy] = pos(r, ...(lp || [150, 230]));
+    await touch('touchStart', [[sx, sy]]); const off = await until(p, () => !document.getElementById('root').classList.contains('pc'), null, 5000), s = await stickState();
+    for (let i = 1; i <= 4; i++) { await pace(); await touch('touchMove', [[sx + i * 6, sy + i * 6]]); } await touch('touchEnd', []); await until(p, () => !__G.stick.L, null, 5000);
+    const b = await mode();
+    t.check(off && !b.電腦模式 && b.鍵盤提示 === 0 && !!s.L, `${label}：電腦模式下手指一碰，切回觸控模式（鍵盤提示消失、左搖桿有出現）`, { 轉向: r, 手指在螢幕上: [sx, sy], 碰之前: { 電腦模式: a.電腦模式, 鍵盤提示: a.鍵盤提示 }, 碰之後: { 電腦模式: b.電腦模式, 鍵盤提示: b.鍵盤提示 }, 左搖桿: s.L, 收到的事件: b.事件,
+      判讀: !on ? '按鍵盤沒有切成電腦模式，這一項沒測到' : b.電腦模式 ? '手指碰了還是電腦模式' : b.鍵盤提示 ? '模式切回來了但按鈕上的鍵盤提示還在' : !s.L ? '切回來了但這次觸控搖桿沒有出現' : '正常' });
+  }
 
   async function suite(label) {
     const r = await rot();
+    await tapZones(label, r); await backToTouch(label, r);
     // 搖桿
     const lp = await zonePoint(r, 'lz', [[150, 230], [120, 200], [200, 180]]), rp = await zonePoint(r, 'rz', [[560, 170], [520, 150], [600, 120], [480, 200]]);
     t.check(!!lp && !!rp, `${label}：畫面左半按得到左搖桿區、右半按得到右搖桿區`, { 轉向: r, 左: lp, 右: rp });
@@ -91,17 +119,34 @@ run('假橫向觸控（直立 390×844）', async t => {
       t.check(opened, `${label}：手指點背包鈕，背包打開`, { 轉向: r, 手指在螢幕上: at, 那個位置的元素: await p.evaluate(a => { const e = document.elementFromPoint(a[0], a[1]); return e && (e.id || e.className); }, at), 判讀: opened ? '正常' : '點了但背包沒開' });
       const at2 = await tap('bagX'), closed = await until(p, () => document.getElementById('bag').hidden, null, 5000);
       t.check(closed, `${label}：手指點關閉鈕，背包關上`, { 轉向: r, 手指在螢幕上: at2, 那個位置的元素: await p.evaluate(a => { const e = document.elementFromPoint(a[0], a[1]); return e && (e.id || e.className); }, at2), 判讀: closed ? '正常' : '點了但背包沒關' }); }
-    // 點按：互動鈕調查、卡片的「繼續」
+    // 捲動：目前背包、卡片的實際內容在 844×390 都放得下、不會超出，所以塞測試用的長內容讓它超出，量「手指滑的方向」和「內容捲的方向」對不對得上
+    { await tap('bBag'); await until(p, () => !document.getElementById('bag').hidden, null, 5000);
+      const real = await p.evaluate(() => { const e = document.querySelector('#bag .bb'); return e.scrollHeight - e.clientHeight; });
+      console.log(`  （${label}：背包實際內容超出 ${real}px；以下塞入測試用長內容）`);
+      await p.evaluate(() => { const d = document.createElement('div'); d.id = 'zcLong'; d.style.cssText = 'height:900px;flex:0 0 20px'; document.getElementById('det').appendChild(d); });
+      if (!(await scrollCheck(`${label}：背包（塞入長內容）`, '#bag .bb'))) t.check(false, `${label}：背包塞入長內容後應該超出`, await p.evaluate(() => { const e = document.querySelector('#bag .bb'); return [e.scrollHeight, e.clientHeight]; }));
+      await p.evaluate(() => document.getElementById('zcLong')?.remove()); await tap('bagX'); await until(p, () => document.getElementById('bag').hidden, null, 5000); }
     { let si = -1; const want = () => /^(搜索|再看一次)/.test(document.getElementById('bAct').textContent);
       for (const i of await p.evaluate(() => __G.spots.map((s, i) => s.text ? i : -1).filter(i => i >= 0))) { if (!(await besideSpot(p, i))) continue; if (await until(p, want, null, 3000)) { si = i; break; } }
       let open = false; if (si >= 0) { await tap('bAct'); open = await until(p, () => !document.getElementById('card').hidden, null, 60000); }
       t.check(open, `${label}：手指點互動鈕調查，跳出文字卡片`, { 轉向: r, 搜索點: si, 互動鈕: await p.textContent('#bAct'), 搜索中: await p.evaluate(() => !!__G.srch) });
       if (open) {
-        await tap('cx'); const shut = await until(p, () => document.getElementById('card').hidden, null, 5000);
+        const real = await p.evaluate(() => { const e = document.querySelector('#card>div'); return e.scrollHeight - e.clientHeight; });
+        console.log(`  （${label}：卡片實際內容超出 ${real}px；以下塞入測試用長內容）`);
+        await p.evaluate(() => { const b = document.getElementById('cb'); b.innerHTML += b.innerHTML.repeat(8); });
+        if (!(await scrollCheck(`${label}：卡片（塞入長內容）`, '#card>div'))) t.check(false, `${label}：卡片塞入長內容後應該超出`, await p.evaluate(() => { const e = document.querySelector('#card>div'); return [e.scrollHeight, e.clientHeight]; }));
+        await p.evaluate(() => { document.querySelector('#card>div').scrollTop = 1e6; }); await tap('cx'); const shut = await until(p, () => document.getElementById('card').hidden, null, 5000);
         t.check(shut, `${label}：手指點卡片的「繼續」，卡片關掉`, { 轉向: r }); } }
   }
+  await watchEvents();
   await suite('轉 90 度');
   { const at = await tap('mFlip'), ok = await until(p, () => document.getElementById('root').classList.contains('rotL'), null, 5000);
     t.check(ok, '手指點「翻轉」，畫面改成轉 -90 度', { 手指在螢幕上: at, root: await p.evaluate(() => document.getElementById('root').className) }); await settle([p]); }
   await suite('翻轉後（-90 度）');
+  // —— 橫向 844×390（真的橫拿）：K-006 橫向也會發生，輕點再測一次 ——
+  await ctx.close();
+  { const c2 = await t.newContext({ width: LW, height: LH }, { isMobile: true, hasTouch: true }); p = await t.page('', null, c2); cdp = await c2.newCDPSession(p);
+    await t.solo(p); await settle([p]); await watchEvents();
+    t.check(await rot() === 0 && !(await mode()).電腦模式, '橫向 844×390：畫面沒有轉、是觸控模式', { 轉向: await rot() });
+    await tapZones('橫向 844×390', 0); await backToTouch('橫向 844×390', 0); }
 });

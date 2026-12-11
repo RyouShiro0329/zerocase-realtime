@@ -417,7 +417,8 @@ function giveTestKit() { INV.items.length = 0; for (const [id, n] of TEST_KIT) i
 const stick = { L: null, R: null };
 function bindZone(zone, side) {
   const el = $(side === 'L' ? 'stickL' : 'stickR');
-  zone.addEventListener('pointerdown', e => { audio(); if (e.pointerType === 'mouse') return; if (paused) return; zone.setPointerCapture(e.pointerId); const [x, y] = local(e); stick[side] = { id: e.pointerId, ox: x, oy: y, x: 0, y: 0 }; el.style.display = 'block'; el.style.left = x + 'px'; el.style.top = y + 'px'; el.firstChild.style.transform = ''; if (side === 'R') { aim.on = true; aim.t = 0; } });
+  zone.addEventListener('pointerdown', e => { audio(); if (e.pointerType === 'mouse') return; e.preventDefault();   // 觸控：不讓瀏覽器在輕點之後補發滑鼠事件（否則會被當成滑鼠左鍵：切成電腦模式還開一槍，K-006）
+    if (paused) return; zone.setPointerCapture(e.pointerId); const [x, y] = local(e); stick[side] = { id: e.pointerId, ox: x, oy: y, x: 0, y: 0 }; el.style.display = 'block'; el.style.left = x + 'px'; el.style.top = y + 'px'; el.firstChild.style.transform = ''; if (side === 'R') { aim.on = true; aim.t = 0; } });
   zone.addEventListener('pointermove', e => { const s = stick[side]; if (!s || s.id !== e.pointerId) return; const [x, y] = local(e); let dx = x - s.ox, dy = y - s.oy; const d = Math.hypot(dx, dy), m = 55; if (d > m) { dx *= m / d; dy *= m / d; } s.x = dx / m; s.y = dy / m; el.firstChild.style.transform = `translate(${dx}px,${dy}px)`; });
   const up = e => { if (e.pointerType === 'mouse') return; const s = stick[side]; if (!s || s.id !== e.pointerId) return; if (side === 'R') { if (Math.hypot(s.x, s.y) > .35 && !paused) fire(); else if (!paused) log('取消射擊。', '#9a9286'); aim.on = false; aim.t = 0; aim.tgt = null; } stick[side] = null; el.style.display = 'none'; };
   zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
@@ -433,13 +434,15 @@ let synth = null, synthAt = 0, synthing = false;
 addEventListener('pointerdown', e => { if (e.isPrimary || e.pointerType !== 'touch') return; const el = tappable(e.target); if (!el || el.disabled) return; e.preventDefault(); synth = el; synthAt = performance.now(); synthing = true; el.click(); synthing = false; }, true);
 // 有些瀏覽器其實會補發原生 click：已經代點過的就擋掉，避免開門又馬上關上
 addEventListener('click', e => { if (!synthing && synth && tappable(e.target) === synth && performance.now() - synthAt < 600) { e.stopImmediatePropagation(); e.preventDefault(); synth = null; } }, true);
-addEventListener('pointercancel', e => tapDown.delete(e.pointerId), true);
 // —— 電腦版：鍵盤＋滑鼠 ——
 // WASD／方向鍵移動、Shift 跑步；右鍵按住瞄準（越久越準）、左鍵開槍（沒按右鍵就是腰射，比較不準）
 // E 互動、Space／V 近戰、R 裝填、Tab／I 背包、C 潛行、F 手電筒、滾輪縮放
 const keys = {}, mouse = { x: 0, y: 0, on: false, rmb: false, hip: 0 };
 const PCKEY = { bAct: 'E', bSwap: 'Q', bRel: 'R', bBag: 'Tab', bSneak: 'C' };
 function pcMode() { if (mouse.on) return; mouse.on = true; root.classList.add('pc'); for (const k in PCKEY) $(k)?.setAttribute('data-k', PCKEY[k]); }
+// 保險：電腦模式下只要有手指碰到畫面就切回觸控模式，不會整局卡在電腦模式（之後再用滑鼠、鍵盤會照原本的規則切回電腦模式）
+function touchMode() { if (!mouse.on) return; mouse.on = false; mouse.rmb = false; mouse.hip = 0; root.classList.remove('pc'); for (const k in PCKEY) $(k)?.removeAttribute('data-k'); }
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') touchMode(); }, true);
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) pcMode();
 addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
 addEventListener('contextmenu', e => e.preventDefault());
