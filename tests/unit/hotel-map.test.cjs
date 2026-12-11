@@ -1,25 +1,29 @@
-// 旅館地圖檢查（2026-12-10 旅館重做）：
+// 旅館地圖檢查（2026-12-11 全新設計定案後改寫第 4、5 項的路線；檢查的種類沒有減少）：
 //  1. 家具、物件不壓在牆或地圖外；床頭靠著牆
 //  2. 出口在地圖內、站得到
 //  3. 樓梯：目標樓層存在、對面也有樓梯回來、上下位置對齊、抵達點站得住
-//  4. 第一次造訪的路線走得通（3 樓起點 → 東梯 → 2 樓 → 宴會樓梯 → 1 樓 → 南門），沿路的重點搜索點搜得到
-//  5. 鎖住的門真的擋路：第一次造訪走不到頂樓、B1、B2、研究所的讀卡門後面
+//  4. 第一次造訪的路線走得通（3 樓 312 → 西側逃生梯 → 2 樓 → 主樓梯 → 1 樓 → 西側門），沿路的重點調查點走得到
+//  5. 鎖住的門真的擋路：第一次造訪進不了 3 樓主樓梯、員工梯、鎖著的客房、讀卡鐵門後面，也到不了地下室和頂樓
 //  6. data/floors.json 跟 tools/hotel 產生的一致（改格局要改 tools/hotel，不要手改 floors.json）
+//  7. 互動物件（有文字或物品的）不重疊在同一格；每個都走得到或確定在鎖著的房間裡
+// 檢查的對象是 tools/hotel 產生的結果；新旅館還沒接上遊戲（floors.json 裡還是舊地圖）時只跳過第 6 項。
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
 const FL = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/floors.json'), 'utf8'));
 const { build } = require(path.join(ROOT, 'tools/hotel/gen.cjs')), SPEC = require(path.join(ROOT, 'tools/hotel/spec.cjs'));
 const bad = [], ok = [];
-// 暫時跳過（主人 2026-12-10）：旅館要全新設計，定案前先換回戰術版的舊旅館讓主人測連線；舊地圖不是 tools/hotel 產生的，這裡的檢查不適用。
-// 新旅館用 tools/hotel 重新產生、寫回 floors.json 之後（會有 hotel_b1），這個檔案會自動恢復檢查。
-if (!FL.hotel_b1) { console.log('SKIP hotel-map：旅館暫時用舊地圖（重新設計前），這項檢查先跳過'); process.exit(0); }
+const SRC = FL, GEN = {}; for (const f of SPEC.floors) GEN[f.id] = build(f);
+const LINKED = !!SRC.hotel_b1;   // 新旅館接上遊戲後 floors.json 才有 hotel_b1
+for (const k of Object.keys(FL)) if (k.startsWith('hotel_')) delete FL[k];
+Object.assign(FL, GEN);
 const HOTEL = Object.keys(FL).filter(k => k.startsWith('hotel_'));
 const BLOCKING = o => o.blocksMove && !['door', 'stairs', 'exit', 'enemy', 'spawn'].includes(o.kind);
 const at = (F, x, y) => x < 0 || y < 0 || x >= F.cols || y >= F.rows ? 'void' : F.tiles[y * F.cols + x];
 const cells = o => { const r = []; for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) r.push([o.x - 1 + i, o.y - 1 + j]); return r; };
 
 // 6. 產生器一致
-for (const f of SPEC.floors) if (JSON.stringify(build(f)) !== JSON.stringify(FL[f.id])) bad.push(`${f.id} 跟 tools/hotel 產生的不一樣：請執行 node tools/hotel/gen.cjs`);
+const SRC_TXT = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/floors.json'), 'utf8'));
+if (LINKED) for (const f of SPEC.floors) if (JSON.stringify(GEN[f.id]) !== JSON.stringify(SRC_TXT[f.id])) bad.push(`${f.id} 跟 tools/hotel 產生的不一樣：請執行 node tools/hotel/gen.cjs`);
 
 // 1. 物件位置
 for (const id of HOTEL) {
@@ -61,32 +65,36 @@ for (const id of HOTEL) for (const s of FL[id].objects.filter(o => o.kind === 's
   if (!w[ay * T.cols + ax]) bad.push(`${id} 的樓梯「${s.name}」抵達 ${s.targetFloor} 的位置（${ax},${ay}）站不住`);
 }
 
-// 4. 第一次造訪的路線
+// 4、5. 第一次造訪的路線與鎖
 const F3 = FL.hotel_3f, F2 = FL.hotel_2f, F1 = FL.hotel_1f;
 const sp = F3.objects.find(o => o.kind === 'spawn'), r3 = reach(F3, sp.x - 1, sp.y - 1);
-const down3 = F3.objects.find(o => o.kind === 'stairs' && o.targetFloor === 'hotel_2f');
 const need = (F, r, pred, what) => { const o = F.objects.find(pred); if (!o) bad.push(`${F.id} 找不到${what}`); else if (!r(o)) bad.push(`${F.id} 走不到${what}`); else ok.push(what); return o; };
-need(F3, r3, o => o === down3, '3 樓往 2 樓的東側樓梯');
-need(F3, r3, o => o.name === '消防栓箱', '消防栓箱（消防斧）');
-need(F3, r3, o => o.name === '301 書桌', '301 書桌（逃生路線圖）');
-need(F3, r3, o => o.name === '房務推車', '房務推車（工作表）');
-if (r3(F3.objects.find(o => o.targetFloor === 'hotel_rf'))) bad.push('3 樓第一次就走得到頂樓（往頂樓的門應該鎖著）');
+const never = (F, r, pred, what) => { const o = F.objects.find(pred); if (!o) bad.push(`${F.id} 找不到${what}`); else if (r(o)) bad.push(`${F.id} 第一次就走得到${what}（應該被鎖住）`); };
+const named = n => o => o.name === n;
+const down3 = need(F3, r3, o => o.kind === 'stairs' && o.targetFloor === 'hotel_2f' && o.oneWayText, '3 樓往 2 樓的西側逃生梯');
+for (const n of ['312 床頭櫃', '312 書桌', '312 窗戶', '電梯門', '電梯面板', '310 浴室', '308 行李', '306 床頭櫃', '304 浴室', '房務員', '製冰機底下', '301 的地圖']) need(F3, r3, named(n), `3 樓「${n}」`);
+never(F3, r3, o => o.kind === 'stairs' && o.targetFloor === 'hotel_2f' && !o.oneWayText, '3 樓主樓梯（門被腳踏車鎖纏死）');
+for (const n of ['302 床鋪', '303 床鋪', '305 床鋪', '314 床鋪']) never(F3, r3, named(n), `鎖著的客房（${n}）`);
+if (!F3.objects.find(named('電梯門')).interaction.rewards.some(r => r.kind === 'crowbar')) bad.push('3 樓電梯門拿不到鐵撬');
 const r2 = reach(F2, down3.arrivalX - 1, down3.arrivalY - 1);
-const down2 = need(F2, r2, o => o.kind === 'stairs' && o.targetFloor === 'hotel_1f', '2 樓往 1 樓的宴會樓梯');
-need(F2, r2, o => o.name === '保全', '保全屍體（貝瑞塔）');
-need(F2, r2, o => o.name === '206 行李', '206 行李（9mm 子彈）');
-if (F2.objects.some(o => o.kind === 'stairs' && o.targetFloor === 'hotel_3f')) bad.push('2 樓有回 3 樓的樓梯（逃生門應該是單向的）');
+const down2 = need(F2, r2, o => o.kind === 'stairs' && o.targetFloor === 'hotel_1f', '2 樓往 1 樓的主樓梯');
+for (const n of ['卡住門的滅火器', '204 衣櫃', '204 的床', '203 書桌', '最裡面的烘衣機', '握著槍的男人', '置物櫃', '印表機', '自助餐檯', '送菜升降機', '露台欄杆']) need(F2, r2, named(n), `2 樓「${n}」`);
+if (F2.objects.some(o => o.kind === 'stairs' && o.targetFloor === 'hotel_3f')) bad.push('2 樓有回 3 樓的樓梯（逃生梯是單向的，主樓梯往上被堵住）');
+for (const n of ['201 床鋪', '202 床鋪', '206 床鋪']) never(F2, r2, named(n), `鎖著的客房（${n}）`);
+const gun = F2.objects.find(named('握著槍的男人'))?.interaction.rewards.find(r => r.kind === 'pistol');
+if (!gun || gun.mag !== 7) bad.push('2 樓健身房的貝瑞塔應該剩 7 發');
 if (down2) {
   const r1 = reach(F1, down2.arrivalX - 1, down2.arrivalY - 1);
-  need(F1, r1, o => o.kind === 'exit', '1 樓南門出口');
-  need(F1, r1, o => o.name === '入住簿', '入住簿');
-  need(F1, r1, o => o.name === '值班書桌', '辦公室值班書桌（維修單）');
-  need(F1, r1, o => o.name === '備品架', '備品間備品架（鐵撬）');
-  need(F1, r1, o => o.name === '讀卡鐵門', '辦公室的讀卡鐵門（看得到）');
-  for (const t of ['hotel_b1', 'hotel_b2']) if (r1(F1.objects.find(o => o.targetFloor === t))) bad.push(`1 樓第一次就走得到往 ${t} 的樓梯（員工區應該鎖著）`);
-  const lab = F1.objects.find(o => o.name === '讀卡鐵門');
-  if (lab && !lab.locked) bad.push('研究所的讀卡鐵門沒有鎖');
+  need(F1, r1, o => o.kind === 'exit', '1 樓西側門出口');
+  for (const n of ['備用登記簿', '櫃檯抽屜', '經理的桌子', '被撬開的長箱', '公佈欄', '監控台', '吧台']) need(F1, r1, named(n), `1 樓「${n}」`);
+  const lab = F1.objects.find(named('讀卡鐵門'));
+  if (!lab || !lab.locked) bad.push('研究所的讀卡鐵門沒有鎖');
+  if (lab && !r1(lab)) bad.push('1 樓走不到讀卡鐵門前面（要看得到）');
+  for (const [x, y, what] of [[13, 3, '讀卡鐵門後面'], [3, 3, '洗衣房'], [30, 3, '廚房'], [38, 10, '員工梯'], [2, 9, '西側逃生梯']]) if (r1({ x: x + 1, y: y + 1, w: 1, h: 1 })) bad.push(`1 樓第一次就走得到${what}`);
+  for (const o of [...F1.objects, ...F2.objects, ...F3.objects]) if (o.kind === 'stairs' && ['hotel_b1', 'hotel_b2', 'hotel_rf'].includes(o.targetFloor)) bad.push(`第一次造訪不該有通往 ${o.targetFloor} 的樓梯（「${o.name}」）`);
 }
+// 7. 互動物件不重疊
+for (const id of HOTEL) { const seen = new Map(); for (const o of FL[id].objects) { if (!(o.interaction?.text || o.interaction?.rewards?.length)) continue; for (const [x, y] of cells(o)) { const k = x + ',' + y; if (seen.has(k)) bad.push(`${id} 的「${o.name}」和「${seen.get(k)}」疊在同一格（${k}）`); seen.set(k, o.name); } } }
 const exit = F1.objects.find(o => o.kind === 'exit');
 if (!exit || at(F1, exit.x - 1, exit.y - 1) === 'wall' || at(F1, exit.x - 1, exit.y - 1) === 'void') bad.push('1 樓出口不在地板上');
 

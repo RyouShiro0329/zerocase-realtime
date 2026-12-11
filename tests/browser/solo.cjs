@@ -27,6 +27,16 @@ run('單人基本操作', async t => {
   t.check(await sum(p) > n0, '背包多了搜到的東西');
   t.check(await p.evaluate(i => __G.spots[i].done, si), '搜過的點不能再搜');
   await p.evaluate(() => document.getElementById('cx').click());
+  // 搜過的點可以再看一次文字，物品只拿一次（主人 2026-12-11）
+  { t.check(await p.evaluate(i => !!__G.spots[i].text, si), '這個搜索點有文字（才能測再看一次）');
+    const n1 = await sum(p), txt = await p.evaluate(i => __G.spots[i].text, si);
+    await until(p, () => document.getElementById('bAct').textContent.startsWith('再看一次'));
+    t.check((await p.textContent('#bAct')).startsWith('再看一次'), '搜過的點互動鈕變成「再看一次」', await p.textContent('#bAct'));
+    await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => !document.getElementById('card').hidden);
+    const body = await p.textContent('#cb');
+    t.check(body.includes(txt.slice(0, 12)) && !body.includes('你找到'), '再看一次只顯示文字，不會再拿到東西', body);
+    t.check(await sum(p) === n1, '背包沒有變多');
+    await p.evaluate(() => document.getElementById('cx').click()); }
   // 移動會中斷搜索
   // 找一個站過去後互動鈕會顯示「搜索」的點（有些點旁邊的門比較近，會變成開門）
   let s2 = -1;
