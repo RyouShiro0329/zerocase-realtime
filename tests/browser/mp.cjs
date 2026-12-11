@@ -1,6 +1,18 @@
 // 兩人連線（BroadcastChannel 開房，不連正式 Firebase）。參數 relay：強制走轉送。
 const { run, sum, besideSpot, nearestSpot, until, untilDo, settle } = require('../helpers/game.cjs');
 const relay = process.argv[2] === 'relay', Q = 'net=bc&norender=1' + (relay ? '&p2p=0' : '');   // norender：只測邏輯與連線，不畫 3D（測試機上兩頁同時軟體算圖會把 CPU 吃光）
+// K-005：互動有時按了沒反應，原因待查。下面三個只用來在失敗時多印資訊，不影響檢查
+// 隊友現在會不會擋住互動的狀態（在頁面裡執行）
+const nowState = () => { const P = __G.P, q = __G.srch, r2 = v => Math.round((v || 0) * 100) / 100;
+  return { 暫停: __G.paused, 卡片開著: !document.getElementById('card').hidden, 背包開著: !document.getElementById('bag').hidden, 換樓層中: __G.switching, 搜索中: q ? q.k + ' ' + r2(q.t) + '/' + q.dur : null,
+    被抓住: r2(P.grabT), 抓住的是: P.grabBy ? P.grabBy.type || P.grabBy.id || true : null, 倒地: r2(P.downT), 死亡: !!P.dead, 補血中: r2(P.healT), 被纏住: r2(P.rootT), 暈眩: r2(P.dazeT), 換武器中: r2(P.swapT), 血量: Math.round(P.hp),
+    按著的方向鍵: Object.keys(__G.keys).filter(k => __G.keys[k]), 左搖桿: __G.stick.L ? [r2(__G.stick.L.x), r2(__G.stick.L.y)] : null, 活著的敵人: __G.Z.filter(e => !e.dead).length, 最後訊息: document.getElementById('msg').innerText.slice(-160) }; };
+// 記下按下那一刻的狀態，然後按互動鈕（同一次執行，中間不會隔一張畫面）。door：要開關的門是第幾扇（記離門多遠；離開著的門中心不到 0.45 格時遊戲不讓關）
+const pressState = eval(`(door => { const nowState = ${nowState}; const b = document.getElementById('bAct'), P = __G.P, r2 = v => Math.round(v * 100) / 100, d = door == null ? null : __G.doors[door];
+  const st = Object.assign({ 按鈕文字: b.textContent, 按鈕對準的目標: b.dataset.l || '', 按鈕停用: b.disabled, 附近地上物品: __G.gi.map(g => [g.id, r2(Math.hypot(g.x - P.x, g.z - P.z))]).sort((a, b) => a[1] - b[1]).slice(0, 4) }, d ? { 離門中心: r2(Math.hypot(P.x - d.x - .5, P.z - d.y - .5)) } : {}, nowState());
+  b.click(); return st; })`);
+// 執行一段等待，回傳有沒有等到、等了幾秒
+const timed = async f => { const t0 = Date.now(), ok = await f(); return { 等到: !!ok, 秒: Math.round((Date.now() - t0) / 100) / 10 }; };
 run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   const ctx = await t.newContext(); const h = await t.page(Q, null, ctx), c = await t.page(Q, null, ctx);
   await t.room([h, c]);
@@ -73,18 +85,23 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   t.check(!(await c.evaluate(() => __G.gi.some(g => g.id === 'ammo9'))), '撿走後隊友那邊地上也沒了');
 
   // 房主丟手槍（槍裡 7 發），隊友撿（隊友先把自己的手槍拿掉）
-  await h.evaluate(() => { __G.INV.mags.pistol = 7; __G.dropItem(__G.INV.items.find(i => i.id === 'pistol')); }); await until(c, () => __G.gi.some(g => g.id === 'pistol'), null, 10000);
+  // K-005（2026-12-11 本機偶發失敗，原因待查）：檢查內容和等待上限都沒改，只把每一段「有沒有等到、等了幾秒」和按下那一刻的狀態記下來，失敗時印出來
+  const w1 = await timed(async () => { await h.evaluate(() => { __G.INV.mags.pistol = 7; __G.dropItem(__G.INV.items.find(i => i.id === 'pistol')); }); return until(c, () => __G.gi.some(g => g.id === 'pistol'), null, 10000); });
   await c.evaluate(() => { const L = __G.INV.items, k = L.findIndex(i => i.id === 'pistol'); if (k >= 0) L.splice(k, 1); __G.INV.mags.pistol = 0; const g = __G.gi.find(g => g.id === 'pistol'); __G.tp(g.x + .05, g.z); });
-  await until(c, () => document.getElementById('bAct').textContent.startsWith('撿起')); await c.evaluate(() => document.getElementById('bAct').click()); await until(c, () => __G.INV.items.some(i => i.id === 'pistol'));
-  t.check(JSON.stringify(await c.evaluate(() => [!!__G.INV.items.find(i => i.id === 'pistol'), __G.INV.mags.pistol])) === '[true,7]', '隊友撿到手槍，槍裡還是 7 發');
+  const w2 = await timed(() => until(c, () => document.getElementById('bAct').textContent.startsWith('撿起'))); const pickAt = await c.evaluate(pressState); const w3 = await timed(() => until(c, () => __G.INV.items.some(i => i.id === 'pistol')));
+  { const got = await c.evaluate(() => [!!__G.INV.items.find(i => i.id === 'pistol'), __G.INV.mags.pistol]), onC = await c.evaluate(() => __G.gi.some(g => g.id === 'pistol')), onH = await h.evaluate(() => __G.gi.some(g => g.id === 'pistol'));
+    const near = pickAt.附近地上物品[0], other = pickAt.按鈕文字.startsWith('撿起') && (!near || near[0] !== 'pistol');
+    t.check(JSON.stringify(got) === '[true,7]', '隊友撿到手槍，槍裡還是 7 發', { 隊友有手槍: got[0], 槍裡幾發: got[1], 地上那把還在: { 隊友這邊: onC, 房主那邊: onH },
+      等待: { 等槍出現在隊友地上: w1, 等互動鈕變成撿起: w2, 等手槍進背包: w3 }, 隊友按下時: pickAt, 隊友現在: await c.evaluate(nowState),
+      判讀: !w1.等到 ? '房主丟的槍沒同步到隊友這邊' : !w2.等到 ? '互動鈕沒有變成「撿起」' : other ? '互動鈕對準的是撿起別的東西' : !got[0] && onC ? '按了撿起但沒撿到（地上的槍還在）' : !got[0] ? '地上的槍不見了但背包沒有' : '撿到了但子彈數不對' }); }
 
   // 門：隊友開關門，房主同步（鎖著的門打不開，挑最近一扇沒鎖的）
   const di = await c.evaluate(() => { const P = __G.P; let bi = -1, bd = 1e9; __G.doors.forEach((d, i) => { const dd = Math.hypot(d.x + .5 - P.x, d.y + .5 - P.z); if (dd < bd && !d.broken && !d.o.locked) { bd = dd; bi = i; } }); const d = __G.doors[bi]; const side = __G.solid(d.x + 1, d.y); __G.tp(d.x + .5 + (side ? 0 : .9), d.y + .5 + (side ? .9 : 0)); return [bi, d.open, (d.open ? '關上' : '打開') + (d.o.name || '門')]; });
   // 等互動鈕的目標真的是這扇門才按（原本只看按鈕上有沒有「門」字；新旅館有電梯門、鎖著的房門等名字帶「門」的目標，2026-12-11 GitHub 上因此按錯）
   const doorAimed = await until(c, w => document.getElementById('bAct').dataset.l === w, di[2]); const doorLabel = await c.evaluate(() => document.getElementById('bAct').dataset.l || '');
-  await c.evaluate(() => document.getElementById('bAct').click()); await until(h, a => __G.doors[a[0]].open === !a[1], di, 8000);
+  const doorAt = await c.evaluate(pressState, di[0]); await until(h, a => __G.doors[a[0]].open === !a[1], di, 8000);   // pressState：記下狀態後按互動鈕（K-005，只加輸出）
   { const co = await c.evaluate(i => __G.doors[i].open, di[0]), ho = await h.evaluate(i => __G.doors[i].open, di[0]);
-    t.check(co === !di[1] && ho === !di[1], '隊友開關門，房主那邊同步', { 要按: di[2], 按下時按鈕實際是: doorLabel, 按鈕對準目標: doorAimed, 門原本開著: di[1], 隊友這邊開著: co, 房主那邊開著: ho, 判讀: !doorAimed ? '按錯目標' : co !== !di[1] ? '按對了但隊友這邊門沒動' : '隊友這邊門動了、房主沒同步' }); }
+    t.check(co === !di[1] && ho === !di[1], '隊友開關門，房主那邊同步', { 要按: di[2], 按下時按鈕實際是: doorLabel, 按鈕對準目標: doorAimed, 門原本開著: di[1], 隊友這邊開著: co, 房主那邊開著: ho, 隊友按下時: doorAt, 隊友現在: await c.evaluate(nowState), 判讀: !doorAimed ? '按錯目標' : co !== !di[1] ? '按對了但隊友這邊門沒動' : '隊友這邊門動了、房主沒同步' }); }
 
   // 換樓層：房主下樓，隊友跟著
   const to = await h.evaluate(() => { const s = __G.stairs.find(s => s.to && s.to !== __G.floor); __G.enterFloor(s.to, s.ax, s.az, '下樓'); return s.to; });
