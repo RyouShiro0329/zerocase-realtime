@@ -20,7 +20,7 @@
 
 ## 三、原始碼與建置
 - 正本：`src/*.js`（ES 模組，esbuild 打包）、`tpl.html`（外殼、CSS）、`data/floors.json`（街區＋旅館六層地圖）、`data/face.json`（主角頭像）、`assets/`（圖示、音效、敵人圖）。
-- （暫時：遊戲裡的旅館還是戰術版的舊地圖。新旅館 2026-12-11 定案，已寫進 tools/hotel，主人試玩確認後才執行 gen.cjs 寫回 floors.json。試玩版的做法：`node tools/hotel/gen.cjs --out <地圖檔> --empty-start`，再 `ZC_FLOORS=<地圖檔> ZC_DIST=<資料夾> node tools/build.cjs`。）旅館地圖的正本是 `tools/hotel/plan.cjs`（房間格局，也拿來畫平面圖）＋`tools/hotel/spec.cjs`（門、窗、家具、敵人、文字）。改完執行 `node tools/hotel/gen.cjs` 寫回 `data/floors.json`；不要手改 floors.json 裡的旅館（`tests/unit/hotel-map.test.cjs` 會檢查兩邊一致）。畫平面圖：`node tools/hotel/render-plan.cjs <輸出目錄>`。
+- 旅館地圖的正本是 `tools/hotel/plan.cjs`（房間格局，也拿來畫平面圖）＋`tools/hotel/spec.cjs`（門、窗、家具、敵人、文字）。改完執行 `node tools/hotel/gen.cjs` 寫回 `data/floors.json`；不要手改 floors.json 裡的旅館（`tests/unit/hotel-map.test.cjs` 會檢查兩邊一致）。畫平面圖：`node tools/hotel/render-plan.cjs <輸出目錄>`。
 - `node tools/build.cjs` → `dist/index.html` + `dist/assets/`。`dist/` 不進倉庫，GitHub Actions 會在合併到 main 時自己建置、發布。
 - 新增或搬移 `docs/MODULE_MAP.md` 裡列出的函式時，同一個 PR 改表（`tests/unit/module-map.test.cjs` 會檢查表裡的名稱真的在那個檔案）。
 - 加全域名稱、CSS class 前先 `grep` 防撞名。

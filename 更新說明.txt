@@ -1,3 +1,10 @@
+2026-12-11（Asia/Taipei）T-010 結案：新旅館接上遊戲（Claude）
+- 主人試玩後說沒問題。執行 node tools/hotel/gen.cjs 把新旅館寫進 data/floors.json；舊旅館的已知問題 K-003（樓梯方向不對、床壓到牆、研究所的門走不到、出口在地圖外）隨舊地圖一起結案。
+- 新增 tests/browser/hotel.cjs（16 項）：把試玩版驗證過的流程寫成正式測試，包括 310 的感染者會自己把房門撞破。既有的瀏覽器測試不用改就通過。hotel-map 的「跟 floors.json 一致」那一項已自動恢復。
+- 主人試玩的意見記進 T-014 和 DESIGN.md：樓梯和家具的擺放方向不合理（下到 1 樓時背後才是樓梯、上下行的樓梯緊貼），Blender 重做時處理；感染者破門等行為要照樣保留。
+- 開局背包沒有動（仍是測連線用的滿背包，D-011）；試玩版用的 startKit、startEmpty 只有另外產生的試玩地圖才會標。
+- 測試：bash tests/run.sh 完整測試本機通過（建置、6 項單元測試、8 項瀏覽器測試含新的旅館流程）。手機實機：待主人實機驗收。
+
 2026-12-11（Asia/Taipei）T-010 旅館全新設計：定案、地圖寫進 tools/hotel、試玩版（還沒接上遊戲）（Claude）
 - 主人定案旅館草案，指示「先給單機試玩版，確認沒問題再接上遊戲」。
 - tools/hotel/plan.cjs、spec.cjs 改成新設計（三層可玩＋地下室、頂樓空殼）；render-plan.cjs 換成會畫門、窗、感染者、調查點編號的版本。草案資料夾 docs/hotel-draft 刪除，內容搬進 DESIGN.md「旅館」和 spec.cjs。
