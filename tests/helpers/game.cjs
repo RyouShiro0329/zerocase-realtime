@@ -27,7 +27,7 @@ async function run(name, fn) {
       if (process.env.THROTTLE) { const cdp = await c.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.THROTTLE }); }
       await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#enterNoFs:not([disabled])', { timeout: 90000 }); await p.click('#enterNoFs'); await p.waitForSelector('#mpHost', { timeout: 10000 }); return p;   // 開頭畫面第一頁 → 第二頁選單
     },
-    newContext: vp => b.newContext({ viewport: vp || { width: 844, height: 390 } }),
+    newContext: (vp, o) => b.newContext({ viewport: vp || { width: 844, height: 390 }, ...o }),   // o：其他設定，例如手機觸控 { isMobile: true, hasTouch: true }
     // 單人開始：按「進入遊戲」，清掉附近敵人、補血。2026-12-10 起正式開局是空手，測試另外給一套舊版開局的全武器背包（kit:false 就不給）
     async solo(p, o = {}) { await p.click('#go'); await until(p, () => !document.getElementById('load') && __G.gt > .3, null, 60000); await p.evaluate(kit => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.P.hp = __G.P.mhp = 99999; if (kit) __G.giveTestKit(); }, o.kit !== false); },
     // 連線：第一頁開房，其他頁加入，房主按開始
