@@ -12,6 +12,13 @@ run('單人基本操作', async t => {
   await p.evaluate(() => { const a = __G.aim; a.on = true; a.t = 5; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = null; __G.fire(); });
   await until(p, m0 => __G.INV.mags[__G.INV.firearm] < m0, m0, 10000);   // 慢機器上遊戲時間走得慢，等子彈真的少了（原本固定等 0.3 秒；main 在 2026-12-10 的 GitHub 測試機上也因此失敗）
   t.check(await p.evaluate(() => __G.INV.mags[__G.INV.firearm]) === m0 - 1, '開一槍，槍內子彈少一發');
+  // 子彈在兩條瞄準線之間平均分布（T-017）。不靠運氣：把亂數固定成 0.9、0.1 輪流出，平均分布的子彈一定偏在 0.8 倍半角的地方；
+  // 舊算法（兩個亂數相加）在這組亂數下一定打在正中間。量的是遊戲記下的「這一槍偏離瞄準方向的角度」（aim.off）。
+  await until(p, () => __G.P.cyc <= 0 && __G.P.kick <= 0 && __G.P.moveSpeed < .01, null, 15000);
+  const m1 = await p.evaluate(() => { const a = __G.aim, R = Math.random; let n = 0; window.__rnd = R; Math.random = () => (n++ % 2 ? .1 : .9); a.on = true; a.t = 0; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = null; __G.fire(); return __G.INV.mags[__G.INV.firearm]; });
+  await until(p, m1 => __G.INV.mags[__G.INV.firearm] < m1, m1, 10000);
+  const sp = await p.evaluate(() => { Math.random = window.__rnd; const w = __G.WPN[__G.INV.firearm]; __G.aim.on = false; return { 偏離角度: +Math.abs(__G.aim.off).toFixed(4), 腰射半角: w.spread[0], 合完半角: w.spread[1] }; });
+  t.check(sp.偏離角度 > sp.腰射半角 * .6 && sp.偏離角度 < sp.腰射半角 * .85, '子彈在兩條瞄準線之間平均分布（固定亂數下偏在約 0.8 倍半角，不是正中間）', sp);
   await p.evaluate(() => { __G.aim.on = false; __G.INV.rows = 8; });
   await gameTime(p, 1.5);   // 等拉槍機、收槍的動作做完（遊戲時間 1.5 秒）
   // 搜索要花時間

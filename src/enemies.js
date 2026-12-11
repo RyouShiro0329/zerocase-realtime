@@ -548,6 +548,7 @@ function followPath(e, fr) {
 }
 function tick(e, dt) {
   const P = G.P, t = e.t;
+  if (e.dummy) return;   // 試玩版靶場的靶：不會動
   if (e.dead) { e.deadT += dt; if (e.mark) { dropMark(e.mark); e.mark = null; } if (e.sk) endSkill(e); if (e.type === 'incubator') deathBurst(e, dt); return; }
   if (e.skCd) for (const k in e.skCd) e.skCd[k] -= dt;
   e.cd = Math.max(0, e.cd - dt); e.stag = Math.max(0, e.stag - dt); e.warnT = (e.warnT || 0) - dt;

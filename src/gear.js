@@ -62,14 +62,14 @@ export function groan(vol, x, z) {
 }
 
 /* ================= 武器（數值沿用舊版 weapon-registry；射速、裝填時間是即時制新增） ================= */
-// spread：[腰射, 完全瞄準] 的半角（弧度）；range：有效射程（格）
+// spread：[腰射, 完全瞄準] 的半角（弧度），子彈在這個範圍內平均分布；range：有效射程（格）
 export const WPN = {
-  win_model70: { ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.15, .015], aimTime: 1.3, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, kick: .5 },
-  pistol: { ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.09, .035], aimTime: .5, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', kick: .15 },
-  mp5: { ammo: 'ammo9', cap: 30, mode: 'burst', burst: 5, bi: .075, cycle: .4, reload: 'mag', rt: 2.3, dmg: [29, 41], pel: 1, spread: [.11, .045], aimTime: .7, range: 17, noise: 15, fire: 'mp5_fire', rl: 'mp5_reload', shell: 'casing9', kick: .1 },
-  fal: { ammo: 'ammo762', cap: 20, mode: 'burst', burst: 3, bi: .12, cycle: .55, reload: 'mag', rt: 2.6, dmg: [58, 72], pel: 1, spread: [.13, .028], aimTime: .9, range: 25, noise: 17, fire: 'fal_fire', rl: 'fal_reload', shell: 'casing', kick: .3 },
-  sw_model500: { ammo: 'ammo500', cap: 5, mode: 'semi', cycle: .75, reload: 'mag', rt: 2.8, dmg: [98, 132], pel: 1, spread: [.13, .035], aimTime: .8, range: 15, noise: 17, fire: 'm500_fire', rl: 'm500_reload', pen: 2, kick: .6 },
-  remington870: { ammo: 'shell', cap: 8, mode: 'pump', cycle: .8, reload: 'single', rt: .55, dmg: [19, 35], pel: 8, pelSpread: .12, spread: [.1, .06], aimTime: .5, range: 11, noise: 17, fire: 'sg_fire', cyc: 'sg_pump', cycDelay: .3, rlEach: 'sg_shell', kick: .5 },
+  win_model70: { ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.22, .008], aimTime: 1.8, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, kick: .5 },
+  pistol: { ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.07, .03], aimTime: .4, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', kick: .15 },
+  mp5: { ammo: 'ammo9', cap: 30, mode: 'burst', burst: 5, bi: .075, cycle: .4, reload: 'mag', rt: 2.3, dmg: [29, 41], pel: 1, spread: [.09, .035], aimTime: .6, range: 17, noise: 15, fire: 'mp5_fire', rl: 'mp5_reload', shell: 'casing9', kick: .1 },
+  fal: { ammo: 'ammo762', cap: 20, mode: 'burst', burst: 3, bi: .12, cycle: .55, reload: 'mag', rt: 2.6, dmg: [58, 72], pel: 1, spread: [.12, .02], aimTime: .9, range: 25, noise: 17, fire: 'fal_fire', rl: 'fal_reload', shell: 'casing', kick: .3 },
+  sw_model500: { ammo: 'ammo500', cap: 5, mode: 'semi', cycle: .75, reload: 'mag', rt: 2.8, dmg: [98, 132], pel: 1, spread: [.1, .028], aimTime: .8, range: 15, noise: 17, fire: 'm500_fire', rl: 'm500_reload', pen: 2, kick: .6 },
+  remington870: { ammo: 'shell', cap: 8, mode: 'pump', cycle: .8, reload: 'single', rt: .55, dmg: [19, 35], pel: 8, pelSpread: .12, spread: [.1, .05], aimTime: .5, range: 11, noise: 17, fire: 'sg_fire', cyc: 'sg_pump', cycDelay: .3, rlEach: 'sg_shell', kick: .5 },
 };
 export const MELEE = {
   fists: { dmg: [12, 18], cd: .5, reach: .75, snd: 'fist', stag: .6, st: 7, verb: '你一拳打在', name: '徒手' },

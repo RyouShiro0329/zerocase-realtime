@@ -11,6 +11,7 @@
 | `src/body.js` | 人物模型：讀 Blender（MakeHuman）產生的模型（`assets/models/mh-*.json`）、換衣服的色、疊上配件與感染者的外觀，綁在動作庫的骨架上播放動作（含倒地）；程式產生的槍、雙手抓槍（反向運動）、感染者的姿態。備用：`?body=proc` 程式產生的身體、`?body=box` 方塊人 | `BODY`、`attachBody`、`updateBody`、`builder`、`addExtras`、`MIX_BONES`、`buildOnSkeleton`、`GUNS`、`gunGeo`、`HOLD`、`makeHold`、`loadMesh`、`variantGeo`、`loadAnims`、`showBoxes`、`rotWorld`、`armIK`、`play` |
 | `src/mp.js` | 多人同步：大廳、隊友角色、房主送畫面（每秒 15 次）、隊友送狀態、事件轉送、搜刮物品訊息、進度條 | `menu`、`lobby`、`hostRoom`、`joinRoom`、`startHost`、`startClient`、`tick`、`snapshot`、`applySnap`、`myState`、`onMsg`、`hostEv`、`clientEv`、`asP`、`pickTgt`、`remote`、`renderRemotes`、`progBar`、`clientUpdate`、`hostOut`、`myShot`、`hostFloor` |
 | `src/net.js` | 連線傳輸：Firebase 開房（與文字版相同的房間格式）、WebRTC 直連、Firebase 轉送、BroadcastChannel 測試後端 | `openNet`、`fbBackend`、`bcBackend` |
+| `src/tune.js` | 試玩版專用（T-017 瞄準手感）：調整面板與靶場統計；只有地圖標了 `tune` 才啟用，定案後拿掉 | `initTune` |
 | `src/gamedata.json` | 道具與敵人資料（從戰術版抽出） | — |
 | `tpl.html` | 網頁外殼：HUD、按鈕、背包、卡片、大廳的 HTML 與 CSS | — |
 | `data/floors.json` | 地圖：街區（從戰術版抽出）＋旅館六層（由 `tools/hotel/gen.cjs` 產生） | — |
@@ -18,6 +19,7 @@
 | `tools/hotel/spec.cjs` | 旅館細節：門（鎖、描述）、窗、開口、家具、敵人、搜索文字 | — |
 | `tools/hotel/gen.cjs` | 把 plan＋spec 產生成 floors.json 的旅館樓層 | — |
 | `tools/hotel/render-plan.cjs` | 畫平面圖 PNG（給主人看格局） | — |
+| `tools/tune/range.cjs` | 試玩版專用（T-017）：產生靶場地圖（5、10、20 公尺的靶），定案後拿掉 | — |
 | `tools/font/subset.py` | 產生楷體子集 `assets/fonts/zc-kai.woff2`（遊戲用到的字） | — |
 | `tools/blender/gen.py` | 用 Blender＋MPFB（MakeHuman）產生人物模型的 JSON（9 種人物的設定在 `CFG`）；安裝步驟在同資料夾的 README.md | — |
 | `tools/build.cjs` | 建置 `dist/` | — |
