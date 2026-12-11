@@ -13,6 +13,7 @@ for t in tests/unit/*.test.cjs; do step "unit-$(basename "$t" .test.cjs)" node "
 if [ "$1" != "fast" ]; then
   step browser-solo node tests/browser/solo.cjs
   step browser-pc node tests/browser/pc.cjs
+  step browser-hotel node tests/browser/hotel.cjs
   step browser-mp-direct node tests/browser/mp.cjs
   step browser-mp-relay node tests/browser/mp.cjs relay
   step browser-mp-4p node tests/browser/mp-4p.cjs

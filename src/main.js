@@ -405,7 +405,10 @@ bindBag({
 // 正式版開局要不要回到「空手、在旅館裡找」之後再決定（HANDOFF D-011）
 const START_KIT = [['win_model70', 1], ['remington870', 1], ['fal', 1], ['mp5', 1], ['pistol', 1], ['sw_model500', 1], ['ammo308', 999], ['shell', 999], ['ammo762', 999], ['ammo9', 999], ['ammo500', 999], ['med', 5], ['bandage', 5], ['painkiller', 5], ['splint', 2], ['antibiotic', 3]];
 function giveStartKit() { for (const [id, n] of START_KIT) invAdd(id, n); for (const k in WPN) INV.mags[k] = WPN[k].cap; INV.firearm = 'win_model70'; INV.hand = 'gun'; setTimeout(setGunLook); }
-giveStartKit();
+// 試玩版用（tools/hotel/gen.cjs）：startKit＝開局只給指定的東西（槍的彈匣裝滿、拿在手上），startEmpty＝開局空手
+{ const sf = FLOORS[START_FLOOR];
+  if (sf.startKit) { for (const [id, n] of sf.startKit) { invAdd(id, n); if (WPN[id]) { INV.mags[id] = WPN[id].cap; INV.firearm = id; INV.hand = 'gun'; } } setTimeout(setGunLook); }
+  else if (!sf.startEmpty) giveStartKit(); }
 // 測試用：清空背包，換成跟舊版開局一樣的全武器背包（含兩把近戰武器；tests/helpers/game.cjs 會呼叫）
 const TEST_KIT = [['win_model70', 1], ['remington870', 1], ['fal', 1], ['mp5', 1], ['pistol', 1], ['sw_model500', 1], ['championKnuckles', 1], ['fieldKnife', 1], ['ammo308', 20], ['shell', 16], ['ammo762', 40], ['ammo9', 60], ['ammo500', 10], ['med', 2], ['bandage', 3], ['painkiller', 1]];
 function giveTestKit() { INV.items.length = 0; for (const [id, n] of TEST_KIT) invAdd(id, n); for (const k in WPN) INV.mags[k] = WPN[k].cap; INV.firearm = 'win_model70'; INV.melee = 'championKnuckles'; INV.hand = 'gun'; setGunLook(); }
@@ -497,7 +500,7 @@ $('bBag').onclick = () => { audio(); if (P.dead || !$('card').hidden) return; op
 const SEARCH_T = 1.6, PICK_T = .5;
 let GID = 1, pendLoot = null;
 const roomFor = id => { const got = invAdd(id, 1); if (got) invTake(id, 1); return got > 0; };
-function spotDone(f, i) { const s = FST[f]?.spots[i]; if (!s || s.done) return false; s.done = true; s.m.visible = false; return true; }
+function spotDone(f, i) { const s = FST[f]?.spots[i]; if (!s || s.done) return false; s.done = true; if (s.text) s.m.scale.setScalar(.6); else s.m.visible = false; return true; }   // 有文字的調查點搜過以後還能再看（標記變小），物品只拿一次
 async function grantSpot(s) {
   let t = s.text; const rws = s.rewards.filter(r => !((WPN[r.kind] || MELEE[r.kind]) && invCount(r.kind)));
   if (s.o?.noise) { play('glass', .8); makeNoise(P.x, P.z, s.o.noise); }
@@ -598,6 +601,7 @@ $('bAct').onclick = async () => {
   else if (a.k === 'door') { const d = a.d; if (d.open && Math.hypot(P.x - d.x - .5, P.z - d.y - .5) < .45) return; d.open = !d.open; applyDoors();
     if (MP.client) { const i = DOORS.indexOf(d); MP.doorHold.set(i, performance.now() + 900); mpOut(['door', i, d.open ? 1 : 0]); } play(d.open ? 'door_open' : 'door_close', .9); log(d.open ? `你推開了${d.o.name || '門'}。` : `你把${d.o.name || '門'}關上。`); makeNoise(P.x, P.z, 2.5); }
   else if (a.k === 'spot') { if (P.srch || P.healT > 0) return; P.srch = { k: 'spot', s: a.s, f: F.id, i: SPOTS.indexOf(a.s), t: 0, dur: SEARCH_T }; play('rummage', .8); makeNoise(P.x, P.z, 2); }
+  else if (a.k === 'reread') { if (P.srch || P.healT > 0) return; await card(a.s.name, a.s.text); }
   else if (a.k === 'gi') { if (P.srch || P.healT > 0) return; const g = a.g; if (WPN[g.id] && invCount(g.id)) return log(`你已經有一把${ITEMS[g.id].name}了。`, '#e0a46a'); if (!roomFor(g.id)) return log('背包放不下了。', '#e0a46a'); P.srch = { k: 'gi', g, f: F.id, t: 0, dur: PICK_T }; play('rummage', .5); }
   else if (a.k === 'stairs' && MP.client) { log('目前由房主帶隊換樓層：請房主走到樓梯。', '#e0a46a'); }
   else if (a.k === 'stairs' && a.s.block) log(a.s.block, '#c8b898');
@@ -660,7 +664,7 @@ function update(dt, now) {
   // —— 互動對象 ——
   actTarget = null; let best = 1.1;
   for (const d of DOORS) { if (d.broken) continue; const dd = Math.hypot(P.x - d.x - .5, P.z - d.y - .5); if (dd < best) { best = dd; actTarget = { k: 'door', d, label: d.o.locked ? `查看${d.o.name}` : d.open ? `關上${d.o.name}` : `打開${d.o.name}` }; } }
-  for (const s of SPOTS) { if (s.done) continue; const dd = Math.hypot(P.x - s.x - .5, P.z - s.y - .5); if (dd < best) { best = dd; actTarget = { k: 'spot', s, label: `搜索：${s.name}` }; } }
+  for (const s of SPOTS) { if (s.done && !s.text) continue; const dd = Math.hypot(P.x - s.x - .5, P.z - s.y - .5); if (dd < best) { best = dd; actTarget = s.done ? { k: 'reread', s, label: `再看一次：${s.name}` } : { k: 'spot', s, label: `搜索：${s.name}` }; } }
   for (const g of giList()) { const dd = Math.hypot(P.x - g.x, P.z - g.z); if (dd < Math.min(best, .9)) { best = dd; actTarget = { k: 'gi', g, label: `撿起：${ITEMS[g.id].name}${g.n > 1 ? ' ×' + g.n : ''}` }; } }
   for (const s of STAIRS) { const dd = Math.hypot(P.x - s.x, P.z - s.z); if (dd < Math.min(best, s_isFloor(s) || s.block ? s.r + .3 : .8)) { best = dd; actTarget = { k: 'stairs', s, label: s.block ? '查看樓梯' : s_isFloor(s) ? s.name : s.v === 'ladder' ? '爬防火梯' : '下地鐵' }; } }
   // —— 旅館一樓大門 → 街區 ——
@@ -714,7 +718,7 @@ function frame(now) {
   if (P.dead && !P.mesh.userData.rig) { P.mesh.rotation.x = -Math.PI / 2 * .95; P.mesh.position.y = .12; }   // 新身體自己播倒地動作
   else { const k = P.downT > 0 ? 1 : 0; P.downA = (P.downA || 0) + (k - (P.downA || 0)) * Math.min(1, (dt || .016) * 10); P.mesh.rotation.order = 'YXZ'; P.mesh.rotation.x = -1.4 * P.downA; P.mesh.position.y = .1 * P.downA; }
   renderEnemies(dt, now); renderRemotes(dt); banners(dt); mpTick(dt);
-  for (const s of SPOTS) if (!s.done) { s.m.visible = visibleAt(s.x + .5, s.y + .5); s.m.rotation.y = now / 600; s.m.position.y = .55 + Math.sin(now / 400) * .06; }
+  for (const s of SPOTS) if (!s.done || s.text) { s.m.visible = visibleAt(s.x + .5, s.y + .5); s.m.rotation.y = now / 600; s.m.position.y = .55 + Math.sin(now / 400) * .06; }
   for (const g of giList()) { g.m.visible = visibleAt(g.x, g.z); const mk = g.m.children[g.m.children.length - 1]; mk.rotation.y = now / 500; mk.position.y = .48 + Math.sin(now / 380 + g.gid) * .04; }
   animateDoors(dt);
   // 光

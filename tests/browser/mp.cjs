@@ -79,9 +79,12 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   t.check(JSON.stringify(await c.evaluate(() => [!!__G.INV.items.find(i => i.id === 'pistol'), __G.INV.mags.pistol])) === '[true,7]', '隊友撿到手槍，槍裡還是 7 發');
 
   // 門：隊友開關門，房主同步（鎖著的門打不開，挑最近一扇沒鎖的）
-  const di = await c.evaluate(() => { const P = __G.P; let bi = -1, bd = 1e9; __G.doors.forEach((d, i) => { const dd = Math.hypot(d.x + .5 - P.x, d.y + .5 - P.z); if (dd < bd && !d.broken && !d.o.locked) { bd = dd; bi = i; } }); const d = __G.doors[bi]; const side = __G.solid(d.x + 1, d.y); __G.tp(d.x + .5 + (side ? 0 : .9), d.y + .5 + (side ? .9 : 0)); return [bi, d.open]; });
-  await until(c, () => /門|關上|打開/.test(document.getElementById('bAct').textContent)); await c.evaluate(() => document.getElementById('bAct').click()); await until(h, a => __G.doors[a[0]].open === !a[1], di, 8000);
-  t.check(await c.evaluate(i => __G.doors[i].open, di[0]) === !di[1] && await h.evaluate(i => __G.doors[i].open, di[0]) === !di[1], '隊友開關門，房主那邊同步');
+  const di = await c.evaluate(() => { const P = __G.P; let bi = -1, bd = 1e9; __G.doors.forEach((d, i) => { const dd = Math.hypot(d.x + .5 - P.x, d.y + .5 - P.z); if (dd < bd && !d.broken && !d.o.locked) { bd = dd; bi = i; } }); const d = __G.doors[bi]; const side = __G.solid(d.x + 1, d.y); __G.tp(d.x + .5 + (side ? 0 : .9), d.y + .5 + (side ? .9 : 0)); return [bi, d.open, (d.open ? '關上' : '打開') + (d.o.name || '門')]; });
+  // 等互動鈕的目標真的是這扇門才按（原本只看按鈕上有沒有「門」字；新旅館有電梯門、鎖著的房門等名字帶「門」的目標，2026-12-11 GitHub 上因此按錯）
+  const doorAimed = await until(c, w => document.getElementById('bAct').dataset.l === w, di[2]); const doorLabel = await c.evaluate(() => document.getElementById('bAct').dataset.l || '');
+  await c.evaluate(() => document.getElementById('bAct').click()); await until(h, a => __G.doors[a[0]].open === !a[1], di, 8000);
+  { const co = await c.evaluate(i => __G.doors[i].open, di[0]), ho = await h.evaluate(i => __G.doors[i].open, di[0]);
+    t.check(co === !di[1] && ho === !di[1], '隊友開關門，房主那邊同步', { 要按: di[2], 按下時按鈕實際是: doorLabel, 按鈕對準目標: doorAimed, 門原本開著: di[1], 隊友這邊開著: co, 房主那邊開著: ho, 判讀: !doorAimed ? '按錯目標' : co !== !di[1] ? '按對了但隊友這邊門沒動' : '隊友這邊門動了、房主沒同步' }); }
 
   // 換樓層：房主下樓，隊友跟著
   const to = await h.evaluate(() => { const s = __G.stairs.find(s => s.to && s.to !== __G.floor); __G.enterFloor(s.to, s.ax, s.az, '下樓'); return s.to; });

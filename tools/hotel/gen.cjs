@@ -2,6 +2,7 @@
 //   → 取代 data/floors.json 裡的 hotel_* 樓層
 // 用法：node tools/hotel/gen.cjs          （寫入 data/floors.json）
 //       node tools/hotel/gen.cjs --check  （只檢查，不寫檔）
+//       node tools/hotel/gen.cjs --out <檔案>  （街區＋新旅館寫到別的檔，不動 data/floors.json；試玩版用，加 --empty-start 開局空手，或 --start-kit fal:1,ammo762:999 開局只給指定的東西）
 // 座標：平面圖的房間 [x, y, w, h] 是「牆線」座標；牆在第 x、x+w 欄與第 y、y+h 列，房間內部是 x+1..x+w-1。
 // 整張地圖 41×29 格（一格約 1.9 公尺），北在上（y 小），南邊 y=28 外面是大街。
 const fs = require('fs'), path = require('path');
@@ -41,13 +42,15 @@ function build(fs_) {
 }
 
 if (require.main === module) {
-  const file = path.join(ROOT, 'data/floors.json'), all = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const oi = process.argv.indexOf('--out'), src = path.join(ROOT, 'data/floors.json'), file = oi > 0 ? path.resolve(process.argv[oi + 1]) : src, all = JSON.parse(fs.readFileSync(src, 'utf8'));
   for (const k of Object.keys(all)) if (k.startsWith('hotel_')) delete all[k];
   for (const f of SPEC.floors) all[f.id] = build(f);
+  if (process.argv.includes('--empty-start')) all.hotel_3f.startEmpty = true;
+  const ki = process.argv.indexOf('--start-kit'); if (ki > 0) all.hotel_3f.startKit = process.argv[ki + 1].split(',').map(t => { const [id, n] = t.split(':'); return [id, +n || 1]; });   // 例：--start-kit fal:1,ammo762:999   // 試玩版：開局空手（正式版開局還沒定案，HANDOFF D-011）
   if (process.argv.includes('--check')) { console.log('檢查完成：', SPEC.floors.map(f => f.id).join('、')); process.exit(0); }
   // 每層一行，方便看 diff
   const out = '{\n' + Object.entries(all).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n') + '\n}\n';
   fs.writeFileSync(file, out);
-  console.log('已寫入 data/floors.json：', SPEC.floors.map(f => `${f.id}（${all[f.id].objects.length} 個物件）`).join('、'));
+  console.log(`已寫入 ${path.relative(ROOT, file)}：`, SPEC.floors.map(f => `${f.id}（${all[f.id].objects.length} 個物件）`).join('、'));
 }
 module.exports = { build, GW, GH };

@@ -1,7 +1,7 @@
 // 瀏覽器測試共用：開本機伺服器（dist/）、開瀏覽器、開房／加入、檢查與結果
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
-const DIST = path.resolve(__dirname, '../../dist');
+const DIST = path.resolve(process.env.ZC_DIST || path.join(__dirname, '../../dist'));   // ZC_DIST：測試別的建置成品（例如試玩版）
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
 function serve() {
   return new Promise(r => {

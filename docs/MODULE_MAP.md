@@ -14,7 +14,7 @@
 | `src/gamedata.json` | 道具與敵人資料（從戰術版抽出） | — |
 | `tpl.html` | 網頁外殼：HUD、按鈕、背包、卡片、大廳的 HTML 與 CSS | — |
 | `data/floors.json` | 地圖：街區（從戰術版抽出）＋旅館六層（由 `tools/hotel/gen.cjs` 產生） | — |
-| `tools/hotel/plan.cjs` | 旅館平面圖：每層房間的矩形、名稱、第一次造訪路線 | — |
+| `tools/hotel/plan.cjs` | 旅館平面圖：每層房間的矩形、名稱、第一次造訪路線；門、窗、敵人、編號只給畫圖用 | — |
 | `tools/hotel/spec.cjs` | 旅館細節：門（鎖、描述）、窗、開口、家具、敵人、搜索文字 | — |
 | `tools/hotel/gen.cjs` | 把 plan＋spec 產生成 floors.json 的旅館樓層 | — |
 | `tools/hotel/render-plan.cjs` | 畫平面圖 PNG（給主人看格局） | — |
