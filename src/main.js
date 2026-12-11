@@ -405,7 +405,10 @@ bindBag({
 // 正式版開局要不要回到「空手、在旅館裡找」之後再決定（HANDOFF D-011）
 const START_KIT = [['win_model70', 1], ['remington870', 1], ['fal', 1], ['mp5', 1], ['pistol', 1], ['sw_model500', 1], ['ammo308', 999], ['shell', 999], ['ammo762', 999], ['ammo9', 999], ['ammo500', 999], ['med', 5], ['bandage', 5], ['painkiller', 5], ['splint', 2], ['antibiotic', 3]];
 function giveStartKit() { for (const [id, n] of START_KIT) invAdd(id, n); for (const k in WPN) INV.mags[k] = WPN[k].cap; INV.firearm = 'win_model70'; INV.hand = 'gun'; setTimeout(setGunLook); }
-if (!FLOORS[START_FLOOR].startEmpty) giveStartKit();   // startEmpty：試玩版用（tools/hotel/gen.cjs --empty-start），開局空手
+// 試玩版用（tools/hotel/gen.cjs）：startKit＝開局只給指定的東西（槍的彈匣裝滿、拿在手上），startEmpty＝開局空手
+{ const sf = FLOORS[START_FLOOR];
+  if (sf.startKit) { for (const [id, n] of sf.startKit) { invAdd(id, n); if (WPN[id]) { INV.mags[id] = WPN[id].cap; INV.firearm = id; INV.hand = 'gun'; } } setTimeout(setGunLook); }
+  else if (!sf.startEmpty) giveStartKit(); }
 // 測試用：清空背包，換成跟舊版開局一樣的全武器背包（含兩把近戰武器；tests/helpers/game.cjs 會呼叫）
 const TEST_KIT = [['win_model70', 1], ['remington870', 1], ['fal', 1], ['mp5', 1], ['pistol', 1], ['sw_model500', 1], ['championKnuckles', 1], ['fieldKnife', 1], ['ammo308', 20], ['shell', 16], ['ammo762', 40], ['ammo9', 60], ['ammo500', 10], ['med', 2], ['bandage', 3], ['painkiller', 1]];
 function giveTestKit() { INV.items.length = 0; for (const [id, n] of TEST_KIT) invAdd(id, n); for (const k in WPN) INV.mags[k] = WPN[k].cap; INV.firearm = 'win_model70'; INV.melee = 'championKnuckles'; INV.hand = 'gun'; setGunLook(); }
