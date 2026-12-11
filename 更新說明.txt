@@ -1,3 +1,10 @@
+2026-12-11（Asia/Taipei）T-010 旅館全新設計：草案（只有文件和平面圖，遊戲沒動）（Claude）
+- 主人選定規模：整棟六層格局一次畫完；第一次造訪的調查點 24～30 個。
+- 新增 docs/hotel-draft/：README.md（格局、教學路線 15 步、調查文字 32 個、打不開的門的文字、伏筆對應的鑰匙、要主人決定的 6 件事）、六張平面圖 PNG、畫圖用的 plan-draft.cjs 與 render-draft.cjs。遊戲不讀這個資料夾；tools/hotel、data/floors.json、src 都沒動。
+- 主人新指示：建築、家具也要用 Blender 製作。做法待選，記在 HANDOFF 的 D-012。
+- docs/HANDOFF.md 第 1 段補上 PR #10、#11 已合併。
+- 測試：bash tests/run.sh 完整測試結果見 PR 說明。手機實機：這次沒有改遊戲，不需要驗收。
+
 2026-12-11（Asia/Taipei）T-011：開發流程寫進 RULES、瀏覽器測試拿掉固定秒數的等待（只改文件和測試，遊戲沒動）（Claude）
 - 主人指示做 T-011。原本做好放在本機分支 pending-docs-tests 的那份已經不在（那台雲端電腦回收了，遠端也沒有），這次重做。T-011 結案。
 - docs/RULES.md 新增（第五、六節）：
