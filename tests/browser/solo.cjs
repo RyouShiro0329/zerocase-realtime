@@ -96,17 +96,19 @@ run('單人基本操作', async t => {
   await p.evaluate(() => document.getElementById('bSwap').click());
   t.check(await p.evaluate(() => __G.INV.hand) === 'gun', '再按一次切回槍');
   // 版本號三處（開頭第一頁、第二頁、遊戲中左下角）：文字相同、前 7 碼是目前的 commit；遊戲中的不壓到其他介面（主人 2026-12-11）
-  { const head = require('child_process').execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim(), fs = require('fs'); fs.mkdirSync('test-results', { recursive: true });
+  { const head = require('child_process').execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim(), fs = require('fs');
+    // 截圖是給人看的，不是判斷對錯：加 ZC_SHOT=1 才拍（GitHub 測試機軟體繪圖，1280×720 的截圖 30 秒拍不出來，2026-12-11 因此整支測試中斷）
+    const shot = async (q, name) => { if (process.env.ZC_SHOT !== '1') return; fs.mkdirSync('test-results', { recursive: true }); await q.screenshot({ path: `test-results/${name}.png`, timeout: 120000 }); };
     // 看得到：有顯示、不透明度大於 0、整個在畫面內
     const seen = (q, sel) => q.evaluate(sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(), c = getComputedStyle(e); return { text: e.textContent.replace(/^版本\s*/, ''), ok: c.display !== 'none' && c.visibility !== 'hidden' && +c.opacity > 0 && r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, sel);
     for (const [w, h] of [[844, 390], [1280, 720]]) {
       const tag = `${w}×${h}`, c = await t.newContext({ width: w, height: h }), q = await c.newPage(); q.on('pageerror', e => t.errs.push(e.message));
       await q.goto(t.url + 'index.html', { timeout: 120000 }); await q.waitForSelector('#enterNoFs:not([disabled])', { timeout: 90000 });
-      const v1 = await seen(q, '#load > .ver'); await q.screenshot({ path: `test-results/ver-${w}x${h}-1-gate1.png` });
+      const v1 = await seen(q, '#load > .ver'); await shot(q, `ver-${w}x${h}-1-gate1`);
       await q.click('#enterNoFs'); await q.waitForSelector('#mpHost', { timeout: 10000 });
-      const g2 = await q.evaluate(() => document.getElementById('gate1').hidden && !document.getElementById('gate2').hidden), v2 = await seen(q, '#load > .ver'); await q.screenshot({ path: `test-results/ver-${w}x${h}-2-gate2.png` });
+      const g2 = await q.evaluate(() => document.getElementById('gate1').hidden && !document.getElementById('gate2').hidden), v2 = await seen(q, '#load > .ver'); await shot(q, `ver-${w}x${h}-2-gate2`);
       await t.solo(q); await until(q, () => document.getElementById('ammo').getBoundingClientRect().width > 0, null, 10000);
-      const v3 = await seen(q, '#hver'); await q.screenshot({ path: `test-results/ver-${w}x${h}-3-game.png` });
+      const v3 = await seen(q, '#hver'); await shot(q, `ver-${w}x${h}-3-game`);
       t.check(v1 && v1.ok && new RegExp(`^${head}・\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$`).test(v1.text), `${tag}：開頭第一頁右下角看得到版本號，前 7 碼是目前的 commit`, [v1, head]);
       t.check(g2 && v2 && v2.ok && v2.text === v1.text, `${tag}：換到第二頁版本號還在，文字相同`, [g2, v2]);
       t.check(v3 && v3.ok && v3.text === v1.text, `${tag}：遊戲中左下角看得到版本號，文字相同`, v3);
