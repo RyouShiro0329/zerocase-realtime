@@ -286,7 +286,10 @@ function astar(sx, sz, tx, tz, solidAt = SOLIDAT) {
 const aim = { on: false, t: 0, dx: 1, dz: 0, rx: 1, rz: 0, tgt: null, shotTgt: null };
 const fx3 = [];   // 彈道線、血花
 const lineMat = new THREE.LineBasicMaterial({ color: 0xffd890, transparent: true });
-function tracer(ax, az, bx, bz, col = 0xffd890) { const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(ax, .7, az), new THREE.Vector3(bx, .7, bz)]); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, transparent: true })); scene.add(l); fx3.push({ o: l, t: 0, d: .12 }); }
+function tracer(ax, az, bx, bz, col = 0xffd890) {   // 彈道：一片細長的光條（1 像素的線在手機上看不清楚子彈往哪裡散）
+  const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, nx = -dz / l * .03, nz = dx / l * .03, y = .7;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([ax + nx, y, az + nz, ax - nx, y, az - nz, bx + nx, y, bz + nz, bx + nx, y, bz + nz, ax - nx, y, az - nz, bx - nx, y, bz - nz], 3));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); scene.add(m); fx3.push({ o: m, t: 0, d: .22 }); }
 function raycast(ax, az, dx, dz, R, ignore) {
   for (let t = .3; t < R; t += .05) { const x = ax + dx * t, z = az + dz * t; if (opaqueP(x, z)) return { x, z, t, wall: true };
     for (const e of Z.concat([P])) { if (e.dead || e.inv || (ignore && (ignore.has ? ignore.has(e) : e === ignore))) continue; if (Math.hypot(e.x - x, e.z - z) < e.r + (e === P ? .03 : .1)) return { x, z, t, unit: e }; } }
@@ -319,7 +322,7 @@ function shoot() {
   const w = W0(); if (!w || magOf() <= 0) { P.burst = 0; play('dryfire', .7); return; }
   INV.mags[INV.firearm]--; P.burst--;
   const st = aim.shotTgt; if (st && !st.dead && los(P.x, P.z, st.x, st.z)) { const dx = st.x - P.x, dz = st.z - P.z, l = Math.hypot(dx, dz) || 1; aim.dx = dx / l; aim.dz = dz / l; }
-  const tk = clamp(aim.t / w.aimTime, 0, 1);   // 試玩版統計用：開槍當下瞄準線合起的比例
+  const tk = clamp(aim.t / w.aimTime, 0, 1);   // 開槍當下瞄準線合起的比例（1＝合完，這一槍打中會爆頭）
   aim.off = (TUNE?.old ? Math.random() + Math.random() - 1 : Math.random() * 2 - 1) * spread();   // 這一槍偏離瞄準方向的角度（測試會讀）
   const a0 = Math.atan2(aim.dz, aim.dx) + aim.off;   // 子彈在兩條瞄準線之間平均分布（TUNE.old：試玩版切回舊的「多半落在中間」來比較）
   play(w.fire, 1, undefined, undefined, { jit: .05 }); muzzle.position.set(P.x + Math.cos(a0) * .5, .8, P.z + Math.sin(a0) * .5); muzzle.intensity = 34;
@@ -332,7 +335,8 @@ function shoot() {
     tracer(P.x + dx * .4, P.z + dz * .4, endx, endz); trs.push([r2(P.x + dx * .4), r2(P.z + dz * .4), r2(endx), r2(endz)]);
   }
   myShot(w.fire, trs, [r2(P.x + Math.cos(a0) * .5), r2(P.z + Math.sin(a0) * .5)]);
-  for (const [u, dm0] of hits) { const head = w.pel === 1 && Math.random() < .15, dm = Math.round(dm0 * (head ? 2 : 1)); const dx = u.x - P.x, dz = u.z - P.z, l = Math.hypot(dx, dz) || 1; damage(u, dm, dx / l, dz / l, head); log(head ? `爆頭。${u.name}${u.dead ? '直接倒下' : '晃了一下'}。（-${dm}）` : `命中${u.name}。（-${dm}）`, '#ffd0a0'); }
+  for (const [u, dm0] of hits) { const head = w.pel === 1 && tk >= 1 && u === st,   // 爆頭不擲骰：瞄準線合完（準心出現）那一槍打中鎖定的目標才算；沒合完只會打到身體或打空
+    dm = Math.round(dm0 * (head ? 2 : 1)); const dx = u.x - P.x, dz = u.z - P.z, l = Math.hypot(dx, dz) || 1; damage(u, dm, dx / l, dz / l, head); log(head ? `爆頭。${u.name}${u.dead ? '直接倒下' : '晃了一下'}。（-${dm}）` : `命中${u.name}。（-${dm}）`, '#ffd0a0'); }
   TUNE?.shot(INV.firearm, st, hits, tk);
   makeNoise(P.x, P.z, w.noise); P.kick = Math.min(.25, P.kick + w.kick * .3); aim.t *= .35;
   if (P.burst <= 0) { P.cyc = w.cycle; if (w.cyc) play(w.cyc, .8, undefined, undefined, { delay: w.cycDelay || 0 }); }
@@ -768,7 +772,7 @@ function aimLine() {
   const a = Math.atan2(aim.dz, aim.dx), s = melee ? .55 : spread(), h = melee ? null : raycast(P.x, P.z, aim.dx, aim.dz, 26, P), L = melee ? MW().reach + .25 : Math.min(h.t, 9);
   const p = aimGeo.attributes.position; p.setXYZ(0, P.x, .05, P.z); p.setXYZ(1, P.x + Math.cos(a - s) * L, .05, P.z + Math.sin(a - s) * L); p.setXYZ(2, P.x + Math.cos(a + s) * L, .05, P.z + Math.sin(a + s) * L); p.needsUpdate = true; aimGeo.computeBoundingSphere();
   if (melee) return;
-  if (TUNE) { const r = TUNE.drawAim({ a, s, far: h.t, t, k: clamp(aim.t / w.aimTime, 0, 1) }); aimMesh.visible = r.fan; aimMesh.material.opacity = r.fanOp; laser.visible = r.laser; if (!r.ring) ret.visible = false; }   // 試玩版：準心樣式切換
+  if (TUNE) { const r = TUNE.drawAim({ a, s, far: h.t, t, k: clamp(aim.t / w.aimTime, 0, 1), pel: w.pel }); aimMesh.visible = r.fan; aimMesh.material.opacity = r.fanOp; laser.visible = r.laser; if (!r.ring) ret.visible = false; }   // 試玩版：準心樣式切換
   const lp = laser.geometry.attributes.position; lp.setXYZ(0, P.x + aim.dx * .5, .72, P.z + aim.dz * .5); lp.setXYZ(1, h.x, .72, h.z); lp.needsUpdate = true; laser.geometry.computeBoundingSphere();
   laser.material.color.set(h.unit && h.unit !== P ? 0xff2010 : 0xff8060);
 }

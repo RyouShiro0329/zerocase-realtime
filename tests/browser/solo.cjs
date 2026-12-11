@@ -102,6 +102,19 @@ run('單人基本操作', async t => {
   await p.evaluate(() => { __G.P.grabT = 0; __G.P.grabBy = null; }); await until(p, () => document.getElementById('bSwap').textContent === '切換', null, 10000);   // 等按鈕變回「切換」
   await p.evaluate(() => document.getElementById('bSwap').click());
   t.check(await p.evaluate(() => __G.INV.hand) === 'gun', '再按一次切回槍');
+  // 爆頭不擲骰（T-017）：瞄準線合完那一槍打中鎖定的目標才爆頭（傷害兩倍）；沒合完打中只算身體。敵人貼在面前，兩槍都一定打中，不靠運氣
+  {
+    const shot = async full => {
+      await until(p, () => __G.P.cyc <= 0 && __G.P.swapT <= 0 && __G.P.burst <= 0 && __G.P.relT <= 0, null, 15000);
+      const b = await p.evaluate(full => { const P = __G.P, I = __G.INV, a = __G.aim; for (const e of __G.Z) e.dead = true; P.grabT = 0; P.grab = null; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; I.mags.pistol = 5; P.kick = 0;
+        const e = __G.spawnEnemy('infected', P.x + .9, P.z, { state: 'idle' }); e.hp = e.mhp = 5000; window.__he = e; a.on = true; a.t = full ? 99 : 0; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = e; __G.fire(); return I.mags.pistol; }, full);
+      await until(p, b => __G.INV.mags.pistol < b, b, 10000);
+      return p.evaluate(() => { __G.aim.on = false; const d = 5000 - window.__he.hp; window.__he.dead = true; return d; });
+    };
+    const dm = await p.evaluate(() => __G.WPN.pistol.dmg), body = await shot(false), head = await shot(true);
+    t.check(body > 0 && body <= dm[1], '瞄準線沒合完就開槍：打中只算身體，不會爆頭', { 傷害: body, 手槍傷害: dm });
+    t.check(head >= dm[0] * 2, '瞄準線合完才開槍：打中鎖定的目標就是爆頭（傷害兩倍）', { 傷害: head, 手槍傷害: dm });
+  }
   // 版本號三處（開頭第一頁、第二頁、遊戲中左下角）：文字相同、前 7 碼是目前的 commit；遊戲中的不壓到其他介面（主人 2026-12-11）
   { const head = require('child_process').execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim(), fs = require('fs');
     // 截圖是給人看的，不是判斷對錯：加 ZC_SHOT=1 才拍（GitHub 測試機軟體繪圖，1280×720 的截圖 30 秒拍不出來，2026-12-11 因此整支測試中斷）

@@ -1,6 +1,6 @@
 // 試玩版專用（T-017 瞄準手感）：調整面板＋靶場統計。只有地圖標了 tune 才會啟用（tools/tune/range.cjs 產生的靶場），正式版不會出現。
 // 手感定案後整個檔案拿掉，只把數值寫回 src/gear.js。
-const DEG = 180 / Math.PI, KEY = 'zc-tune-v1';
+const DEG = 180 / Math.PI, KEY = 'zc-tune-v2';
 const NAMES = { win_model70: '狙擊槍', pistol: '手槍', mp5: 'MP5', fal: 'FAL', sw_model500: '左輪', remington870: '霰彈槍' };
 const FIELDS = [   // [標題, 最小, 最大, 一格, 讀, 寫]
   ['腰射半角', 1, 20, .5, w => w.spread[0] * DEG, (w, v) => { w.spread[0] = v / DEG; }, '°'],
@@ -22,14 +22,17 @@ const CSS = `
 #tune .tnh{display:flex;gap:5px;align-items:center;margin-bottom:5px;position:sticky;top:0;background:rgba(14,12,10,.97);padding:3px 0;z-index:1}#tune .tnh span{flex:1}
 #tune .tnb{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;align-items:center}#tune .tni{margin-top:4px;color:#b9a888}
 #tuneX{position:absolute;left:0;top:0;width:0;height:0;z-index:2;pointer-events:none}#tuneX[hidden]{display:none}
-#tuneX i{position:absolute;background:var(--c,#fff);box-shadow:0 0 0 1px rgba(0,0,0,.65)}#tuneX i.d{left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%}`;
+#tuneX i{position:absolute;background:var(--c,#fff);box-shadow:0 0 0 1px rgba(0,0,0,.65)}#tuneX i.d{left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%}
+#tuneO,#tuneH{position:absolute;left:0;top:0;width:0;height:0;z-index:2;pointer-events:none}#tuneO[hidden],#tuneH[hidden]{display:none}
+#tuneO i{position:absolute;border:1.5px solid rgba(255,255,255,.9);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.45)}
+#tuneH i{position:absolute;background:#ffd23a;box-shadow:0 0 0 1px rgba(0,0,0,.6)}#tuneH i.o{left:-9px;top:-9px;width:18px;height:18px;border:2px solid #ffd23a;border-radius:50%;background:none;box-sizing:border-box}`;
 const TABS = [['stat', '統計'], ['num', '數值'], ['look', '準心'], ['etc', '其他']];
-const STYLES = [['fan', '原本的扇形'], ['A', 'A 兩條細線'], ['B', 'B 細線加橫線'], ['C', 'C 目標括號'], ['D', 'D 淡扇形'], ['E', 'E 短白線'], ['F', 'F 十字準心']];
+const STYLES = [['fan', '原本的扇形'], ['A', 'A 兩條細線'], ['B', 'B 細線加橫線'], ['C', 'C 目標括號'], ['D', 'D 淡扇形'], ['E', 'E 短白線'], ['F', 'F 十字準心'], ['G', 'G 扇形白線縮圈']];
 
 export function initTune(G) {
   const { WPN, AIM, INV, P, aim, equip, T3: THREE, scene, cam, canvas } = G, AIM0 = { ...AIM }, DRAFT = {}, ids = Object.keys(WPN);
   for (const id of ids) DRAFT[id] = { s: [...WPN[id].spread], t: WPN[id].aimTime };
-  const T = { old: false, fullOnly: false, stats: {}, sel: INV.firearm || ids[0], open: false, tab: 'stat', style: 'fan', laser: true, ring: true };
+  const T = { old: false, fullOnly: false, stats: {}, sel: INV.firearm || ids[0], open: false, tab: 'stat', style: 'G', laser: true, ring: true };
   const blank = () => ({ 5: [0, 0], 10: [0, 0], 20: [0, 0], x: [0, 0] });
   const reset = () => { for (const id of ids) T.stats[id] = blank(); };
   reset();
@@ -48,7 +51,7 @@ export function initTune(G) {
 ${FIELDS.map((f, i) => `<div class="tnr"><label>${f[0]}</label><button class="tns" data-f="${i}" data-d="-1">－</button><input type="range" data-f="${i}" min="${f[1]}" max="${f[2]}" step="${f[3]}"><button class="tns" data-f="${i}" data-d="1">＋</button><output data-f="${i}"></output></div>`).join('')}
 <div class="tni">前三項是選到的那把槍；「移動加粗」所有槍共用。</div></div>
 <div class="tnp" data-p="look"><div class="tnb" id="tuneSty">${STYLES.map(x => `<button data-s="${x[0]}">${x[1]}</button>`).join('')}</div>
-<div class="tnb"><button id="tuneLaser"></button><button id="tuneRing"></button></div><div class="tni">選好按「收起來」再瞄準看看。E 是在槍的高度畫兩條短白線。C 目標括號請把目標紅圈關掉比較看得到。</div></div>
+<div class="tnb"><button id="tuneLaser"></button><button id="tuneRing"></button></div><div class="tni">選好按「收起來」再瞄準看看。G：地上紅色扇形加兩條短白線，目標身上的圈慢慢縮，合完變成黃色準心，那一槍打中就是爆頭。</div></div>
 <div class="tnp" data-p="etc"><div class="tnb"><button id="tuneDist"></button><button id="tuneHold"></button><button id="tuneFull"></button></div>
 <div class="tnb"><button id="tuneZero">統計歸零</button><button id="tuneDraft">這把與移動還原草案</button></div></div>
 <div class="tnb"><span style="flex:1"></span><button data-close="1">收起來</button></div>`;
@@ -104,20 +107,30 @@ ${FIELDS.map((f, i) => `<div class="tnr"><label>${f[0]}</label><button class="tn
   // 十字準心：畫在畫面上（不是地上），四段線中間的空隙＝瞄準線在那個距離的寬度
   const cross = document.createElement('div'); cross.id = 'tuneX'; cross.hidden = true; cross.innerHTML = '<i></i><i></i><i></i><i></i><i class="d"></i>'; root.appendChild(cross);
   const ticks = [...cross.children], v3 = new THREE.Vector3();
-  T.hideAim = () => { lines.visible = false; cross.hidden = true; };
+  // G：目標身上一個圈慢慢縮（照主人給的參考影片），合完換成黃色準心＝這一槍打中會爆頭
+  const circ = document.createElement('div'); circ.id = 'tuneO'; circ.hidden = true; circ.innerHTML = '<i></i>'; root.appendChild(circ);
+  const hs = document.createElement('div'); hs.id = 'tuneH'; hs.hidden = true; hs.innerHTML = '<i class="o"></i><i style="left:-15px;top:-1px;width:9px;height:2px"></i><i style="left:6px;top:-1px;width:9px;height:2px"></i><i style="left:-1px;top:-15px;width:2px;height:9px"></i><i style="left:-1px;top:6px;width:2px;height:9px"></i>'; root.appendChild(hs);
+  const at = (el, x, y, z) => { v3.set(x, y, z).project(cam); el.hidden = false; el.style.transform = `translate(${((v3.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px,${((1 - v3.y) / 2 * canvas.clientHeight).toFixed(1)}px)`; };
+  T.hideAim = () => { lines.visible = false; cross.hidden = true; circ.hidden = true; hs.hidden = true; };
   // o：a＝瞄準方向、s＝瞄準線半角、far＝這個方向打到東西的距離、t＝鎖定的目標、k＝合起的比例。回傳原本的扇形、雷射、紅圈要不要畫
   T.drawAim = o => {
-    const st = T.style, out = { fan: st === 'fan' || st === 'D', fanOp: st === 'D' ? .07 : .22, laser: T.laser, ring: T.ring };
+    const st = T.style, out = { fan: st === 'fan' || st === 'D' || st === 'G', fanOp: st === 'D' ? .07 : .22, laser: T.laser, ring: T.ring && st !== 'G' };
     if (st === 'fan') return out;
     const { a, s, t, k } = o, L = Math.max(1, o.far), D = t ? Math.hypot(t.x - P.x, t.z - P.z) : Math.min(L, 8), full = k >= 1;
-    const pt = (ang, d) => [P.x + Math.cos(ang) * d, P.z + Math.sin(ang) * d], two = (len, w, y) => { for (const g of [-s, s]) { const [x1, z1] = pt(a + g, .5), [x2, z2] = pt(a + g, len); seg(x1, z1, x2, z2, w, y); } };
+    const pt = (ang, d) => [P.x + Math.cos(ang) * d, P.z + Math.sin(ang) * d], two = (len, w, y, from = .5) => { for (const g of [-s, s]) { const [x1, z1] = pt(a + g, from), [x2, z2] = pt(a + g, len); seg(x1, z1, x2, z2, w, y); } };
+    const white = () => { lm.color.setHex(0xffffff); lm.opacity = full ? 1 : .8; two(Math.min(Math.max(L, 1.6), 3.4), .04, .72, 1.2); };   // 主人指定：雷射線的高度、離角色一段距離、兩條短短的白色邊線，慢慢合起來
     nq = 0;
     if (st === 'A' || st === 'B') { lm.color.setHex(full ? 0xff2010 : 0xffa040); lm.opacity = .9; two(L, .045); if (st === 'B') { const [x1, z1] = pt(a - s, D), [x2, z2] = pt(a + s, D); seg(x1, z1, x2, z2, .045); } }
     else if (st === 'D') { lm.color.setHex(full ? 0xff2010 : 0xffa040); lm.opacity = .55; two(Math.min(L, 9), .03); }
-    else if (st === 'E') { lm.color.setHex(0xffffff); lm.opacity = full ? 1 : .8; two(Math.min(L, 2.6), .04, .72); }   // 主人指定：雷射線的高度、兩條短短的白色邊線，慢慢合起來
+    else if (st === 'E' || st === 'G') white();
     else if (st === 'C') { lm.color.setHex(full ? 0xff2010 : 0xffa040); lm.opacity = .95;
       for (const g of [-1, 1]) { const [x1, z1] = pt(a + g * s, D - .35), [x2, z2] = pt(a + g * s, D + .35), ix = -Math.cos(a + g * Math.PI / 2) * .16, iz = -Math.sin(a + g * Math.PI / 2) * .16; seg(x1, z1, x2, z2, .05); seg(x1, z1, x1 + ix, z1 + iz, .05); seg(x2, z2, x2 + ix, z2 + iz, .05); } }
     lines.visible = nq > 0; if (nq) { lg.setDrawRange(0, nq * 6); lp.needsUpdate = true; }
+    if (st === 'G' && t) {
+      const px = canvas.clientWidth / (cam.right - cam.left) * cam.zoom;   // 一公尺在畫面上幾個像素
+      if (full && o.pel === 1) at(hs, t.x, .8, t.z);   // 合完：準心出現在頭上
+      else { at(circ, t.x, .5, t.z); const d = Math.max(16, (2.6 - 1.7 * k) * px), c = circ.firstChild; c.style.width = c.style.height = d + 'px'; c.style.left = c.style.top = -d / 2 + 'px'; }
+    }
     if (st === 'F') {
       const [cx, cz] = t ? [t.x, t.z] : pt(a, D); v3.set(cx, .45, cz).project(cam);
       const W = canvas.clientWidth, H = canvas.clientHeight, gap = Math.max(3, D * Math.tan(s) * W / (cam.right - cam.left) * cam.zoom), len = 9, th = 2;
