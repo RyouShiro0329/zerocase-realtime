@@ -40,4 +40,18 @@ run('電腦鍵盤滑鼠', async t => {
     t.check(full && shot && !off.瞄準中 && off.進度 > 0 && off.進度 < off.合完, '合完開一槍再放開：瞄準進度照後座力退掉一段，沒有歸零', off);
     t.check(before > 0 && again >= before * .9, '很快再按下瞄準：從剩下的進度接著合，不是從 0 開始', { 按下前的進度: before, 按下那一刻的進度: again });
     t.check(later === 0, '放著不瞄準：遊戲時間 1.5 秒後瞄準進度退回 0（像把槍放下來）', { 一秒半後: later }); }
+  // 掙扎（主人 2026-12-12 改）：被抱住時 A、D 輪流按掙脫；Q 不換武器；剛掙脫（不管怎麼鬆開的）0.6 秒內按 Q 也不換
+  { const grab = () => p.evaluate(() => { const P = __G.P, I = __G.INV; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; P.swapT = 0; P.punchCd = 0;
+      const e = __G.spawnEnemy('infected', P.x + .6, P.z, { state: 'idle' }); e.hp = e.mhp = 9999; e.stag = e.cd = 1e9; P.grabT = 2; P.grabBy = e; window.__pg = e; });
+    await grab(); await p.keyboard.press('KeyQ');
+    t.check(await p.evaluate(() => __G.INV.hand) === 'gun', '被抱住時按 Q 不換武器');
+    let n = 0; while (n++ < 60 && await p.evaluate(() => __G.P.grabT > 0)) { await until(p, () => __G.P.punchCd <= 0, null, 5000); await p.keyboard.down(n % 2 ? 'KeyA' : 'KeyD'); await gameTime(p, .03); await p.keyboard.up(n % 2 ? 'KeyA' : 'KeyD'); }
+    const r = await p.evaluate(() => ({ 被抱住: __G.P.grabT, 保護: +__G.P.freeT.toFixed(2) })); await p.keyboard.press('KeyQ'); const h = await p.evaluate(() => __G.INV.hand);
+    t.check(r.被抱住 === 0 && n <= 15 && h === 'gun', 'A、D 輪流按可以掙脫（15 下以內，不是等它自然鬆開）；剛掙脫時按 Q 不換武器', { ...r, 按了幾下: n, 手上: h });
+    // 最後一下沒扣到 0、隨後自然鬆開（審查員回報的情況）：也要有 0.6 秒保護
+    await until(p, () => __G.P.freeT <= 0, null, 10000); await grab();
+    await p.evaluate(() => { __G.P.grabT = .001; }); await until(p, () => __G.P.grabT <= 0, null, 5000); await p.keyboard.press('KeyQ');
+    const r2 = await p.evaluate(() => ({ 手上: __G.INV.hand, 保護: +__G.P.freeT.toFixed(2) }));
+    t.check(r2.手上 === 'gun' && r2.保護 > 0, '自然鬆開的那一刻按 Q 也不換武器（0.6 秒保護）', r2);
+    await p.evaluate(() => { window.__pg.dead = true; }); }
 });

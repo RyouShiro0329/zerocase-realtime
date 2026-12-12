@@ -290,11 +290,13 @@ run('單人基本操作', async t => {
     { const r = await p.evaluate(() => ({ 卡住: !!__G.INV.jam.sw_model500, 故障: __G.aim.malf, 狀態: __G.INV.cond.sw_model500[0], 按鈕: document.getElementById('bRel').textContent }));
       t.check(r.故障 === 'misfire' && !r.卡住 && r.狀態 === 80 && r.按鈕 !== '檢查' && r.按鈕 !== '排除', 'S&W 500（左輪）不擊發：那一發沒了、不用排除、不磨損', r); }
     // 保養：背包點槍看得到狀態與卡彈，按「保養」用掉一份保養組、停下來 8 秒，狀態回到最大、最大狀態降 4、卡彈清掉
-    await ready(); await p.evaluate(() => { const I = __G.INV; I.items.push({ id: 'gunkit', n: 2 }); __G.setGunSt('pistol', [50, 100, 'bolt', 1]); __G.openBag(); const i = I.items.findIndex(x => x.id === 'pistol'); document.querySelector(`#grid button[data-i="${i}"]`).click(); });
+    // 保養途中受傷會中斷（遊戲本來就這樣）：先清掉敵人與地面危險、擺到同一個空地，免得被打斷（GitHub 第三輪在這裡被打斷過一次，本機慢速重現不出來）
+    await ready(); await p.evaluate(() => { for (const e of __G.Z) e.dead = true; __G.clearHazards(); Object.assign(__G.P, { bleed: 0, burnT: 0, downT: 0, grabT: 0, grabBy: null }); __G.tp(13.5, 9.5); });
+    await p.evaluate(() => { const I = __G.INV; I.items.push({ id: 'gunkit', n: 2 }); __G.setGunSt('pistol', [50, 100, 'bolt', 1]); __G.openBag(); const i = I.items.findIndex(x => x.id === 'pistol'); document.querySelector(`#grid button[data-i="${i}"]`).click(); });
     { const d = await p.textContent('#det'), acts = await p.evaluate(() => [...document.querySelectorAll('#det button[data-a]')].map(b => b.textContent));
       t.check(d.includes('狀態 50%') && d.includes('最大 100%') && d.includes('卡彈：卡殼') && acts.includes('保養'), '背包點槍：看得到狀態、最大狀態、卡住的種類，有「保養」', { 說明: d.slice(0, 160), 按鈕: acts });
       const h = await p.evaluate(() => { document.querySelector('#det button[data-a="service"]').click(); return [document.getElementById('bag').hidden, +__G.P.healT.toFixed(2)]; });
-      await until(p, () => __G.P.healT <= 0, null, 30000); const r = await p.evaluate(() => ({ 狀態: __G.INV.cond.pistol, 卡住: !!__G.INV.jam.pistol, 保養組: __G.INV.items.filter(x => x.id === 'gunkit').reduce((a, x) => a + x.n, 0) }));
+      await until(p, () => __G.P.healT <= 0, null, 30000); const r = await p.evaluate(() => ({ 最後訊息: document.getElementById('msg').innerText.slice(-120), 狀態: __G.INV.cond.pistol, 卡住: !!__G.INV.jam.pistol, 保養組: __G.INV.items.filter(x => x.id === 'gunkit').reduce((a, x) => a + x.n, 0) }));
       t.check(h[0] && h[1] === 8 && JSON.stringify(r.狀態) === '[96,96]' && !r.卡住 && r.保養組 === 1, '保養：關上背包、停下來 8 秒，狀態 50% → 96%（最大降到 96%）、卡彈清掉、用掉一份', { 開始: h, ...r }); }
     // 槍丟在地上再撿回來：狀態、最大狀態、卡彈跟著槍走
     await ready(); await p.evaluate(() => { __G.equip('win_model70'); __G.P.swapT = 0; __G.setGunSt('pistol', [61.5, 77, 'eject', 0]); __G.dropItem(__G.INV.items.find(x => x.id === 'pistol')); });
