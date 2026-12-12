@@ -1,4 +1,4 @@
-# 發布：合併到 main 後自動建置 dist/ 並發布到 GitHub Pages
+# 發布：合併到 main 後自動建置 dist/ 並發布到 GitHub Pages，發布完抓正式站的網頁核對版本編號（只讀）
 name: 發布網站
 on:
   push:
@@ -36,3 +36,13 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  verify:
+    name: 核對正式站版本
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # 網頁裡要有這次的 commit 前 7 碼；GitHub Pages 有快取，最多等 5 分鐘。
+      # 連續合併兩個 PR 時，前一次的核對可能看到後一次的版本而失敗：看最後一次發布的結果就好。
+      - run: bash tools/check-deployed.sh "${GITHUB_SHA::7}"
