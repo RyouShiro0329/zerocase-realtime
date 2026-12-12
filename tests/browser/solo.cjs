@@ -151,6 +151,10 @@ run('單人基本操作', async t => {
       return p.evaluate(() => { const P = __G.P; P.st = 100; __G.punch(); return +P.punchCd.toFixed(3); }); };
     const a0 = await ax(0), a3 = await ax(3);
     t.check(a0 === +(0.95 * 1.3).toFixed(3) && a3 === +(0.95 / 1.15).toFixed(3), '消防斧力量需求 3：力量 0 揮完要等 1.235 秒，力量 3 只要 0.826 秒', { 力量0: a0, 力量3: a3 });
+    // 敏捷 5：被抱住時每按一下掙脫得比較多（0.6 → 0.75）
+    { await until(p, () => __G.P.punchCd <= 0, null, 20000);
+      const g = await p.evaluate(() => { const P = __G.P; __G.ST.CHAR.attr.agi = 5; P.grabT = 2; P.grabBy = null; __G.punch(); const r = +P.grabT.toFixed(3); P.grabT = 0; __G.ST.CHAR.attr.agi = 0; return r; });
+      t.check(g === 1.25, '敏捷 5：被抱住時按一下近戰，掙脫 0.75（原本 0.6）', g); }
     // 感知 5：瞄準進度最多累積到「合完」，合完的時間 ×0.8（瞄準線合得快）
     await p.evaluate(() => { __G.ST.CHAR.attr.per = 5; __G.equip('pistol'); }); await until(p, () => __G.P.swapT <= 0 && __G.P.moveSpeed < .01, null, 20000);
     await p.evaluate(() => { const a = __G.aim; a.on = true; a.t = 0; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = null; });

@@ -20,6 +20,7 @@ const esbuild = require('esbuild');
   ok(near(S.cycleT(WPN.win_model70), WPN.win_model70.cycle / 1.25) && near(S.cycleT(WPN.pistol), WPN.pistol.cycle), '敏捷只加快手動上膛的拉栓，半自動不變');
   ok(near(S.meleeCd(MELEE.fieldKnife), MELEE.fieldKnife.cd / 1.25) && near(S.meleeCd(MELEE.crowbar), MELEE.crowbar.cd * 1.2), '敏捷加快輕型近戰；重型近戰不吃敏捷（鐵撬還是因為力量需求慢 20%）');
   ok(near(S.meleeCd(MELEE.fists), MELEE.fists.cd / 1.125), '徒手類的出手速度力量、敏捷各算一半');
+  ok(near(S.escape(.6), .75), '敏捷 5：被抱住時每按一下掙脫的量 ×1.25');
   set({ per: 5 }); ok(near(S.aimT(WPN.win_model70), WPN.win_model70.aimTime * .8), '感知 5：瞄準線合起時間 ×0.8');
   set({ int: 5 }); ok(near(S.searchT(1.6), 1.28) && S.medAmt(45) === 56, '智力 5：搜索 1.28 秒、急救敷料包補 56');
   set({ str: 0 }); ok(near(S.meleeDmg(MELEE.fireaxe), .7) && near(S.meleeCd(MELEE.fireaxe), MELEE.fireaxe.cd * 1.3), '消防斧力量需求 3、力量 0：傷害 ×0.7、揮速慢 30%');
