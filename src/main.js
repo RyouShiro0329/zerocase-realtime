@@ -787,7 +787,7 @@ function aimLine() {
   aimMesh.visible = on; laser.visible = on && !melee && !!w.laser; aimW.visible = false; aimH.hidden = true; if (!on) return;   // 雷射線：槍有改造（laser）才有，目前沒有這種槍；敵人狙擊手的紅線在 enemies.js，不受影響
   // 近戰：只畫一個短短的扇形（揮得到的範圍）；槍：散布錐＋雷射
   const a = Math.atan2(aim.dz, aim.dx), s = melee ? .55 : spread(), h = melee ? null : raycast(P.x, P.z, aim.dx, aim.dz, 26, P), L = melee ? MW().reach + .25 : Math.min(h.t, 9);
-  const p = aimGeo.attributes.position, y = melee ? .05 : .72;   // 槍的紅色扇形抬到槍口高度，和白線同一個高度（T-019；斜俯視下貼地會看起來錯開）；近戰的扇形照舊貼地
+  const p = aimGeo.attributes.position, y = melee ? .05 : AIM.fanY;   // 槍的紅色扇形抬到槍口高度，和白線同一個高度（T-019；斜俯視下貼地會看起來錯開）；近戰的扇形照舊貼地
   p.setXYZ(0, P.x, y, P.z); p.setXYZ(1, P.x + Math.cos(a - s) * L, y, P.z + Math.sin(a - s) * L); p.setXYZ(2, P.x + Math.cos(a + s) * L, y, P.z + Math.sin(a + s) * L); p.needsUpdate = true; aimGeo.computeBoundingSphere();
   if (melee) return;
   aimMarks(a, s, h.t, t, clamp(aim.t / ST.aimT(w), 0, 1), w); if (!laser.visible) return;
