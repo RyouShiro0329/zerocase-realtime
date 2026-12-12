@@ -25,4 +25,19 @@ run('電腦鍵盤滑鼠', async t => {
   t.check(await p.evaluate(() => !document.getElementById('bag').hidden), 'Tab 打開背包');
   await p.keyboard.press('Escape'); await until(p, () => document.getElementById('bag').hidden, null, 5000);
   t.check(await p.evaluate(() => document.getElementById('bag').hidden), 'Esc 關掉背包');
+  // 放開瞄準不歸零（T-019，主人選方案 A，手機和電腦一致）：開槍後照後座力退掉一段，很快再按下去就接著合；放著不瞄，約 1 秒內退回 0
+  { await p.evaluate(() => { const P = __G.P, I = __G.INV; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; I.mags.pistol = 5; P.kick = 0; P.cyc = 0; P.swapT = 0; });
+    await p.mouse.move(900, 300); await p.mouse.down({ button: 'right' });
+    const full = await until(p, () => __G.aim.on && __G.aim.t >= __G.ST.aimT(__G.WPN.pistol), null, 15000);
+    const m0 = await p.evaluate(() => __G.INV.mags.pistol); await p.mouse.down({ button: 'left' }); await p.mouse.up({ button: 'left' });
+    const shot = await until(p, m0 => __G.INV.mags.pistol < m0, m0, 10000); await p.mouse.up({ button: 'right' });
+    const off = await p.evaluate(() => ({ 瞄準中: __G.aim.on, 進度: +__G.aim.t.toFixed(3), 合完: __G.ST.aimT(__G.WPN.pistol) }));
+    // 在按下右鍵那一刻記下進度（遊戲處理完按下之後、下一張畫面之前）；等到測試讀的時候遊戲已經走了好幾張畫面，從 0 開始也會長回一些
+    const before = await p.evaluate(() => { window.__at = null; addEventListener('mousedown', () => { window.__at = __G.aim.t; }, { once: true }); return +__G.aim.t.toFixed(3); });
+    await p.mouse.down({ button: 'right' }); await until(p, () => __G.aim.on && window.__at !== null, null, 5000);
+    const again = await p.evaluate(() => +window.__at.toFixed(3)); await p.mouse.up({ button: 'right' }); await until(p, () => !__G.aim.on, null, 5000);
+    await gameTime(p, 1.5); const later = await p.evaluate(() => __G.aim.t);
+    t.check(full && shot && !off.瞄準中 && off.進度 > 0 && off.進度 < off.合完, '合完開一槍再放開：瞄準進度照後座力退掉一段，沒有歸零', off);
+    t.check(before > 0 && again >= before * .5, '很快再按下瞄準：從剩下的進度接著合，不是從 0 開始', { 按下前的進度: before, 按下那一刻的進度: again });
+    t.check(later === 0, '放著不瞄準：遊戲時間 1.5 秒後瞄準進度退回 0（像把槍放下來）', { 一秒半後: later }); }
 });

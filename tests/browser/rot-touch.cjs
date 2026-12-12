@@ -158,6 +158,11 @@ run('假橫向觸控（直立 390×844）', async t => {
       const m0 = await p.evaluate(() => { let n = 0; window.__rnd = Math.random; Math.random = () => (n++ % 2 ? .1 : .9); return __G.INV.mags.pistol; });
       await touch('touchEnd', []); const shot = await until(p, m0 => __G.INV.mags.pistol < m0, m0, 10000);
       const r = await p.evaluate(() => { Math.random = window.__rnd; const w = __G.WPN.pistol; return { 偏離角度: +Math.abs(__G.aim.off).toFixed(4), 合完半角: w.spread[1], 腰射半角: w.spread[0] }; });
-      t.check(full && shot && r.偏離角度 <= r.合完半角, '橫向 844×390：觸控瞄準到合完才放開，子彈用合完的寬度射出去（不是沒瞄準的寬度）', { ...r, 有合完: !!full, 有開槍: !!shot }); }
+      t.check(full && shot && r.偏離角度 <= r.合完半角, '橫向 844×390：觸控瞄準到合完才放開，子彈用合完的寬度射出去（不是沒瞄準的寬度）', { ...r, 有合完: !!full, 有開槍: !!shot });
+      // 觸控也一樣不歸零（T-019 方案 A）：開完槍馬上再按下右搖桿，從後座力退剩的進度接著合（原地按下、不拖就放開＝取消，不會再開一槍）
+      // 在手指按下那一刻記下進度（遊戲處理完按下之後、下一張畫面之前）；等到測試讀的時候遊戲已經走了好幾張畫面，從 0 開始也會長回一些
+      const before = await p.evaluate(() => { window.__at = null; addEventListener('pointerdown', () => { window.__at = __G.aim.t; }, { once: true }); return +__G.aim.t.toFixed(3); });
+      await touch('touchStart', [[sx, sy]]); const again = await until(p, () => window.__at !== null, null, 5000) && await p.evaluate(() => +window.__at.toFixed(3)); await touch('touchEnd', []);
+      t.check(before > 0 && again >= before * .5, '橫向 844×390：觸控開完槍很快再按下瞄準，從剩下的進度接著合，不是從 0 開始', { 放開時的進度: before, 再按下時的進度: again }); }
   }
 });
