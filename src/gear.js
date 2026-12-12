@@ -1,5 +1,6 @@
 // 舊版遊戲的道具、武器、背包與音效（資料由 prep.cjs 從 zerocase-tactics 取出）
 import DATA from './gamedata.json';
+import { WCLS, ICLS_NAME, short as strShort, pt as attrPt } from './stats.js';
 export const ITEMS = DATA.items;
 const $ = id => document.getElementById(id);
 
@@ -64,26 +65,38 @@ export function groan(vol, x, z) {
 /* ================= 武器（數值沿用舊版 weapon-registry；射速、裝填時間是即時制新增） ================= */
 // spread：[腰射, 完全瞄準] 的半角（弧度），子彈在這個範圍內平均分布；range：有效射程（格）
 // 移動中開槍（T-017，主人 2026-12-11：停下來花時間瞄準才是槍的正確用法，邊走邊打只有很近才稍微打得中）
+// cls：武器類別（stats.js 的 WCLS）；manual：手動上膛（拉栓、泵動吃敏捷）；str：力量需求（沒達到換彈、切換變慢；T-018，數值試玩再調）
 // move：移動時瞄準線多張開的半角（弧度）；hold：移動時瞄準線合不起來，已經合的會退回去
 export const AIM = { move: .17, hold: true };
 export const WPN = {
-  win_model70: { ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.26, .008], aimTime: 2, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, kick: .5 },
-  pistol: { ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.12, .04], aimTime: .6, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', kick: .15 },
-  mp5: { ammo: 'ammo9', cap: 30, mode: 'burst', burst: 5, bi: .075, cycle: .4, reload: 'mag', rt: 2.3, dmg: [29, 41], pel: 1, spread: [.16, .05], aimTime: .8, range: 17, noise: 15, fire: 'mp5_fire', rl: 'mp5_reload', shell: 'casing9', kick: .1 },
-  fal: { ammo: 'ammo762', cap: 20, mode: 'burst', burst: 3, bi: .12, cycle: .55, reload: 'mag', rt: 2.6, dmg: [58, 72], pel: 1, spread: [.2, .03], aimTime: 1.2, range: 25, noise: 17, fire: 'fal_fire', rl: 'fal_reload', shell: 'casing', kick: .3 },
-  sw_model500: { ammo: 'ammo500', cap: 5, mode: 'semi', cycle: .75, reload: 'mag', rt: 2.8, dmg: [98, 132], pel: 1, spread: [.17, .035], aimTime: 1, range: 15, noise: 17, fire: 'm500_fire', rl: 'm500_reload', pen: 2, kick: .6 },
-  remington870: { ammo: 'shell', cap: 8, mode: 'pump', cycle: .8, reload: 'single', rt: .55, dmg: [19, 35], pel: 8, pelSpread: .12, spread: [.14, .06], aimTime: .5, range: 11, noise: 17, fire: 'sg_fire', cyc: 'sg_pump', cycDelay: .3, rlEach: 'sg_shell', kick: .5 },
+  win_model70: { cls: 'heavyGun', manual: 1, str: 2, ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.26, .008], aimTime: 2, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, kick: .5 },
+  pistol: { cls: 'lightGun', ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.12, .04], aimTime: .6, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', kick: .15 },
+  mp5: { cls: 'lightGun', ammo: 'ammo9', cap: 30, mode: 'burst', burst: 5, bi: .075, cycle: .4, reload: 'mag', rt: 2.3, dmg: [29, 41], pel: 1, spread: [.16, .05], aimTime: .8, range: 17, noise: 15, fire: 'mp5_fire', rl: 'mp5_reload', shell: 'casing9', kick: .1 },
+  fal: { cls: 'heavyGun', str: 2, ammo: 'ammo762', cap: 20, mode: 'burst', burst: 3, bi: .12, cycle: .55, reload: 'mag', rt: 2.6, dmg: [58, 72], pel: 1, spread: [.2, .03], aimTime: 1.2, range: 25, noise: 17, fire: 'fal_fire', rl: 'fal_reload', shell: 'casing', kick: .3 },
+  sw_model500: { cls: 'heavyGun', str: 3, ammo: 'ammo500', cap: 5, mode: 'semi', cycle: .75, reload: 'mag', rt: 2.8, dmg: [98, 132], pel: 1, spread: [.17, .035], aimTime: 1, range: 15, noise: 17, fire: 'm500_fire', rl: 'm500_reload', pen: 2, kick: .6 },
+  remington870: { cls: 'heavyGun', manual: 1, ammo: 'shell', cap: 8, mode: 'pump', cycle: .8, reload: 'single', rt: .55, dmg: [19, 35], pel: 8, pelSpread: .12, spread: [.14, .06], aimTime: .5, range: 11, noise: 17, fire: 'sg_fire', cyc: 'sg_pump', cycDelay: .3, rlEach: 'sg_shell', kick: .5 },
 };
+// cls：徒手類／輕型近戰／重型近戰；str：力量需求（沒達到揮得慢、傷害少）
 export const MELEE = {
-  fists: { dmg: [12, 18], cd: .5, reach: .75, snd: 'fist', stag: .6, st: 7, verb: '你一拳打在', name: '徒手' },
-  championKnuckles: { dmg: [30, 45], cd: .55, reach: .85, snd: 'fist', stag: .9, st: 8, verb: '冠軍指虎打在' },
+  fists: { cls: 'unarmed', dmg: [12, 18], cd: .5, reach: .75, snd: 'fist', stag: .6, st: 7, verb: '你一拳打在', name: '徒手' },
+  championKnuckles: { cls: 'unarmed', dmg: [30, 45], cd: .55, reach: .85, snd: 'fist', stag: .9, st: 8, verb: '冠軍指虎打在' },
   // 消防斧：很重，一下就能劈開骨頭，揮得慢、耗體力；鐵撬：沉重耐用（數值依文字版的傷害骰換算）
-  fireaxe: { dmg: [55, 75], cd: .95, reach: 1, snd: 'knife', stag: 1, st: 14, verb: '消防斧劈進' },
-  crowbar: { dmg: [35, 50], cd: .7, reach: .95, snd: 'fist', stag: 1, st: 10, verb: '鐵撬砸在' },
-  fieldKnife: { dmg: [38, 55], cd: .6, reach: .9, snd: 'knife', stag: .45, st: 7, verb: '野戰軍刀刺進' },
+  fireaxe: { cls: 'heavyMelee', str: 3, dmg: [55, 75], cd: .95, reach: 1, snd: 'knife', stag: 1, st: 14, verb: '消防斧劈進' },
+  crowbar: { cls: 'heavyMelee', str: 2, dmg: [35, 50], cd: .7, reach: .95, snd: 'fist', stag: 1, st: 10, verb: '鐵撬砸在' },
+  fieldKnife: { cls: 'lightMelee', dmg: [38, 55], cd: .6, reach: .9, snd: 'knife', stag: .45, st: 7, verb: '野戰軍刀刺進' },
 };
 
-/* ================= 背包：20 格（5×4），步槍類佔兩格 ================= */
+// 道具類別（stats.js 的 ICLS_NAME）：新增道具時填這裡，效果自動套用（醫療吃智力）。材料、彈藥不屬於這四類
+export const ICLS = { med: 'medical', bandage: 'medical', painkiller: 'medical', splint: 'medical', antibiotic: 'medical' };
+// 背包、詳細說明用的一行：類別、手動上膛、力量需求（沒達到時寫出需要多少、目前多少）
+export function clsLine(id) {
+  const w = WPN[id] || MELEE[id], ic = ICLS[id]; if (!w) return ic ? ICLS_NAME[ic] : '';
+  let s = WCLS[w.cls] + (w.manual ? '、手動上膛' : '');
+  if (w.str) s += strShort(w) ? `<br><b style="color:#e0a46a">力量需求 ${w.str}，你目前 ${attrPt('str')}（${w.ammo ? '換彈、換槍變慢' : '揮得慢、傷害變小'}）</b>` : `<br>力量需求 ${w.str}`;
+  return s;
+}
+
+/* ================= 背包：5 欄，排數看力量（力量 0～1 是 4 排，每 2 點加 1 排），步槍類佔兩格 ================= */
 // 裝備欄兩格：槍、近戰（2026-12-10 主人定案）；hand＝現在拿在手上的是哪一格（gun／melee）
 export const INV = { cols: 5, rows: 4, items: [], firearm: null, melee: 'fists', hand: 'melee', mags: {} };
 const ORDER = ['firearm', 'melee-weapon', 'healing', 'treatment', 'ammunition', 'material'];
@@ -97,6 +110,8 @@ function layout(list) {
   }
   return { pos, occ };
 }
+// 改背包排數（力量變了）：放不下現有物品就不縮
+export function setRows(n) { const o = INV.rows; INV.rows = n; if (!layout(INV.items)) INV.rows = o; return INV.rows; }
 export const count = id => INV.items.filter(i => i.id === id).reduce((a, i) => a + i.n, 0);
 export function add(id, n = 1) {
   const d = ITEMS[id]; if (!d) return 0; let left = n;
@@ -119,7 +134,7 @@ export function closeBag() { if ($('bag').hidden) return; play('zipper', .6, und
 function esc(s) { return String(s).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
 const equipped = id => INV.firearm === id || INV.melee === id;
 export function renderBag() {
-  const L = layout(INV.items), g = $('grid'); let h = '';
+  const L = layout(INV.items), g = $('grid'); let h = ''; g.style.gridTemplateRows = `repeat(${INV.rows},var(--cell,62px))`;
   for (let r = 0; r < INV.rows; r++) for (let c = 0; c < INV.cols; c++) if (!L.occ[r][c]) h += `<div class="slot empty" style="grid-row:${r + 1};grid-column:${c + 1}"></div>`;
   L.pos.forEach(p => {
     const d = ITEMS[p.it.id], idx = INV.items.indexOf(p.it), wd = d.weaponId ? WPN[p.it.id] : null;
@@ -146,10 +161,11 @@ function renderDetail() {
   const D = $('det'); if (!sel) { D.innerHTML = `<p class="hint2">點一個物品查看。<br>${hooks.hint?.() || '背包打開時，時間不會停。'}</p>${hooks.statusHtml?.() || ''}`; return; }
   const d = ITEMS[sel.id], wd = WPN[sel.id], m = MELEE[sel.id];
   let info = '', acts = [];
-  if (wd) { info = `槍內 ${INV.mags[sel.id] ?? 0} / ${wd.cap} 發　・　備用 ${count(wd.ammo)} 發<br>${{ bolt: '栓動，每發手動拉槍機', semi: '半自動', burst: wd.burst + ' 發點放', pump: '泵動，每發手動上膛' }[wd.mode]}　・　${wd.reload === 'single' ? '逐發填彈' : '更換彈匣'}`; if (INV.firearm !== sel.id) acts.push(['equip', '裝備']); }
+  if (wd || m) info = clsLine(sel.id) + (wd ? '<br>' : '');
+  if (wd) { info += `槍內 ${INV.mags[sel.id] ?? 0} / ${wd.cap} 發　・　備用 ${count(wd.ammo)} 發<br>${{ bolt: '栓動，每發手動拉槍機', semi: '半自動', burst: wd.burst + ' 發點放', pump: '泵動，每發手動上膛' }[wd.mode]}　・　${wd.reload === 'single' ? '逐發填彈' : '更換彈匣'}`; if (INV.firearm !== sel.id) acts.push(['equip', '裝備']); }
   else if (m) { if (INV.melee !== sel.id) acts.push(['equip', '裝備']); }
   else if (d.cat === 'ammunition') { const who = Object.entries(WPN).filter(([, w]) => w.ammo === sel.id).map(([k]) => ITEMS[k]?.name).filter(Boolean); info = `${count(sel.id)} 發${who.length ? '　・　' + who.join('、') + ' 使用' : ''}`; }
-  else { info = d.stack > 1 ? `${count(sel.id)} 個` : ''; const u = hooks.useLabel?.(sel.id); if (u) acts.push(['use', u]); }
+  else { info = (ICLS[sel.id] ? clsLine(sel.id) + '　・　' : '') + (d.stack > 1 ? `${count(sel.id)} 個` : ''); const u = hooks.useLabel?.(sel.id); if (u) acts.push(['use', u]); }
   if (hooks.drop && !equipped(sel.id)) acts.push(['drop', '丟在地上']);
   D.innerHTML = `<div class="dh">${d.icon ? `<img src="${d.icon}" alt="">` : ''}<div><b>${esc(d.name)}</b><small>${info}</small></div></div><p>${esc(d.desc || '')}</p><div class="acts">${acts.map(([k, t]) => `<button data-a="${k}">${t}</button>`).join('')}</div>`;
   D.querySelectorAll('button[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a, id = sel.id; if (a === 'equip') hooks.equip?.(id); if (a === 'use') hooks.use?.(id); if (a === 'drop') hooks.drop?.(sel); if (!INV.items.includes(sel)) sel = null; if (!bagOpen()) return; renderBag(); });

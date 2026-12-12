@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx } from './gear.js';
+import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows } from './gear.js';
+import * as ST from './stats.js';
 import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf } from './world.js';
 import { MP, initMP, asP, curRemote, relay, tick as mpTick, renderRemotes, clientUpdate, myShot, out as mpOut, hostFloor, menu as mpMenu, hostOut } from './mp.js';
 import { BODY, attachBody, updateBody } from './body.js';
@@ -155,6 +156,9 @@ function animHuman(u, dt) {
 /* =============== 玩家與敵人 =============== */
 let SPAWN = F.objects.find(o => o.kind === 'spawn'), EXIT = F.objects.find(o => o.kind === 'exit');
 const P = { x: SPAWN.x - .5, z: SPAWN.y - .5, fx: 1, fz: 0, hp: 200, mhp: 200, st: 100, mag: 5, res: 25, band: 1, med: 0, cyc: 0, burst: 0, burstT: 0, kick: 0, swapT: 0, bleed: 0, bleedT: 0, painT: 0, infect: 0, hurtLimb: 0, dazeT: 0, burnT: 0, downT: 0, grabT: 0, grabBy: null, rootT: 0, healMax: 3, healId: null, bolt: 0, punchT: 0, punchCd: 0, sneak: false, relT: 0, healT: 0, r: .22, moveSpeed: 0, hurtT: 0, dead: false };
+// 屬性換算到角色身上（T-018）：最大生命（體質）、背包排數（力量）。屬性改了就再叫一次；生命照比例
+function applyAttrs() { const m = ST.maxHp(), r = P.mhp ? P.hp / P.mhp : 1; P.mhp = m; P.hp = Math.max(P.hp > 0 ? 1 : 0, Math.round(m * r)); setRows(ST.bagRows()); if (bagOpen()) renderBag(); }
+applyAttrs();
 P.mesh = makeHuman({ pants: 0x2a3348, shirt: 0x5a4632, skin: 0xe8c4a8, hair: 0xd8b060, longHair: true, gun: true, rig: true, female: true, pack: true, model: 'player', keep: true }); scene.add(P.mesh); setTimeout(setGunLook);
 // 敵人：每個位置照地圖資料的 enemyId 生成（2026-12-10 起不再把街區的感染者換成其他種類測試）
 const Z = [];
@@ -307,7 +311,7 @@ function pickTarget() {
   }
   return best;
 }
-const spread = () => { const w = W0(), mv = P.moveSpeed > .05 ? AIM.move : 0, k = clamp(aim.t / w.aimTime, 0, 1); return (P.hurtLimb === 'arm' ? .06 : 0) + (P.dazeT > 0 ? .1 : 0) + w.spread[0] + (w.spread[1] - w.spread[0]) * k + mv + P.kick; };
+const spread = () => { const w = W0(), mv = P.moveSpeed > .05 ? AIM.move : 0, k = clamp(aim.t / ST.aimT(w), 0, 1); return (P.hurtLimb === 'arm' ? .06 : 0) + (P.dazeT > 0 ? .1 : 0) + w.spread[0] + (w.spread[1] - w.spread[0]) * k + mv + P.kick; };
 const magOf = () => INV.mags[INV.firearm] || 0;
 function fire() {
   if (INV.hand === 'melee') return meleeAim();   // 拿近戰武器：右搖桿放開＝朝瞄準方向揮
@@ -321,7 +325,7 @@ function shoot() {
   const w = W0(); if (!w || magOf() <= 0) { P.burst = 0; play('dryfire', .7); return; }
   INV.mags[INV.firearm]--; P.burst--;
   const st = aim.shotTgt; if (st && !st.dead && los(P.x, P.z, st.x, st.z)) { const dx = st.x - P.x, dz = st.z - P.z, l = Math.hypot(dx, dz) || 1; aim.dx = dx / l; aim.dz = dz / l; }
-  const tk = clamp(aim.t / w.aimTime, 0, 1);   // 開槍當下瞄準線合起的比例（1＝合完，這一槍打中會爆頭）
+  const tk = clamp(aim.t / ST.aimT(w), 0, 1);   // 開槍當下瞄準線合起的比例（1＝合完，這一槍打中會爆頭）
   aim.off = (Math.random() * 2 - 1) * spread();   // 這一槍偏離瞄準方向的角度（測試會讀）
   const a0 = Math.atan2(aim.dz, aim.dx) + aim.off;   // 子彈在兩條瞄準線之間平均分布
   play(w.fire, 1, undefined, undefined, { jit: .05 }); muzzle.position.set(P.x + Math.cos(a0) * .5, .8, P.z + Math.sin(a0) * .5); muzzle.intensity = 34;
@@ -337,7 +341,7 @@ function shoot() {
   for (const [u, dm0] of hits) { const head = w.pel === 1 && tk >= 1 && u === st,   // 爆頭不擲骰：瞄準線合完（準心出現）那一槍打中鎖定的目標才算；沒合完只會打到身體或打空
     dm = Math.round(dm0 * (head ? 2 : 1)); const dx = u.x - P.x, dz = u.z - P.z, l = Math.hypot(dx, dz) || 1; damage(u, dm, dx / l, dz / l, head); log(head ? `爆頭。${u.name}${u.dead ? '直接倒下' : '晃了一下'}。（-${dm}）` : `命中${u.name}。（-${dm}）`, '#ffd0a0'); }
   makeNoise(P.x, P.z, w.noise); P.kick = Math.min(.25, P.kick + w.kick * .3); aim.t *= .35;
-  if (P.burst <= 0) { P.cyc = w.cycle; if (w.cyc) play(w.cyc, .8, undefined, undefined, { delay: w.cycDelay || 0 }); }
+  if (P.burst <= 0) { P.cyc = ST.cycleT(w); if (w.cyc) play(w.cyc, .8, undefined, undefined, { delay: (w.cycDelay || 0) * P.cyc / w.cycle }); }   // 手動上膛的拉栓、泵動吃敏捷
   else P.burstT = w.bi;
 }
 function damage(e, dm, dx, dz, head, o) {
@@ -359,19 +363,21 @@ function swapHand(to) {
   const next = to || (INV.hand === 'gun' ? 'melee' : 'gun'); if (next === INV.hand) return;
   if (next === 'gun' && !INV.firearm) return log('你沒有槍。', '#9a9286');
   if (P.healT > 0 || P.downT > 0) return;
-  INV.hand = next; P.relT = 0; P.burst = 0; P.cyc = 0; aim.t = 0; P.swapT = .5; play('equip', .7); setGunLook();
+  INV.hand = next; P.relT = 0; P.burst = 0; P.cyc = 0; aim.t = 0; P.swapT = ST.swapGunT(.5, WPN[INV.firearm]);   // 槍械切換吃敏捷
+  play('equip', .7); setGunLook();
   log(next === 'gun' ? `你拿起${ITEMS[INV.firearm].name}。` : `你改用${ITEMS[INV.melee]?.name || '拳頭'}。`);
 }
 function unequip(k) { if (k === 'gun') { INV.firearm = null; INV.hand = 'melee'; } else INV.melee = 'fists'; P.swapT = .3; setGunLook(); }
 function punch() {
   // 被抱住時：近戰鍵＝掙扎
-  if (P.grabT > 0) { if (P.punchCd > 0) return; P.punchCd = .18; P.grabT -= .6; play('fist', .8); G_shake(.08);
+  if (P.grabT > 0) { if (P.punchCd > 0) return; P.punchCd = .18; P.grabT -= ST.escape(.6);   // 掙脫吃敏捷
+    play('fist', .8); G_shake(.08);
     if (P.grabT <= 0) { const g = P.grabBy; P.grabT = 0; P.grabBy = null; if (g && !g.dead) { if (MP.client) mpOut(['free', g.id, r2((g.x - P.x) * .6), r2((g.z - P.z) * .6)]); else { g.stag = .9; moveUnit(g, (g.x - P.x) * .6, (g.z - P.z) * .6); } } log('你用力把它推開！', '#9fc79a'); } else log('你拚命掙扎……'); return; }
   if (P.downT > 0) return;
-  if (P.srch) P.srch = null; const m = MELEE[INV.melee]; if (!m || P.punchCd > 0 || P.st < m.st || P.healT > 0 || P.swapT > 0) return; P.punchCd = m.cd; P.punchT = .3; P.st -= m.st;
+  if (P.srch) P.srch = null; const m = MELEE[INV.melee]; if (!m || P.punchCd > 0 || P.st < m.st || P.healT > 0 || P.swapT > 0) return; P.punchCd = ST.meleeCd(m); P.punchT = .3; P.st -= m.st;
   let best = null, bd = 1e9; for (const e of Z) { if (e.dead) continue; const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d > m.reach) continue; if ((dx * P.fx + dz * P.fz) / d < .45) continue; if (d < bd) { bd = d; best = e; } }
   play(m.snd, best ? 1 : .6, undefined, undefined, { rate: best ? 1 : 1.25 });
-  if (best) { const dm = rint(...m.dmg); damage(best, dm, P.fx, P.fz, false, { stag: m.stag, push: .4 }); log(`${m.verb}${best.name}身上。（-${dm}）`, '#ffd0a0'); }
+  if (best) { const dm = Math.round(rint(...m.dmg) * ST.meleeDmg(m)), kb = ST.meleePush(m); damage(best, dm, P.fx, P.fz, false, { stag: m.stag * kb, push: .4 * kb }); log(`${m.verb}${best.name}身上。（-${dm}）`, '#ffd0a0'); }
   makeNoise(P.x, P.z, 3.5);
 }
 function reload() {
@@ -382,21 +388,22 @@ function reload() {
 function equip(id) {
   if (WPN[id]) { if (INV.firearm === id) return; INV.firearm = id; INV.hand = 'gun'; P.relT = 0; P.burst = 0; P.cyc = 0; aim.t = 0; }
   else if (MELEE[id]) INV.melee = id; else return;
-  P.swapT = .6; play('equip', .8); log(`你換上${ITEMS[id].name}。`); setGunLook();
+  P.swapT = WPN[id] ? ST.swapGunT(.6, WPN[id]) : .6; play('equip', .8); log(`你換上${ITEMS[id].name}。`); setGunLook();
 }
 // 治療：在背包按「使用」後關上背包，開始倒數（期間不能動）
 const HEAL = {
-  med: { t: 3, lbl: '使用', run() { P.hp = Math.min(P.mhp, P.hp + 45); return '你用急救敷料包處理好傷口。（+45）'; }, snd: 'heal' },
-  bandage: { t: 2, lbl: '包紮', run() { const b = P.bleed; P.bleed = 0; P.hp = Math.min(P.mhp, P.hp + 5); return b ? '你用繃帶壓住傷口，止住了血。' : '你把繃帶纏緊。'; }, snd: 'heal' },
+  med: { t: 3, lbl: '使用', run() { const n = ST.medAmt(45); P.hp = Math.min(P.mhp, P.hp + n); return `你用急救敷料包處理好傷口。（+${n}）`; }, snd: 'heal' },
+  bandage: { t: 2, lbl: '包紮', run() { const b = P.bleed; P.bleed = 0; P.hp = Math.min(P.mhp, P.hp + ST.medAmt(5)); return b ? '你用繃帶壓住傷口，止住了血。' : '你把繃帶纏緊。'; }, snd: 'heal' },
   painkiller: { t: 1, lbl: '服用', run() { P.painT = 90; return '你乾吞了一顆止痛藥。疼痛慢慢退下去。（90 秒內體力恢復較快）'; }, snd: 'pill' },
   splint: { t: 3, lbl: '使用', need: () => P.hurtLimb, run() { P.hurtLimb = 0; return '你用夾板固定受傷的地方。'; }, snd: 'heal', no: '目前沒有需要固定的傷。' },
-  antibiotic: { t: 1, lbl: '服用', need: () => P.infect > 0, run() { P.infect = Math.max(0, P.infect - 30); return '你吞下抗生素。'; }, snd: 'pill', no: '目前沒有感染。' },
+  antibiotic: { t: 1, lbl: '服用', need: () => P.infect > 0, run() { P.infect = Math.max(0, P.infect - ST.medAmt(30)); return '你吞下抗生素。'; }, snd: 'pill', no: '目前沒有感染。' },
 };
 function useItem(id) {
   const h = HEAL[id]; if (!h || !invCount(id)) return;
   if (h.need && !h.need()) { log(h.no, '#e0a46a'); return; }
   if (id === 'med' && P.hp >= P.mhp) { log('你沒有受傷。', '#e0a46a'); return; }
-  closeBag(); P.healT = h.t; P.healMax = h.t; P.healId = id; play(h.snd, .8); log(`你停下來處理傷勢……（${h.t} 秒，不能移動）`);
+  const t = ICLS[id] === 'medical' ? +ST.medT(h.t).toFixed(1) : h.t;   // 醫療用品的速度吃智力
+  closeBag(); P.healT = t; P.healMax = t; P.healId = id; play(h.snd, .8); log(`你停下來處理傷勢……（${t} 秒，不能移動）`);
 }
 bindBag({
   drop: it => { dropItem(it); },
@@ -405,7 +412,7 @@ bindBag({
   onClose() { paused = false; bagUp = false; last = performance.now(); hud(); },
   equip, use: useItem, unequip, swap: () => swapHand(),
   useLabel: id => HEAL[id]?.lbl,
-  statusHtml: () => `<div class="st2">生命 ${P.hp}/${P.mhp}${P.bleed ? '　<b style="color:#e06a5a">流血中</b>' : ''}${P.infect ? `　感染 ${P.infect}%` : ''}${P.painT > 0 ? '　止痛中' : ''}<br>槍械：${INV.firearm ? ITEMS[INV.firearm].name : '沒有'}<br>近戰：${ITEMS[INV.melee]?.name || MELEE[INV.melee]?.name || '徒手'}</div>`,
+  statusHtml: () => `<div class="st2">生命 ${P.hp}/${P.mhp}${P.bleed ? '　<b style="color:#e06a5a">流血中</b>' : ''}${P.infect ? `　感染 ${P.infect}%` : ''}${P.painT > 0 ? '　止痛中' : ''}<br>槍械：${INV.firearm ? ITEMS[INV.firearm].name : '沒有'}<br>近戰：${ITEMS[INV.melee]?.name || MELEE[INV.melee]?.name || '徒手'}<br>屬性：${ST.ATTRS.map(k => ST.ATTR_NAME[k] + ' ' + ST.pt(k)).join('　')}</div>`,
 });
 // 起始裝備（主人 2026-12-10 晚指示，測連線期間）：背包塞滿六把槍、五種子彈、五種補血用品（剛好 20 格），彈匣全滿，手上拿 Model 70；近戰是拳頭
 // 正式版開局要不要回到「空手、在旅館裡找」之後再決定（HANDOFF D-011）
@@ -610,7 +617,7 @@ $('bAct').onclick = async () => {
   if (a.k === 'door' && a.d.o.locked) { play('click', .7); makeNoise(P.x, P.z, 1.2); log(a.d.o.lockText || `${a.d.o.name || '門'}鎖著。`, '#c8b898'); }
   else if (a.k === 'door') { const d = a.d; if (d.open && Math.hypot(P.x - d.x - .5, P.z - d.y - .5) < .45) return; d.open = !d.open; applyDoors();
     if (MP.client) { const i = DOORS.indexOf(d); MP.doorHold.set(i, performance.now() + 900); mpOut(['door', i, d.open ? 1 : 0]); } play(d.open ? 'door_open' : 'door_close', .9); log(d.open ? `你推開了${d.o.name || '門'}。` : `你把${d.o.name || '門'}關上。`); makeNoise(P.x, P.z, 2.5); }
-  else if (a.k === 'spot') { if (P.srch || P.healT > 0) return; P.srch = { k: 'spot', s: a.s, f: F.id, i: SPOTS.indexOf(a.s), t: 0, dur: SEARCH_T }; play('rummage', .8); makeNoise(P.x, P.z, 2); }
+  else if (a.k === 'spot') { if (P.srch || P.healT > 0) return; P.srch = { k: 'spot', s: a.s, f: F.id, i: SPOTS.indexOf(a.s), t: 0, dur: ST.searchT(SEARCH_T) }; play('rummage', .8); makeNoise(P.x, P.z, 2); }
   else if (a.k === 'reread') { if (P.srch || P.healT > 0) return; await card(a.s.name, a.s.text); }
   else if (a.k === 'gi') { if (P.srch || P.healT > 0) return; const g = a.g; if (WPN[g.id] && invCount(g.id)) return log(`你已經有一把${ITEMS[g.id].name}了。`, '#e0a46a'); if (!roomFor(g.id)) return log('背包放不下了。', '#e0a46a'); P.srch = { k: 'gi', g, f: F.id, t: 0, dur: PICK_T }; play('rummage', .5); }
   else if (a.k === 'stairs' && MP.client) { log('目前由房主帶隊換樓層：請房主走到樓梯。', '#e0a46a'); }
@@ -653,7 +660,7 @@ function update(dt, now) {
     stepT -= dt * sp; if (stepT <= 0) { stepT = .55; play('step', run ? .6 : P.sneak ? .2 : .4); makeNoise(P.x, P.z, run ? 5 : P.sneak ? .9 : 2.2); }
   }
   if (sp < 1.2) P.st = Math.min(100, P.st + (P.painT > 0 ? 15 : 9) * (P.hurtLimb === 'torso' ? .5 : 1) * dt);
-  if (aim.on) { P.fx += (aim.dx - P.fx) * Math.min(1, dt * 16); P.fz += (aim.dz - P.fz) * Math.min(1, dt * 16); { const cap = W0() ? W0().aimTime : 1; if (AIM.hold && P.moveSpeed > .05) aim.t = Math.max(0, Math.min(aim.t, cap) - dt * 2); else aim.t = Math.min(aim.t + dt, cap); } }   // 瞄準進度最多累積到「合完」：不然瞄久一點，開完槍或走動之後還是算合完（連發好幾發爆頭、邊走邊爆頭）   // 移動時瞄準線合不起來，已經合的會退回去
+  if (aim.on) { P.fx += (aim.dx - P.fx) * Math.min(1, dt * 16); P.fz += (aim.dz - P.fz) * Math.min(1, dt * 16); { const cap = W0() ? ST.aimT(W0()) : 1; if (AIM.hold && P.moveSpeed > .05) aim.t = Math.max(0, Math.min(aim.t, cap) - dt * 2); else aim.t = Math.min(aim.t + dt, cap); } }   // 瞄準進度最多累積到「合完」：不然瞄久一點，開完槍或走動之後還是算合完（連發好幾發爆頭、邊走邊爆頭）   // 移動時瞄準線合不起來，已經合的會退回去
   const fl = Math.hypot(P.fx, P.fz) || 1; P.fx /= fl; P.fz /= fl;
   P.moveSpeed = sp; P.bolt = Math.max(0, P.bolt - dt); P.punchCd = Math.max(0, P.punchCd - dt); P.punchT = Math.max(0, P.punchT - dt); P.hurtT = Math.max(0, P.hurtT - dt);
   // 武器：連發、拉槍機／泵動、換槍、後座回穩、裝填
@@ -661,7 +668,7 @@ function update(dt, now) {
     P.cyc = Math.max(0, P.cyc - dt); P.swapT = Math.max(0, P.swapT - dt); P.kick = Math.max(0, P.kick - dt * .6); P.painT = Math.max(0, P.painT - dt); P.dazeT = Math.max(0, P.dazeT - dt); P.burnT = Math.max(0, P.burnT - dt);
     if (P.burst > 0) { P.burstT -= dt; if (P.burstT <= 0) shoot(); }
     if (P.relT > 0 && w.cap) { P.relT += dt;
-      const rt = w.rt * (P.hurtLimb === 'arm' ? 1.4 : 1);
+      const rt = ST.reloadT(w) * (P.hurtLimb === 'arm' ? 1.4 : 1);   // 換彈吃敏捷、力量需求
       if (w.reload === 'mag') { if (P.relT >= rt) { const n = invTake(w.ammo, Math.min(w.cap - magOf(), invCount(w.ammo))); INV.mags[INV.firearm] += n; P.relT = 0; } }
       else if (P.relT >= rt) { P.relT = .001; if (magOf() < w.cap && invCount(w.ammo)) { invTake(w.ammo, 1); INV.mags[INV.firearm]++; play(w.rlEach, .75); } if (magOf() >= w.cap || !invCount(w.ammo)) { P.relT = 0; if (w.rlEnd) play(w.rlEnd, .7); else if (w.cyc) play(w.cyc, .7); } } } }
   if (P.bleed) { P.bleedT -= dt; if (P.bleedT <= 0) { P.bleedT = 1.5; P.hp = Math.max(1, P.hp - 1); if (Math.random() < .25) { extraDecals.push({ k: 'blood', x: P.x, y: P.z, s: Math.random() * 1e9 }); rebakeAround(P.x, P.z); } } }
@@ -776,13 +783,13 @@ function aimLine() {
   const canc = !!stick.R && Math.hypot(stick.R.x, stick.R.y) <= .35; $('stickR').classList.toggle('cancel', canc);
   const melee = INV.hand === 'melee', w = W0(), on = aim.on && !P.dead && !canc && (melee || !!w);
   const t = on && aim.tgt; ret.visible = !!t && melee;   // 腳下的圈只給近戰；槍改用白線與合完的準心
-  if (t) { const k = w ? clamp(aim.t / w.aimTime, 0, 1) : 1; ret.position.set(t.x, .06, t.z); ret.scale.setScalar(1.6 - .6 * k); ret.material.color.setHex(k >= 1 ? 0xff2010 : 0xffa040); ret.rotation.z = performance.now() / 600; }
+  if (t) { const k = w ? clamp(aim.t / ST.aimT(w), 0, 1) : 1; ret.position.set(t.x, .06, t.z); ret.scale.setScalar(1.6 - .6 * k); ret.material.color.setHex(k >= 1 ? 0xff2010 : 0xffa040); ret.rotation.z = performance.now() / 600; }
   aimMesh.visible = on; laser.visible = on && !melee && !!w.laser; aimW.visible = false; aimH.hidden = true; if (!on) return;   // 雷射線：槍有改造（laser）才有，目前沒有這種槍；敵人狙擊手的紅線在 enemies.js，不受影響
   // 近戰：只畫一個短短的扇形（揮得到的範圍）；槍：散布錐＋雷射
   const a = Math.atan2(aim.dz, aim.dx), s = melee ? .55 : spread(), h = melee ? null : raycast(P.x, P.z, aim.dx, aim.dz, 26, P), L = melee ? MW().reach + .25 : Math.min(h.t, 9);
   const p = aimGeo.attributes.position; p.setXYZ(0, P.x, .05, P.z); p.setXYZ(1, P.x + Math.cos(a - s) * L, .05, P.z + Math.sin(a - s) * L); p.setXYZ(2, P.x + Math.cos(a + s) * L, .05, P.z + Math.sin(a + s) * L); p.needsUpdate = true; aimGeo.computeBoundingSphere();
   if (melee) return;
-  aimMarks(a, s, h.t, t, clamp(aim.t / w.aimTime, 0, 1), w); if (!laser.visible) return;
+  aimMarks(a, s, h.t, t, clamp(aim.t / ST.aimT(w), 0, 1), w); if (!laser.visible) return;
   const lp = laser.geometry.attributes.position; lp.setXYZ(0, P.x + aim.dx * .5, .72, P.z + aim.dz * .5); lp.setXYZ(1, h.x, .72, h.z); lp.needsUpdate = true; laser.geometry.computeBoundingSphere();
   laser.material.color.set(h.unit && h.unit !== P ? 0xff2010 : 0xff8060);
 }
@@ -845,4 +852,4 @@ function startGame() { audio(); started = true; last = performance.now(); $('loa
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { WPN, AIM, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { WPN, AIM, ST, applyAttrs, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };

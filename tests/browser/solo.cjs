@@ -135,6 +135,36 @@ run('單人基本操作', async t => {
       t.check(!!back, '邊走邊瞄：已經合完的瞄準線會退回去、合不起來', { 有退到零: !!back });
       t.check(shot && r.偏離角度 >= (r.站著腰射半角 + r.移動多張開) * .8 * .9, '邊走邊開槍：瞄準線比站著腰射多張開一大截（移動中開槍加重）', { ...r, 有開槍: !!shot }); }
   }
+  // 五項屬性的底層（T-018）：基準 0 點，每點約 5%；改了屬性要真的接到遊戲裡的數值
+  { const z = await p.evaluate(() => { const P = __G.P; __G.closeBag(); P.mhp = 1; P.hp = 1; __G.applyAttrs(); return { 生命上限: P.mhp, 屬性: { ...__G.ST.CHAR.attr } }; });
+    t.check(z.生命上限 === 200 && Object.values(z.屬性).every(v => v === 0), '屬性全部 0 點：生命上限 200（測試角色的手感不變）', z);
+    const c = await p.evaluate(() => { const P = __G.P, A = __G.ST.CHAR.attr; P.hp = 100; P.mhp = 200; A.con = 5; __G.applyAttrs(); return { 生命上限: P.mhp, 生命: P.hp }; });
+    t.check(c.生命上限 === 250 && c.生命 === 125, '體質 5：生命上限 250，目前生命照比例變成 125', c);
+    const b = await p.evaluate(() => { __G.ST.CHAR.attr.str = 10; __G.applyAttrs(); __G.openBag(); const n = document.querySelectorAll('#grid .slot').length, sz = [...document.querySelectorAll('#grid .slot')].reduce((a, e) => a + (+(e.style.gridColumn.match(/span (\d)/) || [0, 1])[1]), 0); __G.closeBag(); return { 排數: __G.INV.rows, 格數: sz }; });
+    t.check(b.排數 === 9 && b.格數 === 45, '力量 10：背包變成 9 排（每 2 點加 1 排），畫面上有 45 格', b);
+    const h = await p.evaluate(() => { const P = __G.P, A = __G.ST.CHAR.attr; A.int = 5; P.hp = 100; P.healT = 0; if (!__G.INV.items.some(i => i.id === 'med')) __G.INV.items.push({ id: 'med', n: 1 }); __G.useItem('med'); return { 治療秒數: P.healMax }; });
+    t.check(h.治療秒數 === 2.4, '智力 5：急救敷料包從 3 秒變成 2.4 秒', h);
+    await until(p, () => __G.P.healT <= 0, null, 30000);
+    t.check(await p.evaluate(() => __G.P.hp) === 100 + Math.round(45 * 1.25), '智力 5：急救敷料包補 56（原本 45）');
+    // 力量需求：消防斧要 3 點，力量 0 時揮得慢 30%；力量 3 就沒有懲罰、還多 15% 快
+    const ax = async str => { await p.evaluate(s => { __G.ST.CHAR.attr.str = s; __G.equip('fireaxe'); }, str); await until(p, () => __G.P.swapT <= 0 && __G.P.punchCd <= 0, null, 20000);
+      return p.evaluate(() => { const P = __G.P; P.st = 100; __G.punch(); return +P.punchCd.toFixed(3); }); };
+    const a0 = await ax(0), a3 = await ax(3);
+    t.check(a0 === +(0.95 * 1.3).toFixed(3) && a3 === +(0.95 / 1.15).toFixed(3), '消防斧力量需求 3：力量 0 揮完要等 1.235 秒，力量 3 只要 0.826 秒', { 力量0: a0, 力量3: a3 });
+    // 感知 5：瞄準進度最多累積到「合完」，合完的時間 ×0.8（瞄準線合得快）
+    await p.evaluate(() => { __G.ST.CHAR.attr.per = 5; __G.equip('pistol'); }); await until(p, () => __G.P.swapT <= 0 && __G.P.moveSpeed < .01, null, 20000);
+    await p.evaluate(() => { const a = __G.aim; a.on = true; a.t = 0; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = null; });
+    await gameTime(p, 1);
+    const pa = await p.evaluate(() => { const a = __G.aim, r = { 瞄準進度上限: +a.t.toFixed(3), 手槍合起秒數: __G.WPN.pistol.aimTime }; a.on = false; return r; });
+    t.check(pa.瞄準進度上限 === +(pa.手槍合起秒數 * .8).toFixed(3), '感知 5：手槍瞄準線 0.48 秒就合完（原本 0.6 秒）', pa);
+    // 智力 5：搜索時間 ×0.8
+    { const si = await nearestSpot(p, true);
+      if (si < 0) t.check(false, '找得到還沒搜過、有東西的搜索點（測智力的搜索速度）');
+      else { await besideSpot(p, si); await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索'));
+        const d = await p.evaluate(() => { document.getElementById('bAct').click(); const r = __G.srch?.dur; return r; });
+        t.check(Math.abs(d - 1.6 * .8) < 1e-9, '智力 5：搜索從 1.6 秒變成 1.28 秒', d);
+        await until(p, () => !document.getElementById('card').hidden, null, 30000); await p.evaluate(() => document.getElementById('cx').click()); } }
+    await p.evaluate(() => { Object.assign(__G.ST.CHAR.attr, { str: 0, agi: 0, con: 0, per: 0, int: 0 }); __G.applyAttrs(); }); }
   // 版本號三處（開頭第一頁、第二頁、遊戲中左下角）：文字相同、前 7 碼是目前的 commit；遊戲中的不壓到其他介面（主人 2026-12-11）
   { const head = require('child_process').execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim(), fs = require('fs');
     // 截圖是給人看的，不是判斷對錯：加 ZC_SHOT=1 才拍（GitHub 測試機軟體繪圖，1280×720 的截圖 30 秒拍不出來，2026-12-11 因此整支測試中斷）
