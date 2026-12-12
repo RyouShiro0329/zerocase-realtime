@@ -705,9 +705,10 @@ function update(dt, now) {
   { const hx = stick.L ? stick.L.x : kx, side = hx >= .5 ? 1 : hx <= -.5 ? -1 : 0;
     if (P.grabT > 0) { if (side && side !== P.wig) { if (P.wig) struggle(); P.wig = side; } } else P.wig = 0;
     P.freeT = Math.max(0, P.freeT - dt); }
+  const grab0 = P.grabT > 0;   // 這張畫面開始時有沒有被抱住（一開始就被抱住、這張畫面就鬆開，也要算「剛掙脫」）
   if (P.grabT > 0) { P.grabT -= dt * .15; if (!P.grabBy || P.grabBy.dead || P.grabT <= 0) { if (P.grabBy?.dead) log('抱住你的感染者鬆開了。', '#9fc79a'); P.grabT = 0; P.grabBy = null; } }
   // 剛掙脫的保護：不管是掙扎、自然鬆開還是敵人放手，只要這一刻從「被抱住」變成「沒被抱住」，0.6 秒內切換不換武器（審查員回報：原本只有最後一下掙扎剛好扣到 0 才有保護）
-  if (P.wasGrab && P.grabT <= 0) P.freeT = .6; P.wasGrab = P.grabT > 0;
+  if ((P.wasGrab || grab0) && P.grabT <= 0) P.freeT = .6; P.wasGrab = P.grabT > 0;
   srchUpdate(dt, mag > .12);
   const busy = P.healT > 0 || P.dead || P.downT > 0 || P.grabT > 0 || P.rootT > 0;
   let sp = 0;

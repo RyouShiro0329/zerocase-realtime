@@ -41,8 +41,8 @@ run('電腦鍵盤滑鼠', async t => {
     t.check(before > 0 && again >= before * .9, '很快再按下瞄準：從剩下的進度接著合，不是從 0 開始', { 按下前的進度: before, 按下那一刻的進度: again });
     t.check(later === 0, '放著不瞄準：遊戲時間 1.5 秒後瞄準進度退回 0（像把槍放下來）', { 一秒半後: later }); }
   // 掙扎（主人 2026-12-12 改）：被抱住時 A、D 輪流按掙脫；Q 不換武器；剛掙脫（不管怎麼鬆開的）0.6 秒內按 Q 也不換
-  { const grab = () => p.evaluate(() => { const P = __G.P, I = __G.INV; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; P.swapT = 0; P.punchCd = 0;
-      const e = __G.spawnEnemy('infected', P.x + .6, P.z, { state: 'idle' }); e.hp = e.mhp = 9999; e.stag = e.cd = 1e9; P.grabT = 2; P.grabBy = e; window.__pg = e; });
+  { const grab = (g = 2) => p.evaluate(g => { const P = __G.P, I = __G.INV; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; P.swapT = 0; P.punchCd = 0;
+      const e = __G.spawnEnemy('infected', P.x + .6, P.z, { state: 'idle' }); e.hp = e.mhp = 9999; e.stag = e.cd = 1e9; P.grabT = g; P.grabBy = e; window.__pg = e; }, g);
     const qWhenFree = () => p.evaluate(() => new Promise(r => { const f = () => { if (__G.P.grabT <= 0) { const free = +__G.P.freeT.toFixed(2); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyQ' })); r({ 手上: __G.INV.hand, 保護: free }); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
     await grab(); await p.keyboard.press('KeyQ');
     t.check(await p.evaluate(() => __G.INV.hand) === 'gun', '被抱住時按 Q 不換武器');
@@ -51,8 +51,8 @@ run('電腦鍵盤滑鼠', async t => {
     const h = r?.手上;
     t.check(r && r.保護 > 0 && n <= 15 && h === 'gun', 'A、D 輪流按可以掙脫（15 下以內，不是等它自然鬆開）；剛掙脫時按 Q 不換武器', { ...r, 按了幾下: n, 手上: h });
     // 最後一下沒扣到 0、隨後自然鬆開（審查員回報的情況）：也要有 0.6 秒保護
-    await until(p, () => __G.P.freeT <= 0, null, 10000); await grab();
-    await p.evaluate(() => { __G.P.grabT = .001; }); const r2 = await qWhenFree();
+    // 被抱住和快鬆開在同一步設好（GitHub 慢機器上兩步落在同一張畫面之間，遊戲沒看到被抱住的那一刻；第五輪就是這樣失敗）
+    await until(p, () => __G.P.freeT <= 0, null, 10000); await grab(.001); const r2 = await qWhenFree();
     t.check(r2.手上 === 'gun' && r2.保護 > 0, '自然鬆開的那一刻按 Q 也不換武器（0.6 秒保護）', r2);
     await p.evaluate(() => { window.__pg.dead = true; }); }
 });
