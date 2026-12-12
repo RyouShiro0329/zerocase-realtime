@@ -102,6 +102,42 @@ run('單人基本操作', async t => {
   await p.evaluate(() => { __G.P.grabT = 0; __G.P.grabBy = null; }); await until(p, () => document.getElementById('bSwap').textContent === '切換', null, 10000);   // 等按鈕變回「切換」
   await p.evaluate(() => document.getElementById('bSwap').click());
   t.check(await p.evaluate(() => __G.INV.hand) === 'gun', '再按一次切回槍');
+  // 近戰範圍攻擊（T-027）：扇形裡的全部打到、由近到遠依序減少；軍刀只刺一隻；牆後打不到；不吸附；畫出來的扇形＝打得到的範圍
+  await p.evaluate(() => { __G.INV.hand = 'melee'; });
+  { const open = () => { const P = __G.P; Object.assign(P, { grabT: 0, grabBy: null, downT: 0, rootT: 0, dazeT: 0, st: 100 }); for (let x = 2.5; x < 40; x += .5) for (let z = 2.5; z < 40; z += .5) { let ok = !__G.solid(x, z); for (let g = -100; ok && g <= 100; g += 10) { const c = Math.cos(g * Math.PI / 180), sn = Math.sin(g * Math.PI / 180); ok = __G.los(x, z, x + c * 1.5, z + sn * 1.5) && !__G.solid(x + c * 1.2, z + sn * 1.2); } if (ok) return __G.tp(x, z); } };   // 找一塊前方 1.5 公尺都沒有牆的空地
+    await p.evaluate(`window.__open = ${open}`);
+    const mk = async (id, spec) => { await p.evaluate(id => { __G.equip(id); }, id); await until(p, () => __G.P.swapT <= 0 && __G.P.punchCd <= 0, null, 20000);
+      return p.evaluate(([id, spec]) => { const P = __G.P; for (const e of __G.Z) e.dead = true; window.__open(); P.st = 100;
+        const es = spec.map(([d, deg]) => { const e = __G.spawnEnemy('infected', P.x + Math.cos(deg * Math.PI / 180) * d, P.z + Math.sin(deg * Math.PI / 180) * d, { state: 'idle' }); e.hp = e.mhp = 999; return e; });
+        const a = __G.aim; a.on = true; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = null; a.mhit = null; __G.fire(); a.on = false;
+        return { 打到: (a.mhit || []).map(([eid, k]) => [es.findIndex(e => e.id === eid), k]), 扣血: es.map(e => 999 - e.hp) }; }, [id, spec]); };
+    const ax = await mk('fireaxe', [[1.1, 10], [.5, -20], [.8, 40], [.7, 100]]);   // 第 4 隻在 100°：身體也碰不到扇形
+    t.check(JSON.stringify(ax.打到) === '[[1,1],[2,0.6],[0,0.35]]' && ax.扣血[3] === 0 && ax.扣血[1] > ax.扣血[2] && ax.扣血[2] > ax.扣血[0], '消防斧橫掃：扇形裡 3 隻都打到，由近到遠 100%、60%、35%；扇形外那隻沒打到', ax);
+    const kn = await mk('fieldKnife', [[.85, 0], [.45, 3], [.6, 25]]);
+    t.check(JSON.stringify(kn.打到) === '[[1,1]]' && kn.扣血[0] === 0 && kn.扣血[2] === 0, '野戰軍刀用刺的：只打到最近的一隻，後面那隻和 25° 的都沒打到', kn);
+    // 牆後打不到：找一個面前 0.6 公尺被牆擋住、但空地站得下的位置
+    await until(p, () => __G.P.punchCd <= 0, null, 20000);
+    const wall = await p.evaluate(() => { const P = __G.P; for (const e of __G.Z) e.dead = true;
+      Object.assign(P, { grabT: 0, grabBy: null, downT: 0, rootT: 0, dazeT: 0 });
+      for (let x = 2.5; x < 40; x += .25) for (let z = 2.5; z < 40; z += .25) { if (__G.solid(x, z) || __G.solid(x + .6, z) || __G.opaqueP(x, z) || __G.opaqueP(x + .6, z) || __G.los(x, z, x + .6, z)) continue;
+        __G.tp(x, z); P.st = 100; const e = __G.spawnEnemy('infected', x + .6, z, { state: 'idle' }); e.hp = e.mhp = 999; const a = __G.aim; a.on = true; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = null; a.mhit = null; __G.fire(); a.on = false;
+        return { 找到: true, 打到: a.mhit && a.mhit.length, 扣血: 999 - e.hp }; } return { 找到: false }; });
+    t.check(wall.找到 && wall.打到 === 0 && wall.扣血 === 0, '隔著牆、敵人就在觸及距離內也打不到', wall);
+    // 不吸附：就算有鎖定的目標（以前放開會轉過去揮），也照搖桿方向揮；敵人在正側面 0.5 公尺，拳頭的扇形碰不到
+    await p.evaluate(() => { __G.INV.melee = 'fists'; }); await until(p, () => __G.P.punchCd <= 0, null, 20000);
+    const sn = await p.evaluate(() => { const P = __G.P; for (const e of __G.Z) e.dead = true; window.__open(); P.st = 100; const e = __G.spawnEnemy('infected', P.x, P.z + .5, { state: 'idle' }); e.hp = e.mhp = 999;
+      const a = __G.aim; a.on = true; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = e; a.mhit = null; __G.fire(); a.on = false; a.tgt = null; return { 面向: [+P.fx.toFixed(2), +P.fz.toFixed(2)], 打到: a.mhit && a.mhit.length, 扣血: 999 - e.hp }; });
+    t.check(sn.面向[0] === 1 && sn.打到 === 0 && sn.扣血 === 0, '近戰不吸附：有鎖定的目標也照搖桿方向揮，不會轉過去打側面的敵人', sn);
+    // 畫出來的扇形＝打得到的範圍：半角、半徑照武器，朝搖桿方向
+    await until(p, () => __G.P.punchCd <= 0, null, 20000);
+    await p.evaluate(() => { const P = __G.P; for (const e of __G.Z) e.dead = true; window.__open(); const a = __G.aim; a.on = true; a.tgt = null; });
+    await gameTime(p, .3);
+    const ns = await p.evaluate(() => { const a = __G.aim, m = __G.MELEE.fists, f = a.fan && { 半角: +a.fan.s.toFixed(4), 半徑: a.fan.L, 方向: +a.fan.a.toFixed(3) }, stk = +Math.atan2(a.rz, a.rx).toFixed(3), P = __G.P, q = __G.meleeFan.geometry.attributes.position, ds = []; for (let i = 0; i < q.count; i++) ds.push(Math.hypot(q.getX(i) - P.x, q.getZ(i) - P.z)); const vis = __G.meleeFan.visible; a.on = false; return { 搖桿方向: stk, 扇形: f, 拳頭: [+(m.arc * Math.PI / 180).toFixed(4), m.reach], 畫出來: { 看得到: vis, 最遠: +Math.max(...ds).toFixed(3), 最近: +Math.min(...ds).toFixed(3) } }; });
+    t.check(ns.扇形 && ns.扇形.半角 === ns.拳頭[0] && ns.扇形.半徑 === ns.拳頭[1] && Math.abs(ns.扇形.方向 - ns.搖桿方向) < .02, '畫出來的扇形＝打得到的範圍（半角、半徑照武器，朝搖桿方向）', ns);
+    t.check(ns.畫出來.看得到 && ns.畫出來.最遠 === ns.拳頭[1] && ns.畫出來.最近 === 0, '扇形的每個點都畫在人和觸及距離之間（沒有跑到範圍外的點）', ns.畫出來);
+    await p.evaluate(() => { const P = __G.P; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); Object.assign(P, { bleed: 0, grabT: 0, grabBy: null, dazeT: 0, hurtLimb: 0, downT: 0, rootT: 0 }); });   // 靶被打到會反擊：清掉流血等狀態，後面的補血測試才準
+    await p.evaluate(() => { __G.equip('championKnuckles'); }); await until(p, () => __G.P.swapT <= 0 && __G.P.punchCd <= 0, null, 20000);
+    await p.evaluate(() => { __G.INV.hand = 'gun'; }); }
   // 爆頭不擲骰（T-017）：瞄準線合完那一槍打中鎖定的目標才爆頭（傷害兩倍）；沒合完打中只算身體。敵人貼在面前，兩槍都一定打中，不靠運氣
   {
     const shot = async full => {

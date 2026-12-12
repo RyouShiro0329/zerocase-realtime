@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows } from './gear.js';
+import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows, meleeTargets } from './gear.js';
 import * as ST from './stats.js';
 import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf } from './world.js';
 import { MP, initMP, asP, curRemote, relay, tick as mpTick, renderRemotes, clientUpdate, myShot, out as mpOut, hostFloor, menu as mpMenu, hostOut } from './mp.js';
@@ -304,6 +304,7 @@ function raycast(ax, az, dx, dz, R, ignore) {
 const W0 = () => INV.hand === 'gun' && INV.firearm ? WPN[INV.firearm] : null;   // 手上拿的是槍才有；拿近戰武器或空手時是 null
 const MW = () => MELEE[INV.melee] || MELEE.fists;
 function pickTarget() {
+  if (INV.hand === 'melee') return null;   // 近戰不鎖定（T-027 主人選不吸附）：照搖桿方向揮，畫出來的扇形＝打得到的範圍
   const R = W0() ? W0().range * 1.4 : MW().reach * 2.6, ra = Math.atan2(aim.rz, aim.rx); let best = null, bs = 1e9;
   for (const e of Z) {
     if (e.dead || !visibleAt(e.x, e.z)) continue; const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d > R || d < .05) continue;
@@ -361,8 +362,8 @@ function damage(e, dm, dx, dz, head, o) {
   if (e.hp <= 0 && !e.dead) { e.dead = true; e.deadT = 0; e.moveSpeed = 0; e.aimT = e.lockT = e.windup = e.shotQ = 0; if (visibleAt(e.x, e.z)) log(`${e.name}倒下了。`, '#c0b0a0'); } else if (!e.dead && e.state !== 'chase') provoke(e);
 }
 const G_shake = v => { camShake = Math.max(camShake, v); };
-// 近戰也用瞄準：先轉向瞄準方向（有鎖定就朝鎖定的敵人），再揮
-function meleeAim() { if (aim.on || aim.tgt) { const t = aim.tgt; let dx = aim.dx, dz = aim.dz; if (t) { dx = t.x - P.x; dz = t.z - P.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; } P.fx = dx; P.fz = dz; } punch(); }
+// 近戰也用瞄準：先轉向瞄準方向（搖桿、滑鼠指的方向；近戰不鎖定），再揮
+function meleeAim() { if (aim.on) { P.fx = aim.dx; P.fz = aim.dz; } punch(); }
 // 切換鈕：槍和近戰之間換手；被抱住時變成掙扎
 function swapHand(to) {
   if (P.grabT > 0) return punch();
@@ -381,9 +382,11 @@ function punch() {
     if (P.grabT <= 0) { const g = P.grabBy; P.grabT = 0; P.grabBy = null; if (g && !g.dead) { if (MP.client) mpOut(['free', g.id, r2((g.x - P.x) * .6), r2((g.z - P.z) * .6)]); else { g.stag = .9; moveUnit(g, (g.x - P.x) * .6, (g.z - P.z) * .6); } } log('你用力把它推開！', '#9fc79a'); } else log('你拚命掙扎……'); return; }
   if (P.downT > 0) return;
   if (P.srch) P.srch = null; const m = MELEE[INV.melee]; if (!m || P.punchCd > 0 || P.st < m.st || P.healT > 0 || P.swapT > 0) return; P.punchCd = ST.meleeCd(m); P.punchT = .3; P.st -= m.st;
-  let best = null, bd = 1e9; for (const e of Z) { if (e.dead) continue; const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d > m.reach) continue; if ((dx * P.fx + dz * P.fz) / d < .45) continue; if (d < bd) { bd = d; best = e; } }
-  play(m.snd, best ? 1 : .6, undefined, undefined, { rate: best ? 1 : 1.25 });
-  if (best) { const dm = Math.round(rint(...m.dmg) * ST.meleeDmg(m)), kb = ST.meleePush(m); damage(best, dm, P.fx, P.fz, false, { stag: m.stag * kb, push: .4 * kb }); log(`${m.verb}${best.name}身上。（-${dm}）`, '#ffd0a0'); }
+  // 範圍攻擊（T-027）：扇形裡的敵人全部打到，由近到遠傷害依序減少；牆後的打不到
+  const hits = meleeTargets(m, P.x, P.z, P.fx, P.fz, Z, e => los(P.x, P.z, e.x, e.z)); aim.mhit = hits.map(([e, k]) => [e.id, k]);   // 測試會讀
+  play(m.snd, hits.length ? 1 : .6, undefined, undefined, { rate: hits.length ? 1 : 1.25 });
+  const base = rint(...m.dmg) * ST.meleeDmg(m), kb = ST.meleePush(m);
+  for (const [e, k] of hits) { const dm = Math.round(base * k); damage(e, dm, P.fx, P.fz, false, { stag: m.stag * kb * k, push: .4 * kb * k }); log(`${m.verb}${e.name}身上。（-${dm}）`, '#ffd0a0'); }
   makeNoise(P.x, P.z, 3.5);
 }
 function reload() {
@@ -774,9 +777,10 @@ function frame(now) {
 
 const aimGeo = new THREE.BufferGeometry(); aimGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(9).fill(0), 3));
 const aimMesh = new THREE.Mesh(aimGeo, new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: .22, depthWrite: false, side: THREE.DoubleSide })); scene.add(aimMesh);
+// 近戰扇形（T-027）：FAN_N 片三角形組成圓弧，邊緣照 reach（敵人身體碰到這個範圍就打到）
+const FAN_N = 16, meleeGeo = new THREE.BufferGeometry(); meleeGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(FAN_N * 9).fill(0), 3));
+const meleeFan = new THREE.Mesh(meleeGeo, aimMesh.material); meleeFan.frustumCulled = false; meleeFan.visible = false; scene.add(meleeFan);
 const laser = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xff3020, transparent: true, opacity: .7 })); scene.add(laser);
-const ret = new THREE.Mesh(new THREE.RingGeometry(.34, .42, 32), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: .9, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-ret.rotation.x = -Math.PI / 2; ret.renderOrder = 997; scene.add(ret);
 // 槍的準心（主人 2026-12-12 定案）：地上的紅色扇形＋槍口高度兩條短白線（感染者多、地上都是紅線時的瞄準參照）；
 // 鎖定目標、瞄準線合完時，目標頭上出現黃色準心＝這一槍打中會爆頭（霰彈槍不會爆頭，沒有準心）。原本還有一個慢慢縮的白圈，主人 2026-12-12 試玩後拿掉（提醒已經夠多）
 const aimWGeo = new THREE.BufferGeometry(); aimWGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(36).fill(0), 3));
@@ -795,13 +799,15 @@ function aimLine() {
   // 右搖桿拖回中心（放開會取消）：搖桿顯示「放開取消」，不畫瞄準線
   const canc = !!stick.R && Math.hypot(stick.R.x, stick.R.y) <= .35; $('stickR').classList.toggle('cancel', canc);
   const melee = INV.hand === 'melee', w = W0(), on = aim.on && !P.dead && !canc && (melee || !!w);
-  const t = on && aim.tgt; ret.visible = !!t && melee;   // 腳下的圈只給近戰；槍改用白線與合完的準心
-  if (t) { const k = w ? clamp(aim.t / ST.aimT(w), 0, 1) : 1; ret.position.set(t.x, .06, t.z); ret.scale.setScalar(1.6 - .6 * k); ret.material.color.setHex(k >= 1 ? 0xff2010 : 0xffa040); ret.rotation.z = performance.now() / 600; }
-  aimMesh.visible = on; laser.visible = on && !melee && !!w.laser; aimW.visible = false; aimH.hidden = true; if (!on) return;   // 雷射線：槍有改造（laser）才有，目前沒有這種槍；敵人狙擊手的紅線在 enemies.js，不受影響
-  // 近戰：只畫一個短短的扇形（揮得到的範圍）；槍：散布錐＋雷射
-  const a = Math.atan2(aim.dz, aim.dx), s = melee ? .55 : spread(), h = melee ? null : raycast(P.x, P.z, aim.dx, aim.dz, 26, P), L = melee ? MW().reach + .25 : Math.min(h.t, 9);
-  const p = aimGeo.attributes.position; p.setXYZ(0, P.x, .05, P.z); p.setXYZ(1, P.x + Math.cos(a - s) * L, .05, P.z + Math.sin(a - s) * L); p.setXYZ(2, P.x + Math.cos(a + s) * L, .05, P.z + Math.sin(a + s) * L); p.needsUpdate = true; aimGeo.computeBoundingSphere();
-  if (melee) return;
+  const t = on && aim.tgt;   // 目標腳下的紅圈 T-027 拿掉了（近戰改看扇形）；槍用白線與合完的準心
+  aimMesh.visible = on; meleeFan.visible = false; aim.fan = null; laser.visible = on && !melee && !!w.laser; aimW.visible = false; aimH.hidden = true; if (!on) return;   // 雷射線：槍有改造（laser）才有，目前沒有這種槍；敵人狙擊手的紅線在 enemies.js，不受影響
+  // 近戰：畫出打得到的扇形（T-027：半角 arc、半徑 reach，敵人身體碰到就打到）；槍：散布錐＋雷射
+  const a = Math.atan2(aim.dz, aim.dx), p = aimGeo.attributes.position;
+  if (melee) { const m = MW(), s = m.arc * Math.PI / 180, L = m.reach; meleeFan.visible = true; aimMesh.visible = false; const q = meleeGeo.attributes.position;
+    for (let i = 0; i <= FAN_N; i++) { const g = a - s + 2 * s * i / FAN_N; if (i < FAN_N) q.setXYZ(i * 3, P.x, .05, P.z); if (i) q.setXYZ(i * 3 - 1, P.x + Math.cos(g) * L, .05, P.z + Math.sin(g) * L); if (i < FAN_N) q.setXYZ(i * 3 + 1, P.x + Math.cos(g) * L, .05, P.z + Math.sin(g) * L); }
+    q.needsUpdate = true; meleeGeo.computeBoundingSphere(); aim.fan = { a, s, L }; return; }   // aim.fan：測試會讀
+  const s = spread(), h = raycast(P.x, P.z, aim.dx, aim.dz, 26, P), L = Math.min(h.t, 9);
+  p.setXYZ(0, P.x, .05, P.z); p.setXYZ(1, P.x + Math.cos(a - s) * L, .05, P.z + Math.sin(a - s) * L); p.setXYZ(2, P.x + Math.cos(a + s) * L, .05, P.z + Math.sin(a + s) * L); p.needsUpdate = true; aimGeo.computeBoundingSphere();
   aimMarks(a, s, h.t, t, clamp(aim.t / ST.aimT(w), 0, 1), w); if (!laser.visible) return;
   const lp = laser.geometry.attributes.position; lp.setXYZ(0, P.x + aim.dx * .5, .72, P.z + aim.dz * .5); lp.setXYZ(1, h.x, .72, h.z); lp.needsUpdate = true; laser.geometry.computeBoundingSphere();
   laser.material.color.set(h.unit && h.unit !== P ? 0xff2010 : 0xff8060);
@@ -865,4 +871,4 @@ function startGame() { audio(); started = true; last = performance.now(); $('loa
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { get camShake() { return camShake; }, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, WPN, AIM, ST, applyAttrs, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, WPN, AIM, ST, applyAttrs, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
