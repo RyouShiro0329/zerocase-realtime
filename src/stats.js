@@ -29,10 +29,16 @@ const strMelee = m => m.cls === 'unarmed' || m.cls === 'heavyMelee';
 export const meleeDmg = m => (strMelee(m) ? up('str') : 1) * weak(m);
 export const meleeCd = m => m.cd / (1 + STEP * meleeSpeedPt(m)) * lack(m);
 export const meleePush = m => strMelee(m) ? up('str') : 1;
-// 敏捷：槍械的換彈、切換；手動上膛的拉栓、泵動。力量需求沒達到：換彈、切換變慢（後座力加重留給 T-019）
+// 敏捷：槍械的換彈、切換；手動上膛的拉栓、泵動。力量需求沒達到：換彈、切換變慢（後座力加重在下面的 recoil）
 export const reloadT = w => w.rt * quick('agi') * lack(w);
 export const swapGunT = (t, w) => t * quick('agi') * lack(w);
 export const cycleT = w => w.manual ? w.cycle * quick('agi') : w.cycle;
+// 力量：槍的後座力（T-019，主人 2026-12-12 定案：照真實的自由後座能量換算；每開一槍瞄準線固定擴張一段，再勻速縮回）
+// 控制力＝(1＋0.05×力量) ÷ 沒達到力量需求的加重；控制力越高，每一槍擴張得越少、鏡頭震得越輕。所有槍都吃，連射時累積起來最明顯
+// kick：每焦耳擴張的半角（弧度）；shake：每焦耳的鏡頭震動，最多 shakeMax（試玩再調）
+export const REC = { kick: .009, shake: .008, shakeMax: .5 };
+export const recoilCtl = w => up('str') / lack(w);
+export const recoil = w => { const c = recoilCtl(w), e = w?.rec || 0; return { kick: REC.kick * e / c, shake: Math.min(REC.shakeMax, REC.shake * e / c) }; };
 // 感知：兩條瞄準線合起來的速度
 export const aimT = w => w.aimTime * quick('per');
 // 體質：最大生命
