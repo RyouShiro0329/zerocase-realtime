@@ -66,15 +66,17 @@ export function groan(vol, x, z) {
 // spread：[腰射, 完全瞄準] 的半角（弧度），子彈在這個範圍內平均分布；range：有效射程（格）
 // 移動中開槍（T-017，主人 2026-12-11：停下來花時間瞄準才是槍的正確用法，邊走邊打只有很近才稍微打得中）
 // cls：武器類別（stats.js 的 WCLS）；manual：手動上膛（拉栓、泵動吃敏捷）；str：力量需求（沒達到換彈、切換變慢；T-018，數值試玩再調）
+// rec：自由後座能量（焦耳，照真實資料估的約略值：槍重、彈頭重與初速、火藥量；T-019）。後座力怎麼換算見 stats.js 的 recoil
+//   MP5 約 3（槍重 2.5 公斤吃掉大半）、手槍約 6、FAL 約 15、Model 70 約 18、870 一發鹿彈約 35、S&W 500 約 65（手槍裡最猛的）
 // move：移動時瞄準線多張開的半角（弧度）；hold：移動時瞄準線合不起來，已經合的會退回去
 export const AIM = { move: .17, hold: true };
 export const WPN = {
-  win_model70: { cls: 'heavyGun', manual: 1, str: 2, ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.26, .008], aimTime: 2, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, kick: .5 },
-  pistol: { cls: 'lightGun', ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.12, .04], aimTime: .6, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', kick: .15 },
-  mp5: { cls: 'lightGun', ammo: 'ammo9', cap: 30, mode: 'burst', burst: 5, bi: .075, cycle: .4, reload: 'mag', rt: 2.3, dmg: [29, 41], pel: 1, spread: [.16, .05], aimTime: .8, range: 17, noise: 15, fire: 'mp5_fire', rl: 'mp5_reload', shell: 'casing9', kick: .1 },
-  fal: { cls: 'heavyGun', str: 2, ammo: 'ammo762', cap: 20, mode: 'burst', burst: 3, bi: .12, cycle: .55, reload: 'mag', rt: 2.6, dmg: [58, 72], pel: 1, spread: [.2, .03], aimTime: 1.2, range: 25, noise: 17, fire: 'fal_fire', rl: 'fal_reload', shell: 'casing', kick: .3 },
-  sw_model500: { cls: 'heavyGun', str: 3, ammo: 'ammo500', cap: 5, mode: 'semi', cycle: .75, reload: 'mag', rt: 2.8, dmg: [98, 132], pel: 1, spread: [.17, .035], aimTime: 1, range: 15, noise: 17, fire: 'm500_fire', rl: 'm500_reload', pen: 2, kick: .6 },
-  remington870: { cls: 'heavyGun', manual: 1, ammo: 'shell', cap: 8, mode: 'pump', cycle: .8, reload: 'single', rt: .55, dmg: [19, 35], pel: 8, pelSpread: .12, spread: [.14, .06], aimTime: .5, range: 11, noise: 17, fire: 'sg_fire', cyc: 'sg_pump', cycDelay: .3, rlEach: 'sg_shell', kick: .5 },
+  win_model70: { cls: 'heavyGun', manual: 1, str: 2, ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.26, .008], aimTime: 2, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, rec: 18 },
+  pistol: { cls: 'lightGun', ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.12, .04], aimTime: .6, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', rec: 6 },
+  mp5: { cls: 'lightGun', ammo: 'ammo9', cap: 30, mode: 'burst', burst: 5, bi: .075, cycle: .4, reload: 'mag', rt: 2.3, dmg: [29, 41], pel: 1, spread: [.16, .05], aimTime: .8, range: 17, noise: 15, fire: 'mp5_fire', rl: 'mp5_reload', shell: 'casing9', rec: 3 },
+  fal: { cls: 'heavyGun', str: 2, ammo: 'ammo762', cap: 20, mode: 'burst', burst: 3, bi: .12, cycle: .55, reload: 'mag', rt: 2.6, dmg: [58, 72], pel: 1, spread: [.2, .03], aimTime: 1.2, range: 25, noise: 17, fire: 'fal_fire', rl: 'fal_reload', shell: 'casing', rec: 15 },
+  sw_model500: { cls: 'heavyGun', str: 3, ammo: 'ammo500', cap: 5, mode: 'semi', cycle: .75, reload: 'mag', rt: 2.8, dmg: [98, 132], pel: 1, spread: [.17, .035], aimTime: 1, range: 15, noise: 17, fire: 'm500_fire', rl: 'm500_reload', pen: 2, rec: 65 },
+  remington870: { cls: 'heavyGun', manual: 1, ammo: 'shell', cap: 8, mode: 'pump', cycle: .8, reload: 'single', rt: .55, dmg: [19, 35], pel: 8, pelSpread: .12, spread: [.14, .06], aimTime: .5, range: 11, noise: 17, fire: 'sg_fire', cyc: 'sg_pump', cycDelay: .3, rlEach: 'sg_shell', rec: 35 },
 };
 // cls：徒手類／輕型近戰／重型近戰；str：力量需求（沒達到揮得慢、傷害少）
 export const MELEE = {

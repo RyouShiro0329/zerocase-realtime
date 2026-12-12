@@ -295,7 +295,7 @@ function tracer(ax, az, bx, bz, col = 0xffd890) {   // 彈道：一片細長的�
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); scene.add(m); fx3.push({ o: m, t: 0, d: .22 }); }
 function raycast(ax, az, dx, dz, R, ignore) {
   for (let t = .3; t < R; t += .05) { const x = ax + dx * t, z = az + dz * t; if (opaqueP(x, z)) return { x, z, t, wall: true };
-    for (const e of Z.concat([P])) { if (e.dead || e.inv || (ignore && (ignore.has ? ignore.has(e) : e === ignore))) continue; if (Math.hypot(e.x - x, e.z - z) < e.r + (e === P ? .03 : .1)) return { x, z, t, unit: e }; } }
+    for (const e of Z.concat([P])) { if (e.dead || e.inv || (ignore && (ignore.has ? ignore.has(e) : e === ignore))) continue; if (Math.hypot(e.x - x, e.z - z) < e.r + (e === P ? .03 : .05)) return { x, z, t, unit: e }; } }
   return { x: ax + dx * R, z: az + dz * R, t: R };
 }
 const W0 = () => INV.hand === 'gun' && INV.firearm ? WPN[INV.firearm] : null;   // 手上拿的是槍才有；拿近戰武器或空手時是 null
@@ -340,7 +340,7 @@ function shoot() {
   myShot(w.fire, trs, [r2(P.x + Math.cos(a0) * .5), r2(P.z + Math.sin(a0) * .5)]);
   for (const [u, dm0] of hits) { const head = w.pel === 1 && tk >= 1 && u === st,   // 爆頭不擲骰：瞄準線合完（準心出現）那一槍打中鎖定的目標才算；沒合完只會打到身體或打空
     dm = Math.round(dm0 * (head ? 2 : 1)); const dx = u.x - P.x, dz = u.z - P.z, l = Math.hypot(dx, dz) || 1; damage(u, dm, dx / l, dz / l, head); log(head ? `爆頭。${u.name}${u.dead ? '直接倒下' : '晃了一下'}。（-${dm}）` : `命中${u.name}。（-${dm}）`, '#ffd0a0'); }
-  makeNoise(P.x, P.z, w.noise); P.kick = Math.min(.25, P.kick + w.kick * .3); aim.t *= .35;
+  makeNoise(P.x, P.z, w.noise); { const r = ST.recoil(w); P.kick = Math.min(ST.REC.kickMax, P.kick + r.kick); aim.t *= r.keep; camShake = Math.max(camShake, r.shake); aim.rec = r; }   // 後座力（T-019）：照後座能量與力量，張開、退掉瞄準進度、鏡頭震動
   if (P.burst <= 0) { P.cyc = ST.cycleT(w); if (w.cyc) play(w.cyc, .8, undefined, undefined, { delay: (w.cycDelay || 0) * P.cyc / w.cycle }); }   // 手動上膛的拉栓、泵動吃敏捷
   else P.burstT = w.bi;
 }
@@ -665,7 +665,7 @@ function update(dt, now) {
   P.moveSpeed = sp; P.bolt = Math.max(0, P.bolt - dt); P.punchCd = Math.max(0, P.punchCd - dt); P.punchT = Math.max(0, P.punchT - dt); P.hurtT = Math.max(0, P.hurtT - dt);
   // 武器：連發、拉槍機／泵動、換槍、後座回穩、裝填
   { const w = W0() || {};
-    P.cyc = Math.max(0, P.cyc - dt); P.swapT = Math.max(0, P.swapT - dt); P.kick = Math.max(0, P.kick - dt * .6); P.painT = Math.max(0, P.painT - dt); P.dazeT = Math.max(0, P.dazeT - dt); P.burnT = Math.max(0, P.burnT - dt);
+    P.cyc = Math.max(0, P.cyc - dt); P.swapT = Math.max(0, P.swapT - dt); P.kick = Math.max(0, P.kick - dt * ST.recoil(W0()).back); P.painT = Math.max(0, P.painT - dt); P.dazeT = Math.max(0, P.dazeT - dt); P.burnT = Math.max(0, P.burnT - dt);
     if (P.burst > 0) { P.burstT -= dt; if (P.burstT <= 0) shoot(); }
     if (P.relT > 0 && w.cap) { P.relT += dt;
       const rt = ST.reloadT(w) * (P.hurtLimb === 'arm' ? 1.4 : 1);   // 換彈吃敏捷、力量需求
@@ -787,7 +787,8 @@ function aimLine() {
   aimMesh.visible = on; laser.visible = on && !melee && !!w.laser; aimW.visible = false; aimH.hidden = true; if (!on) return;   // 雷射線：槍有改造（laser）才有，目前沒有這種槍；敵人狙擊手的紅線在 enemies.js，不受影響
   // 近戰：只畫一個短短的扇形（揮得到的範圍）；槍：散布錐＋雷射
   const a = Math.atan2(aim.dz, aim.dx), s = melee ? .55 : spread(), h = melee ? null : raycast(P.x, P.z, aim.dx, aim.dz, 26, P), L = melee ? MW().reach + .25 : Math.min(h.t, 9);
-  const p = aimGeo.attributes.position; p.setXYZ(0, P.x, .05, P.z); p.setXYZ(1, P.x + Math.cos(a - s) * L, .05, P.z + Math.sin(a - s) * L); p.setXYZ(2, P.x + Math.cos(a + s) * L, .05, P.z + Math.sin(a + s) * L); p.needsUpdate = true; aimGeo.computeBoundingSphere();
+  const p = aimGeo.attributes.position, y = melee ? .05 : .72;   // 槍的紅色扇形抬到槍口高度，和白線同一個高度（T-019；斜俯視下貼地會看起來錯開）；近戰的扇形照舊貼地
+  p.setXYZ(0, P.x, y, P.z); p.setXYZ(1, P.x + Math.cos(a - s) * L, y, P.z + Math.sin(a - s) * L); p.setXYZ(2, P.x + Math.cos(a + s) * L, y, P.z + Math.sin(a + s) * L); p.needsUpdate = true; aimGeo.computeBoundingSphere();
   if (melee) return;
   aimMarks(a, s, h.t, t, clamp(aim.t / ST.aimT(w), 0, 1), w); if (!laser.visible) return;
   const lp = laser.geometry.attributes.position; lp.setXYZ(0, P.x + aim.dx * .5, .72, P.z + aim.dz * .5); lp.setXYZ(1, h.x, .72, h.z); lp.needsUpdate = true; laser.geometry.computeBoundingSphere();
@@ -852,4 +853,4 @@ function startGame() { audio(); started = true; last = performance.now(); $('loa
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { WPN, AIM, ST, applyAttrs, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { get camShake() { return camShake; }, WPN, AIM, ST, applyAttrs, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };

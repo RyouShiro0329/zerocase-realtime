@@ -135,6 +135,30 @@ run('單人基本操作', async t => {
       t.check(!!back, '邊走邊瞄：已經合完的瞄準線會退回去、合不起來', { 有退到零: !!back });
       t.check(shot && r.偏離角度 >= (r.站著腰射半角 + r.移動多張開) * .8 * .9, '邊走邊開槍：瞄準線比站著腰射多張開一大截（移動中開槍加重）', { ...r, 有開槍: !!shot }); }
   }
+  // 後座力（T-019）：照每把槍的自由後座能量與力量算。遊戲記下這一槍套用的後座力（aim.rec），開槍後馬上收起瞄準，瞄準進度才不會繼續往上加
+  { const kick = async (gun, str) => {
+      await until(p, () => __G.P.cyc <= 0 && __G.P.swapT <= 0 && __G.P.burst <= 0 && __G.P.relT <= 0, null, 15000);
+      const b = await p.evaluate(([gun, str]) => { const P = __G.P, I = __G.INV, a = __G.aim; for (const e of __G.Z) e.dead = true; P.grabT = 0; __G.tp(13.5, 9.5); __G.ST.CHAR.attr.str = str; I.firearm = gun; I.hand = 'gun'; I.mags[gun] = 3; P.kick = 0; P.swapT = 0; P.cyc = 0;
+        a.tgt = null; a.rx = a.dx = 1; a.rz = a.dz = 0; a.t = __G.ST.aimT(__G.WPN[gun]); window.__t0 = a.t; a.rec = null; a.on = true; __G.fire(); a.on = false; return I.mags[gun]; }, [gun, str]);
+      const ok = await until(p, b => __G.INV.mags[__G.INV.firearm] < b, b, 10000);
+      return p.evaluate(ok => { const r = { 有開槍: !!ok, 張開: +__G.P.kick.toFixed(4), 瞄準進度留下: +(__G.aim.t / window.__t0).toFixed(4), 鏡頭震動: +__G.camShake.toFixed(3), 套用: __G.aim.rec }; __G.ST.CHAR.attr.str = 0; return r; }, ok); };
+    const sw = await kick('sw_model500', 0), p0 = await kick('pistol', 0); await gameTime(p, 1);
+    const back = await p.evaluate(() => __G.P.kick), p5 = await kick('pistol', 5), sw3 = await kick('sw_model500', 3);
+    t.check(sw.有開槍 && sw.瞄準進度留下 < .02 && sw.張開 > .2 && sw.鏡頭震動 > .3, 'S&W 500 開一槍：瞄準進度幾乎全退、瞄準線猛然張開、鏡頭震動', sw);
+    t.check(p0.有開槍 && p0.瞄準進度留下 > .45 && p0.張開 < sw.張開 / 3 && p0.鏡頭震動 < sw.鏡頭震動 / 3, '手槍開一槍：只退一小段、張得比 S&W 500 小很多、鏡頭幾乎不震', p0);
+    t.check(back === 0, '後座力張開的瞄準線會自己合回去（遊戲時間 1 秒後歸零）', { 一秒後: back });
+    t.check(p5.套用 && p0.套用 && p5.套用.kick < p0.套用.kick && p5.瞄準進度留下 > p0.瞄準進度留下, '力量 5：手槍張得比力量 0 小、瞄準進度留得比較多', { 力量0: p0, 力量5: p5 });
+    t.check(sw3.套用 && sw.套用 && sw3.套用.kick < sw.套用.kick / 1.4, '沒達到力量需求就加重：S&W 500 力量 0 比力量 3（達到需求）張得大很多', { 力量0: sw.套用, 力量3: sw3.套用 }); }
+  // 命中判定比身體寬 0.05 公尺（T-019，原本 0.1）：子彈從身體旁邊 0.07 公尺擦過不算打中，0.03 公尺算打中。亂數固定成 0.5，子彈正好沿瞄準方向飛（往西打：往東 1 公尺有薄牆）
+  { const graze = async gap => {
+      await until(p, () => __G.P.cyc <= 0 && __G.P.swapT <= 0 && __G.P.burst <= 0 && __G.P.relT <= 0, null, 15000);
+      const b = await p.evaluate(gap => { const P = __G.P, I = __G.INV, a = __G.aim; for (const e of __G.Z) e.dead = true; P.grabT = 0; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; I.mags.pistol = 3; P.kick = 0;
+        const e = __G.spawnEnemy('infected', P.x - 2.5, P.z, { state: 'idle' }); e.z = P.z + e.r + gap; e.hp = e.mhp = 5000; e.stag = e.cd = 999; window.__ge = e;
+        window.__rnd = Math.random; Math.random = () => .5; a.tgt = null; a.rx = a.dx = -1; a.rz = a.dz = 0; a.t = 0; a.on = true; __G.fire(); a.on = false; return I.mags.pistol; }, gap);
+      await until(p, b => __G.INV.mags.pistol < b, b, 10000);
+      return p.evaluate(() => { Math.random = window.__rnd; const e = window.__ge, r = { 打中: e.hp < 5000, 偏離角度: __G.aim.off, 身體半徑: e.r }; e.dead = true; return r; }); };
+    const miss = await graze(.07), hit = await graze(.03);
+    t.check(!miss.打中 && hit.打中, '命中判定比身體寬 0.05 公尺：旁邊 0.07 公尺擦過打不中、0.03 公尺打中', { 擦過007: miss, 擦過003: hit }); }
   // 五項屬性的底層（T-018）：基準 0 點，每點約 5%；改了屬性要真的接到遊戲裡的數值
   { const z = await p.evaluate(() => { const P = __G.P; __G.closeBag(); P.mhp = 1; P.hp = 1; __G.applyAttrs(); return { 生命上限: P.mhp, 屬性: { ...__G.ST.CHAR.attr } }; });
     t.check(z.生命上限 === 200 && Object.values(z.屬性).every(v => v === 0), '屬性全部 0 點：生命上限 200（測試角色的手感不變）', z);
