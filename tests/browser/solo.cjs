@@ -256,29 +256,31 @@ run('單人基本操作', async t => {
       a.on = true; a.t = 0; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = null; if (rnd !== null) { window.__rnd = window.__rnd0 || Math.random; window.__rnd0 = window.__rnd; Math.random = () => rnd; } __G.fire(); }, [id, st, heat, rnd]);
     const done = () => p.evaluate(() => { if (window.__rnd0) Math.random = window.__rnd0; __G.aim.on = false; });
     const btn = () => p.textContent('#bRel');
+    // 按鈕、彈藥欄每 0.15 秒（遊戲時間）才更新一次，慢機器上更久：等畫面跟上再讀（等不到也照樣讀，讓下面的檢查印出當時的畫面）
+    const ui = (want, ammo) => until(p, ([w, a]) => (w.includes(document.getElementById('bRel').textContent)) && (!a || document.getElementById('ammo').textContent.includes(a)), [want, ammo], 15000);
     // 狀態 100%：開一槍照後座能量磨損、變燙，不會卡
     await ready(); await setup('pistol', [100, 100, 0], 0, null); await until(p, () => __G.INV.mags.pistol < 5, null, 10000); await done();
     { const r = await p.evaluate(() => ({ 狀態: __G.INV.cond.pistol[0], 熱度: __G.INV.heat.pistol, 應扣: __G.JM.wearOf(__G.WPN.pistol), 卡住: !!__G.INV.jam.pistol }));
       t.check(Math.abs(100 - r.狀態 - r.應扣) < 1e-6 && r.熱度 > 0 && r.熱度 <= .015 && !r.卡住, '狀態 100% 開一槍：照後座能量扣狀態、槍管變熱、不會卡', r); }
     // 大故障（供彈不良）：這發打出去、下一發卡住；裝填鈕變「檢查」，檢查完變「排除」，排除要比較久、會掉一發
-    await ready(); await setup('pistol', [100, 100, 0], 1, .05); await until(p, () => !!__G.INV.jam.pistol, null, 10000); await done();
+    await ready(); await setup('pistol', [100, 100, 0], 1, .05); await until(p, () => !!__G.INV.jam.pistol, null, 10000); await done(); await ui(['檢查'], '卡彈');
     { const r = await p.evaluate(() => ({ 卡住: __G.INV.jam.pistol, 槍內: __G.INV.mags.pistol, 彈藥欄: document.getElementById('ammo').textContent })), b0 = await btn();
       t.check(r.卡住.k === 'feed' && !r.卡住.known && r.槍內 === 4 && b0 === '檢查' && r.彈藥欄.includes('卡彈'), '過熱卡到供彈不良：這發有打出去，裝填鈕變「檢查」、彈藥欄寫卡彈', { ...r, 按鈕: b0 }); }
     await gameTime(p, .4); await p.evaluate(() => { __G.aim.on = true; __G.fire(); }); await gameTime(p, .4); await done();
     t.check(await p.evaluate(() => __G.INV.mags.pistol) === 4, '卡住時扣扳機打不出去');
-    { const t0 = await p.evaluate(() => { __G.reload(); return [__G.P.fixK, +__G.P.fixMax.toFixed(3)]; }); await until(p, () => __G.P.fixT <= 0, null, 15000); const b1 = await btn(), k = await p.evaluate(() => __G.INV.jam.pistol);
+    { const t0 = await p.evaluate(() => { __G.reload(); return [__G.P.fixK, +__G.P.fixMax.toFixed(3)]; }); await until(p, () => __G.P.fixT <= 0, null, 15000); await ui(['排除']); const b1 = await btn(), k = await p.evaluate(() => __G.INV.jam.pistol);
       t.check(t0[0] === 'inspect' && t0[1] === 1 && k.known && b1 === '排除', '按「檢查」：花 1 秒，知道是供彈不良，按鈕變「排除」', { 開始: t0, 卡住: k, 按鈕: b1 });
-      const t1 = await p.evaluate(() => { __G.reload(); return [__G.P.fixK, +__G.P.fixMax.toFixed(3)]; }); await until(p, () => !__G.INV.jam.pistol, null, 20000); const r = await p.evaluate(() => __G.INV.mags.pistol), b2 = await btn();
+      const t1 = await p.evaluate(() => { __G.reload(); return [__G.P.fixK, +__G.P.fixMax.toFixed(3)]; }); await until(p, () => !__G.INV.jam.pistol, null, 20000); await ui(['裝填']); const r = await p.evaluate(() => __G.INV.mags.pistol), b2 = await btn();
       t.check(t1[0] === 'clear' && t1[1] === 3.5 && r === 3 && b2 === '裝填', '按「排除」大故障：花 3.5 秒、掉一發，按鈕變回「裝填」', { 開始: t1, 槍內: r, 按鈕: b2 }); }
     // 小故障（不擊發）：子彈沒打出去；智力 6 不用檢查，直接「排除」（比較快、智力也讓它更快），退掉那一發
-    await ready(); await p.evaluate(() => { __G.ST.CHAR.attr.int = 6; }); await setup('pistol', [100, 100, 0], 1, .3); await until(p, () => !!__G.INV.jam.pistol, null, 10000); await done();
+    await ready(); await p.evaluate(() => { __G.ST.CHAR.attr.int = 6; }); await setup('pistol', [100, 100, 0], 1, .3); await until(p, () => !!__G.INV.jam.pistol, null, 10000); await done(); await ui(['排除']);
     { const r = await p.evaluate(() => ({ 卡住: __G.INV.jam.pistol, 槍內: __G.INV.mags.pistol })), b0 = await btn();
       t.check(r.卡住.k === 'misfire' && r.卡住.known && r.槍內 === 5 && b0 === '排除', '不擊發：子彈沒打出去；智力 6 不用檢查，按鈕直接是「排除」', { ...r, 按鈕: b0 });
       const t1 = await p.evaluate(() => { __G.reload(); return +__G.P.fixMax.toFixed(3); }); await until(p, () => !__G.INV.jam.pistol, null, 15000); const m = await p.evaluate(() => __G.INV.mags.pistol);
       t.check(Math.abs(t1 - 1.2 / 1.3) < 1e-3 && m === 4, '排除小故障：1.2 秒（智力 6 再 ÷1.3），退掉那發', { 秒數: t1, 槍內: m }); }
     await p.evaluate(() => { __G.ST.CHAR.attr.int = 0; });
     // 左輪不擊發：不用排除，那一發就沒了、彈巢轉到下一發，也不會磨損
-    await ready(); await setup('sw_model500', [80, 100, 0], 1, .3); await until(p, () => __G.INV.mags.sw_model500 < 5, null, 10000); await done();
+    await ready(); await setup('sw_model500', [80, 100, 0], 1, .3); await until(p, () => __G.INV.mags.sw_model500 < 5, null, 10000); await done(); await ui(['裝填']);
     { const r = await p.evaluate(() => ({ 卡住: !!__G.INV.jam.sw_model500, 故障: __G.aim.malf, 狀態: __G.INV.cond.sw_model500[0], 按鈕: document.getElementById('bRel').textContent }));
       t.check(r.故障 === 'misfire' && !r.卡住 && r.狀態 === 80 && r.按鈕 !== '檢查' && r.按鈕 !== '排除', 'S&W 500（左輪）不擊發：那一發沒了、不用排除、不磨損', r); }
     // 保養：背包點槍看得到狀態與卡彈，按「保養」用掉一份保養組、停下來 8 秒，狀態回到最大、最大狀態降 4、卡彈清掉
