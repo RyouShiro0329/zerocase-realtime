@@ -86,7 +86,7 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
 
   // 房主丟手槍（槍裡 7 發），隊友撿（隊友先把自己的手槍拿掉）
   // K-005（2026-12-11 本機偶發失敗，原因待查）：檢查內容和等待上限都沒改，只把每一段「有沒有等到、等了幾秒」和按下那一刻的狀態記下來，失敗時印出來
-  const w1 = await timed(async () => { await h.evaluate(() => { __G.INV.mags.pistol = 7; __G.dropItem(__G.INV.items.find(i => i.id === 'pistol')); }); return until(c, () => __G.gi.some(g => g.id === 'pistol'), null, 10000); });
+  const w1 = await timed(async () => { await h.evaluate(() => { __G.INV.mags.pistol = 7; __G.setGunSt('pistol', [64.5, 80, 'feed', 1]); __G.dropItem(__G.INV.items.find(i => i.id === 'pistol')); }); return until(c, () => __G.gi.some(g => g.id === 'pistol'), null, 10000); });
   await c.evaluate(() => { const L = __G.INV.items, k = L.findIndex(i => i.id === 'pistol'); if (k >= 0) L.splice(k, 1); __G.INV.mags.pistol = 0; const g = __G.gi.find(g => g.id === 'pistol'); __G.tp(g.x + .05, g.z); });
   const w2 = await timed(() => until(c, () => document.getElementById('bAct').textContent.startsWith('撿起'))); const pickAt = await c.evaluate(pressState); const w3 = await timed(() => until(c, () => __G.INV.items.some(i => i.id === 'pistol')));
   { const got = await c.evaluate(() => [!!__G.INV.items.find(i => i.id === 'pistol'), __G.INV.mags.pistol]), onC = await c.evaluate(() => __G.gi.some(g => g.id === 'pistol')), onH = await h.evaluate(() => __G.gi.some(g => g.id === 'pistol'));
@@ -94,6 +94,8 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
     t.check(JSON.stringify(got) === '[true,7]', '隊友撿到手槍，槍裡還是 7 發', { 隊友有手槍: got[0], 槍裡幾發: got[1], 地上那把還在: { 隊友這邊: onC, 房主那邊: onH },
       等待: { 等槍出現在隊友地上: w1, 等互動鈕變成撿起: w2, 等手槍進背包: w3 }, 隊友按下時: pickAt, 隊友現在: await c.evaluate(nowState),
       判讀: !w1.等到 ? '房主丟的槍沒同步到隊友這邊' : !w2.等到 ? '互動鈕沒有變成「撿起」' : other ? '互動鈕對準的是撿起別的東西' : !got[0] && onC ? '按了撿起但沒撿到（地上的槍還在）' : !got[0] ? '地上的槍不見了但背包沒有' : '撿到了但子彈數不對' }); }
+  // 槍械狀態跟著槍走（T-020）：房主丟的手槍狀態 64.5%（最大 80%）、卡著供彈不良（檢查過），隊友撿起來一樣
+  { const st = await c.evaluate(() => [__G.INV.cond.pistol, __G.INV.jam.pistol]); t.check(JSON.stringify(st) === '[[64.5,80],{"k":"feed","known":true}]', '隊友撿到的手槍，狀態和卡彈跟房主丟的時候一樣', st); }
 
   // 門：隊友開關門，房主同步（鎖著的門打不開，挑最近一扇沒鎖的）
   const di = await c.evaluate(() => { const P = __G.P; let bi = -1, bd = 1e9; __G.doors.forEach((d, i) => { const dd = Math.hypot(d.x + .5 - P.x, d.y + .5 - P.z); if (dd < bd && !d.broken && !d.o.locked) { bd = dd; bi = i; } }); const d = __G.doors[bi]; const side = __G.solid(d.x + 1, d.y); __G.tp(d.x + .5 + (side ? 0 : .9), d.y + .5 + (side ? .9 : 0)); return [bi, d.open, (d.open ? '關上' : '打開') + (d.o.name || '門')]; });
