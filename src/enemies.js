@@ -372,7 +372,7 @@ const SK = {
     { id: 'grab', name: '撲抱', min: 0, max: 1.4, p: .3, cd: 7, wind: .5, tele: (e, s) => tele('line', e, s, { len: 1.5, w: .6 }), say: '張開雙臂撲了過來——',
       act(e, s, dt) {
         const P = G.P;
-        if (!s.hold) return dash(e, s, dt, 4, () => { s.hold = true; s.bt = .7; P.grabT = 2.4; P.grabBy = e; G.hurt(rint(6, 9), '感染者撲上來死死抱住你！（連按「近戰」掙脫，或直接開槍）'); G.play('bite', 1, e.x, e.z); }) && !s.hold;
+        if (!s.hold) return dash(e, s, dt, 4, () => { s.hold = true; s.bt = .7; P.grabT = 2.4; P.grabBy = e; G.hurt(rint(6, 9), '感染者撲上來死死抱住你！（左搖桿左右甩動掙脫，或直接開槍）'); G.play('bite', 1, e.x, e.z); }) && !s.hold;
         if (P.grabBy !== e || P.grabT <= 0 || e.stag > 0) { if (P.grabBy === e) { P.grabT = 0; P.grabBy = null; G.log('你掙脫了感染者。', '#9fc79a'); } return true; }
         const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz) || 1; e.fx = dx / d; e.fz = dz / d; if (d > .5) G.moveUnit(e, dx / d * (d - .45), dz / d * (d - .45));
         if ((s.bt -= dt) <= 0) { s.bt = .8; G.hurt(rint(5, 8), '感染者死命往你脖子咬。'); P.infect = Math.min(100, P.infect + 2); G.play('bite', .8, e.x, e.z); }

@@ -156,7 +156,7 @@ function animHuman(u, dt) {
 
 /* =============== 玩家與敵人 =============== */
 let SPAWN = F.objects.find(o => o.kind === 'spawn'), EXIT = F.objects.find(o => o.kind === 'exit');
-const P = { x: SPAWN.x - .5, z: SPAWN.y - .5, fx: 1, fz: 0, hp: 200, mhp: 200, st: 100, mag: 5, res: 25, band: 1, med: 0, cyc: 0, burst: 0, burstT: 0, swapT: 0, bleed: 0, bleedT: 0, painT: 0, infect: 0, hurtLimb: 0, dazeT: 0, burnT: 0, downT: 0, grabT: 0, grabBy: null, rootT: 0, healMax: 3, healId: null, bolt: 0, punchT: 0, punchCd: 0, sneak: false, relT: 0, healT: 0, fixT: 0, fixMax: 1, fixK: null, svcGun: null, r: .22, moveSpeed: 0, hurtT: 0, dead: false };
+const P = { x: SPAWN.x - .5, z: SPAWN.y - .5, fx: 1, fz: 0, hp: 200, mhp: 200, st: 100, mag: 5, res: 25, band: 1, med: 0, cyc: 0, burst: 0, burstT: 0, swapT: 0, bleed: 0, bleedT: 0, painT: 0, infect: 0, hurtLimb: 0, dazeT: 0, burnT: 0, downT: 0, grabT: 0, grabBy: null, rootT: 0, healMax: 3, healId: null, bolt: 0, punchT: 0, punchCd: 0, sneak: false, relT: 0, healT: 0, fixT: 0, fixMax: 1, fixK: null, svcGun: null, wig: 0, freeT: 0, r: .22, moveSpeed: 0, hurtT: 0, dead: false };
 // 屬性換算到角色身上（T-018）：最大生命（體質）、背包排數（力量）。屬性改了就再叫一次；生命照比例
 function applyAttrs() { const m = ST.maxHp(), r = P.mhp ? P.hp / P.mhp : 1; P.mhp = m; P.hp = Math.max(P.hp > 0 ? 1 : 0, Math.round(m * r)); setRows(ST.bagRows()); if (bagOpen()) renderBag(); }
 applyAttrs();
@@ -376,7 +376,7 @@ const G_shake = v => { camShake = Math.max(camShake, v); };
 function meleeAim() { if (aim.on) { P.fx = aim.dx; P.fz = aim.dz; } punch(); }
 // 切換鈕：槍和近戰之間換手；被抱住時變成掙扎
 function swapHand(to) {
-  if (P.grabT > 0) return punch();
+  if (P.grabT > 0 || P.freeT > 0) return;   // 被抱住時切換鈕不做事；剛掙脫的 0.6 秒內也不換（狂按時不會掙脫了又順手換了武器，主人 2026-12-12）
   const next = to || (INV.hand === 'gun' ? 'melee' : 'gun'); if (next === INV.hand) return;
   if (next === 'gun' && !INV.firearm) return log('你沒有槍。', '#9a9286');
   if (P.healT > 0 || P.downT > 0) return;
@@ -386,10 +386,7 @@ function swapHand(to) {
 }
 function unequip(k) { if (k === 'gun') { INV.firearm = null; INV.hand = 'melee'; } else INV.melee = 'fists'; P.swapT = .3; setGunLook(); }
 function punch() {
-  // 被抱住時：近戰鍵＝掙扎
-  if (P.grabT > 0) { if (P.punchCd > 0) return; P.punchCd = .18; P.grabT -= ST.escape(.6);   // 掙脫吃敏捷
-    play('fist', .8); G_shake(.08);
-    if (P.grabT <= 0) { const g = P.grabBy; P.grabT = 0; P.grabBy = null; if (g && !g.dead) { if (MP.client) mpOut(['free', g.id, r2((g.x - P.x) * .6), r2((g.z - P.z) * .6)]); else { g.stag = .9; moveUnit(g, (g.x - P.x) * .6, (g.z - P.z) * .6); } } log('你用力把它推開！', '#9fc79a'); } else log('你拚命掙扎……'); return; }
+  if (P.grabT > 0) return struggle();   // 被抱住時：近戰（電腦的左鍵、空白鍵）也是掙扎
   if (P.downT > 0) return;
   if (P.srch) P.srch = null; const m = MELEE[INV.melee]; if (!m || P.punchCd > 0 || P.st < m.st || P.healT > 0 || P.swapT > 0) return; P.punchCd = ST.meleeCd(m); P.punchT = .3; P.st -= m.st;
   // 範圍攻擊（T-027）：扇形裡的敵人全部打到，由近到遠傷害依序減少；牆後的打不到
@@ -398,6 +395,12 @@ function punch() {
   const base = rint(...m.dmg) * ST.meleeDmg(m), kb = ST.meleePush(m);
   for (const [e, k] of hits) { const dm = Math.round(base * k); damage(e, dm, P.fx, P.fz, false, { stag: m.stag * kb * k, push: .4 * kb * k }); log(`${m.verb}${e.name}身上。（-${dm}）`, '#ffd0a0'); }
   makeNoise(P.x, P.z, 3.5);
+}
+// 掙扎（主人 2026-12-12）：被抱住時左右甩動左搖桿（電腦：A、D 或左右方向鍵輪流按，或空白鍵），每甩一次掙脫一點；跟切換鈕分開
+function struggle() {
+  if (P.grabT <= 0 || P.punchCd > 0) return; P.punchCd = .18; P.grabT -= ST.escape(.6);   // 掙脫吃敏捷
+  play('fist', .8); G_shake(.08);
+  if (P.grabT <= 0) { P.freeT = .6; const g = P.grabBy; P.grabT = 0; P.grabBy = null; if (g && !g.dead) { if (MP.client) mpOut(['free', g.id, r2((g.x - P.x) * .6), r2((g.z - P.z) * .6)]); else { g.stag = .9; moveUnit(g, (g.x - P.x) * .6, (g.z - P.z) * .6); } } log('你用力把它推開！', '#9fc79a'); } else log('你拚命掙扎……');
 }
 // 槍械狀態與卡彈（T-020）：狀態 [目前, 最大]；卡住時裝填鈕變成「檢查」→「排除」；檢查、排除、保養的時間吃智力
 const condOf = id => INV.cond[id] || (INV.cond[id] = [100, 100]);
@@ -698,6 +701,10 @@ function update(dt, now) {
     if (t) { const dx = t.x - P.x, dz = t.z - P.z, l = Math.hypot(dx, dz) || 1; aim.dx = dx / l; aim.dz = dz / l; } else { aim.dx = aim.rx; aim.dz = aim.rz; } }
   // 倒地／被抱住／被夾住
   P.downT = Math.max(0, P.downT - dt); P.rootT = Math.max(0, P.rootT - dt);
+  // 掙扎：被抱住時左搖桿（或 A、D）往左右推過一半，每換一次邊算掙扎一下（第一次推不算，要甩回來才算）
+  { const hx = stick.L ? stick.L.x : kx, side = hx >= .5 ? 1 : hx <= -.5 ? -1 : 0;
+    if (P.grabT > 0) { if (side && side !== P.wig) { if (P.wig) struggle(); P.wig = side; } } else P.wig = 0;
+    P.freeT = Math.max(0, P.freeT - dt); }
   if (P.grabT > 0) { P.grabT -= dt * .15; if (!P.grabBy || P.grabBy.dead || P.grabT <= 0) { if (P.grabBy?.dead) log('抱住你的感染者鬆開了。', '#9fc79a'); P.grabT = 0; P.grabBy = null; } }
   srchUpdate(dt, mag > .12);
   const busy = P.healT > 0 || P.dead || P.downT > 0 || P.grabT > 0 || P.rootT > 0;
@@ -861,13 +868,13 @@ function aimLine() {
 function hud() {
   $('hpb').style.width = P.hp / P.mhp * 100 + '%'; $('stb').style.width = P.st + '%';
   const lit = LIT[I(P.x | 0, P.z | 0)] > .3;
-  $('status').innerHTML = `${P.hp}/${P.mhp}　${lit ? '<span class="lit">站在亮處</span>' : '暗處'}${P.sneak ? '・潛行' : ''}${P.bleed ? '・<b style="color:#e06a5a">流血</b>' : ''}${P.hurtLimb ? `・<b style="color:#e06a5a">${{ arm: '手臂', leg: '腿', torso: '軀幹' }[P.hurtLimb]}重傷</b>` : ''}${P.dazeT > 0 ? '・暈眩' : ''}${P.downT > 0 ? '・<b style="color:#e06a5a">倒地</b>' : ''}${P.grabT > 0 ? '・<b style="color:#e06a5a">被抱住（按近戰掙扎）</b>' : ''}${P.rootT > 0 ? '・<b style="color:#e06a5a">腳被夾住</b>' : ''}${P.infect >= 1 ? `・感染 ${P.infect | 0}%` : ''}${P.painT > 0 ? '・止痛中' : ''}`;
+  $('status').innerHTML = `${P.hp}/${P.mhp}　${lit ? '<span class="lit">站在亮處</span>' : '暗處'}${P.sneak ? '・潛行' : ''}${P.bleed ? '・<b style="color:#e06a5a">流血</b>' : ''}${P.hurtLimb ? `・<b style="color:#e06a5a">${{ arm: '手臂', leg: '腿', torso: '軀幹' }[P.hurtLimb]}重傷</b>` : ''}${P.dazeT > 0 ? '・暈眩' : ''}${P.downT > 0 ? '・<b style="color:#e06a5a">倒地</b>' : ''}${P.grabT > 0 ? `・<b style="color:#e06a5a">被抱住（${mouse.on ? 'A、D 輪流按或空白鍵' : '左搖桿左右甩動'}掙脫）</b>` : ''}${P.rootT > 0 ? '・<b style="color:#e06a5a">腳被夾住</b>' : ''}${P.infect >= 1 ? `・感染 ${P.infect | 0}%` : ''}${P.painT > 0 ? '・止痛中' : ''}`;
   const w = W0(), it = ITEMS[INV.firearm];
   if (!w) { const mi = ITEMS[INV.melee]; $('ammo').innerHTML = `${mi?.icon ? `<img src="${mi.icon}" alt="">` : ''}<span><small>近戰</small><br>${mi?.name || '徒手'}</span>`; } else $('ammo').innerHTML = `${it.icon ? `<img src="${it.icon}" alt="">` : ''}<span><small>${it.name}</small><br>${magOf()}<small> / ${invCount(w.ammo)}</small>${P.swapT > 0 ? '<small>　換槍中</small>' : P.fixT > 0 ? `<small>　${P.fixK === 'inspect' ? '檢查中' : '排除中'}</small>` : INV.jam[INV.firearm] ? '<small style="color:#e06a5a">　卡彈</small>' : P.relT > 0 ? '<small>　裝填中</small>' : (INV.heat[INV.firearm] || 0) > JM.JAM.heatHot ? '<small style="color:#e0a46a">　過熱</small>' : P.cyc > .2 && w.cyc ? `<small>　${w.mode === 'pump' ? '上膛' : '拉槍機'}</small>` : ''}</span>`;
   const ob = objective(), ex = ob.x - P.x, ez = ob.z - P.z, dist = Math.hypot(ex, ez) * 1.9;
   const sx = .7071 * (ex - ez), sy = .7071 * (ex + ez) * .63; $('arrow').style.transform = `rotate(${Math.atan2(sx, -sy)}rad)`; $('objt').textContent = `${F.indoor ? F.name + '・' : ''}${ob.t}　約 ${Math.round(dist)} 公尺`;
   { const L = actTarget ? actTarget.label : ''; if ($('bAct').dataset.l !== L) { $('bAct').dataset.l = L; $('bAct').innerHTML = `<span class="tag">${esc(L)}</span>${esc(L ? actVerb(L) : '互動')}`; } $('bAct').disabled = !actTarget; }
-  { const jm = w && INV.jam[INV.firearm], L = jm ? (jm.known ? '排除' : '檢查') : '裝填'; if ($('bRel').textContent !== L) $('bRel').textContent = L; $('bRel').classList.toggle('on', !!jm); $('bRel').disabled = !w || (!jm && (magOf() >= w.cap || !invCount(w.ammo))); } $('bSwap').textContent = P.grabT > 0 ? '掙扎' : '切換'; $('bSwap').classList.toggle('on', P.grabT > 0); $('bSwap').disabled = P.grabT <= 0 && !INV.firearm;
+  { const jm = w && INV.jam[INV.firearm], L = jm ? (jm.known ? '排除' : '檢查') : '裝填'; if ($('bRel').textContent !== L) $('bRel').textContent = L; $('bRel').classList.toggle('on', !!jm); $('bRel').disabled = !w || (!jm && (magOf() >= w.cap || !invCount(w.ammo))); } $('bSwap').disabled = P.grabT > 0 || P.freeT > 0 || !INV.firearm;   // 被抱住、剛掙脫時不能換武器（掙扎改成甩左搖桿，主人 2026-12-12）
   renderMsg();
 }
 // 目前目標：樓上找往下的樓梯 → 一樓找大門 → 街上逃到十字路口

@@ -93,13 +93,19 @@ run('單人基本操作', async t => {
   const hit = await p.evaluate(() => { const P = __G.P, m0 = __G.INV.mags[__G.INV.firearm]; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); const e = __G.spawnEnemy('infected', P.x + .6, P.z, { state: 'idle' }); e.hp = e.mhp = 500; const a = __G.aim; a.on = true; a.t = 1; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = e; __G.fire(); a.on = false; window.__ge = e; return [500, e.hp, m0, __G.INV.mags[__G.INV.firearm], __G.P.swapT, __G.P.punchCd, __G.P.st]; });
   t.check(hit[1] < hit[0], '拿近戰時放開瞄準會揮出去，打中前面的敵人', hit);
   t.check(hit[2] === hit[3], '揮近戰不會用掉子彈', hit);
-  // 被抱住時切換鈕變成「掙扎」
-  await p.evaluate(() => { __G.P.grabT = 2; __G.P.grabBy = window.__ge; }); await until(p, () => document.getElementById('bSwap').textContent === '掙扎', null, 10000);   // 介面每 0.15 秒遊戲時間更新一次，等按鈕真的變了
-  t.check((await p.textContent('#bSwap')) === '掙扎', '被抱住時切換鈕變成「掙扎」', await p.textContent('#bSwap'));
+  // 掙扎（主人 2026-12-12 改）：被抱住時切換鈕不兼掙扎、不能按；左搖桿左右甩動才掙扎（每換一次邊算一下，第一次推不算）；剛掙脫的 0.6 秒內切換鈕也不換武器
+  await p.evaluate(() => { __G.P.grabT = 2; __G.P.grabBy = window.__ge; }); await until(p, () => document.getElementById('bSwap').disabled, null, 10000);   // 介面每 0.15 秒遊戲時間更新一次，等按鈕真的變了
   await until(p, () => __G.P.punchCd <= 0, null, 10000);   // 剛揮過，等出手間隔過了
-  const g0 = await p.evaluate(() => __G.P.grabT); await p.evaluate(() => document.getElementById('bSwap').click());
-  t.check(await p.evaluate(g0 => __G.P.grabT < g0 - .3, g0), '按掙扎會掙脫一點');
-  await p.evaluate(() => { __G.P.grabT = 0; __G.P.grabBy = null; }); await until(p, () => document.getElementById('bSwap').textContent === '切換', null, 10000);   // 等按鈕變回「切換」
+  { const r = await p.evaluate(() => { const g0 = __G.P.grabT, h0 = __G.INV.hand; document.getElementById('bSwap').click(); return { 按鈕文字: document.getElementById('bSwap').textContent, 不能按: document.getElementById('bSwap').disabled, 手上: [h0, __G.INV.hand], 掙脫了多少: +(g0 - __G.P.grabT).toFixed(2) }; });
+    t.check(r.按鈕文字 === '切換' && r.不能按 && r.手上[0] === r.手上[1] && r.掙脫了多少 < .1, '被抱住時切換鈕還是「切換」、不能按，按了不會掙扎也不會換武器', r); }
+  const wig = x => p.evaluate(x => { __G.stick.L = { id: -9, ox: 0, oy: 0, x, y: 0 }; }, x);
+  { const g0 = await p.evaluate(() => __G.P.grabT); await wig(.9); await gameTime(p, .05); const g1 = await p.evaluate(() => __G.P.grabT);
+    await wig(-.9); await until(p, g1 => __G.P.grabT < g1 - .3, g1, 10000); const g2 = await p.evaluate(() => __G.P.grabT);
+    t.check(g0 - g1 < .1 && g1 - g2 > .3, '左搖桿往右推一下不算，甩回左邊才掙扎一下', { 推之前: g0, 推右之後: g1, 甩回左邊之後: g2 }); }
+  { let side = .9, n = 0; while (n++ < 60 && await p.evaluate(() => __G.P.grabT > 0)) { await until(p, () => __G.P.punchCd <= 0, null, 5000); await wig(side); await gameTime(p, .03); side = -side; }
+    const r = await p.evaluate(() => { const h0 = __G.INV.hand; document.getElementById('bSwap').click(); return { 被抱住: __G.P.grabT, 剛掙脫的保護: +__G.P.freeT.toFixed(2), 手上: [h0, __G.INV.hand] }; });
+    t.check(r.被抱住 === 0 && r.剛掙脫的保護 > 0 && r.手上[0] === r.手上[1], '一直左右甩就掙脫；剛掙脫時（0.6 秒內）按切換鈕不會換武器', r); }
+  await p.evaluate(() => { __G.stick.L = null; }); await until(p, () => __G.P.freeT <= 0 && !document.getElementById('bSwap').disabled, null, 10000);   // 等保護時間過了、按鈕可以按
   await p.evaluate(() => document.getElementById('bSwap').click());
   t.check(await p.evaluate(() => __G.INV.hand) === 'gun', '再按一次切回槍');
   // 近戰範圍攻擊（T-027）：扇形裡的全部打到、由近到遠依序減少；軍刀只刺一隻；牆後打不到；不吸附；畫出來的扇形＝打得到的範圍
