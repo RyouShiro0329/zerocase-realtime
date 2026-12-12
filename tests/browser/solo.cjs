@@ -322,6 +322,48 @@ run('單人基本操作', async t => {
     await p.evaluate(() => { __G.setGunSt('pistol'); __G.equip('pistol'); __G.P.swapT = 0; __G.INV.heat.pistol = .95; });
     t.check(await until(p, () => document.getElementById('ammo').textContent.includes('過熱'), null, 60000), '槍管過熱時，畫面上的彈藥欄寫「過熱」');
     await p.evaluate(() => { __G.INV.heat.pistol = 0; }); }
+  // 改裝（T-020 第二個 PR，主人選：欄位清單頁、這次只有雷射、不用工具；雷射讓腰射與移動時的瞄準線 ×0.7，合到最細不變）
+  // 裝上、拆下要停下來（遊戲時間 6、3 秒），慢機器上等待上限放寬；先清敵人與地面危險，免得受傷中斷
+  { const ready = () => until(p, () => __G.P.cyc <= 0 && __G.P.swapT <= 0 && __G.P.burst <= 0 && __G.P.relT <= 0 && __G.P.fixT <= 0 && __G.P.healT <= 0, null, 60000);
+    const calm = () => p.evaluate(() => { for (const e of __G.Z) e.dead = true; __G.clearHazards(); Object.assign(__G.P, { bleed: 0, burnT: 0, downT: 0, grabT: 0, grabBy: null, hurtLimb: 0, dazeT: 0 }); __G.tp(13.5, 9.5); });
+    const lasers = () => p.evaluate(() => __G.INV.items.filter(x => x.id === 'laser').reduce((a, x) => a + x.n, 0));
+    await ready(); await calm();
+    await p.evaluate(() => { const I = __G.INV; I.items.push({ id: 'laser', n: 1 }); __G.setGunSt('pistol'); __G.setGunSt('win_model70'); __G.equip('pistol'); __G.P.swapT = 0; __G.aim.t = 0; });
+    const hip0 = await p.evaluate(() => __G.spread);
+    // 背包點貝瑞塔：有「改裝」；打開改裝頁看得到「側面導軌：空」，點「選零件」列出雷射
+    await p.evaluate(() => { __G.openBag(); const i = __G.INV.items.findIndex(x => x.id === 'pistol'); document.querySelector(`#grid button[data-i="${i}"]`).click(); });
+    const acts = await p.evaluate(() => [...document.querySelectorAll('#det button[data-a]')].map(b => b.textContent));
+    await p.evaluate(() => document.querySelector('#det button[data-a="mod"]')?.click());
+    const pg = await p.evaluate(() => ({ 改裝頁: !document.getElementById('modp').hidden, 背包格子藏起來: document.getElementById('bb').hidden, 欄位: [...document.querySelectorAll('#modp .mrow')].map(r => r.textContent) }));
+    await p.evaluate(() => document.querySelector('#modp [data-pick="side"]')?.click());
+    const opt = await p.evaluate(() => [...document.querySelectorAll('#modp [data-on]')].map(b => b.textContent));
+    t.check(acts.includes('改裝') && pg.改裝頁 && pg.背包格子藏起來 && pg.欄位.length === 1 && pg.欄位[0].includes('側面導軌') && pg.欄位[0].includes('空') && opt.length === 1 && opt[0] === '裝上雷射瞄準器（6 秒）', '背包點貝瑞塔按「改裝」：改裝頁列出「側面導軌：空」，選零件列出「裝上雷射瞄準器（6 秒）」', { 按鈕: acts, ...pg, 零件: opt });
+    // 按「裝上」：關上背包、停下來 6 秒，裝好後雷射從背包拿走、記在槍上；腰射寬度 ×0.7，合到最細不變；瞄準時畫出雷射線
+    const h = await p.evaluate(() => { document.querySelector('#modp [data-on="laser"]').click(); return [document.getElementById('bag').hidden, +__G.P.healT.toFixed(2)]; });
+    await until(p, () => __G.P.healT <= 0, null, 300000);
+    { const r = await p.evaluate(() => { const w = __G.WPN.pistol, a = __G.aim; a.t = 0; const hip = __G.spread; a.t = __G.ST.aimT(w); const fine = __G.spread; a.t = 0; return { 改裝: JSON.stringify(__G.INV.mods.pistol), 腰射: +hip.toFixed(4), 最細: +fine.toFixed(4), 應為腰射: +(w.spread[0] * .7).toFixed(4), 應為最細: w.spread[1] }; });
+      t.check(h[0] && h[1] === 6 && r.改裝 === '{"side":"laser"}' && await lasers() === 0 && r.腰射 === r.應為腰射 && r.最細 === r.應為最細 && Math.abs(hip0 - r.應為腰射 / .7) < 1e-6, '裝上雷射：停下來 6 秒、雷射從背包拿走記在槍上；腰射寬度 ×0.7、合到最細不變', { 開始: h, 裝之前腰射: hip0, ...r }); }
+    await p.evaluate(() => { const a = __G.aim; a.on = true; a.rx = a.dx = 1; a.rz = a.dz = 0; });
+    t.check(await until(p, () => __G.laserOn, null, 60000), '裝了雷射的貝瑞塔：瞄準時畫出雷射線');
+    await p.evaluate(() => { __G.aim.on = false; __G.equip('win_model70'); __G.P.swapT = 0; __G.aim.on = true; });
+    t.check(await gameTime(p, .3, 60000) && !(await p.evaluate(() => __G.laserOn)), '沒裝雷射的 Model 70：瞄準時沒有雷射線');
+    await p.evaluate(() => { __G.aim.on = false; });
+    // Model 70 照現實不能裝雷射：改裝頁沒有側面導軌；直接叫裝也裝不上
+    await ready(); await p.evaluate(() => { __G.INV.items.push({ id: 'laser', n: 1 }); __G.openBag(); const i = __G.INV.items.findIndex(x => x.id === 'win_model70'); document.querySelector(`#grid button[data-i="${i}"]`).click(); document.querySelector('#det button[data-a="mod"]')?.click(); });
+    { const rows = await p.evaluate(() => [...document.querySelectorAll('#modp .mrow .mn')].map(r => r.textContent)); await p.evaluate(() => { __G.closeBag(); __G.modJob('win_model70', 'side', 'laser'); });
+      const r = await p.evaluate(() => [__G.P.healT, __G.INV.mods.win_model70 ?? null]);
+      t.check(!rows.includes('側面導軌') && rows.includes('瞄具') && r[0] <= 0 && r[1] === null, 'Model 70 不能裝雷射：改裝頁沒有側面導軌，叫裝也不會開始', { 欄位: rows, 結果: r }); }
+    // 槍丟在地上、連線傳過來：改裝跟著槍走；對不上的改裝（Model 70 的雷射）不收
+    { const r = await p.evaluate(() => { const st = __G.gunSt('pistol'); __G.setGunSt('pistol', [100, 100]); const gone = __G.INV.mods.pistol ?? null; __G.setGunSt('pistol', st); __G.setGunSt('win_model70', [100, 100, 0, 0, { side: 'laser' }]); return { 狀態: JSON.stringify(st), 清掉: gone, 還原: JSON.stringify(__G.INV.mods.pistol), M70: __G.INV.mods.win_model70 ?? null }; });
+      t.check(r.狀態 === '[100,100,0,0,{"side":"laser"}]' && r.清掉 === null && r.還原 === '{"side":"laser"}' && r.M70 === null, '改裝跟著槍的狀態走（丟在地上、連線）；對不上的改裝不收', r); }
+    // 拆下：停下來 3 秒，雷射回到背包、腰射寬度恢復
+    await ready(); await calm();
+    await p.evaluate(() => { __G.equip('pistol'); __G.P.swapT = 0; __G.openBag(); const i = __G.INV.items.findIndex(x => x.id === 'pistol'); document.querySelector(`#grid button[data-i="${i}"]`).click(); document.querySelector('#det button[data-a="mod"]').click(); });
+    { const n0 = await lasers(), b = await p.evaluate(() => document.querySelector('#modp [data-off="side"]')?.textContent);
+      const h2 = await p.evaluate(() => { document.querySelector('#modp [data-off="side"]').click(); return +__G.P.healT.toFixed(2); }); await until(p, () => __G.P.healT <= 0, null, 300000);
+      const r = await p.evaluate(() => { __G.aim.t = 0; return { 改裝: __G.INV.mods.pistol ?? null, 腰射: __G.spread }; });
+      t.check(b === '拆下（3 秒）' && h2 === 3 && r.改裝 === null && await lasers() === n0 + 1 && Math.abs(r.腰射 - hip0) < 1e-9, '拆下雷射：停下來 3 秒，雷射回到背包、腰射寬度恢復', { 按鈕: b, 秒數: h2, ...r, 原本腰射: hip0 }); }
+    await p.evaluate(() => { const I = __G.INV; for (let i = I.items.length - 1; i >= 0; i--) if (I.items[i].id === 'laser') I.items.splice(i, 1); __G.equip('win_model70'); __G.P.swapT = 0; }); }
   // 版本號三處（開頭第一頁、第二頁、遊戲中左下角）：文字相同、前 7 碼是目前的 commit；遊戲中的不壓到其他介面（主人 2026-12-11）
   { const head = require('child_process').execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim(), fs = require('fs');
     // 截圖是給人看的，不是判斷對錯：加 ZC_SHOT=1 才拍（GitHub 測試機軟體繪圖，1280×720 的截圖 30 秒拍不出來，2026-12-11 因此整支測試中斷）
