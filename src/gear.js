@@ -100,7 +100,10 @@ export function meleeTargets(m, px, pz, fx, fz, list, see) {
   for (const e of list) {
     if (e.dead) continue; const dx = e.x - px, dz = e.z - pz, d = Math.hypot(dx, dz), r = e.r || .22;
     if (d - r > m.reach) continue;
-    if (d > r) { let da = Math.abs(Math.atan2(dz, dx) - fa); if (da > Math.PI) da = 2 * Math.PI - da; if (da > arc + Math.asin(r / d)) continue; }
+    let da = Math.atan2(dz, dx) - fa; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+    if (Math.abs(da) > arc) {   // 中心在扇形角度外：身體要碰到比較近的那條直邊（從人到觸及距離的線段），扇形的角落才算準
+      const ea = fa + Math.sign(da) * arc, c = Math.cos(ea), sn = Math.sin(ea), t = Math.max(0, Math.min(m.reach, dx * c + dz * sn));
+      if (Math.hypot(dx - c * t, dz - sn * t) > r) continue; }
     if (see && !see(e)) continue; out.push([e, d]);
   }
   out.sort((a, b) => a[1] - b[1]);
