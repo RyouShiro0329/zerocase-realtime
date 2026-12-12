@@ -337,12 +337,15 @@ run('單人基本操作', async t => {
     const pg = await p.evaluate(() => ({ 改裝頁: !document.getElementById('modp').hidden, 背包格子藏起來: document.getElementById('bb').hidden, 欄位: [...document.querySelectorAll('#modp .mrow')].map(r => r.textContent) }));
     await p.evaluate(() => document.querySelector('#modp [data-pick="side"]')?.click());
     const opt = await p.evaluate(() => [...document.querySelectorAll('#modp [data-on]')].map(b => b.textContent));
-    t.check(acts.includes('改裝') && pg.改裝頁 && pg.背包格子藏起來 && pg.欄位.length === 1 && pg.欄位[0].includes('側面導軌') && pg.欄位[0].includes('空') && opt.length === 1 && opt[0] === '裝上雷射瞄準器（6 秒）', '背包點貝瑞塔按「改裝」：改裝頁列出「側面導軌：空」，選零件列出「裝上雷射瞄準器（6 秒）」', { 按鈕: acts, ...pg, 零件: opt });
+    t.check(acts.includes('改裝') && pg.改裝頁 && pg.背包格子藏起來 && pg.欄位.length === 2 && pg.欄位[0].includes('側面導軌') && pg.欄位[0].includes('空') && pg.欄位[1].includes('彈匣') && opt.length === 1 && opt[0] === '裝上雷射瞄準器（6 秒）', '背包點貝瑞塔按「改裝」：改裝頁列出「側面導軌：空」「彈匣」兩欄，選零件列出「裝上雷射瞄準器（6 秒）」', { 按鈕: acts, ...pg, 零件: opt });
     // 按「裝上」：關上背包、停下來 6 秒，裝好後雷射從背包拿走、記在槍上；腰射寬度 ×0.7，合到最細不變；瞄準時畫出雷射線
     const h = await p.evaluate(() => { document.querySelector('#modp [data-on="laser"]').click(); return [document.getElementById('bag').hidden, +__G.P.healT.toFixed(2)]; });
     await until(p, () => __G.P.healT <= 0, null, 300000);
-    { const r = await p.evaluate(() => { const w = __G.WPN.pistol, a = __G.aim; a.t = 0; const hip = __G.spread; a.t = __G.ST.aimT(w); const fine = __G.spread; a.t = 0; return { 改裝: JSON.stringify(__G.INV.mods.pistol), 腰射: +hip.toFixed(4), 最細: +fine.toFixed(4), 應為腰射: +(w.spread[0] * .7).toFixed(4), 應為最細: w.spread[1] }; });
-      t.check(h[0] && h[1] === 6 && r.改裝 === '{"side":"laser"}' && await lasers() === 0 && r.腰射 === r.應為腰射 && r.最細 === r.應為最細 && Math.abs(hip0 - r.應為腰射 / .7) < 1e-6, '裝上雷射：停下來 6 秒、雷射從背包拿走記在槍上；腰射寬度 ×0.7、合到最細不變', { 開始: h, 裝之前腰射: hip0, ...r }); }
+    { const r = await p.evaluate(() => { const w = __G.WPN.pistol, a = __G.aim; a.t = 0; const hip = __G.spread; a.t = __G.ST.aimT(w); const fine = __G.spread; a.t = __G.aimLo(); const wide = __G.spread; a.t = 0; return { 改裝: JSON.stringify(__G.INV.mods.pistol), 腰射: +hip.toFixed(4), 最細: +fine.toFixed(4), 最寬: +wide.toFixed(4), 應為腰射: +(w.spread[0] * .7).toFixed(4), 應為最細: w.spread[1], 應為最寬: +((w.spread[0] + __G.AIM.move) * .7).toFixed(4) }; });
+      t.check(h[0] && h[1] === 6 && r.改裝 === '{"side":"laser"}' && await lasers() === 0 && r.腰射 === r.應為腰射 && r.最細 === r.應為最細 && r.最寬 === r.應為最寬 && Math.abs(hip0 - r.應為腰射 / .7) < 1e-6, '裝上雷射：停下來 6 秒、雷射從背包拿走記在槍上；腰射寬度與移動時最寬都 ×0.7、最細不變', { 開始: h, 裝之前腰射: hip0, ...r }); }
+    // 縮的速度不變（主人 2026-12-13 選，PR #27 審查發現原本裝了雷射從移動、後座回穩反而變慢）：從腰射合到最細比較快，從最寬合到最細也比沒裝快
+    { const r = await p.evaluate(() => { const w = __G.WPN.pistol, sl = (w.spread[0] - w.spread[1]) / __G.ST.aimT(w), withL = { 腰射到最細: __G.aimFull(), 最寬到最細: __G.aimFull() - __G.aimLo() }; const m = __G.INV.mods.pistol; delete __G.INV.mods.pistol; const noL = { 腰射到最細: __G.aimFull(), 最寬到最細: __G.aimFull() - __G.aimLo() }; __G.INV.mods.pistol = m; return { 裝雷射: withL, 沒裝: noL, 應為: (w.spread[0] * .7 - w.spread[1]) / sl }; });
+      t.check(Math.abs(r.裝雷射.腰射到最細 - r.應為) < 1e-9 && r.裝雷射.腰射到最細 < r.沒裝.腰射到最細 && r.裝雷射.最寬到最細 < r.沒裝.最寬到最細, '裝了雷射縮的速度不變：從腰射、從移動時最寬合到最細都比沒裝快', r); }
     await p.evaluate(() => { const a = __G.aim; a.on = true; a.rx = a.dx = 1; a.rz = a.dz = 0; });
     t.check(await until(p, () => __G.laserOn, null, 60000), '裝了雷射的貝瑞塔：瞄準時畫出雷射線');
     await p.evaluate(() => { __G.aim.on = false; __G.equip('win_model70'); __G.P.swapT = 0; __G.aim.on = true; });
@@ -356,6 +359,10 @@ run('單人基本操作', async t => {
     // 槍丟在地上、連線傳過來：改裝跟著槍走；對不上的改裝（Model 70 的雷射）不收
     { const r = await p.evaluate(() => { const st = __G.gunSt('pistol'); __G.setGunSt('pistol', [100, 100]); const gone = __G.INV.mods.pistol ?? null; __G.setGunSt('pistol', st); __G.setGunSt('win_model70', [100, 100, 0, 0, { side: 'laser' }]); return { 狀態: JSON.stringify(st), 清掉: gone, 還原: JSON.stringify(__G.INV.mods.pistol), M70: __G.INV.mods.win_model70 ?? null }; });
       t.check(r.狀態 === '[100,100,0,0,{"side":"laser"}]' && r.清掉 === null && r.還原 === '{"side":"laser"}' && r.M70 === null, '改裝跟著槍的狀態走（丟在地上、連線）；對不上的改裝不收', r); }
+    // 背包滿了（背包裡也沒有沒疊滿的雷射）：改裝頁的拆下鈕寫「背包滿了，拆不下來」、不能按（審查員回報：原本按了沒反應，訊息被背包蓋住）
+    { const r = await p.evaluate(() => { const I = __G.INV, keep = I.items.filter(x => x.id === 'laser'); I.items = I.items.filter(x => x.id !== 'laser'); let n = 0; while (__G.invAdd('med', 1)) n++; __G.openBag(); const i = __G.INV.items.findIndex(x => x.id === 'pistol'); document.querySelector(`#grid button[data-i="${i}"]`).click(); document.querySelector('#det button[data-a="mod"]').click();
+        const b = [...document.querySelectorAll('#modp .mrow button')].map(x => [x.textContent, x.disabled]); __G.closeBag(); __G.invTake('med', n); I.items.push(...keep); return { 按鈕: b, 塞了: n }; });
+      t.check(r.塞了 > 0 && r.按鈕.some(([s, d]) => s === '背包滿了，拆不下來' && d) && !r.按鈕.some(([s]) => s.startsWith('拆下')), '背包滿了：拆下鈕寫「背包滿了，拆不下來」、不能按', r); }
     // 拆下：停下來 3 秒，雷射回到背包、腰射寬度恢復
     await ready(); await calm();
     await p.evaluate(() => { __G.equip('pistol'); __G.P.swapT = 0; __G.openBag(); const i = __G.INV.items.findIndex(x => x.id === 'pistol'); document.querySelector(`#grid button[data-i="${i}"]`).click(); document.querySelector('#det button[data-a="mod"]').click(); });

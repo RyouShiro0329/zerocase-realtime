@@ -91,13 +91,14 @@ export const WPN = {
 // 改裝（T-020 第二個 PR，主人 2026-12-13 定案：欄位清單頁，參考生存遊戲的改裝介面，不用工具）
 // SLOT＝欄位名稱；WPN 的 slots＝這把槍有哪些欄位（照現實構造）；INV.mods[槍]＝{ 欄位: 零件 }
 // PART＝零件：slot 裝在哪一欄、guns 哪些槍裝得上、t／off 裝上／拆下要幾秒（屬性 0，吃智力）、hip 腰射與移動時瞄準線的倍率
-export const SLOT = { muzzle: '槍口', optic: '瞄具', side: '側面導軌', under: '下掛', stock: '槍托' };
+export const SLOT = { muzzle: '槍口', optic: '瞄具', side: '側面導軌', under: '下掛', mag: '彈匣', stock: '槍托' };   // 彈匣欄之後放擴容彈匣（跟卡彈的大彈匣規則接起來），目前沒有零件
 export const PART = {
   // 雷射（主人選「腰射與移動更準」）：腰射寬度與移動時多張開的部分 ×0.7，合到最細的寬度與時間不變（數值暫定，試玩再調）
   // 照現實（主人選）：貝瑞塔用扳機護弓夾式、S&W 500 用握把式、MP5／FAL／雷明頓 870 用導軌或護木夾具；Model 70 是裝瞄準鏡的獵槍，不裝
   laser: { slot: 'side', guns: ['pistol', 'mp5', 'fal', 'sw_model500', 'remington870'], t: 6, off: 3, hip: .7 },
 };
-const SLOTS = { win_model70: ['optic', 'stock'], pistol: ['side'], mp5: ['muzzle', 'optic', 'side', 'under', 'stock'], fal: ['muzzle', 'optic', 'side', 'under', 'stock'], sw_model500: ['optic', 'side'], remington870: ['optic', 'side', 'stock'] };
+// 彈匣欄：可拆彈匣的槍（貝瑞塔、MP5、FAL）和雷明頓 870（彈倉延長管）；Model 70 是固定彈倉、S&W 500 是左輪，沒有
+const SLOTS = { win_model70: ['optic', 'stock'], pistol: ['side', 'mag'], mp5: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], fal: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], sw_model500: ['optic', 'side'], remington870: ['optic', 'side', 'mag', 'stock'] };
 for (const k in SLOTS) WPN[k].slots = SLOTS[k];
 export const fits = (part, gun) => !!PART[part] && !!WPN[gun]?.slots?.includes(PART[part].slot) && PART[part].guns.includes(gun);
 export const modsOf = id => INV.mods[id] || {};
@@ -183,7 +184,7 @@ export const modPage = () => modGun;
 export function modLine(id) { const m = Object.values(modsOf(id)); return m.length ? `<br>改裝：${m.map(k => ITEMS[k]?.name || k).join('、')}` : ''; }
 // 這把槍改裝後的效果（給玩家看的一句話）
 function modEffect(id) {
-  const out = []; for (const k of Object.values(modsOf(id))) { const pt = PART[k]; if (pt?.hip) out.push(`${ITEMS[k].name}：腰射與移動時的瞄準線 ×${pt.hip}（停下來瞄準合到最細不變）`); }
+  const out = []; for (const k of Object.values(modsOf(id))) { const pt = PART[k]; if (pt?.hip) out.push(`${ITEMS[k].name}：腰射與移動時的瞄準線 ×${pt.hip}（最細不變；縮的速度不變，所以從腰射合到最細比較快）`); }
   return out.length ? out.join('<br>') : '沒有改裝。';
 }
 function renderMod() {
@@ -192,7 +193,7 @@ function renderMod() {
   for (const sl of wd.slots) {
     const cur = partIn(id, sl), open = modOpen === sl;
     rows += `<div class="mrow${open ? ' open' : ''}" data-slot="${sl}"><span class="mn">${SLOT[sl]}</span><b class="${cur ? '' : 'none'}">${cur ? esc(ITEMS[cur].name) : '空'}</b>`
-      + (cur ? `<button data-off="${sl}">拆下（${T(cur, false)} 秒）</button>` : `<button data-pick="${sl}">${open ? '收起' : '選零件'}</button>`) + '</div>';
+      + (cur ? (hooks.room && !hooks.room(cur) ? '<button disabled>背包滿了，拆不下來</button>' : `<button data-off="${sl}">拆下（${T(cur, false)} 秒）</button>`) : `<button data-pick="${sl}">${open ? '收起' : '選零件'}</button>`) + '</div>';
     if (open && !cur) {
       const ps = [...new Set(INV.items.map(i => i.id))].filter(k => PART[k]?.slot === sl);
       rows += '<div class="mlist">' + (ps.length ? ps.map(k => fits(k, id) ? `<button data-on="${k}">裝上${esc(ITEMS[k].name)}（${T(k, true)} 秒）</button>` : `<span class="no">${esc(ITEMS[k].name)}：這把槍裝不上</span>`).join('')
