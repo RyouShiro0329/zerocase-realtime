@@ -70,7 +70,8 @@ export function groan(vol, x, z) {
 //   MP5 約 3（槍重 2.5 公斤吃掉大半）、手槍約 6、FAL 約 15、Model 70 約 18、870 一發鹿彈約 35、S&W 500 約 65（手槍裡最猛的）
 // move：移動時瞄準線多張開的半角（弧度）；hold：移動時瞄準線合不起來，已經合的會退回去
 // drop：沒在瞄準時，瞄準進度從合完退回 0 要幾秒（T-019：開槍後放開，很快再按下去可以接著合）
-export const AIM = { move: .17, hold: true, drop: 1 };
+// settle：腳停下後，移動造成的張開（move）幾秒內收回；run：跑步停下時的晃動（走路是 1，超過 1 的部分要先退掉才開始收）；heavy：重型槍械穩下來慢幾倍（T-019，試玩再調）
+export const AIM = { move: .17, hold: true, drop: 1, settle: .6, run: 1.6, heavy: 1.5 };
 export const WPN = {
   win_model70: { cls: 'heavyGun', manual: 1, str: 2, ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.26, .008], aimTime: 2, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, rec: 18 },
   pistol: { cls: 'lightGun', ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.12, .04], aimTime: .6, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', rec: 6 },

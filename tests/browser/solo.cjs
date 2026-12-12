@@ -149,7 +149,7 @@ run('單人基本操作', async t => {
     t.check(back === 0, '後座力張開的瞄準線會自己合回去（遊戲時間 1 秒後歸零）', { 一秒後: back });
     t.check(p5.套用 && p0.套用 && p5.套用.kick < p0.套用.kick && p5.瞄準進度留下 > p0.瞄準進度留下, '力量 5：手槍張得比力量 0 小、瞄準進度留得比較多', { 力量0: p0, 力量5: p5 });
     t.check(sw3.套用 && sw.套用 && sw3.套用.kick < sw.套用.kick / 1.4, '沒達到力量需求就加重：S&W 500 力量 0 比力量 3（達到需求）張得大很多', { 力量0: sw.套用, 力量3: sw3.套用 }); }
-  // 命中判定比身體寬 0.05 公尺（T-019，原本 0.1）：子彈從身體旁邊 0.07 公尺擦過不算打中，0.03 公尺算打中。亂數固定成 0.5，子彈正好沿瞄準方向飛（往西打：往東 1 公尺有薄牆）
+  // 命中判定照身體寬度（T-019，主人選 C；原本比身體寬 0.1 公尺）：子彈從身體旁邊 0.02 公尺擦過不算打中，身體邊緣往內 0.02 公尺算打中。亂數固定成 0.5，子彈正好沿瞄準方向飛（往西打：往東 1 公尺有薄牆）
   { const graze = async gap => {
       await until(p, () => __G.P.cyc <= 0 && __G.P.swapT <= 0 && __G.P.burst <= 0 && __G.P.relT <= 0, null, 15000);
       const b = await p.evaluate(gap => { const P = __G.P, I = __G.INV, a = __G.aim; for (const e of __G.Z) e.dead = true; P.grabT = 0; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; I.mags.pistol = 3; P.kick = 0;
@@ -157,8 +157,25 @@ run('單人基本操作', async t => {
         window.__rnd = Math.random; Math.random = () => .5; a.tgt = null; a.rx = a.dx = -1; a.rz = a.dz = 0; a.t = 0; a.on = true; __G.fire(); a.on = false; return I.mags.pistol; }, gap);
       await until(p, b => __G.INV.mags.pistol < b, b, 10000);
       return p.evaluate(() => { Math.random = window.__rnd; const e = window.__ge, r = { 打中: e.hp < 5000, 偏離角度: __G.aim.off, 身體半徑: e.r }; e.dead = true; return r; }); };
-    const miss = await graze(.07), hit = await graze(.03);
-    t.check(!miss.打中 && hit.打中, '命中判定比身體寬 0.05 公尺：旁邊 0.07 公尺擦過打不中、0.03 公尺打中', { 擦過007: miss, 擦過003: hit }); }
+    const miss = await graze(.02), hit = await graze(-.02);
+    t.check(!miss.打中 && hit.打中, '命中判定照身體寬度：身體旁邊 0.02 公尺擦過打不中、邊緣往內 0.02 公尺打中', { 旁邊002: miss, 往內002: hit }); }
+  // 停下後晃動慢慢收回（T-019，主人選 A）：腳停下的那一刻，移動造成的張開還在，之後慢慢收回；重型槍械穩得比較慢
+  { const ready = () => until(p, () => __G.P.cyc <= 0 && __G.P.swapT <= 0 && __G.P.burst <= 0 && __G.P.relT <= 0, null, 15000);
+    await ready(); await p.evaluate(() => { const P = __G.P, I = __G.INV; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; I.mags.pistol = 5; P.kick = 0; __G.aim.on = false; });
+    await p.keyboard.down('KeyW'); const walked = await until(p, () => __G.P.moveSpeed > .05 && __G.P.sway >= 1, null, 10000); await p.keyboard.up('KeyW');
+    const stopped = await until(p, () => __G.P.moveSpeed < .01, null, 5000), s0 = await p.evaluate(() => __G.P.sway);
+    t.check(walked && stopped && s0 > .3, '走路停下來的那一刻：晃動還在，沒有瞬間歸零', { 停下時的晃動: s0 });
+    // 亂數固定成 0.9、0.1 輪流出，子彈偏在 0.8 倍半角：晃動 1 時半角＝腰射＋移動多張開
+    const m0 = await p.evaluate(() => { const P = __G.P, a = __G.aim; P.sway = 1; P.kick = 0; let n = 0; window.__rnd = Math.random; Math.random = () => (n++ % 2 ? .1 : .9); a.tgt = null; a.rx = a.dx = -1; a.rz = a.dz = 0; a.t = 0; a.on = true; __G.fire(); a.on = false; return __G.INV.mags.pistol; });
+    await until(p, m0 => __G.INV.mags.pistol < m0, m0, 10000);
+    const sh = await p.evaluate(() => { Math.random = window.__rnd; const w = __G.WPN.pistol; return { 偏離角度: +Math.abs(__G.aim.off).toFixed(4), 腰射半角: w.spread[0], 移動多張開: __G.AIM.move }; });
+    t.check(sh.偏離角度 > sh.腰射半角 * .8 + sh.移動多張開 * .8 * .5, '停下來馬上開槍：還帶著移動的張開，比站穩的腰射散', sh);
+    const rate = async gun => { await ready(); await p.evaluate(gun => { const I = __G.INV; I.firearm = gun; I.hand = 'gun'; __G.P.swapT = 0; __G.P.sway = 1; }, gun);
+      const a = await p.evaluate(() => [__G.P.sway, __G.gt]); await gameTime(p, .25); const b = await p.evaluate(() => [__G.P.sway, __G.gt]); return +((a[0] - b[0]) / (b[1] - a[1])).toFixed(2); };
+    const rp = await rate('pistol'), rf = await rate('fal'); await gameTime(p, 1.5); const s9 = await p.evaluate(() => __G.P.sway);
+    const A = await p.evaluate(() => __G.AIM);
+    t.check(Math.abs(rp - 1 / A.settle) < .25 && Math.abs(rf - 1 / (A.settle * A.heavy)) < .2 && rf < rp, '晃動照設定的秒數收回，重型槍械（FAL）比手槍慢', { 手槍每秒收回: rp, FAL每秒收回: rf, 設定: [A.settle, A.heavy] });
+    t.check(s9 === 0, '站穩之後晃動完全收回', { 晃動: s9 }); }
   // 五項屬性的底層（T-018）：基準 0 點，每點約 5%；改了屬性要真的接到遊戲裡的數值
   { const z = await p.evaluate(() => { const P = __G.P; __G.closeBag(); P.mhp = 1; P.hp = 1; __G.applyAttrs(); return { 生命上限: P.mhp, 屬性: { ...__G.ST.CHAR.attr } }; });
     t.check(z.生命上限 === 200 && Object.values(z.屬性).every(v => v === 0), '屬性全部 0 點：生命上限 200（測試角色的手感不變）', z);

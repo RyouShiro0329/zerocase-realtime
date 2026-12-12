@@ -155,7 +155,7 @@ function animHuman(u, dt) {
 
 /* =============== 玩家與敵人 =============== */
 let SPAWN = F.objects.find(o => o.kind === 'spawn'), EXIT = F.objects.find(o => o.kind === 'exit');
-const P = { x: SPAWN.x - .5, z: SPAWN.y - .5, fx: 1, fz: 0, hp: 200, mhp: 200, st: 100, mag: 5, res: 25, band: 1, med: 0, cyc: 0, burst: 0, burstT: 0, kick: 0, swapT: 0, bleed: 0, bleedT: 0, painT: 0, infect: 0, hurtLimb: 0, dazeT: 0, burnT: 0, downT: 0, grabT: 0, grabBy: null, rootT: 0, healMax: 3, healId: null, bolt: 0, punchT: 0, punchCd: 0, sneak: false, relT: 0, healT: 0, r: .22, moveSpeed: 0, hurtT: 0, dead: false };
+const P = { x: SPAWN.x - .5, z: SPAWN.y - .5, fx: 1, fz: 0, hp: 200, mhp: 200, st: 100, mag: 5, res: 25, band: 1, med: 0, cyc: 0, burst: 0, burstT: 0, kick: 0, swapT: 0, bleed: 0, bleedT: 0, painT: 0, infect: 0, hurtLimb: 0, dazeT: 0, burnT: 0, sway: 0, downT: 0, grabT: 0, grabBy: null, rootT: 0, healMax: 3, healId: null, bolt: 0, punchT: 0, punchCd: 0, sneak: false, relT: 0, healT: 0, r: .22, moveSpeed: 0, hurtT: 0, dead: false };
 // 屬性換算到角色身上（T-018）：最大生命（體質）、背包排數（力量）。屬性改了就再叫一次；生命照比例
 function applyAttrs() { const m = ST.maxHp(), r = P.mhp ? P.hp / P.mhp : 1; P.mhp = m; P.hp = Math.max(P.hp > 0 ? 1 : 0, Math.round(m * r)); setRows(ST.bagRows()); if (bagOpen()) renderBag(); }
 applyAttrs();
@@ -298,7 +298,7 @@ function tracer(ax, az, bx, bz, col = 0xffd890) {   // 彈道：一片細長的�
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); scene.add(m); fx3.push({ o: m, t: 0, d: .22 }); }
 function raycast(ax, az, dx, dz, R, ignore) {
   for (let t = .3; t < R; t += .05) { const x = ax + dx * t, z = az + dz * t; if (opaqueP(x, z)) return { x, z, t, wall: true };
-    for (const e of Z.concat([P])) { if (e.dead || e.inv || (ignore && (ignore.has ? ignore.has(e) : e === ignore))) continue; if (Math.hypot(e.x - x, e.z - z) < e.r + (e === P ? .03 : .05)) return { x, z, t, unit: e }; } }
+    for (const e of Z.concat([P])) { if (e.dead || e.inv || (ignore && (ignore.has ? ignore.has(e) : e === ignore))) continue; if (Math.hypot(e.x - x, e.z - z) < e.r + (e === P ? .03 : 0)) return { x, z, t, unit: e }; } }
   return { x: ax + dx * R, z: az + dz * R, t: R };
 }
 const W0 = () => INV.hand === 'gun' && INV.firearm ? WPN[INV.firearm] : null;   // 手上拿的是槍才有；拿近戰武器或空手時是 null
@@ -314,7 +314,7 @@ function pickTarget() {
   }
   return best;
 }
-const spread = () => { const w = W0(), mv = P.moveSpeed > .05 ? AIM.move : 0, k = clamp(aim.t / ST.aimT(w), 0, 1); return (P.hurtLimb === 'arm' ? .06 : 0) + (P.dazeT > 0 ? .1 : 0) + w.spread[0] + (w.spread[1] - w.spread[0]) * k + mv + P.kick; };
+const spread = () => { const w = W0(), mv = AIM.move * Math.min(1, P.sway || 0), k = clamp(aim.t / ST.aimT(w), 0, 1); return (P.hurtLimb === 'arm' ? .06 : 0) + (P.dazeT > 0 ? .1 : 0) + w.spread[0] + (w.spread[1] - w.spread[0]) * k + mv + P.kick; };
 const magOf = () => INV.mags[INV.firearm] || 0;
 function fire() {
   if (INV.hand === 'melee') return meleeAim();   // 拿近戰武器：右搖桿放開＝朝瞄準方向揮
@@ -652,9 +652,9 @@ function update(dt, now) {
   if (P.grabT > 0) { P.grabT -= dt * .15; if (!P.grabBy || P.grabBy.dead || P.grabT <= 0) { if (P.grabBy?.dead) log('抱住你的感染者鬆開了。', '#9fc79a'); P.grabT = 0; P.grabBy = null; } }
   srchUpdate(dt, mag > .12);
   const busy = P.healT > 0 || P.dead || P.downT > 0 || P.grabT > 0 || P.rootT > 0;
-  let sp = 0;
+  let sp = 0, ran = false;
   if (mag > .12 && !busy) {
-    const run = mag > .92 && !aim.on && !P.sneak && P.st > 5 && P.hurtLimb !== 'leg';
+    const run = mag > .92 && !aim.on && !P.sneak && P.st > 5 && P.hurtLimb !== 'leg'; ran = run;
     sp = P.sneak ? .55 : aim.on ? .5 : run ? 1.75 : .95 * Math.min(1, mag / .8);
     sp *= (P.hurtLimb === 'leg' ? .7 : 1) * (P.dazeT > 0 ? .5 : 1) * (inGoo() ? .7 : 1);
     if (run) P.st = Math.max(0, P.st - 14 * dt);
@@ -667,6 +667,8 @@ function update(dt, now) {
   else if (P.burst <= 0) { const w = W0(); aim.t = w ? Math.max(0, aim.t - dt * ST.aimT(w) / AIM.drop) : 0; }   // 沒在瞄準（像把槍放下來）：AIM.drop 秒內從合完退回 0；還有子彈沒射出去時先不退
   // ↑ 瞄準進度最多累積到「合完」：不然瞄久一點，開完槍或走動之後還是算合完（連發好幾發爆頭、邊走邊爆頭）   // 移動時瞄準線合不起來，已經合的會退回去
   const fl = Math.hypot(P.fx, P.fz) || 1; P.fx /= fl; P.fz /= fl;
+  // 移動造成的晃動（T-019，主人選 A）：走動時是 1、跑步是 AIM.run；腳停下後在 AIM.settle 秒內慢慢收回（重型槍械乘 AIM.heavy），停下就開槍還是散的
+  { const w = W0(); if (sp > .05) P.sway = Math.max(P.sway || 0, ran ? AIM.run : 1); else P.sway = Math.max(0, (P.sway || 0) - dt / (AIM.settle * (w && w.cls === 'heavyGun' ? AIM.heavy : 1))); }
   P.moveSpeed = sp; P.bolt = Math.max(0, P.bolt - dt); P.punchCd = Math.max(0, P.punchCd - dt); P.punchT = Math.max(0, P.punchT - dt); P.hurtT = Math.max(0, P.hurtT - dt);
   // 武器：連發、拉槍機／泵動、換槍、後座回穩、裝填
   { const w = W0() || {};
