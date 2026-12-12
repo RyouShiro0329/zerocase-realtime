@@ -155,7 +155,7 @@ function animHuman(u, dt) {
 
 /* =============== 玩家與敵人 =============== */
 let SPAWN = F.objects.find(o => o.kind === 'spawn'), EXIT = F.objects.find(o => o.kind === 'exit');
-const P = { x: SPAWN.x - .5, z: SPAWN.y - .5, fx: 1, fz: 0, hp: 200, mhp: 200, st: 100, mag: 5, res: 25, band: 1, med: 0, cyc: 0, burst: 0, burstT: 0, kick: 0, swapT: 0, bleed: 0, bleedT: 0, painT: 0, infect: 0, hurtLimb: 0, dazeT: 0, burnT: 0, sway: 0, downT: 0, grabT: 0, grabBy: null, rootT: 0, healMax: 3, healId: null, bolt: 0, punchT: 0, punchCd: 0, sneak: false, relT: 0, healT: 0, r: .22, moveSpeed: 0, hurtT: 0, dead: false };
+const P = { x: SPAWN.x - .5, z: SPAWN.y - .5, fx: 1, fz: 0, hp: 200, mhp: 200, st: 100, mag: 5, res: 25, band: 1, med: 0, cyc: 0, burst: 0, burstT: 0, swapT: 0, bleed: 0, bleedT: 0, painT: 0, infect: 0, hurtLimb: 0, dazeT: 0, burnT: 0, downT: 0, grabT: 0, grabBy: null, rootT: 0, healMax: 3, healId: null, bolt: 0, punchT: 0, punchCd: 0, sneak: false, relT: 0, healT: 0, r: .22, moveSpeed: 0, hurtT: 0, dead: false };
 // 屬性換算到角色身上（T-018）：最大生命（體質）、背包排數（力量）。屬性改了就再叫一次；生命照比例
 function applyAttrs() { const m = ST.maxHp(), r = P.mhp ? P.hp / P.mhp : 1; P.mhp = m; P.hp = Math.max(P.hp > 0 ? 1 : 0, Math.round(m * r)); setRows(ST.bagRows()); if (bagOpen()) renderBag(); }
 applyAttrs();
@@ -288,7 +288,7 @@ function astar(sx, sz, tx, tz, solidAt = SOLIDAT) {
 /* =============== 射擊 =============== */
 const aim = { on: false, t: 0, dx: 1, dz: 0, rx: 1, rz: 0, tgt: null, shotTgt: null, prev: null };   // prev：上次放開瞄準時鎖定的目標（重新瞄準時換了目標，進度退一半）
 // 換鎖定目標：換成別的目標瞄準進度退一半；重新按下瞄準、還是同一個目標就接著合（T-019）
-function retarget(t) { if (t === aim.tgt) return; const was = aim.tgt || aim.prev; if (was && t && t !== was) aim.t *= .5; aim.tgt = t; if (t) aim.prev = null; }
+function retarget(t) { if (t === aim.tgt) return; const was = aim.tgt || aim.prev; if (was && t && t !== was && aim.t > 0) aim.t *= .5; aim.tgt = t; if (t) aim.prev = null; }
 const aimOff = () => { aim.on = false; if (aim.tgt) aim.prev = aim.tgt; aim.tgt = null; };   // 放開瞄準：進度不歸零，沒在瞄準時慢慢退回 0（AIM.drop）
 const fx3 = [];   // 彈道線、血花
 const lineMat = new THREE.LineBasicMaterial({ color: 0xffd890, transparent: true });
@@ -314,7 +314,10 @@ function pickTarget() {
   }
   return best;
 }
-const spread = () => { const w = W0(), mv = AIM.move * Math.min(1, P.sway || 0), k = clamp(aim.t / ST.aimT(w), 0, 1); return (P.hurtLimb === 'arm' ? .06 : 0) + (P.dazeT > 0 ? .1 : 0) + w.spread[0] + (w.spread[1] - w.spread[0]) * k + mv + P.kick; };
+// 瞄準進度 aim.t（秒）和瞄準線寬度是同一件事：0＝腰射寬度、aimT＝最細（合完）、負的＝比腰射還寬，最低 aimLo＝最寬（腰射＋AIM.move）。寬度和 aim.t 成正比，所以縮、張都是勻速
+const aimSlope = w => (w.spread[0] - w.spread[1]) / ST.aimT(w);   // 每秒縮多少半角（弧度）
+const aimLo = w => -AIM.move / aimSlope(w);
+const spread = () => { const w = W0(); return (P.hurtLimb === 'arm' ? .06 : 0) + (P.dazeT > 0 ? .1 : 0) + w.spread[0] - aimSlope(w) * clamp(aim.t, aimLo(w), ST.aimT(w)); };
 const magOf = () => INV.mags[INV.firearm] || 0;
 function fire() {
   if (INV.hand === 'melee') return meleeAim();   // 拿近戰武器：右搖桿放開＝朝瞄準方向揮
@@ -343,7 +346,7 @@ function shoot() {
   myShot(w.fire, trs, [r2(P.x + Math.cos(a0) * .5), r2(P.z + Math.sin(a0) * .5)]);
   for (const [u, dm0] of hits) { const head = w.pel === 1 && tk >= 1 && u === st,   // 爆頭不擲骰：瞄準線合完（準心出現）那一槍打中鎖定的目標才算；沒合完只會打到身體或打空
     dm = Math.round(dm0 * (head ? 2 : 1)); const dx = u.x - P.x, dz = u.z - P.z, l = Math.hypot(dx, dz) || 1; damage(u, dm, dx / l, dz / l, head); log(head ? `爆頭。${u.name}${u.dead ? '直接倒下' : '晃了一下'}。（-${dm}）` : `命中${u.name}。（-${dm}）`, '#ffd0a0'); }
-  makeNoise(P.x, P.z, w.noise); { const r = ST.recoil(w); P.kick = Math.min(ST.REC.kickMax, P.kick + r.kick); aim.t *= r.keep; camShake = Math.max(camShake, r.shake); aim.rec = r; }   // 後座力（T-019）：照後座能量與力量，張開、退掉瞄準進度、鏡頭震動
+  makeNoise(P.x, P.z, w.noise); { const r = ST.recoil(w), w0 = spread(); aim.t = Math.max(aimLo(w), Math.min(aim.t, ST.aimT(w)) - r.kick / aimSlope(w)); camShake = Math.max(camShake, r.shake); aim.rec = { ...r, w0, w1: spread() }; }   // 後座力（T-019）：照後座能量與力量擴張一段（最多到最寬）、鏡頭震動
   if (P.burst <= 0) { P.cyc = ST.cycleT(w); if (w.cyc) play(w.cyc, .8, undefined, undefined, { delay: (w.cycDelay || 0) * P.cyc / w.cycle }); }   // 手動上膛的拉栓、泵動吃敏捷
   else P.burstT = w.bi;
 }
@@ -652,9 +655,9 @@ function update(dt, now) {
   if (P.grabT > 0) { P.grabT -= dt * .15; if (!P.grabBy || P.grabBy.dead || P.grabT <= 0) { if (P.grabBy?.dead) log('抱住你的感染者鬆開了。', '#9fc79a'); P.grabT = 0; P.grabBy = null; } }
   srchUpdate(dt, mag > .12);
   const busy = P.healT > 0 || P.dead || P.downT > 0 || P.grabT > 0 || P.rootT > 0;
-  let sp = 0, ran = false;
+  let sp = 0;
   if (mag > .12 && !busy) {
-    const run = mag > .92 && !aim.on && !P.sneak && P.st > 5 && P.hurtLimb !== 'leg'; ran = run;
+    const run = mag > .92 && !aim.on && !P.sneak && P.st > 5 && P.hurtLimb !== 'leg';
     sp = P.sneak ? .55 : aim.on ? .5 : run ? 1.75 : .95 * Math.min(1, mag / .8);
     sp *= (P.hurtLimb === 'leg' ? .7 : 1) * (P.dazeT > 0 ? .5 : 1) * (inGoo() ? .7 : 1);
     if (run) P.st = Math.max(0, P.st - 14 * dt);
@@ -663,16 +666,19 @@ function update(dt, now) {
     stepT -= dt * sp; if (stepT <= 0) { stepT = .55; play('step', run ? .6 : P.sneak ? .2 : .4); makeNoise(P.x, P.z, run ? 5 : P.sneak ? .9 : 2.2); }
   }
   if (sp < 1.2) P.st = Math.min(100, P.st + (P.painT > 0 ? 15 : 9) * (P.hurtLimb === 'torso' ? .5 : 1) * dt);
-  if (aim.on) { P.fx += (aim.dx - P.fx) * Math.min(1, dt * 16); P.fz += (aim.dz - P.fz) * Math.min(1, dt * 16); { const cap = W0() ? ST.aimT(W0()) : 1; if (AIM.hold && P.moveSpeed > .05) aim.t = Math.max(0, Math.min(aim.t, cap) - dt * 2); else aim.t = Math.min(aim.t + dt, cap); } }
-  else if (P.burst <= 0) { const w = W0(); aim.t = w ? Math.max(0, aim.t - dt * ST.aimT(w) / AIM.drop) : 0; }   // 沒在瞄準（像把槍放下來）：AIM.drop 秒內從合完退回 0；還有子彈沒射出去時先不退
-  // ↑ 瞄準進度最多累積到「合完」：不然瞄久一點，開完槍或走動之後還是算合完（連發好幾發爆頭、邊走邊爆頭）   // 移動時瞄準線合不起來，已經合的會退回去
+  if (aim.on) { P.fx += (aim.dx - P.fx) * Math.min(1, dt * 16); P.fz += (aim.dz - P.fz) * Math.min(1, dt * 16); }
   const fl = Math.hypot(P.fx, P.fz) || 1; P.fx /= fl; P.fz /= fl;
-  // 移動造成的晃動（T-019，主人選 A）：走動時是 1、跑步是 AIM.run；腳停下後在 AIM.settle 秒內慢慢收回（重型槍械乘 AIM.heavy），停下就開槍還是散的
-  { const w = W0(); if (sp > .05) P.sway = Math.max(P.sway || 0, ran ? AIM.run : 1); else P.sway = Math.max(0, (P.sway || 0) - dt / (AIM.settle * (w && w.cls === 'heavyGun' ? AIM.heavy : 1))); }
+  // 瞄準線寬度（T-019，主人 2026-12-12 定案）：在移動就勻速張回最寬；站著瞄準時勻速縮到最細（最多到合完，不會因為瞄得久就連續好幾槍爆頭）；
+  // 站著沒瞄準：比腰射寬的照樣勻速縮回腰射，比腰射細的在 AIM.drop 秒內放回腰射（還有子彈沒射出去時先不放，不然放開右搖桿那一槍會少了合完）
+  { const w = W0(); if (!w) aim.t = 0; else { const cap = ST.aimT(w), lo = aimLo(w);
+    if (sp > .05) aim.t = Math.max(lo, Math.min(aim.t, cap) - dt * (cap - lo) / AIM.open);
+    else if (aim.on) aim.t = Math.min(cap, aim.t + dt);
+    else if (aim.t < 0) aim.t = Math.min(0, aim.t + dt);
+    else if (P.burst <= 0) aim.t = Math.max(0, aim.t - dt * cap / AIM.drop); } }
   P.moveSpeed = sp; P.bolt = Math.max(0, P.bolt - dt); P.punchCd = Math.max(0, P.punchCd - dt); P.punchT = Math.max(0, P.punchT - dt); P.hurtT = Math.max(0, P.hurtT - dt);
   // 武器：連發、拉槍機／泵動、換槍、後座回穩、裝填
   { const w = W0() || {};
-    P.cyc = Math.max(0, P.cyc - dt); P.swapT = Math.max(0, P.swapT - dt); P.kick = Math.max(0, P.kick - dt * ST.recoil(W0()).back); P.painT = Math.max(0, P.painT - dt); P.dazeT = Math.max(0, P.dazeT - dt); P.burnT = Math.max(0, P.burnT - dt);
+    P.cyc = Math.max(0, P.cyc - dt); P.swapT = Math.max(0, P.swapT - dt); P.painT = Math.max(0, P.painT - dt); P.dazeT = Math.max(0, P.dazeT - dt); P.burnT = Math.max(0, P.burnT - dt);
     if (P.burst > 0) { P.burstT -= dt; if (P.burstT <= 0) shoot(); }
     if (P.relT > 0 && w.cap) { P.relT += dt;
       const rt = ST.reloadT(w) * (P.hurtLimb === 'arm' ? 1.4 : 1);   // 換彈吃敏捷、力量需求
@@ -859,4 +865,4 @@ function startGame() { audio(); started = true; last = performance.now(); $('loa
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { get camShake() { return camShake; }, WPN, AIM, ST, applyAttrs, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { get camShake() { return camShake; }, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, WPN, AIM, ST, applyAttrs, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };

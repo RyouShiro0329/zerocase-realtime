@@ -152,17 +152,17 @@ run('假橫向觸控（直立 390×844）', async t => {
     // 觸控瞄準到合完才放開：子彈要用「合完」的寬度射出去（T-017，主人 2026-12-12 回報縮到最小還是打偏）。
     // 原本手指放開的瞬間瞄準進度被歸零，子彈下一張畫面才射出去，變成沒瞄準的寬度。不靠運氣：亂數固定成 0.9、0.1 輪流出，子彈一定偏在 0.8 倍半角
     { const rp = await zonePoint(0, 'rz', [[560, 170], [520, 150], [600, 120], [480, 200]]), [sx, sy] = pos(0, ...(rp || [560, 170]));
-      await p.evaluate(() => { for (const e of __G.Z) e.dead = true; const I = __G.INV; I.firearm = 'pistol'; I.hand = 'gun'; I.mags.pistol = 5; __G.P.kick = 0; __G.P.cyc = 0; __G.P.swapT = 0; });
+      await p.evaluate(() => { for (const e of __G.Z) e.dead = true; const I = __G.INV; I.firearm = 'pistol'; I.hand = 'gun'; I.mags.pistol = 5; __G.P.cyc = 0; __G.P.swapT = 0; });
       await touch('touchStart', [[sx, sy]]); for (let i = 1; i <= 6; i++) { await pace(); await touch('touchMove', [[sx + 60 * i / 6, sy]]); }
-      const full = await until(p, () => __G.aim.on && __G.aim.t >= __G.WPN.pistol.aimTime && __G.P.kick <= 0, null, 20000);
+      const full = await until(p, () => __G.aim.on && __G.aim.t >= __G.WPN.pistol.aimTime, null, 20000);
       const m0 = await p.evaluate(() => { let n = 0; window.__rnd = Math.random; Math.random = () => (n++ % 2 ? .1 : .9); return __G.INV.mags.pistol; });
       await touch('touchEnd', []); const shot = await until(p, m0 => __G.INV.mags.pistol < m0, m0, 10000);
       const r = await p.evaluate(() => { Math.random = window.__rnd; const w = __G.WPN.pistol; return { 偏離角度: +Math.abs(__G.aim.off).toFixed(4), 合完半角: w.spread[1], 腰射半角: w.spread[0] }; });
       t.check(full && shot && r.偏離角度 <= r.合完半角, '橫向 844×390：觸控瞄準到合完才放開，子彈用合完的寬度射出去（不是沒瞄準的寬度）', { ...r, 有合完: !!full, 有開槍: !!shot });
       // 觸控也一樣不歸零（T-019 方案 A）：開完槍馬上再按下右搖桿，從後座力退剩的進度接著合（原地按下、不拖就放開＝取消，不會再開一槍）
-      // 在手指按下那一刻記下進度（遊戲處理完按下之後、下一張畫面之前）；等到測試讀的時候遊戲已經走了好幾張畫面，從 0 開始也會長回一些
-      const before = await p.evaluate(() => { window.__at = null; addEventListener('pointerdown', () => { window.__at = __G.aim.t; }, { once: true }); return +__G.aim.t.toFixed(3); });
-      await touch('touchStart', [[sx, sy]]); const again = await until(p, () => window.__at !== null, null, 5000) && await p.evaluate(() => +window.__at.toFixed(3)); await touch('touchEnd', []);
-      t.check(before > 0 && again >= before * .5, '橫向 844×390：觸控開完槍很快再按下瞄準，從剩下的進度接著合，不是從 0 開始', { 放開時的進度: before, 再按下時的進度: again }); }
+      // 在手指按下那一刻記下進度（遊戲處理完按下之後、下一張畫面之前）；等到測試讀的時候遊戲已經走了好幾張畫面，從 0 開始也會長回一些。量的時候先讓放下的退回幾乎停住（AIM.drop 調很大），慢的測試機上才不會因為等太久退光
+      const before = await p.evaluate(() => { __G.AIM.drop = 1e6; window.__at = null; addEventListener('pointerdown', () => { window.__at = __G.aim.t; }, { once: true }); return +__G.aim.t.toFixed(3); });
+      await touch('touchStart', [[sx, sy]]); const again = await until(p, () => window.__at !== null, null, 5000) && await p.evaluate(() => +window.__at.toFixed(3)); await touch('touchEnd', []); await p.evaluate(() => { __G.AIM.drop = 1; });
+      t.check(before > 0 && again >= before * .9, '橫向 844×390：觸控開完槍很快再按下瞄準，從剩下的進度接著合，不是從 0 開始', { 放開時的進度: before, 再按下時的進度: again }); }
   }
 });

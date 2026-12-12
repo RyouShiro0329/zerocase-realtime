@@ -68,10 +68,11 @@ export function groan(vol, x, z) {
 // cls：武器類別（stats.js 的 WCLS）；manual：手動上膛（拉栓、泵動吃敏捷）；str：力量需求（沒達到換彈、切換變慢；T-018，數值試玩再調）
 // rec：自由後座能量（焦耳，照真實資料估的約略值：槍重、彈頭重與初速、火藥量；T-019）。後座力怎麼換算見 stats.js 的 recoil
 //   MP5 約 3（槍重 2.5 公斤吃掉大半）、手槍約 6、FAL 約 15、Model 70 約 18、870 一發鹿彈約 35、S&W 500 約 65（手槍裡最猛的）
-// move：移動時瞄準線多張開的半角（弧度）；hold：移動時瞄準線合不起來，已經合的會退回去
-// drop：沒在瞄準時，瞄準進度從合完退回 0 要幾秒（T-019：開槍後放開，很快再按下去可以接著合）
-// settle：腳停下後，移動造成的張開（move）幾秒內收回；run：跑步停下時的晃動（走路是 1，超過 1 的部分要先退掉才開始收）；heavy：重型槍械穩下來慢幾倍（T-019，試玩再調）
-export const AIM = { move: .17, hold: true, drop: 1, settle: .6, run: 1.6, heavy: 1.5 };
+// move：移動時瞄準線比腰射多張開的半角（弧度）
+// 瞄準線只有一個寬度（T-019，主人 2026-12-12 定案）：站著瞄準時勻速縮（縮到最細的時間＝aimTime，感知越高越快），縮滿＝準心出現＝打中鎖定的目標必定爆頭；
+//   只要在移動就不縮，而且勻速張回最寬（腰射＋move）；每開一槍照後座能量擴張一段（stats.js 的 recoil），再勻速縮回
+// open：移動時從最細張回最寬要幾秒；drop：沒在瞄準、站著時，從最細放回腰射寬度要幾秒（開槍後放開，很快再按下去可以接著縮）
+export const AIM = { move: .17, open: .5, drop: 1 };
 export const WPN = {
   win_model70: { cls: 'heavyGun', manual: 1, str: 2, ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.26, .008], aimTime: 2, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, rec: 18 },
   pistol: { cls: 'lightGun', ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.12, .04], aimTime: .6, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', rec: 6 },
