@@ -3,6 +3,9 @@ import DATA from './gamedata.json';
 import { WCLS, ICLS_NAME, short as strShort, pt as attrPt } from './stats.js';
 import { MALF, JAM, condWord, condColor } from './jam.js';
 export const ITEMS = DATA.items;
+// 戰術版沒有、即時版自己加的道具（gamedata.json 由 tools/prep-from-tactics.cjs 整份產生，不要手改，所以寫在這裡）
+// 槍械保養組（T-020）：在背包點槍按「保養」用掉一份
+ITEMS.gunkit = { id: 'gunkit', name: '槍械保養組', cat: 'tool', w: 1, stack: 5, desc: '通條、刷子、槍油和擦拭布。在背包點槍，按「保養」用掉一份，把槍的狀態恢復到最大；每保養一次，最大狀態會降一點。', use: '保養', weaponId: null, ammoLabel: '', icon: '' };
 const $ = id => document.getElementById(id);
 
 /* ================= 音效：解碼成 WebAudio 緩衝，有距離衰減與左右聲道 ================= */

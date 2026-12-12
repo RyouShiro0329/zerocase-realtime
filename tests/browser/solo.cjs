@@ -296,7 +296,16 @@ run('單人基本操作', async t => {
       await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => !__G.gi.some(g => g.id === 'pistol'), null, 10000);
       const r = await p.evaluate(() => [__G.INV.cond.pistol, __G.INV.jam.pistol]);
       t.check(g[0] === '[61.5,77,"eject",0]' && g[1] && JSON.stringify(r) === '[[61.5,77],{"k":"eject","known":false}]', '手槍丟在地上再撿回來：狀態、最大狀態、卡彈（還沒檢查）都跟著槍走', { 地上: g, 撿回來: r }); }
-    await p.evaluate(() => { __G.setGunSt('pistol'); __G.equip('pistol'); __G.P.swapT = 0; }); }
+    // 保養中把那把槍丟到地上：保養中斷、保養組沒有用掉、地上那把狀態不變（審查員回報：原本照樣扣保養組，還替不在背包的槍憑空記一筆狀態）
+    await ready(); await p.evaluate(() => { __G.setGunSt('pistol', [50, 100, 0]); __G.serviceGun('pistol'); __G.dropItem(__G.INV.items.find(x => x.id === 'pistol')); });
+    await until(p, () => __G.P.healT <= 0, null, 30000);
+    { const r = await p.evaluate(() => ({ 保養組: __G.INV.items.filter(x => x.id === 'gunkit').reduce((a, x) => a + x.n, 0), 背包記的狀態: __G.INV.cond.pistol ?? null, 地上: JSON.stringify(__G.gi.find(g => g.id === 'pistol')?.st) }));
+      t.check(r.保養組 === 1 && r.背包記的狀態 === null && r.地上 === '[50,100,0,0]', '保養中把槍丟在地上：保養中斷、保養組沒用掉、地上那把狀態不變', r); }
+    await p.evaluate(() => { const i = __G.gi.findIndex(g => g.id === 'pistol'); if (i >= 0) __G.gi.splice(i, 1); __G.INV.items.push({ id: 'pistol', n: 1 }); });
+    // 畫面上的彈藥欄看得到「過熱」（不用打開背包；審查員回報原本只有背包看得到）
+    await p.evaluate(() => { __G.setGunSt('pistol'); __G.equip('pistol'); __G.P.swapT = 0; __G.INV.heat.pistol = .95; });
+    t.check(await until(p, () => document.getElementById('ammo').textContent.includes('過熱'), null, 10000), '槍管過熱時，畫面上的彈藥欄寫「過熱」');
+    await p.evaluate(() => { __G.INV.heat.pistol = 0; }); }
   // 版本號三處（開頭第一頁、第二頁、遊戲中左下角）：文字相同、前 7 碼是目前的 commit；遊戲中的不壓到其他介面（主人 2026-12-11）
   { const head = require('child_process').execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim(), fs = require('fs');
     // 截圖是給人看的，不是判斷對錯：加 ZC_SHOT=1 才拍（GitHub 測試機軟體繪圖，1280×720 的截圖 30 秒拍不出來，2026-12-11 因此整支測試中斷）
