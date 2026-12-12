@@ -2,9 +2,10 @@
 # 用之前要先設好 REPORT（報告檔）和 FAIL=0；每一步的輸出寫在 test-results/<名稱>.log。
 #   step 名稱 指令…       結束碼 0 記 PASS，不是 0 記 FAIL。
 #                         結束碼 0 但印了「SKIP 」開頭的行：本機記 SKIP；GitHub 上（CI=true）記 FAIL，
-#                         因為那裡每一項都應該真的跑到，被略過就等於沒測（2026-12-12 健康檢查 R1）。
+#                         因為那裡每一項都應該真的跑到，被略過就等於沒測（健康檢查 R1，2026-12-12 做）。
+#                         只認整行開頭的「SKIP 」；測試裡個別檢查自己印的「未測試：…」不在這裡管。
 #   step_info 名稱 指令…  只記錄數字、不判定好壞的項目：結束碼 0 記 INFO（僅供參考），不跟 PASS 混在一起；
-#                         不是 0（程式壞掉）一樣記 FAIL（R2）。
+#                         不是 0（程式壞掉）一樣記 FAIL；印了 SKIP 的處理跟 step 一樣（健康檢查 R2）。
 step() {
   local name="$1"; shift; echo "== $name"; "$@" > "test-results/$name.log" 2>&1; local rc=$?; cat "test-results/$name.log"
   if [ $rc = 0 ] && grep -q "^SKIP " "test-results/$name.log"; then
@@ -16,7 +17,11 @@ step() {
 }
 step_info() {
   local name="$1"; shift; echo "== $name"; "$@" > "test-results/$name.log" 2>&1; local rc=$?; cat "test-results/$name.log"
-  if [ $rc = 0 ]; then echo "INFO $name（僅供參考，只記錄數字、不判定）" >> "$REPORT"
+  if [ $rc = 0 ] && grep -q "^SKIP " "test-results/$name.log"; then
+    local why; why="$(grep -m1 "^SKIP " "test-results/$name.log" | sed "s/^SKIP [^：]*：//")"
+    if [ "$CI" = "true" ]; then echo "FAIL $name（在 GitHub 上被略過：$why）" >> "$REPORT"; FAIL=1
+    else echo "SKIP $name（$why）" >> "$REPORT"; fi
+  elif [ $rc = 0 ]; then echo "INFO $name（僅供參考，只記錄數字、不判定）" >> "$REPORT"
   else echo "FAIL $name" >> "$REPORT"; FAIL=1; fi
 }
 # 總結最後一行：各種結果各有幾項

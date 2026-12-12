@@ -1,6 +1,6 @@
 // tests/run.sh 的記錄規則（tests/helpers/step.sh）：
-// 2026-12-12 健康檢查 R1：在 GitHub 上（CI=true）被略過的項目要算失敗，不能綠燈放行。
-// 2026-12-12 健康檢查 R2：只記錄數字的項目（效能記錄）標 INFO，不跟 PASS 混在一起。
+// 健康檢查 R1（2026-12-12 做）：在 GitHub 上（CI=true）被略過的項目要算失敗，不能綠燈放行。
+// 健康檢查 R2（2026-12-12 做）：只記錄數字的項目（效能記錄）標 INFO，不跟 PASS 混在一起。
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
 const STEP = path.resolve(__dirname, '../helpers/step.sh');
 let n = 0; const ok = (c, m, extra) => { assert(c, m + (extra ? '\n' + extra : '')); n++; console.log('  ✓ ' + m); };
@@ -23,6 +23,10 @@ r = run(`step a true; step b false`, true);
 ok(r.rc === 1 && /^PASS a$/m.test(r.report) && /^FAIL b$/m.test(r.report), '結束碼 0 記通過、不是 0 記失敗（GitHub 上也一樣）', r.report);
 r = run(`step_info p true`, true);
 ok(r.rc === 0 && /^INFO p（僅供參考/m.test(r.report) && !/^PASS /m.test(r.report), '只記錄數字的項目標 INFO，不記成通過', r.report);
+r = run(SKIPPER.replace('step a', 'step_info a'), true);
+ok(r.rc === 1 && /^FAIL a（在 GitHub 上被略過：開不起來）$/m.test(r.report), '只記錄數字的項目在 GitHub 上被略過，一樣算失敗', r.report);
+r = run(`step a bash -c 'echo "  這一行中間有 SKIP 字樣"'`, true);
+ok(r.rc === 0 && /^PASS a$/m.test(r.report), '只有整行開頭的 SKIP 才算略過（輸出中間出現 SKIP 不算）', r.report);
 r = run(`step_info p false`, false);
 ok(r.rc === 1 && /^FAIL p$/m.test(r.report), '只記錄數字的項目，程式壞掉一樣算失敗', r.report);
 r = run(`step a true; step b false; ${SKIPPER.replace('step a', 'step c')}; step_info p true`, false);

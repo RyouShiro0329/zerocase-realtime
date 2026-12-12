@@ -41,8 +41,10 @@ jobs:
     needs: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       # 網頁裡要有這次的 commit 前 7 碼；GitHub Pages 有快取，最多等 5 分鐘。
-      # 連續合併兩個 PR 時，前一次的核對可能看到後一次的版本而失敗：看最後一次發布的結果就好。
+      # 上面的 concurrency 讓發布一次只跑一個：這一步還在等的時候，下一次發布會排隊（最多多等約 5 分鐘）。
       - run: bash tools/check-deployed.sh "${GITHUB_SHA::7}"
