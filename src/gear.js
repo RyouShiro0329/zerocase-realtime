@@ -1,7 +1,11 @@
 // 舊版遊戲的道具、武器、背包與音效（資料由 prep.cjs 從 zerocase-tactics 取出）
 import DATA from './gamedata.json';
 import { WCLS, ICLS_NAME, short as strShort, pt as attrPt } from './stats.js';
+import { MALF, JAM, condWord, condColor } from './jam.js';
 export const ITEMS = DATA.items;
+// 戰術版沒有、即時版自己加的道具（gamedata.json 由 tools/prep-from-tactics.cjs 整份產生，不要手改，所以寫在這裡）
+// 槍械保養組（T-020）：在背包點槍按「保養」用掉一份
+ITEMS.gunkit = { id: 'gunkit', name: '槍械保養組', cat: 'tool', w: 1, stack: 5, desc: '通條、刷子、槍油和擦拭布。在背包點槍，按「保養」用掉一份，把槍的狀態恢復到最大；每保養一次，最大狀態會降一點。', use: '保養', weaponId: null, ammoLabel: '', icon: '' };
 const $ = id => document.getElementById(id);
 
 /* ================= 音效：解碼成 WebAudio 緩衝，有距離衰減與左右聲道 ================= */
@@ -73,13 +77,14 @@ export function groan(vol, x, z) {
 //   只要在移動就不縮，而且勻速張回最寬（腰射＋move）；每開一槍照後座能量擴張一段（stats.js 的 recoil），再勻速縮回
 // open：移動時從最細張回最寬要幾秒；drop：沒在瞄準、站著時，從最細放回腰射寬度要幾秒（開槍後放開，很快再按下去可以接著縮）
 export const AIM = { move: .17, open: .5, drop: 1 };
+// 槍械狀態與卡彈（T-020，jam.js）：heat＝每開一發加的熱度（連射太久會過熱卡彈）；revolver＝左輪（只會不擊發，再扣一次扳機就轉到下一發）
 export const WPN = {
-  win_model70: { cls: 'heavyGun', manual: 1, str: 2, ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.26, .008], aimTime: 2, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, rec: 18 },
-  pistol: { cls: 'lightGun', ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.12, .04], aimTime: .6, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', rec: 6 },
-  mp5: { cls: 'lightGun', ammo: 'ammo9', cap: 30, mode: 'burst', burst: 5, bi: .075, cycle: .4, reload: 'mag', rt: 2.3, dmg: [29, 41], pel: 1, spread: [.16, .05], aimTime: .8, range: 17, noise: 15, fire: 'mp5_fire', rl: 'mp5_reload', shell: 'casing9', rec: 3 },
-  fal: { cls: 'heavyGun', str: 2, ammo: 'ammo762', cap: 20, mode: 'burst', burst: 3, bi: .12, cycle: .55, reload: 'mag', rt: 2.6, dmg: [58, 72], pel: 1, spread: [.2, .03], aimTime: 1.2, range: 25, noise: 17, fire: 'fal_fire', rl: 'fal_reload', shell: 'casing', rec: 15 },
-  sw_model500: { cls: 'heavyGun', str: 3, ammo: 'ammo500', cap: 5, mode: 'semi', cycle: .75, reload: 'mag', rt: 2.8, dmg: [98, 132], pel: 1, spread: [.17, .035], aimTime: 1, range: 15, noise: 17, fire: 'm500_fire', rl: 'm500_reload', pen: 2, rec: 65 },
-  remington870: { cls: 'heavyGun', manual: 1, ammo: 'shell', cap: 8, mode: 'pump', cycle: .8, reload: 'single', rt: .55, dmg: [19, 35], pel: 8, pelSpread: .12, spread: [.14, .06], aimTime: .5, range: 11, noise: 17, fire: 'sg_fire', cyc: 'sg_pump', cycDelay: .3, rlEach: 'sg_shell', rec: 35 },
+  win_model70: { cls: 'heavyGun', manual: 1, str: 2, ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.26, .008], aimTime: 2, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, rec: 18, heat: .04 },
+  pistol: { cls: 'lightGun', ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.12, .04], aimTime: .6, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', rec: 6, heat: .015 },
+  mp5: { cls: 'lightGun', ammo: 'ammo9', cap: 30, mode: 'burst', burst: 5, bi: .075, cycle: .4, reload: 'mag', rt: 2.3, dmg: [29, 41], pel: 1, spread: [.16, .05], aimTime: .8, range: 17, noise: 15, fire: 'mp5_fire', rl: 'mp5_reload', shell: 'casing9', rec: 3, heat: .02 },
+  fal: { cls: 'heavyGun', str: 2, ammo: 'ammo762', cap: 20, mode: 'burst', burst: 3, bi: .12, cycle: .55, reload: 'mag', rt: 2.6, dmg: [58, 72], pel: 1, spread: [.2, .03], aimTime: 1.2, range: 25, noise: 17, fire: 'fal_fire', rl: 'fal_reload', shell: 'casing', rec: 15, heat: .035 },
+  sw_model500: { cls: 'heavyGun', str: 3, ammo: 'ammo500', cap: 5, mode: 'semi', cycle: .75, reload: 'mag', rt: 2.8, dmg: [98, 132], pel: 1, spread: [.17, .035], aimTime: 1, range: 15, noise: 17, fire: 'm500_fire', rl: 'm500_reload', pen: 2, rec: 65, heat: .03, revolver: 1 },
+  remington870: { cls: 'heavyGun', manual: 1, ammo: 'shell', cap: 8, mode: 'pump', cycle: .8, reload: 'single', rt: .55, dmg: [19, 35], pel: 8, pelSpread: .12, spread: [.14, .06], aimTime: .5, range: 11, noise: 17, fire: 'sg_fire', cyc: 'sg_pump', cycDelay: .3, rlEach: 'sg_shell', rec: 35, heat: .04 },
 };
 // cls：徒手類／輕型近戰／重型近戰；str：力量需求（沒達到揮得慢、傷害少）
 // 範圍攻擊（T-027，主人 2026-12-12 定案）：reach＝觸及距離（公尺，從人的中心量到敵人身體邊緣）、arc＝扇形半角（度）；
@@ -111,7 +116,7 @@ export function meleeTargets(m, px, pz, fx, fz, list, see) {
 }
 
 // 道具類別（stats.js 的 ICLS_NAME）：新增道具時填這裡，效果自動套用（醫療吃智力）。材料、彈藥不屬於這四類
-export const ICLS = { med: 'medical', bandage: 'medical', painkiller: 'medical', splint: 'medical', antibiotic: 'medical' };
+export const ICLS = { med: 'medical', bandage: 'medical', painkiller: 'medical', splint: 'medical', antibiotic: 'medical', gunkit: 'tool' };
 // 背包、詳細說明用的一行：類別、手動上膛、力量需求（沒達到時寫出需要多少、目前多少）
 export function clsLine(id) {
   const w = WPN[id] || MELEE[id], ic = ICLS[id]; if (!w) return ic ? ICLS_NAME[ic] : '';
@@ -122,8 +127,9 @@ export function clsLine(id) {
 
 /* ================= 背包：5 欄，排數看力量（力量 0～1 是 4 排，每 2 點加 1 排），步槍類佔兩格 ================= */
 // 裝備欄兩格：槍、近戰（2026-12-10 主人定案）；hand＝現在拿在手上的是哪一格（gun／melee）
-export const INV = { cols: 5, rows: 4, items: [], firearm: null, melee: 'fists', hand: 'melee', mags: {} };
-const ORDER = ['firearm', 'melee-weapon', 'healing', 'treatment', 'ammunition', 'material'];
+// 槍械狀態（T-020）：cond＝狀態 [目前, 最大]（%）、heat＝熱度（0～1）、jam＝卡住的故障 { k: 種類, known: 檢查過了沒 }；跟 mags 一樣以槍的代號為鍵（一種槍只帶一把）
+export const INV = { cols: 5, rows: 4, items: [], firearm: null, melee: 'fists', hand: 'melee', mags: {}, cond: {}, heat: {}, jam: {} };
+const ORDER = ['firearm', 'melee-weapon', 'healing', 'treatment', 'tool', 'ammunition', 'material'];
 function layout(list) {
   const occ = Array.from({ length: INV.rows }, () => new Array(INV.cols).fill(null)), pos = [];
   const sorted = list.map((it, i) => ({ it, i })).sort((a, b) => ORDER.indexOf(ITEMS[a.it.id].cat) - ORDER.indexOf(ITEMS[b.it.id].cat) || a.i - b.i);
@@ -175,22 +181,30 @@ function renderEquip() {
   const E = $('eqc'); if (!E) return; const gun = INV.firearm, mel = INV.melee, wd = gun && WPN[gun], m = MELEE[mel];
   const ico = id => ITEMS[id]?.icon ? `<img src="${ITEMS[id].icon}" alt="">` : '<span class="noico"></span>';
   const row = (k, lab, id, name, sub, canOff) => `<div class="erow${INV.hand === k ? ' on' : ''}"><span class="sl">${lab}${INV.hand === k ? '<em>手上</em>' : ''}</span>${ico(id)}<div class="in"><b>${esc(name)}</b><small>${sub}</small></div>${canOff ? `<button data-off="${k}">收起</button>` : ''}</div>`;
-  E.innerHTML = '<div class="cat">裝備</div>' + row('gun', '槍', gun, gun ? ITEMS[gun].name : '沒有', wd ? `槍內 ${INV.mags[gun] ?? 0} / ${wd.cap}　備用 ${count(wd.ammo)}` : '在背包點槍，按「裝備」', !!gun)
+  E.innerHTML = '<div class="cat">裝備</div>' + row('gun', '槍', gun, gun ? ITEMS[gun].name : '沒有', wd ? `槍內 ${INV.mags[gun] ?? 0} / ${wd.cap}　備用 ${count(wd.ammo)}<br>${condHtml(gun, 1)}` : '在背包點槍，按「裝備」', !!gun)
     + row('melee', '近戰', mel, ITEMS[mel]?.name || m?.name || '徒手', m ? `傷害 ${m.dmg[0]}～${m.dmg[1]}` : '', mel !== 'fists')
     + `<button class="swap" data-swap ${gun ? '' : 'disabled'}>換手上的武器</button>`;
   E.querySelectorAll('button[data-off]').forEach(b => b.onclick = () => { hooks.unequip?.(b.dataset.off); renderBag(); });
   const sw = E.querySelector('[data-swap]'); if (sw) sw.onclick = () => { hooks.swap?.(); renderBag(); };
+}
+// 槍的狀態一行（T-020）：狀態 xx%／最大 yy%、卡住了什麼、過熱；short＝裝備欄用的短版（手機橫向很窄）
+export function condHtml(id, short) {
+  const c = INV.cond[id] || [100, 100], j = INV.jam[id], h = INV.heat[id] || 0;
+  let s = `<b style="color:${condColor(c[0])}">狀態 ${Math.round(c[0])}%</b>${short ? '' : `／最大 ${Math.round(c[1])}%（${condWord(c[0])}）`}`;
+  if (j) s += ` <b style="color:#e06a5a">${short ? '卡彈' : '卡彈' + (j.known ? '：' + MALF[j.k].name : '（還沒檢查）')}</b>`;
+  if (h > JAM.heatHot) s += ` <b style="color:#e0a46a">${short ? '過熱' : '槍管過熱'}</b>`;
+  return s;
 }
 function renderDetail() {
   const D = $('det'); if (!sel) { D.innerHTML = `<p class="hint2">點一個物品查看。<br>${hooks.hint?.() || '背包打開時，時間不會停。'}</p>${hooks.statusHtml?.() || ''}`; return; }
   const d = ITEMS[sel.id], wd = WPN[sel.id], m = MELEE[sel.id];
   let info = '', acts = [];
   if (wd || m) info = clsLine(sel.id) + (wd ? '<br>' : '');
-  if (wd) { info += `槍內 ${INV.mags[sel.id] ?? 0} / ${wd.cap} 發　・　備用 ${count(wd.ammo)} 發<br>${{ bolt: '栓動，每發手動拉槍機', semi: '半自動', burst: wd.burst + ' 發點放', pump: '泵動，每發手動上膛' }[wd.mode]}　・　${wd.reload === 'single' ? '逐發填彈' : '更換彈匣'}`; if (INV.firearm !== sel.id) acts.push(['equip', '裝備']); }
+  if (wd) { info += `槍內 ${INV.mags[sel.id] ?? 0} / ${wd.cap} 發　・　備用 ${count(wd.ammo)} 發<br>${{ bolt: '栓動，每發手動拉槍機', semi: '半自動', burst: wd.burst + ' 發點放', pump: '泵動，每發手動上膛' }[wd.mode]}　・　${wd.reload === 'single' ? '逐發填彈' : '更換彈匣'}`; info += '<br>' + condHtml(sel.id); if (INV.firearm !== sel.id) acts.push(['equip', '裝備']); if (hooks.service && count('gunkit')) acts.push(['service', '保養']); }
   else if (m) { if (INV.melee !== sel.id) acts.push(['equip', '裝備']); }
   else if (d.cat === 'ammunition') { const who = Object.entries(WPN).filter(([, w]) => w.ammo === sel.id).map(([k]) => ITEMS[k]?.name).filter(Boolean); info = `${count(sel.id)} 發${who.length ? '　・　' + who.join('、') + ' 使用' : ''}`; }
   else { info = (ICLS[sel.id] ? clsLine(sel.id) + '　・　' : '') + (d.stack > 1 ? `${count(sel.id)} 個` : ''); const u = hooks.useLabel?.(sel.id); if (u) acts.push(['use', u]); }
   if (hooks.drop && !equipped(sel.id)) acts.push(['drop', '丟在地上']);
   D.innerHTML = `<div class="dh">${d.icon ? `<img src="${d.icon}" alt="">` : ''}<div><b>${esc(d.name)}</b><small>${info}</small></div></div><p>${esc(d.desc || '')}</p><div class="acts">${acts.map(([k, t]) => `<button data-a="${k}">${t}</button>`).join('')}</div>`;
-  D.querySelectorAll('button[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a, id = sel.id; if (a === 'equip') hooks.equip?.(id); if (a === 'use') hooks.use?.(id); if (a === 'drop') hooks.drop?.(sel); if (!INV.items.includes(sel)) sel = null; if (!bagOpen()) return; renderBag(); });
+  D.querySelectorAll('button[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a, id = sel.id; if (a === 'equip') hooks.equip?.(id); if (a === 'use') hooks.use?.(id); if (a === 'service') hooks.service?.(id); if (a === 'drop') hooks.drop?.(sel); if (!INV.items.includes(sel)) sel = null; if (!bagOpen()) return; renderBag(); });
 }
