@@ -82,14 +82,33 @@ export const WPN = {
   remington870: { cls: 'heavyGun', manual: 1, ammo: 'shell', cap: 8, mode: 'pump', cycle: .8, reload: 'single', rt: .55, dmg: [19, 35], pel: 8, pelSpread: .12, spread: [.14, .06], aimTime: .5, range: 11, noise: 17, fire: 'sg_fire', cyc: 'sg_pump', cycDelay: .3, rlEach: 'sg_shell', rec: 35 },
 };
 // cls：徒手類／輕型近戰／重型近戰；str：力量需求（沒達到揮得慢、傷害少）
+// 範圍攻擊（T-027，主人 2026-12-12 定案）：reach＝觸及距離（公尺，從人的中心量到敵人身體邊緣）、arc＝扇形半角（度）；
+// 扇形碰到身體就打到，由近到遠依序吃 fall 的倍率（最後一個倍率給之後全部；0＝打不到，例如軍刀刺不穿第二隻）
 export const MELEE = {
-  fists: { cls: 'unarmed', dmg: [12, 18], cd: .5, reach: .75, snd: 'fist', stag: .6, st: 7, verb: '你一拳打在', name: '徒手' },
-  championKnuckles: { cls: 'unarmed', dmg: [30, 45], cd: .55, reach: .85, snd: 'fist', stag: .9, st: 8, verb: '冠軍指虎打在' },
+  fists: { cls: 'unarmed', dmg: [12, 18], cd: .5, reach: .7, arc: 30, fall: [1, .6, .35], snd: 'fist', stag: .6, st: 7, verb: '你一拳打在', name: '徒手' },
+  championKnuckles: { cls: 'unarmed', dmg: [30, 45], cd: .55, reach: .75, arc: 30, fall: [1, .6, .35], snd: 'fist', stag: .9, st: 8, verb: '冠軍指虎打在' },
   // 消防斧：很重，一下就能劈開骨頭，揮得慢、耗體力；鐵撬：沉重耐用（數值依文字版的傷害骰換算）
-  fireaxe: { cls: 'heavyMelee', str: 3, dmg: [55, 75], cd: .95, reach: 1, snd: 'knife', stag: 1, st: 14, verb: '消防斧劈進' },
-  crowbar: { cls: 'heavyMelee', str: 2, dmg: [35, 50], cd: .7, reach: .95, snd: 'fist', stag: 1, st: 10, verb: '鐵撬砸在' },
-  fieldKnife: { cls: 'lightMelee', dmg: [38, 55], cd: .6, reach: .9, snd: 'knife', stag: .45, st: 7, verb: '野戰軍刀刺進' },
+  fireaxe: { cls: 'heavyMelee', str: 3, dmg: [55, 75], cd: .95, reach: 1.2, arc: 70, fall: [1, .6, .35], snd: 'knife', stag: 1, st: 14, verb: '消防斧劈進' },
+  crowbar: { cls: 'heavyMelee', str: 2, dmg: [35, 50], cd: .7, reach: 1, arc: 60, fall: [1, .6, .35], snd: 'fist', stag: 1, st: 10, verb: '鐵撬砸在' },
+  fieldKnife: { cls: 'lightMelee', dmg: [38, 55], cd: .6, reach: .9, arc: 12, fall: [1, 0], snd: 'knife', stag: .45, st: 7, verb: '野戰軍刀刺進' },
 };
+
+// 一揮打到哪些敵人（T-027）：身體（半徑 r）碰到扇形（距離 reach、半角 arc）就算，牆後的不算（see＝看不看得到）；
+// 回傳由近到遠的 [敵人, 傷害倍率]，倍率 0 的不列（畫出來的扇形就是這個範圍）
+export function meleeTargets(m, px, pz, fx, fz, list, see) {
+  const fa = Math.atan2(fz, fx), arc = m.arc * Math.PI / 180, out = [];
+  for (const e of list) {
+    if (e.dead) continue; const dx = e.x - px, dz = e.z - pz, d = Math.hypot(dx, dz), r = e.r || .22;
+    if (d - r > m.reach) continue;
+    let da = Math.atan2(dz, dx) - fa; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+    if (Math.abs(da) > arc) {   // 中心在扇形角度外：身體要碰到比較近的那條直邊（從人到觸及距離的線段），扇形的角落才算準
+      const ea = fa + Math.sign(da) * arc, c = Math.cos(ea), sn = Math.sin(ea), t = Math.max(0, Math.min(m.reach, dx * c + dz * sn));
+      if (Math.hypot(dx - c * t, dz - sn * t) > r) continue; }
+    if (see && !see(e)) continue; out.push([e, d]);
+  }
+  out.sort((a, b) => a[1] - b[1]);
+  return out.map(([e], i) => [e, m.fall[Math.min(i, m.fall.length - 1)]]).filter(h => h[1] > 0);
+}
 
 // 道具類別（stats.js 的 ICLS_NAME）：新增道具時填這裡，效果自動套用（醫療吃智力）。材料、彈藥不屬於這四類
 export const ICLS = { med: 'medical', bandage: 'medical', painkiller: 'medical', splint: 'medical', antibiotic: 'medical' };
