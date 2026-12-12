@@ -43,16 +43,16 @@ run('電腦鍵盤滑鼠', async t => {
   // 掙扎（主人 2026-12-12 改）：被抱住時 A、D 輪流按掙脫；Q 不換武器；剛掙脫（不管怎麼鬆開的）0.6 秒內按 Q 也不換
   { const grab = (g = 2) => p.evaluate(g => { const P = __G.P, I = __G.INV; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); I.firearm = 'pistol'; I.hand = 'gun'; P.swapT = 0; P.punchCd = 0;
       const e = __G.spawnEnemy('infected', P.x + .6, P.z, { state: 'idle' }); e.hp = e.mhp = 9999; e.stag = e.cd = 1e9; P.grabT = g; P.grabBy = e; window.__pg = e; }, g);
-    const qWhenFree = () => p.evaluate(() => new Promise(r => { const f = () => { if (__G.P.grabT <= 0) { const free = +__G.P.freeT.toFixed(2); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyQ' })); r({ 手上: __G.INV.hand, 保護: free }); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
+    const qWhenFree = (ms = 120000) => p.evaluate(ms => new Promise(r => { const t0 = performance.now(); const f = () => { if (performance.now() - t0 > ms) return r(null); if (__G.P.grabT <= 0) { const free = +__G.P.freeT.toFixed(2); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyQ' })); r({ 手上: __G.INV.hand, 保護: free }); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }), ms);
     await grab(); await p.keyboard.press('KeyQ');
     t.check(await p.evaluate(() => __G.INV.hand) === 'gun', '被抱住時按 Q 不換武器');
     // 最後一下的 keydown 先不放開：等鬆開那一張畫面在網頁裡立刻按 Q（qWhenFree），才不會被測試程式來回的時間吃掉 0.6 秒保護
-    let n = 0, r = null; while (n++ < 15) { await until(p, () => __G.P.punchCd <= 0, null, 5000); const k = n % 2 ? 'KeyA' : 'KeyD'; await p.keyboard.down(k); const q = qWhenFree(); const got = await Promise.race([q, gameTime(p, .1).then(() => null)]); await p.keyboard.up(k); if (got) { r = got; break; } }
+    let n = 0, r = null; while (n++ < 15) { await until(p, () => __G.P.punchCd <= 0, null, 30000); const k = n % 2 ? 'KeyA' : 'KeyD'; await p.keyboard.down(k); const q = qWhenFree(); const got = await Promise.race([q, gameTime(p, .1).then(() => null)]); await p.keyboard.up(k); if (got) { r = got; break; } }
     const h = r?.手上;
     t.check(r && r.保護 > 0 && n <= 15 && h === 'gun', 'A、D 輪流按可以掙脫（15 下以內，不是等它自然鬆開）；剛掙脫時按 Q 不換武器', { ...r, 按了幾下: n, 手上: h });
     // 最後一下沒扣到 0、隨後自然鬆開（審查員回報的情況）：也要有 0.6 秒保護
     // 被抱住和快鬆開在同一步設好（GitHub 慢機器上兩步落在同一張畫面之間，遊戲沒看到被抱住的那一刻；第五輪就是這樣失敗）
-    await until(p, () => __G.P.freeT <= 0, null, 10000); await grab(.001); const r2 = await qWhenFree();
+    await until(p, () => __G.P.freeT <= 0, null, 60000); await grab(.001); const r2 = await qWhenFree();
     t.check(r2.手上 === 'gun' && r2.保護 > 0, '自然鬆開的那一刻按 Q 也不換武器（0.6 秒保護）', r2);
     await p.evaluate(() => { window.__pg.dead = true; }); }
 });
