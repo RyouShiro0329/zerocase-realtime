@@ -237,8 +237,7 @@ export function renderEquip() {
   const ico = id => ITEMS[id]?.icon ? `<img src="${ITEMS[id].icon}" alt="">` : '<span class="noico"></span>';
   const row = (k, lab, id, name, sub, canOff) => `<div class="erow${INV.hand === k ? ' on' : ''}" data-hand="${k}"><span class="sl">${lab}</span>${ico(id)}<div class="in"><b>${esc(name)}</b><small>${sub}</small></div>${canOff ? `<button data-off="${k}">收起</button>` : ''}</div>`;
   E.innerHTML = '<div class="cat">裝備</div>' + row('gun', '槍', gun, gun ? ITEMS[gun].name : '沒有', wd ? `槍內 ${INV.mags[gun] ?? 0} / ${wd.cap}　備用 ${count(wd.ammo)}<br>${condHtml(gun, 1)}` : '在背包點槍，按「裝備」', !!gun)
-    + row('melee', '近戰', mel, ITEMS[mel]?.name || m?.name || '徒手', m ? `傷害 ${m.dmg[0]}～${m.dmg[1]}` : '', mel !== 'fists')
-    ;
+    + row('melee', '近戰', mel, ITEMS[mel]?.name || m?.name || '徒手', m ? `傷害 ${m.dmg[0]}～${m.dmg[1]}` : '', mel !== 'fists');
   E.querySelectorAll('button[data-off]').forEach(b => b.onclick = () => { hooks.unequip?.(b.dataset.off); hooks.equipChanged?.(); });
   E.querySelectorAll('[data-hand]').forEach(r => r.onclick = e => { if (e.target.closest('button') || INV.hand === r.dataset.hand || (r.dataset.hand === 'gun' && !gun)) return; play('ui_click', .5); hooks.swap?.(r.dataset.hand); hooks.equipChanged?.(); });
 }

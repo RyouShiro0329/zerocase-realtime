@@ -17,9 +17,8 @@ export function skyClockMarkup(c = CLOCK) {
   const icon = night ? moon : period === 'dusk' ? '<g class="sky-sunset">' + sun + '</g>' : sun;
   return `<svg viewBox="0 0 240 34" role="img" aria-label="${timeTxt(c)}"><g class="chalk"><path class="sky-track" d="M12 27 Q120-5 228 27"/><path opacity=".18" d="M10 29 Q121-3 230 28"/><g class="sky-cloud" transform="translate(24 24) scale(.65)"><path d="M-10 4h18a3 3 0 0 0 0-6 5 5 0 0 0-9-3 4 4 0 0 0-7 4 2.5 2.5 0 0 0-2 5Z"/></g><g class="sky-stars"><path d="M224 22v5 M221.5 24.5h5 M232 28v3 M230.5 29.5h3"/><circle cx="234" cy="21" r=".6"/></g><g transform="translate(${x} ${y})">${icon}</g></g></svg>`;
 }
-const WX = { clear: '晴朗', cloudy: '多雲', rain: '下雨' };
+const WX = { cloudy: '多雲', rain: '下雨' };
 const WXP = {
-  moon: '<path d="M14 4a7.5 7.5 0 1 0 6 11A7.5 7.5 0 0 1 14 4Z"/><path d="M5 4v3 M3.5 5.5h3"/>',
   cloudy: '<path d="M5 15h14a4 4 0 0 0 0-8 6 6 0 0 0-11-2 5 5 0 0 0-3 10Z"/>',
   rain: '<path d="M4 12h16a3 3 0 0 0 0-6 6 6 0 0 0-11-2 4 4 0 0 0-5 8Z M7 16l-2 4 M13 16l-2 4 M19 16l-2 4"/>',
 };
@@ -27,7 +26,7 @@ export const weatherOf = rain => rain ? 'rain' : 'cloudy';
 export function weatherMarkup(kind) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${WXP[kind] || WXP.cloudy}</svg><span>${WX[kind]}</span>`; }
 
 let hooks = {}, last = '';
-// h.place()：{ name, sub }；h.rain()：有沒有下雨；h.status()：狀態下拉的內容（html）；h.equip()：打開背包的裝備；
+// h.place()：{ name, sub }；h.rain()：有沒有下雨；h.status()：狀態下拉的內容（html）；h.equip()：打開裝備頁；
 // h.soon(名稱)：還沒做的按鈕；h.onOpen／onClose：設定打開、關掉（跟背包一樣角色停下、時間不停）；h.canOpen()：現在能不能開設定
 export function bindTop(h) {
   hooks = h;

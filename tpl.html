@@ -80,7 +80,7 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #aimH{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}#aimH[hidden]{display:none}
 #aimH i{position:absolute;background:#ffd23a;box-shadow:0 0 0 1px rgba(0,0,0,.6)}#aimH i.o{left:-9px;top:-9px;width:18px;height:18px;border:2px solid #ffd23a;border-radius:50%;background:none;box-sizing:border-box}
 #hurt{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px rgba(200,20,10,.0);transition:box-shadow .25s}
-#card{position:absolute;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+#card{position:absolute;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:7}
 #card[hidden]{display:none}
 #card>div{max-width:560px;max-height:88%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--red);border-radius:3px;box-shadow:inset 0 0 22px rgba(0,0,0,.8),0 5px 18px #000;padding:14px 18px}
 #card h3{margin:0 0 8px;font-weight:500;letter-spacing:.08em;color:var(--gold)}
@@ -144,7 +144,6 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #tdd p{margin:4px 0 0;color:#cfc8bc}#tdd p small{color:#a8a090}
 /* 設定（T-028）：手電筒、雨、畫質、視野、全螢幕 */
 #set{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}#set[hidden]{display:none}
-#set .bw{width:min(640px,100%)}
 #setB{padding:6px 14px 12px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
 #setB .sr{display:grid;grid-template-columns:72px 1fr;gap:4px 10px;align-items:center;padding:7px 0;border-top:1px solid #2c2a25}#setB .sr:nth-child(-n+2){border-top:0}
 #setB .sr b{font-weight:500}#setB .sr small{grid-column:2;color:#8b8578;font-size:11px}
@@ -152,7 +151,7 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #setB .sg{display:flex;gap:6px}#setB .sg button{height:34px;min-width:64px;font-size:13px;padding:0 10px}
 .bw{width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:3px;box-shadow:0 24px 90px rgba(0,0,0,.72);overflow:hidden}
 .bh{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #3a372f}
-.bh b{font-size:16px;font-weight:500;letter-spacing:.1em;color:var(--gold)}.bh span{font-size:12px;color:var(--muted)}.bh .ps{color:var(--redhi)}
+.bh b{font-size:16px;font-weight:500;letter-spacing:.1em;color:var(--gold)}.bh span{font-size:12px;color:var(--muted)}
 .bh #ver{font-size:10px;color:#6f695f;margin-left:auto}.bh #ver+button{margin-left:10px}.bh #bagEq+button,.bh #equBag+button{margin-left:0}.bh button{margin-left:auto;height:36px;padding:0 14px;font-size:13px}
 .bb{display:flex;gap:10px;padding:10px;min-height:0;overflow:auto}
 #grid{--cell:62px;flex:0 0 auto;display:grid;grid-template-columns:repeat(5,var(--cell));grid-template-rows:repeat(4,var(--cell));gap:5px}
@@ -175,7 +174,7 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #eqc .cat{font-size:11px;letter-spacing:2px;color:#777469}
 #eqc .erow{display:grid;grid-template-columns:auto 44px 1fr;grid-template-rows:auto auto;gap:2px 6px;align-items:center;padding:5px 6px;border:1px solid var(--line);border-radius:3px;background:rgba(0,0,0,.35)}
 #eqc .erow.on{border-color:var(--gold)}
-#eqc .sl{grid-row:1/3;writing-mode:vertical-rl;font-size:11px;color:var(--muted);letter-spacing:2px}#eqc .sl em{font-style:normal;color:var(--gold);margin-top:4px}
+#eqc .sl{grid-row:1/3;writing-mode:vertical-rl;font-size:11px;color:var(--muted);letter-spacing:2px}
 #eqc .erow img,#eqc .noico{grid-row:1/3;width:44px;height:34px;object-fit:contain;background:transparent;border:1px solid #2c2a25;border-radius:2px;display:block}
 #eqc .in b{display:block;font-weight:500;font-size:13px}#eqc .in small{color:#a8a090;font-size:11px}
 #eqc .erow button{grid-column:3;height:28px;font-size:12px;padding:0 8px;justify-self:start}

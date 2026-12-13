@@ -538,7 +538,7 @@ bindTop({
   soon: n => log(`${n}還沒做好，之後才會開放。`, '#a8a090'),
   canOpen: () => !(!$('card').hidden || bagOpen() || pickOpen() || charOpen() || equipOpen()),
   onOpen() { paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
-  onClose() { paused = false; bagUp = false; last = performance.now(); hud(); },
+  onClose() { bagUp = false; if (P.dead || switching) return; paused = false; last = performance.now(); hud(); },
 });
 // 狀態下拉（照文字版「狀態 ▾」）：生命、體力、經驗、身上的狀況、手上的武器、屬性；不會讓角色停下
 function statusDD() {
@@ -555,11 +555,11 @@ $('mBgm').onclick = () => { setMusic(!MUSIC.on); $('mBgm').classList.toggle('on'
 // 裝備頁（T-028）：跟背包一樣角色停下、時間照樣流逝；背包上方的「裝備」和裝備頁的「背包」互相切換
 bindEquip({
   onOpen() { paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
-  onClose() { paused = false; bagUp = false; last = performance.now(); hud(); },
+  onClose() { bagUp = false; if (P.dead || switching) return; paused = false; last = performance.now(); hud(); },
 });
 $('bagEq').onclick = () => { closeBag(); openEquip(); };
 // 文字版的按鈕音效（T-028）：上方列、設定、背包、裝備、角色、卡片這些介面按鈕；遊戲裡的圓形動作鈕不放
-addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#btns')) play('ui_click', .5); }, true);
+addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#btns') && !b.classList.contains('slot') && b.id !== 'mFl') play('ui_click', .5); }, true);
 // 起始裝備（主人 2026-12-10 晚指示，測連線期間）：背包塞滿六把槍、五種子彈、五種補血用品（剛好 20 格；T-022 起止痛藥換成單兵急救包），彈匣全滿，手上拿 Model 70；近戰是拳頭
 // 正式版開局要不要回到「空手、在旅館裡找」之後再決定（HANDOFF D-011）
 const START_KIT = [['win_model70', 1], ['remington870', 1], ['fal', 1], ['mp5', 1], ['pistol', 1], ['sw_model500', 1], ['ammo308', 999], ['shell', 999], ['ammo762', 999], ['ammo9', 999], ['ammo500', 999], ['med', 5], ['bandage', 5], ['ifak', 1], ['splint', 2], ['antibiotic', 3]];   // T-022：止痛藥換成單兵急救包（背包剛好 20 格放不下第 21 種）
@@ -626,7 +626,7 @@ addEventListener('keydown', e => {
   if (e.target?.tagName === 'INPUT') return; keys[e.code] = 1; audio(); pcMode();
   if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
-  if (e.code === 'Escape') { if (ddOpen()) closeDD(); else if (pickOpen()) closePick(); else if (setOpen()) closeSet(); else if (equipOpen()) closeEquip(); else if (charOpen()) closeChar(); else if (bagOpen()) closeBag(); else if (!$('card').hidden) $('cx').click(); return; }
+  if (e.code === 'Escape') { const dd = ddOpen(), page = pickOpen() || setOpen() || equipOpen() || charOpen() || bagOpen(); closeDD(); if (dd && !page) return; if (pickOpen()) closePick(); else if (setOpen()) closeSet(); else if (equipOpen()) closeEquip(); else if (charOpen()) closeChar(); else if (bagOpen()) closeBag(); else if (!$('card').hidden) $('cx').click(); return; }
   if (e.code === 'KeyI' || e.code === 'Tab') { if (pickOpen() || charOpen() || setOpen() || equipOpen()) return; bagOpen() ? closeBag() : $('bBag').click(); return; }
   if (e.code === 'KeyP') { if (!pickOpen()) $('mChr').click(); return; }
   if (!$('card').hidden) { if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') $('cx').click(); return; }

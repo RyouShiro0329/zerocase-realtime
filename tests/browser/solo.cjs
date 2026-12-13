@@ -518,6 +518,10 @@ run('單人基本操作', async t => {
     await p.evaluate(() => { const e = window.__boss; e.dead = true; e.hp = -1; });
     const back = await until(p, () => __G.musicState().mode === 'explore' && __G.musicState().playing.join() === 'explore', null, 60000);
     t.check(back, 'Boss 倒下後淡回探索曲（戰鬥曲停掉）', await p.evaluate(() => __G.musicState()));
+    // 分頁切到背景：瀏覽器不再畫畫面，音樂要靠 visibilitychange 自己停（PR #33 審查發現）；回來後接著播
+    const bg = await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); return __G.musicState().playing.length; });
+    await p.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+    t.check(bg === 0 && await until(p, () => __G.musicState().playing.join() === 'explore', null, 20000), '分頁切到背景時音樂馬上停，回來後接著播探索曲', bg);
     await p.evaluate(() => { document.getElementById('tSet').click(); document.getElementById('mBgm').click(); });
     const off = await until(p, () => __G.musicState().playing.length === 0, null, 20000);
     await p.evaluate(() => { document.getElementById('mBgm').click(); document.getElementById('setX').click(); });

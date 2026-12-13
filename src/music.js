@@ -29,4 +29,6 @@ export function musicTick(dt, boss) {
     else if (want === 0 && a.volume === 0 && !a.paused) a.pause();
   }
 }
+// 分頁切到背景時瀏覽器不再畫畫面（musicTick 不會被呼叫），要自己聽事件把音樂停掉；回來時下一張畫面會接著播
+document.addEventListener('visibilitychange', () => { if (document.hidden && T) for (const a of Object.values(T)) { a.volume = 0; if (!a.paused) a.pause(); } });
 export const musicState = () => ({ on: MUSIC.on, mode: MUSIC.mode, playing: T ? Object.entries(T).filter(([, a]) => !a.paused).map(([k]) => k) : [] });

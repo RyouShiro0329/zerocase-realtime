@@ -11,7 +11,6 @@ export function bindEquip(h) {
   hooks = h;
   $('equX').onclick = () => closeEquip();
   $('equBag').onclick = () => { closeEquip(); openBag(); };
-  $('equ').addEventListener('pointerdown', e => { if (e.target.id === 'equ') closeEquip(); });
 }
 export const equipOpen = () => !$('equ').hidden;
 export function openEquip() { $('equ').hidden = false; renderEquipPage(); hooks.onOpen?.(); }
