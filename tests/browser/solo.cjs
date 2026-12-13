@@ -84,8 +84,12 @@ run('單人基本操作', async t => {
   // 拾取清單（T-029）：只列 1.5 公尺內、有「身邊 N 樣」、打開時角色停下；點一下撿、拖到右邊丟、拖到背包某一樣上互換
   { const box = sel => p.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
     const drag = async (a, b) => { await p.mouse.move(a[0], a[1]); await p.mouse.down(); for (let k = 1; k <= 6; k++) await p.mouse.move(a[0] + (b[0] - a[0]) * k / 6, a[1] + (b[1] - a[1]) * k / 6); await p.mouse.up(); };
-    const rowOf = id => p.evaluate(id => { const el = [...document.querySelectorAll('#pkL [data-g]')].find(b => __G.gi.find(g => g.gid === +b.dataset.g)?.id === id); return el ? '#pkL [data-g="' + el.dataset.g + '"]' : null; }, id);
-    const slotOf = id => p.evaluate(id => { const i = __G.INV.items.findIndex(x => x.id === id); return i < 0 ? null : '#pkGrid [data-i="' + i + '"]'; }, id);
+    // 找清單那一行、背包那一格（PR #32 GitHub 失敗的修正）：清單要到下一張畫面才重畫，所以先等遊戲至少跑過一張畫面，
+    // 再找到畫面上真的有、而且跟遊戲資料對得上的那一個才回傳（慢機器上可能要等好幾張）；最多等 30 秒，找不到回傳 null
+    const fresh = async () => { const t0 = await p.evaluate(() => __G.gt); await until(p, t0 => __G.gt > t0, t0, 60000); };
+    const findSel = async f => { await fresh(); const t0 = Date.now(); while (Date.now() - t0 < 30000) { const v = await p.evaluate(f.fn, f.arg); if (v) return v; await new Promise(r => setTimeout(r, 200)); } return null; };
+    const rowOf = id => findSel({ arg: id, fn: id => { const el = [...document.querySelectorAll('#pkL [data-g]')].find(b => __G.gi.find(g => g.gid === +b.dataset.g)?.id === id); return el ? '#pkL [data-g="' + el.dataset.g + '"]' : null; } });
+    const slotOf = id => findSel({ arg: id, fn: id => { const I = __G.INV.items, i = I.findIndex(x => x.id === id); if (i < 0 || document.querySelectorAll('#pkGrid [data-i]').length !== I.length) return null; return document.querySelector('#pkGrid [data-i="' + i + '"]') ? '#pkGrid [data-i="' + i + '"]' : null; } });
     await p.evaluate(() => { const P = __G.P, I = __G.INV; window.__pkInv = I.items.map(x => ({ ...x })); window.__pkRows = I.rows; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); I.rows = 8; __G.invAdd('bandage', 2); __G.invAdd('med', 1); __G.invAdd('ammo9', 10);
       for (const id of ['bandage', 'med', 'ammo9']) __G.dropItem(I.items.find(x => x.id === id)); });
     await until(p, () => ['bandage', 'med', 'ammo9'].every(id => __G.gi.some(g => g.id === id)), null, 10000);
