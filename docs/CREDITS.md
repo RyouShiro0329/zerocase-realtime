@@ -27,6 +27,8 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 ## 音效、圖示
 音效與道具圖示取自主人的《零號病例》戰術版（RyouShiro0329/zerocase-tactics），用 `tools/prep-from-tactics.cjs` 轉檔。以下授權說明原文照抄自該倉庫的 `THIRD_PARTY_AUDIO_CREDITS.md`（即時版只用到其中一部分）：
 
+- 2026-12-13（T-028）：主人要圖示背景真透明，黑底的 13 個道具圖示（槍、彈藥、指虎、止痛藥）用 `tools/icons/alpha.py` 把跟外框連著的黑底改成透明，圖案本身沒改。
+
 ## 第三方音效授權
 
 ### 裝備／武器切換 Foley
