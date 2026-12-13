@@ -178,8 +178,8 @@ function hostEv(from, ev) {
 }
 function clientEv(ev) {
   const [t] = ev;
-  if (t === 'snd') H.play(ev[1], ev[2], ev[3] ?? undefined, ev[4] ?? undefined, ev[5] || undefined);
-  else if (t === 'gr') H.groan(ev[1], ev[2], ev[3]);
+  if (t === 'snd') { H.play(ev[1], ev[2], ev[3] ?? undefined, ev[4] ?? undefined, ev[5] || undefined); if (ev[3] != null) H.hear(ev[3], ev[4], ev[5]?.range || 18); }   // 敵人那邊的聲音：隔牆時腳邊出現灰色箭頭（T-021，各自算自己的）
+  else if (t === 'gr') { H.groan(ev[1], ev[2], ev[3]); H.hear(ev[2], ev[3], 16); }
   else if (t === 'tr') H.tracer(ev[1], ev[2], ev[3], ev[4], ev[5]);
   else if (t === 'mz') H.muzzleAt(ev[1], ev[2]);
   else if (t === 'dc') H.decal(ev[1], ev[2], ev[3]);

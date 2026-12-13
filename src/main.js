@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows, meleeTargets, PART, SLOT, fits, partIn, modsOf } from './gear.js';
 import * as ST from './stats.js';
 import * as JM from './jam.js';
+import * as SN from './sense.js';
 import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf } from './world.js';
 import { MP, initMP, asP, curRemote, relay, tick as mpTick, renderRemotes, clientUpdate, myShot, out as mpOut, hostFloor, menu as mpMenu, hostOut } from './mp.js';
 import { BODY, attachBody, updateBody } from './body.js';
@@ -169,8 +170,8 @@ function decalAt(k, x, z) { extraDecals.push({ k, x, y: z, s: Math.random() * 1e
 initEnemies({ updateBody, get scene() { return ACT; }, get P() { return MP.cur || P; }, Z, get isClient() { return MP.client; }, asP, onHaz: (k, a) => { if (MP.host) relay(['hz', k, a]); else if (MP.client && k === 'trapRm') mpOut(['hz', k, a]); }, get cam() { return cam; }, makeHuman, animHuman, los, astar: (...a) => astar(...a), moveUnit: (u, x, z) => moveUnit(u, x, z), collide: u => collide(u), solidAt, opaqueAt, get SOLID() { return SOLID; }, get OPQ() { return OPQ; }, inb, I, get LIGHTS() { return LIGHTS; },
   hurt: (d, t) => { const r = curRemote(); if (r) { r.hp = Math.max(0, r.hp - d); relay(['hurt', d, t], r); return; } hurt(d, t); },
   log: (t, c) => { const r = curRemote(); if (r) relay(['log', t, c], r); else log(t, c); },
-  play: (k, v, x, z, o) => { const r = curRemote(); if (x === undefined && r) { relay(['snd', k, v, null, null, o || 0], r); return; } const h = play(k, v, x, z, o); if (MP.host && x !== undefined && !(o && o.local)) relay(['snd', k, v, r2(x), r2(z), o || 0]); return h; },
-  groan: (v, x, z) => { groan(v, x, z); if (MP.host) relay(['gr', v, r2(x), r2(z)]); },
+  play: (k, v, x, z, o) => { const r = curRemote(); if (x === undefined && r) { relay(['snd', k, v, null, null, o || 0], r); return; } if (x !== undefined) hear(x, z, o?.range || 18); const h = play(k, v, x, z, o); if (MP.host && x !== undefined && !(o && o.local)) relay(['snd', k, v, r2(x), r2(z), o || 0]); return h; },
+  groan: (v, x, z) => { groan(v, x, z); hear(x, z, 16); if (MP.host) relay(['gr', v, r2(x), r2(z)]); },
   tracer: (...a) => { tracer(...a); if (MP.host) relay(['tr', ...a.map(v => typeof v === 'number' ? r2(v) : v)]); },
   makeNoise: (...a) => makeNoise(...a), damage: (...a) => MP.client ? undefined : damage(...a),
   visibleAt: (x, z) => window.__forceVis || visibleAt(x, z), seenAt: (x, z) => seen[Math.floor(z * FV) * FW + Math.floor(x * FV)] === 1, pLit: () => { const u = curRemote() || P; return LIT[I(u.x | 0, u.z | 0)] > .3; }, flOn: () => { const r = curRemote(); return r ? r.fl : flOn; },
@@ -237,9 +238,9 @@ function vision() {
     for (let t = 0; t < R; t += .12) { const x = P.x + cx * t, z = P.z + cz * t; if (!inb(x | 0, z | 0)) return; const fx = Math.floor(x * FV), fz = Math.floor(z * FV); vis[fz * FW + fx] = 1;
       const gx = Math.floor(x), gz = Math.floor(z); if (opaqueAt(gx, gz) && t > .25 && opaqueP(x, z)) { if (!wallShape(I(gx, gz))) markCell(gx, gz); const c = COMP[I(gx, gz)]; if (c >= 0) BLD[c].vis = 1; return; } }
   };
-  const cone = 1.2, R = 21;
+  const cone = SN.VIEW.cone, R = SN.VIEW.far;   // 前方 120°、最遠 15 公尺；身邊 2.5 公尺一圈（T-021，主人 2026-12-13）
   for (let i = 0; i <= 700; i++) ray(fa - cone + 2 * cone * i / 700, R);
-  for (let i = 0; i < 200; i++) ray(i / 200 * 6.283, 2.6);
+  for (let i = 0; i < 200; i++) ray(i / 200 * 6.283, SN.VIEW.near);
   for (const b of BLD) { if (b.vis) b.seen = 1; }
   for (let i = 0; i < FW * FHh; i++) { if (vis[i]) seen[i] = 1; const v = vis[i] ? 255 : seen[i] ? 92 : 0; fogT[i * 2] = v; fogT[i * 2 + 1] = v; }
   for (const b of BLD) { const v = b.vis ? 255 : b.seen ? 105 : 0; if (!v) continue; for (const j of b.walls.concat(b.ins)) { const x = j % W, y = (j / W) | 0; for (let q = 0; q < FV; q++) for (let p = 0; p < FV; p++) { const k = ((y * FV + q) * FW + x * FV + p) * 2 + 1; if (fogT[k] < v) fogT[k] = v; } } }
@@ -844,7 +845,7 @@ function frame(now) {
   setListener(P.x, P.z); updateLights(now); updateCutaway(dt || .016); CUT.value.set(P.x, P.z, INDOOR ? 1 : 0, 0);
   for (const f of FLAMES) { f.quaternion.copy(cam.quaternion); f.material.uniforms.uT.value = now / 1000; }
   for (let i = fx3.length - 1; i >= 0; i--) { const f = fx3[i]; f.t += dt || .016; f.o.material.opacity = 1 - f.t / f.d; if (f.t > f.d) { scene.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); fx3.splice(i, 1); } }
-  aimLine();
+  aimLine(); senseDraw(dt);
   // 繪製（測試用 ?norender=1：連線測試只檢查邏輯和連線，不畫 3D 畫面，避免好幾頁同時用軟體算圖把測試機的 CPU 吃光）
   if (!NORENDER) { renderer.setRenderTarget(rt); renderer.render(scene, cam); }
   const calls = renderer.info.render.calls; renderer.setRenderTarget(null); window.__calls = calls;
@@ -864,6 +865,38 @@ const aimMesh = new THREE.Mesh(aimGeo, new THREE.MeshBasicMaterial({ color: 0xff
 const FAN_N = 16, meleeGeo = new THREE.BufferGeometry(); meleeGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(FAN_N * 9).fill(0), 3));
 const meleeFan = new THREE.Mesh(meleeGeo, aimMesh.material); meleeFan.frustumCulled = false; meleeFan.visible = false; scene.add(meleeFan);
 const laser = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xff3020, transparent: true, opacity: .7 })); scene.add(laser);
+// 感知（T-021，主人 2026-12-13 定案）：主角腳邊的紅色箭頭（照戰術版（zerocase-tactics）：一隻敵人一支小 V 形箭頭，方向精準）與隔牆聲音的灰色箭頭（主人 2026-12-13 試看後改：原本是淡白色弧）。
+// 只畫自己的，不和隊友共享（連線時每個人用自己的位置、朝向、感知算）。條件與數值在 sense.js
+const senseMat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+const chevGeo = (() => { const g = new THREE.BufferGeometry(), L = .26, Wd = .22, v = (a, b) => [(a - .5) * L, 0, (b - .5) * Wd];
+  g.setAttribute('position', new THREE.Float32BufferAttribute([...v(0, 0), ...v(1, .5), ...v(.25, .5), ...v(.25, .5), ...v(1, .5), ...v(0, 1)], 3)); return g; })();
+const arrows = { list: [], pool: [], gray: [] };
+function arrowMesh(i, gray) {
+  const pool = gray ? arrows.gray : arrows.pool;
+  if (!pool[i]) { const g = new THREE.Group(), sh = new THREE.Mesh(chevGeo, senseMat(0x000000, .55)), fg = new THREE.Mesh(chevGeo, senseMat(gray ? 0x9a9a9a : 0xff3948, .95));
+    sh.scale.setScalar(1.3); sh.position.y = -.002; sh.renderOrder = 4; fg.renderOrder = 5; for (const m of [sh, fg]) m.frustumCulled = false; g.add(sh, fg); scene.add(g); pool[i] = g; }
+  return pool[i];
+}
+// 那個位置算不算亮處：本來有燈（LIT），或被自己的手電筒照到（主人 2026-12-13 選）
+const flashLit = (x, z) => { if (!flOn || P.dead) return false; const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); return d <= flash.distance && (d < .3 || (dx * P.fx + dz * P.fz) / d >= Math.cos(flash.angle)) && los(P.x, P.z, x, z); };
+const litAt = (x, z) => (inb(x | 0, z | 0) && LIT[I(x | 0, z | 0)] > .3) || flashLit(x, z);
+const cues = [];
+// 聽到敵人那邊傳來的聲音（R＝那個聲音原本的範圍）：中間有牆、在聽得到的距離內，才在腳邊出現一支方向歪掉的灰色箭頭（比紅色箭頭外圈一點）
+function hear(x, z, R) {
+  if (P.dead || !started) return; const d = Math.hypot(x - P.x, z - P.z); if (d < .05 || !SN.hearOn(d, R, los(P.x, P.z, x, z))) return;
+  const raw = Math.atan2(z - P.z, x - P.x), h = SN.arcHalf();
+  const old = cues.find(c => Math.abs(Math.atan2(Math.sin(raw - c.raw), Math.cos(raw - c.raw))) < h); if (old) { old.t = 0; return; }   // 同一個方向又有聲音：延長，不重新歪
+  cues.push({ raw, a: SN.cueAngle(P.x, P.z, x, z), t: 0 }); if (cues.length > 8) cues.shift();
+}
+function senseDraw(dt) {
+  const on = started && !P.dead;
+  arrows.list = on ? Z.filter(e => !e.dead && Math.hypot(e.x - P.x, e.z - P.z) <= SN.arrowRange(true, true) && SN.arrowOn(e, P, los(P.x, P.z, e.x, e.z), litAt(e.x, e.z))) : [];
+  arrows.list.forEach((e, i) => { const m = arrowMesh(i), a = Math.atan2(e.z - P.z, e.x - P.x); m.visible = true; m.position.set(P.x + Math.cos(a) * .7, .04, P.z + Math.sin(a) * .7); m.rotation.y = -a; });
+  for (let i = arrows.list.length; i < arrows.pool.length; i++) arrows.pool[i].visible = false;
+  for (let i = cues.length - 1; i >= 0; i--) if ((cues[i].t += dt) >= SN.SENSE.cueT || !on) cues.splice(i, 1);
+  cues.forEach((c, i) => { const m = arrowMesh(i, true); m.visible = true; m.position.set(P.x + Math.cos(c.a) * 1, .04, P.z + Math.sin(c.a) * 1); m.rotation.y = -c.a; m.children[1].material.opacity = .9 * (1 - c.t / SN.SENSE.cueT); m.children[0].material.opacity = .5 * (1 - c.t / SN.SENSE.cueT); });
+  for (let i = cues.length; i < arrows.gray.length; i++) arrows.gray[i].visible = false;
+}
 // 槍的準心（主人 2026-12-12 定案）：地上的紅色扇形＋槍口高度兩條短白線（感染者多、地上都是紅線時的瞄準參照）；
 // 鎖定目標、瞄準線合完時，目標頭上出現黃色準心＝這一槍打中會爆頭（霰彈槍不會爆頭，沒有準心）。原本還有一個慢慢縮的白圈，主人 2026-12-12 試玩後拿掉（提醒已經夠多）
 const aimWGeo = new THREE.BufferGeometry(); aimWGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(36).fill(0), 3));
@@ -930,7 +963,7 @@ async function enterFloor(id, ax, az, text, fromNet) {
   await wait(60); $('fade').classList.remove('on'); paused = false; last = performance.now(); switching = false;
   if (text) log(text);
 }
-initMP({ P, Z, aim, scene, act: () => ACT, floor: () => F.id, makeHuman, animHuman, updateBody, log, play, groan, hurt, damage, makeNoise, moveUnit, tracer, muzzleAt, decal: decalAt, shake: v => { camShake = Math.max(camShake, v); }, DOORS: () => DOORS, applyDoors, enterFloor, switching: () => switching, card, begin: () => startGame(), solidAt, flOn: () => flOn, hostLoot, clientLoot, lootSync, applyLootSync, srch: () => P.srch ? Math.min(1, P.srch.t / P.srch.dur) : P.healT > 0 ? 1 - P.healT / P.healMax : 0 });
+initMP({ hear: (x, z, R) => hear(x, z, R), P, Z, aim, scene, act: () => ACT, floor: () => F.id, makeHuman, animHuman, updateBody, log, play, groan, hurt, damage, makeNoise, moveUnit, tracer, muzzleAt, decal: decalAt, shake: v => { camShake = Math.max(camShake, v); }, DOORS: () => DOORS, applyDoors, enterFloor, switching: () => switching, card, begin: () => startGame(), solidAt, flOn: () => flOn, hostLoot, clientLoot, lootSync, applyLootSync, srch: () => P.srch ? Math.min(1, P.srch.t / P.srch.dur) : P.healT > 0 ? 1 - P.healT / P.healMax : 0 });
 // 第一次看到某種敵人：顯示舊版立繪與特性
 const sighted = new Set(), banQ = []; let banT = 0;
 function firstSight(e) { if (sighted.has(e.type)) return; sighted.add(e.type); banQ.push(e); }
@@ -954,4 +987,4 @@ function startGame() { audio(); started = true; last = performance.now(); $('loa
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { SN, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
