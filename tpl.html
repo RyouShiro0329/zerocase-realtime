@@ -92,6 +92,19 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #card button{width:100%;height:44px;margin-top:4px}
 #bag{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}
 #bag[hidden]{display:none}
+/* 角色頁（T-023）：等級、經驗、加點 */
+#chr{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}
+#chr[hidden]{display:none}
+.cw{width:min(560px,100%)}
+#chrB{padding:10px 12px;overflow:auto;min-height:0;font-size:13px;color:#d8d2c4}
+#chrB .cl b{color:var(--gold);font-weight:500;font-size:15px}#chrB .cl b.on{color:#ffd76a}
+#chrB .bar.xp{width:100%;height:6px;margin:6px 0 8px}
+#chrB .cr{display:grid;grid-template-columns:44px 30px 110px 1fr;gap:8px;align-items:center;padding:4px 0;border-top:1px solid #2c2a25}
+#chrB .cr b{font-weight:500}#chrB .cr i{font-style:normal;font-size:16px;color:var(--gold);text-align:center}
+#chrB .cr button{height:34px;font-size:13px;padding:0 6px}#chrB .cr small{color:#a8a090;font-size:11px;line-height:1.35}
+#chrB .hint2{color:#8b8578;font-size:11px;margin-top:6px}
+.bar.xp{height:3px}.bar.xp b{background:#c8ad70}
+#mChr.on{border-color:#ffd76a;color:#ffd76a}
 .bw{width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:3px;box-shadow:0 24px 90px rgba(0,0,0,.72);overflow:hidden}
 .bh{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #3a372f}
 .bh b{font-size:16px;font-weight:500;letter-spacing:.1em;color:var(--gold)}.bh span{font-size:12px;color:var(--muted)}.bh .ps{color:var(--redhi)}
@@ -171,9 +184,9 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div class="stick" id="stickL"><i></i></div><div class="stick" id="stickR"><b class="dz"></b><i></i><em>放開取消</em></div>
  <div id="hud">
  
- <div id="tl"><img id="face" alt=""><div><div class="bar"><b id="hpb"></b></div><div class="bar st"><b id="stb"></b></div><div id="status"></div></div></div>
+ <div id="tl"><img id="face" alt=""><div><div class="bar"><b id="hpb"></b></div><div class="bar st"><b id="stb"></b></div><div class="bar xp" id="xpbar"><b id="xpb"></b></div><div id="status"></div></div></div>
  <div id="obj"><svg id="arrow" viewBox="0 0 16 16"><path d="M8 1 14 14 8 10 2 14Z" fill="#bff0c8"/></svg><span id="objt"></span></div>
- <div id="tr"><div id="trm"><button id="mFlip" hidden>翻轉</button><button id="mFl" class="on">手電筒</button><button id="mRain" class="on">雨</button><button id="mQ">畫質高</button><button id="zIn">＋</button><button id="zOut">－</button></div></div>
+ <div id="tr"><div id="trm"><button id="mFlip" hidden>翻轉</button><button id="mFl" class="on">手電筒</button><button id="mRain" class="on">雨</button><button id="mQ">畫質高</button><button id="zIn">＋</button><button id="zOut">－</button><button id="mChr">角色</button></div></div>
  <div id="aimRing">右手滑動瞄準</div>
  <div id="btns"><button id="bAct">互動</button><button id="bSwap">切換</button><button id="bRel">裝填</button><button id="bSneak">潛行</button><button id="bBag">背包</button></div>
  <div id="ammo"></div>
@@ -185,13 +198,16 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="bag" hidden><div class="bw">
   <div class="bh"><b>背包</b><span id="bagCap"></span><span class="ps">時間不會停</span><span id="ver">版本 /*VER*/</span><button id="bagX">關閉</button></div>
   <div class="bb" id="bb"><div id="eqc"></div><div id="grid"></div><div id="det"></div></div><div id="modp" hidden></div></div></div>
+ <div id="chr" hidden><div class="bw cw">
+  <div class="bh"><b>角色</b><span class="ps">時間不會停</span><button id="chrX">關閉</button></div>
+  <div id="chrB"></div></div></div>
  <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
  </div>
  <div id="fade"></div>
  <div id="load">
   <div class="pg" id="gate1"><img class="mark" src="assets/ui/zero-mark.webp" alt=""><div class="k">ZeroCase · Chapter One</div><h1>零號病例</h1><div class="sub">即時版</div>
    <button id="enter" disabled>正在建造場景…</button><div class="tip">會切換成橫向全螢幕並開啟音效</div><button id="enterNoFs" class="ghost" disabled>不要全螢幕，直接進入</button></div>
-  <div class="pg" id="gate2" hidden><h2>零號病例</h2><button id="go">單人開始</button><div id="mpMenu"></div><div class="tip pck" id="pcKeys" hidden>WASD 移動・Shift 跑步・右鍵瞄準・左鍵開槍<br>E 互動・Q 切換武器（1 槍、2 近戰）・R 裝填・Tab 背包・C 潛行・F 手電筒・滾輪縮放</div></div>
+  <div class="pg" id="gate2" hidden><h2>零號病例</h2><button id="go">單人開始</button><div id="mpMenu"></div><div class="tip pck" id="pcKeys" hidden>WASD 移動・Shift 跑步・右鍵瞄準・左鍵開槍<br>E 互動・Q 切換武器（1 槍、2 近戰）・R 裝填・Tab 背包・P 角色・C 潛行・F 手電筒・滾輪縮放</div></div>
   <div class="ver">版本 /*VER*/</div><!-- 版本號：第一頁、第二頁共用，固定在 #load 右下角；第二頁改版也不要動這個位置 -->
  </div>
 </div>

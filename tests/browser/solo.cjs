@@ -392,6 +392,23 @@ run('單人基本操作', async t => {
     t.check(r.背後08公尺 === true, '背後 0.8 公尺（身邊 1 公尺內）：有箭頭', r);
     t.check(r.隔牆有灰色箭頭 === true && r.背後沒牆沒有灰色箭頭 === true, '隔牆的聲音出現灰色箭頭，背後沒牆的聲音不出現', r); }
   // 版本號三處（開頭第一頁、第二頁、遊戲中左下角）：文字相同、前 7 碼是目前的 commit；遊戲中的不壓到其他介面（主人 2026-12-11）
+  // 經驗與升級（T-023）：打倒感染者 5、獵食者 10；到 100 升級、右上角「角色」變亮；角色頁加體質，最大生命跟著變
+  { const r0 = await p.evaluate(() => { const X = __G.XV, P = __G.P; if (!document.getElementById('card').hidden) document.getElementById('cx').click(); __G.closeBag(); for (const e of __G.Z) e.dead = true; X.XP.xp = 0; X.XP.spent = 0; Object.assign(__G.ST.CHAR.attr, { con: 0 }); __G.applyAttrs();
+      const kill = t => { const e = __G.spawnEnemy(t, P.x + 2, P.z, { state: 'idle' }); e.think = e.stag = e.cd = 1e9; __G.damage(e, 9999, 1, 0); return X.XP.xp; };
+      const a = kill('infected'), b = kill('feral'); X.XP.xp = 95; const c = kill('infected');
+      return { 感染者後: a, 獵食者後: b, 等級: X.level(), 點數: X.points(), 角色鈕變亮: document.getElementById('mChr').classList.contains('on'), 升級訊息: document.getElementById('msg').innerText.includes('升級了'), 經驗條: parseFloat(document.getElementById('xpb').style.width) }; });
+    t.check(r0.感染者後 === 5 && r0.獵食者後 === 15, '打倒感染者拿 5、獵食者（精英）拿 10', r0);
+    t.check(r0.等級 === 1 && r0.點數 === 1 && r0.角色鈕變亮 && r0.升級訊息 && r0.經驗條 === 0, '經驗到 100 升 1 級：跳出升級訊息、右上角「角色」變亮、經驗條從頭開始', r0);
+    await p.evaluate(() => document.getElementById('mChr').click());
+    const r1 = await p.evaluate(() => ({ 開著: !document.getElementById('chr').hidden, 暫停: __G.paused, 角色停下: __G.charOpen, 生命上限: __G.P.mhp, 加體質鈕: !document.querySelector('[data-up="con"]')?.disabled }));
+    t.check(r1.開著 && r1.暫停 && r1.生命上限 === 200 && r1.加體質鈕, '按「角色」打開角色頁，角色停下；有 1 點可以加', r1);
+    await p.evaluate(() => document.querySelector('[data-up="con"]').click());
+    const r2 = await p.evaluate(() => ({ 體質: __G.ST.CHAR.attr.con, 生命上限: __G.P.mhp, 點數: __G.XV.points(), 加力量鈕停用: document.querySelector('[data-up="str"]').disabled, 角色鈕還亮: document.getElementById('mChr').classList.contains('on') }));
+    t.check(r2.體質 === 1 && r2.生命上限 === 210 && r2.點數 === 0 && r2.加力量鈕停用 && !r2.角色鈕還亮, '加 1 點體質：最大生命 200 → 210，點數用完、按鈕停用、角色鈕不再亮', r2);
+    await p.evaluate(() => document.getElementById('chrX').click());
+    t.check(await p.evaluate(() => document.getElementById('chr').hidden && !__G.paused), '關閉角色頁，回到遊戲');
+    await p.evaluate(() => { Object.assign(__G.ST.CHAR.attr, { con: 0 }); __G.XV.XP.xp = 0; __G.XV.XP.spent = 0; __G.applyAttrs(); });
+  }
   { const head = require('child_process').execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim(), fs = require('fs');
     // 截圖是給人看的，不是判斷對錯：加 ZC_SHOT=1 才拍（GitHub 測試機軟體繪圖，1280×720 的截圖 30 秒拍不出來，2026-12-11 因此整支測試中斷）
     const shot = async (q, name) => { if (process.env.ZC_SHOT !== '1') return; fs.mkdirSync('test-results', { recursive: true }); await q.screenshot({ path: `test-results/${name}.png`, timeout: 120000 }); };
