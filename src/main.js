@@ -93,9 +93,11 @@ const moon = new THREE.DirectionalLight(0x9ab0e0, .8); moon.castShadow = true; m
 Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80 }); moon.shadow.bias = -.0015; moon.shadow.normalBias = .03;
 scene.add(moon, moon.target);
 if (INDOOR) { hemi.intensity = .55; moon.intensity = .18; }
-// 手電筒（主人 2026-12-13：光錐大小不變，光從腳前方 1 公尺開始；原本往前 4 公尺照，約 1.45 公尺才有光）：光錐下緣落在前方 1 公尺的地上
-const flash = new THREE.SpotLight(0xfff1dc, 9, 13, .42, .55, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .7;   // 0.7 公尺內不投影：角色自己的身體、手上的槍不會在光裡投出一條影子（主人 2026-12-13 試玩回報前方照出去有一條影子）
-scene.add(flash, flash.target);
+// 手電筒（主人 2026-12-13 試玩後定案）：半角 25°、照 15 公尺，光源貼近角色；光錐上緣接近水平（照得到最遠），下緣落在前方約 0.7 公尺，
+// 腳前那一小段用很弱的溢光（flashSpill，照到地上反射回來的散光）補亮，前面不會有一段黑的
+const flash = new THREE.SpotLight(0xfff1dc, 9, 15, 25 * Math.PI / 180, .55, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .7;   // 0.7 公尺內不投影：角色自己的身體、手上的槍不會在光裡投出一條影子（主人 2026-12-13 試玩回報前方照出去有一條影子）
+const flashSpill = new THREE.PointLight(0xfff1dc, 1.6, 2.2, 1);
+scene.add(flash, flash.target, flashSpill);
 const muzzle = new THREE.PointLight(0xffd08a, 0, 7, 2); scene.add(muzzle);
 const POOL = []; for (let i = 0; i < 8; i++) { const p = new THREE.PointLight(0xffffff, 0, 6, 2); scene.add(p); POOL.push(p); }
 
@@ -841,7 +843,7 @@ function frame(now) {
   animateDoors(dt);
   // 光
   moon.position.set(camT.x - 10, 25, camT.z + 6); moon.target.position.copy(camT);
-  flash.visible = flOn && !P.dead; flash.position.set(P.x + P.fx * .2, .78, P.z + P.fz * .2); flash.target.position.set(P.x + P.fx * 2.32, 0, P.z + P.fz * 2.32);
+  flash.visible = flashSpill.visible = flOn && !P.dead; flash.position.set(P.x + P.fx * .1, .78, P.z + P.fz * .1); flash.target.position.set(P.x + P.fx * 1.77, 0, P.z + P.fz * 1.77); flashSpill.position.set(P.x + P.fx * .55, .35, P.z + P.fz * .55);
   muzzle.intensity *= .6;
   setListener(P.x, P.z); updateLights(now); updateCutaway(dt || .016); CUT.value.set(P.x, P.z, INDOOR ? 1 : 0, 0);
   for (const f of FLAMES) { f.quaternion.copy(cam.quaternion); f.material.uniforms.uT.value = now / 1000; }
