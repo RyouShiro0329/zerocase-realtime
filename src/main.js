@@ -93,22 +93,8 @@ const moon = new THREE.DirectionalLight(0x9ab0e0, .8); moon.castShadow = true; m
 Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80 }); moon.shadow.bias = -.0015; moon.shadow.normalBias = .03;
 scene.add(moon, moon.target);
 if (INDOOR) { hemi.intensity = .55; moon.intensity = .18; }
-// 手電筒（主人 2026-12-13 試玩後）：光照出去的樣子跟原本一樣（半角 25°、照 15 公尺、往下壓的角度不變、邊緣淡出），
-// 只是整支手電筒往角色身後平移（off），地上的光圈原封不動移到腳邊開始。aim：主光對著光源前方幾公尺、離地多高的點
-// 光源 1.3 公尺內的東西不投影：角色自己、身後的牆都不會擋住光；自己的手電筒不照亮自己見下面 noFlashSelf
-const FL = { ang: 25, dist: 15, off: -.92, h: .78, pen: .55, aim: 3.8, aimY: .2 };
-const flash = new THREE.SpotLight(0xfff1dc, 9, FL.dist, FL.ang * Math.PI / 180, FL.pen, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.normalBias = .03; flash.shadow.camera.near = 1.3;   // normalBias：牆面斜著被照時不會出現一條條的暗紋
+const flash = new THREE.SpotLight(0xfff1dc, 9, 13, .42, .55, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .2;
 scene.add(flash, flash.target);
-// 自己的手電筒不照亮自己（主人 2026-12-13 試玩：光源在身體後面，角色背面會發亮）：主角模型、手上的槍換成不吃聚光燈的材質。
-// 整個遊戲只有這一個聚光燈（隊友的手電筒不是真的光），所以「不吃聚光燈」＝不被自己的手電筒照到；月光、燈、火照樣吃
-const NOSPOT = new Map();
-const noSpotMat = m => { if (!m || m.userData.noSpot) return m; let c = NOSPOT.get(m.uuid); if (c) return c;
-  c = m.clone(); c.userData.noSpot = 1; c.customProgramCacheKey = () => 'nospot';
-  c.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0')); };
-  NOSPOT.set(m.uuid, c); return c; };
-// 角色自己（含手上的槍）也不在手電筒的光裡投影：主角模型放在第 2 層，畫面與月光的影子看得到第 2 層，手電筒的影子看不到
-// （光源在身後 0.9 公尺，長槍的槍口會伸出「1.3 公尺內不投影」的範圍，槍尖的影子會變成光圈裡跟著晃的黑點，主人 2026-12-13 試玩回報）
-function noFlashSelf() { cam.layers.enable(2); moon.shadow.camera.layers.enable(2); P.mesh?.traverse(o => { if (o.isMesh && o.material) { o.material = Array.isArray(o.material) ? o.material.map(noSpotMat) : noSpotMat(o.material); o.layers.set(2); } }); }
 const muzzle = new THREE.PointLight(0xffd08a, 0, 7, 2); scene.add(muzzle);
 const POOL = []; for (let i = 0; i < 8; i++) { const p = new THREE.PointLight(0xffffff, 0, 6, 2); scene.add(p); POOL.push(p); }
 
@@ -854,7 +840,7 @@ function frame(now) {
   animateDoors(dt);
   // 光
   moon.position.set(camT.x - 10, 25, camT.z + 6); moon.target.position.copy(camT);
-  flash.visible = flOn && !P.dead; flash.angle = FL.ang * Math.PI / 180; flash.distance = FL.dist; flash.penumbra = FL.pen; flash.position.set(P.x + P.fx * FL.off, FL.h, P.z + P.fz * FL.off); flash.target.position.set(P.x + P.fx * (FL.off + FL.aim), FL.aimY, P.z + P.fz * (FL.off + FL.aim));
+  flash.visible = flOn && !P.dead; flash.position.set(P.x + P.fx * .2, .78, P.z + P.fz * .2); flash.target.position.set(P.x + P.fx * 4, .2, P.z + P.fz * 4);
   muzzle.intensity *= .6;
   setListener(P.x, P.z); updateLights(now); updateCutaway(dt || .016); CUT.value.set(P.x, P.z, INDOOR ? 1 : 0, 0);
   for (const f of FLAMES) { f.quaternion.copy(cam.quaternion); f.material.uniforms.uT.value = now / 1000; }
@@ -867,7 +853,7 @@ function frame(now) {
   post.uniforms.uT.value = now / 1000; post.uniforms.uRain.value = rainOn && !INDOOR ? 1 : 0; post.uniforms.uHurt.value = P.hurtT / .6 + (P.hp < 60 ? .35 + .15 * Math.sin(now / 250) : 0);
 
   if (!NORENDER) renderer.render(postScene, postCam);
-  uiT -= dt || .016; if (uiT <= 0) { uiT = .15; hud(); noFlashSelf(); }   // 主角模型是後來才讀進來的，定期把新出現的材質換掉（換過的不會再換）
+  uiT -= dt || .016; if (uiT <= 0) { uiT = .15; hud(); }
   frames++; if (now - fpsT > 1000) { fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; if (started && HQ && !qChecked && (qN = (qN || 0) + 1) >= 4) { qChecked = true; if (fps < 28) { setQ(false); log('畫面有點卡，已自動降低畫質。（右上可以切回）', '#e0a46a'); } } }
   if (!started && pending === 0 && !ready) { ready = true; $('enter').disabled = $('enterNoFs').disabled = false; $('enter').textContent = '進入遊戲'; }
   else if (!started && !ready) $('enter').textContent = `正在建造場景…（${CHUNKS.size}）`;
