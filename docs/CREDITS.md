@@ -19,8 +19,15 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 ## 道具圖示（消防斧、鐵撬）
 - 道具圖示：主人以 Grok 生成（來自文字版 v0.71.0）。`assets/icons/fireaxe.webp`、`assets/icons/crowbar.webp` 取自文字版（RyouShiro0329/zerocase）的 `img/item/fireaxe.webp`、`img/item/crowbar.webp`，64×64，原檔照搬沒有修改（主人 2026-12-10 在對話中說明）。
 
+## 背景音樂與按鈕音效（T-028，2026-12-13 主人指示從文字版搬過來）
+- **戰鬥曲**（`assets/sfx/bgm_boss.mp3`）：Kevin MacLeod〈Hitman〉（https://incompetech.com ，ISRC USUAN1300013），Creative Commons Attribution 4.0（CC BY 4.0，https://creativecommons.org/licenses/by/4.0/ ）。署名："Hitman" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0。改作：取原曲 0～114 秒（一般段）、首尾各 20ms 淡化、轉檔，不變速不變調（文字版 `tools/process-hitman.py` 做的）。檔案是文字版的 `sfx/bgm_hitman_battle.mp3` 原檔照搬（SHA-256 0bd92ae7…0010e9）。作者未參與或替本遊戲背書。
+- **探索曲**（`assets/sfx/bgm_explore.mp3`）：文字版的 `sfx/bgm.mp3`（〈Evil〉）原檔照搬（SHA-256 1adb6a64…8b38b3）。**授權待查核**：文字版的授權紀錄（`docs/audio/LICENSES_AND_ORIGINS.md`、`audio-library/CATALOG.md`）寫「待查核」，沒有作者與授權。主人 2026-12-13 指示先搬過來用（跟 RULES 第二節「授權不明的素材不准放進倉庫」衝突，以主人最新指示為準）；查到作者、來源、授權後補在這裡。
+- **按鈕音效**（`assets/sfx/ui_click.mp3`）：主人自己製作，主人擁有（主人 2026-12-14 在對話中說明）。文字版的 `sfx/click.mp3` 原檔照搬（SHA-256 d60db00b…eb9294）。
+
 ## 音效、圖示
 音效與道具圖示取自主人的《零號病例》戰術版（RyouShiro0329/zerocase-tactics），用 `tools/prep-from-tactics.cjs` 轉檔。以下授權說明原文照抄自該倉庫的 `THIRD_PARTY_AUDIO_CREDITS.md`（即時版只用到其中一部分）：
+
+- 2026-12-13（T-028）：主人要圖示背景真透明，黑底的 13 個道具圖示（槍、彈藥、指虎、止痛藥）用 `tools/icons/alpha.py` 把跟外框連著的黑底改成透明，圖案本身沒改。
 
 ## 第三方音效授權
 

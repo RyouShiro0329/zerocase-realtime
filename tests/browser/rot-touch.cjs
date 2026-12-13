@@ -36,7 +36,7 @@ run('假橫向觸控（直立 390×844）', async t => {
   const untested = (what, why) => console.log(`  － 未測試：${what}（${why}）`);
 
   // —— 開頭第二頁 ——
-  const env = await p.evaluate(() => ({ 寬: innerWidth, 高: innerHeight, root: document.getElementById('root').className, 細指標: matchMedia('(hover: hover) and (pointer: fine)').matches, 觸控點: navigator.maxTouchPoints, 翻轉鈕藏著: document.getElementById('mFlip').hidden }));
+  const env = await p.evaluate(() => ({ 寬: innerWidth, 高: innerHeight, root: document.getElementById('root').className, 細指標: matchMedia('(hover: hover) and (pointer: fine)').matches, 觸控點: navigator.maxTouchPoints, 有翻轉鈕: !!document.getElementById('mFlip') }));
   t.check(env.寬 === LH && env.高 === LW, '瀏覽器是直立 390×844', env);
   t.check(env.root.split(' ').includes('rot'), '直立時畫面自動轉成橫向（#root 有 rot）', env);
   t.check(!env.細指標 && env.觸控點 > 0 && !env.root.split(' ').includes('pc'), '是觸控模式，不是電腦模式（開頭頁）', env);
@@ -140,8 +140,13 @@ run('假橫向觸控（直立 390×844）', async t => {
   }
   await watchEvents();
   await suite('轉 90 度');
-  { const at = await tap('mFlip'), ok = await until(p, () => document.getElementById('root').classList.contains('rotL'), null, 5000);
-    t.check(ok, '手指點「翻轉」，畫面改成轉 -90 度', { 手指在螢幕上: at, root: await p.evaluate(() => document.getElementById('root').className) }); await settle([p]); }
+  // 上方列（T-028）：轉 90 度時手指點得到右上角「設定」；「翻轉」鈕 2026-12-13 主人決定拿掉（文字版也沒有）
+  { const at = await tap('tSet'), open = await until(p, () => __G.setOpen, null, 5000); await tap('setX'); const shut = await until(p, () => !__G.setOpen, null, 5000);
+    t.check(open && shut && !env.有翻轉鈕, '轉 90 度：手指點右上角「設定」打開、點「關閉」關掉；沒有「翻轉」鈕', { 手指在螢幕上: at, open, shut }); }
+  // 手機往另一邊傾斜（感測器 gamma > 40）：畫面自動改成轉 -90 度
+  { await p.evaluate(() => dispatchEvent(Object.assign(new Event('deviceorientation'), { gamma: 60 })));
+    const ok = await until(p, () => document.getElementById('root').classList.contains('rotL'), null, 5000);
+    t.check(ok, '手機往另一邊傾斜，畫面自動改成轉 -90 度', { root: await p.evaluate(() => document.getElementById('root').className) }); await settle([p]); }
   await suite('翻轉後（-90 度）');
   // —— 橫向 844×390（真的橫拿）：K-006 橫向也會發生，輕點再測一次 ——
   await ctx.close();
