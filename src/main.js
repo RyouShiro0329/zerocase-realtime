@@ -513,8 +513,7 @@ function useItem(id) {
 }
 bindBag({
   drop: it => { dropItem(it); },
-  hint: () => '背包打開時，時間不會停，周圍的感染者照樣會過來。',
-  onOpen() { const ps = document.querySelector('#bag .ps'); if (ps) ps.textContent = '時間不會停'; paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
+  onOpen() { paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
   onClose() { paused = false; bagUp = false; last = performance.now(); hud(); },
   equipChanged() { renderEquipPage(); if (bagOpen()) renderBag(); },
   equip, use: useItem, service: serviceGun, mod: modJob, modT, room: id => roomFor(id), unequip, swap: to => swapHand(to),
@@ -525,6 +524,7 @@ bindBag({
 bindChar({
   onOpen() { paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
   onClose() { paused = false; bagUp = false; last = performance.now(); hud(); },
+  name: () => MP.name || '你', face: () => $('face').src, vit: () => ({ hp: P.hp, mhp: P.mhp, st: P.st }),
   raised(k) { applyAttrs(); xpHud(); log(`${ST.ATTR_NAME[k]}提升到 ${ST.CHAR.attr[k]}。`, '#9fc79a'); },
 });
 $('mChr').onclick = () => { audio(); closeDD(); if (!$('card').hidden || bagOpen() || pickOpen() || setOpen() || equipOpen()) return; charOpen() ? closeChar() : openChar(); };

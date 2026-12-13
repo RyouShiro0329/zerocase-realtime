@@ -62,7 +62,7 @@ export function play(k, vol = 1, x, z, opt = {}) {
   s.start(AC.currentTime + (opt.delay || 0)); return { s, g };
 }
 let rainNode = null, rainWanted = false;
-export function rain(on) { rainWanted = on; if (on && !rainNode && BUF.rain) rainNode = play('rain', .28, undefined, undefined, { loop: true, rate: 1 }); else if (!on && rainNode) { try { rainNode.s.stop(); } catch (e) { } rainNode = null; } }
+export function rain(on) { rainWanted = on; if (on && !rainNode && BUF.rain) rainNode = play('rain', .12, undefined, undefined, { loop: true, rate: 1 }); else if (!on && rainNode) { try { rainNode.s.stop(); } catch (e) { } rainNode = null; } }
 // 沒有素材的聲音（感染者低吼）用合成
 export function groan(vol, x, z) {
   if (!AC) return; const d = Math.hypot(x - L.x, z - L.z); vol *= Math.max(0, 1 - d / 16); if (vol < .02) return;
@@ -101,7 +101,7 @@ export const PART = {
   laser: { slot: 'side', guns: ['pistol', 'mp5', 'fal', 'sw_model500', 'remington870'], t: 6, off: 3, hip: .7 },
 };
 // 彈匣欄：可拆彈匣的槍（貝瑞塔、MP5、FAL）和雷明頓 870（彈倉延長管）；Model 70 是固定彈倉、S&W 500 是左輪，沒有
-export const SLOTS = { win_model70: ['optic', 'stock'], pistol: ['side', 'mag'], mp5: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], fal: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], sw_model500: ['optic', 'side'], remington870: ['optic', 'side', 'mag', 'stock'] };
+const SLOTS = { win_model70: ['optic', 'stock'], pistol: ['side', 'mag'], mp5: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], fal: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], sw_model500: ['optic', 'side'], remington870: ['optic', 'side', 'mag', 'stock'] };
 for (const k in SLOTS) WPN[k].slots = SLOTS[k];
 export const fits = (part, gun) => !!PART[part] && !!WPN[gun]?.slots?.includes(PART[part].slot) && PART[part].guns.includes(gun);
 export const modsOf = id => INV.mods[id] || {};
@@ -210,8 +210,6 @@ function renderMod() {
   M.querySelectorAll('[data-on]').forEach(b => b.onclick = () => { const k = b.dataset.on; modOpen = null; hooks.mod?.(id, PART[k].slot, k); if (bagOpen()) renderBag(); });
   M.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { hooks.mod?.(id, b.dataset.off, null); if (bagOpen()) renderBag(); });
 }
-// 從裝備頁按「改裝」：直接打開那把槍的改裝頁（T-028）
-export function openMod(id) { modGun = id; modOpen = null; openBag(); }
 export function openBag() { play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
 export function closeBag() { modGun = null; modOpen = null; if ($('bag').hidden) return; play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
 function esc(s) { return String(s).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
@@ -226,7 +224,7 @@ export function renderBag() {
     const badge = wd ? `${INV.mags[p.it.id] ?? 0}/${wd.cap}` : d.stack > 1 ? '×' + p.it.n : '';
     h += `<button class="slot${sel === p.it ? ' sel' : ''}${equipped(p.it.id) ? ' eq' : ''}" data-i="${idx}" style="grid-row:${p.r + 1};grid-column:${p.c + 1}/span ${p.w}">${d.icon ? `<img src="${d.icon}" alt="">` : `<span class="noimg">${esc(d.name)}</span>`}${badge ? `<i>${badge}</i>` : ''}${equipped(p.it.id) ? '<em>裝備中</em>' : ''}</button>`;
   });
-  g.innerHTML = h; if (!$('equ').hidden) renderEquip();
+  g.innerHTML = h;
   g.querySelectorAll('button.slot').forEach(b => b.onclick = () => { sel = INV.items[+b.dataset.i]; play('click', .6); renderBag(); });
   $('bagCap').textContent = `${usedCells()} / ${INV.cols * INV.rows} 格`;
   renderDetail();
@@ -235,7 +233,7 @@ export function renderBag() {
 export function renderEquip() {
   const E = $('eqc'); if (!E) return; const gun = INV.firearm, mel = INV.melee, wd = gun && WPN[gun], m = MELEE[mel];
   const ico = id => ITEMS[id]?.icon ? `<img src="${ITEMS[id].icon}" alt="">` : '<span class="noico"></span>';
-  const row = (k, lab, id, name, sub, canOff) => `<div class="erow${INV.hand === k ? ' on' : ''}" data-hand="${k}"><span class="sl">${lab}${INV.hand === k ? '<em>手上</em>' : ''}</span>${ico(id)}<div class="in"><b>${esc(name)}</b><small>${sub}</small></div>${canOff ? `<button data-off="${k}">收起</button>` : ''}</div>`;
+  const row = (k, lab, id, name, sub, canOff) => `<div class="erow${INV.hand === k ? ' on' : ''}" data-hand="${k}"><span class="sl">${lab}</span>${ico(id)}<div class="in"><b>${esc(name)}</b><small>${sub}</small></div>${canOff ? `<button data-off="${k}">收起</button>` : ''}</div>`;
   E.innerHTML = '<div class="cat">裝備</div>' + row('gun', '槍', gun, gun ? ITEMS[gun].name : '沒有', wd ? `槍內 ${INV.mags[gun] ?? 0} / ${wd.cap}　備用 ${count(wd.ammo)}<br>${condHtml(gun, 1)}` : '在背包點槍，按「裝備」', !!gun)
     + row('melee', '近戰', mel, ITEMS[mel]?.name || m?.name || '徒手', m ? `傷害 ${m.dmg[0]}～${m.dmg[1]}` : '', mel !== 'fists')
     ;
@@ -251,7 +249,7 @@ export function condHtml(id, short) {
   return s;
 }
 function renderDetail() {
-  const D = $('det'); if (!sel) { D.innerHTML = `<p class="hint2">點一個物品查看。<br>${hooks.hint?.() || '背包打開時，時間不會停。'}</p>${hooks.statusHtml?.() || ''}`; return; }
+  const D = $('det'); if (!sel) { D.innerHTML = `<p class="hint2">點一個物品查看。</p>${hooks.statusHtml?.() || ''}`; return; }
   const d = ITEMS[sel.id], wd = WPN[sel.id], m = MELEE[sel.id];
   let info = '', acts = [];
   if (wd || m) info = clsLine(sel.id) + (wd ? '<br>' : '');

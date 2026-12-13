@@ -110,13 +110,19 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #chr{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}
 #chr[hidden]{display:none}
 .cw{width:min(560px,100%)}
-#chrB{padding:10px 12px;overflow:auto;min-height:0;font-size:13px;color:#d8d2c4}
-#chrB .cl b{color:var(--gold);font-weight:500;font-size:15px}#chrB .cl b.on{color:#ffd76a}
-#chrB .bar.xp{width:100%;height:6px;margin:6px 0 8px}
-#chrB .cr{display:grid;grid-template-columns:44px 30px 110px 1fr;gap:8px;align-items:center;padding:4px 0;border-top:1px solid #2c2a25}
-#chrB .cr b{font-weight:500}#chrB .cr i{font-style:normal;font-size:16px;color:var(--gold);text-align:center}
-#chrB .cr button{height:34px;font-size:13px;padding:0 6px}#chrB .cr small{color:#a8a090;font-size:11px;line-height:1.35}
-#chrB .hint2{color:#8b8578;font-size:11px;margin-top:6px}
+#chrB{padding:10px 14px;overflow:auto;min-height:0;font-size:13px;color:#d8d2c4}
+/* 角色欄（T-028，照文字版）：頭像名字、狀態條、等級、屬性刻度尺 */
+#chrB .sheet{display:flex;flex-direction:column;gap:8px;max-width:620px}
+#chrB .hd{display:flex;gap:10px;align-items:center}#chrB .hd img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid var(--gold)}#chrB .hd b{font-size:17px;font-weight:500}#chrB .hd .ab{font-size:12px;color:var(--muted)}
+#chrB .vit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px}#chrB .stb{font-size:11px;color:var(--muted)}#chrB .stb.hp{grid-column:1/-1}#chrB .stb>span:first-child{display:flex;justify-content:space-between}#chrB .stb b{color:var(--ink);font-weight:500}
+#chrB .vb{display:block;height:6px;margin-top:2px;background:rgba(255,255,255,.08);border:1px solid #3a372f}#chrB .vb i{display:block;height:100%}#chrB .hp .vb i{background:#b3473f}#chrB .st .vb i{background:#c8ad70}#chrB .xp .vb i{background:#8c7a50}
+#chrB .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:12px;color:var(--muted)}#chrB .kv b{color:var(--ink);font-weight:500}#chrB .kv b.on{color:#ffd76a}
+#chrB .attrs{display:flex;flex-direction:column;gap:4px}
+#chrB .attr{display:grid;grid-template-columns:3em minmax(70px,1fr) 2.5em 48px;gap:10px;align-items:center;font-size:14px}#chrB .attr .av{text-align:right}
+#chrB .attr button{height:32px;padding:0 8px;font-size:14px}#chrB .attr button.nopt{visibility:hidden}
+#chrB .rl{position:relative;display:block;min-width:70px;height:16px;--tk:#6b675c;background:linear-gradient(var(--tk),var(--tk)) 0 11px/100% 1px no-repeat,repeating-linear-gradient(90deg,var(--tk) 0 1px,transparent 1px calc(100%/var(--r))) 0 8px/100% 4px no-repeat,repeating-linear-gradient(90deg,#a8a28f 0 1px,transparent 1px calc(500%/var(--r))) 0 5px/100% 7px no-repeat}
+#chrB .rl i{position:absolute;display:block}#chrB .rl .f{left:0;top:10px;height:3px;background:var(--gold)}#chrB .rl .mk{top:0;width:0;height:0;border:5px solid transparent;border-top:7px solid #d0503c;border-bottom:0;transform:translateX(-50%)}
+#chrB .note{margin:2px 0 0;color:#8b8578;font-size:11px;line-height:1.6}#chrB .note b{color:#c8ad70;font-weight:500}
 .bar.xp{height:3px}.bar.xp b{background:#c8ad70}
 #mChr.on{border-color:#ffd76a;color:#ffd76a}
 /* 上方列（T-028，主人 2026-12-13）：照文字版。左邊地點、中間天空時鐘與天氣、右邊分類按鈕（最右邊設定） */
@@ -160,10 +166,7 @@ button.on{border-color:var(--gold);color:var(--gold)}
 .slot.eq{border-color:#a8554a}
 /* 裝備頁（T-028，照文字版）：左邊欄位、右邊這把槍的改裝欄位；上面「背包」「關閉」 */
 #equ{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}#equ[hidden]{display:none}
-#equ .eb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;padding:10px 12px 12px;overflow:auto;min-height:0}
-#eqm{display:flex;flex-direction:column;gap:6px;font-size:12px}#eqm .cat{font-size:11px;letter-spacing:2px;color:#777469}#eqm p{margin:0 0 2px;color:#a8a090;font-size:11px;line-height:1.5}
-#eqm .mr{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:3px;background:rgba(0,0,0,.35)}#eqm .mr span{color:var(--gold);font-size:12px}#eqm .mr b{font-weight:500;font-size:13px}#eqm .mr b.no{color:#77746a;font-weight:400}
-#eqm .mod{height:38px;font-size:13px;border-color:var(--gold);color:var(--gold)}
+#equ .eb{padding:10px 12px 12px;overflow:auto;min-height:0}#equ #eqc .erow{min-height:100px;grid-template-columns:auto 64px 1fr}#equ #eqc .erow img,#equ #eqc .noico{width:64px;height:48px}
 .bh #bagEq{margin-left:10px}.bh #equBag{margin-left:auto}
 #eqc{display:flex;flex-direction:column;gap:6px;font-size:12px}
 #eqc .cat{font-size:11px;letter-spacing:2px;color:#777469}
@@ -248,19 +251,19 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="act"></div>
  <div id="prog"><b></b></div>
  <div id="bag" hidden><div class="bw">
-  <div class="bh"><b>背包</b><span id="bagCap"></span><span class="ps">時間不會停</span><span id="ver">版本 /*VER*/</span><button id="bagEq">裝備</button><button id="bagX">關閉</button></div>
+  <div class="bh"><b>背包</b><span id="bagCap"></span><span id="ver">版本 /*VER*/</span><button id="bagEq">裝備</button><button id="bagX">關閉</button></div>
   <div class="bb" id="bb"><div id="grid"></div><div id="det"></div></div><div id="modp" hidden></div></div></div>
  <div id="pick" hidden><div class="bw pw">
-  <div class="bh"><b>撿東西</b><span>身邊 1.5 公尺內</span><span class="ps">時間不會停</span><button id="pickX">關閉</button></div>
+  <div class="bh"><b>撿東西</b><span>身邊 1.5 公尺內</span><button id="pickX">關閉</button></div>
   <div class="pb"><div id="pkL"></div><div id="pkR"><div class="cat">背包　<span id="pkCap"></span></div><div id="pkGrid"></div><div class="hint2">點地上的東西放進背包；拖到背包裡的某一樣上就互換；背包的東西拖到右邊就丟在地上。</div></div><div id="pkDrop">拖到這裡<br>丟在地上</div></div></div></div>
  <div id="chr" hidden><div class="bw cw">
-  <div class="bh"><b>角色</b><span class="ps">時間不會停</span><button id="chrX">關閉</button></div>
+  <div class="bh"><b>角色</b><button id="chrX">關閉</button></div>
   <div id="chrB"></div></div></div>
  <div id="equ" hidden><div class="bw">
-  <div class="bh"><b>裝備</b><span class="ps">時間不會停</span><button id="equBag">背包</button><button id="equX">關閉</button></div>
-  <div class="eb"><div id="eqc"></div><div id="eqm"></div></div></div></div>
+  <div class="bh"><b>裝備</b><button id="equBag">背包</button><button id="equX">關閉</button></div>
+  <div class="eb"><div id="eqc"></div></div></div></div>
  <div id="set" hidden><div class="bw">
-  <div class="bh"><b>設定</b><span class="ps">時間不會停</span><button id="setX">關閉</button></div>
+  <div class="bh"><b>設定</b><button id="setX">關閉</button></div>
   <div id="setB"><div class="sr"><b>手電筒</b><div class="sg"><button id="mFl" class="on">開</button></div><small class="pco">電腦按 F 也可以開關</small></div><div class="sr"><b>雨</b><div class="sg"><button id="mRain" class="on">開</button></div></div><div class="sr"><b>畫質</b><div class="sg"><button id="mQ">高</button></div><small>畫面卡的時候會自動降低</small></div><div class="sr"><b>視野</b><div class="sg"><button id="zIn">拉近 ＋</button><button id="zOut">拉遠 －</button></div><small class="pco">電腦用滑鼠滾輪</small></div><div class="sr"><b>背景音樂</b><div class="sg"><button id="mBgm" class="on">開</button></div></div><div class="sr"><b>畫面</b><div class="sg"><button id="sFull">全螢幕</button></div></div></div></div></div>
  <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
  </div>
