@@ -145,10 +145,6 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #setB .pco{display:none}.pc #setB .pco{display:block}
 #setB .sg{display:flex;gap:6px}#setB .sg button{height:34px;min-width:64px;font-size:13px;padding:0 10px}
 .bw{width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:3px;box-shadow:0 24px 90px rgba(0,0,0,.72);overflow:hidden}
-/* 頁面（背包、裝備、角色、設定、拾取清單）：整個螢幕、半透明，看得到後面的遊戲（主人 2026-12-13） */
-#bag,#pick,#chr,#equ,#set{padding:0;background:rgba(0,0,0,.15)}
-#bag>.bw,#pick>.bw,#chr>.bw,#equ>.bw,#set>.bw{width:100%;height:100%;max-height:none;border:0;border-radius:0;box-shadow:none;background:linear-gradient(160deg,rgba(26,25,21,.88),rgba(8,8,7,.9))}
-#bag>.bw>.bh,#pick>.bw>.bh,#chr>.bw>.bh,#equ>.bw>.bh,#set>.bw>.bh{background:rgba(6,6,5,.7)}
 .bh{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #3a372f}
 .bh b{font-size:16px;font-weight:500;letter-spacing:.1em;color:var(--gold)}.bh span{font-size:12px;color:var(--muted)}.bh .ps{color:var(--redhi)}
 .bh #ver{font-size:10px;color:#6f695f;margin-left:auto}.bh #ver+button{margin-left:10px}.bh #bagEq+button,.bh #equBag+button{margin-left:0}.bh button{margin-left:auto;height:36px;padding:0 14px;font-size:13px}
@@ -223,6 +219,10 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
 #mpBox{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:20px;color:#c8c0b0}#mpBox .mpc{font-size:15px}#mpBox .mpc b{font-size:28px;letter-spacing:.2em;color:var(--gold);margin-left:6px}
 #mpBox .mpl{display:flex;flex-direction:column;gap:4px;min-width:220px}#mpBox .mpp{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line);padding:4px 10px;border-radius:3px}#mpBox .mpp small{margin-left:auto;color:var(--ok)}#mpBox .mpt{font-size:12px;color:#8a8478}
 @media(max-height:330px){#load h1{font-size:34px}#load .mark{width:44px;height:44px}#load .pg{gap:6px}}
+/* 頁面（背包、裝備、角色、設定、拾取清單）：整個螢幕、半透明，看得到後面的遊戲（主人 2026-12-13） */
+#bag,#pick,#chr,#equ,#set{padding:0;background:rgba(0,0,0,.15)}
+#bag>.bw,#pick>.bw,#chr>.bw,#equ>.bw,#set>.bw{width:100%;height:100%;max-height:none;border:0;border-radius:0;box-shadow:none;background:linear-gradient(160deg,rgba(26,25,21,.88),rgba(8,8,7,.9))}
+#bag>.bw>.bh,#pick>.bw>.bh,#chr>.bw>.bh,#equ>.bw>.bh,#set>.bw>.bh{background:rgba(6,6,5,.7)}
 </style>
 </head>
 <body>
