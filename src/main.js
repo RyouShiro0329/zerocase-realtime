@@ -877,8 +877,10 @@ function arrowMesh(i, gray) {
     sh.scale.setScalar(1.3); sh.position.y = -.002; sh.renderOrder = 4; fg.renderOrder = 5; for (const m of [sh, fg]) m.frustumCulled = false; g.add(sh, fg); scene.add(g); pool[i] = g; }
   return pool[i];
 }
-// 那個位置算不算亮處：本來有燈（LIT），或被自己的手電筒照到（主人 2026-12-13 選）
-const flashLit = (x, z) => { if (!flOn || P.dead) return false; const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); return d <= flash.distance && (d < .3 || (dx * P.fx + dz * P.fz) / d >= Math.cos(flash.angle)) && los(P.x, P.z, x, z); };
+// 那個位置算不算亮處：本來有燈（LIT），或被手電筒照到（主人 2026-12-13 選）；自己的和同一層隊友的手電筒都算（主人：隊友照到的也要共享）。
+// 隊友的手電筒不是真的光，照自己手電筒的範圍（距離、半角）和隊友的位置、朝向算
+const flashFrom = (u, x, z) => { const dx = x - u.x, dz = z - u.z, d = Math.hypot(dx, dz), fl = Math.hypot(u.fx, u.fz) || 1; return d <= flash.distance && (d < .3 || (dx * u.fx + dz * u.fz) / (d * fl) >= Math.cos(flash.angle)) && los(u.x, u.z, x, z); };
+const flashLit = (x, z) => { if (flOn && !P.dead && flashFrom(P, x, z)) return true; for (const R of MP.R.values()) if (R.fl && !R.dead && R.f === F.id && flashFrom(R, x, z)) return true; return false; };
 const litAt = (x, z) => (inb(x | 0, z | 0) && LIT[I(x | 0, z | 0)] > .3) || flashLit(x, z);
 const cues = [];
 // 聽到敵人那邊傳來的聲音（R＝那個聲音原本的範圍）：中間有牆、在聽得到的距離內，才在腳邊出現一支方向歪掉的灰色箭頭（比紅色箭頭外圈一點）
@@ -955,6 +957,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function enterFloor(id, ax, az, text, fromNet) {
   if (switching || (MP.client && !fromNet)) return; hostFloor(id, ax, az, text); switching = true; paused = true; stick.L = stick.R = null; aim.on = false; aim.tgt = null; P.burst = 0; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none');
   play('stairs', .8); $('fade').classList.add('on'); await wait(380);
+  cues.length = 0;   // 舊樓層的灰色箭頭不帶到新樓層（PR #28 審查）
   clearHazards(); FST[F.id].z = Z.slice(); for (const e of Z) { e.mark = null; e.lockT = 0; }
   scene.remove(ROOT); scene.remove(ACT); dropChunks();
   setFloor(FLOORS[id]); scene.add(ROOT); const st = useFloorState(); allocFog(st);

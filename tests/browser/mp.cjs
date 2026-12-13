@@ -24,6 +24,14 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   t.check(await c.evaluate(() => __G.MP.started) && await c.evaluate(() => __G.floor) === await h.evaluate(() => __G.floor), '房主開始後隊友進到同一層');
   console.log(`  （等畫面穩定：${(await settle([h, c])).map(v => (v / 1000).toFixed(1) + ' 秒').join('、')}）`);
   for (const p of [h, c]) await p.evaluate(() => { __G.P.hp = __G.P.mhp = 5000; for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.INV.rows = 8; __G.giveTestKit(); });
+  // 手電筒開關同步給對方（T-021：隊友手電筒照到的敵人也算在亮處，紅色箭頭的範圍不減半）
+  { const fl = p => p.evaluate(() => [...__G.MP.R.values()].map(R => !!R.fl));
+    const on0 = await until(c, () => [...__G.MP.R.values()].some(R => R.fl), null, 20000) && await until(h, () => [...__G.MP.R.values()].some(R => R.fl), null, 20000);
+    await h.evaluate(() => document.getElementById('mFl').click());
+    const off = await until(c, () => [...__G.MP.R.values()].every(R => !R.fl), null, 20000);
+    await h.evaluate(() => document.getElementById('mFl').click());
+    const on1 = await until(c, () => [...__G.MP.R.values()].some(R => R.fl), null, 20000);
+    t.check(on0 && off && on1, '手電筒開關同步給對方：開著、房主關掉、再打開，隊友那邊都跟著變', { 隊友看房主: await fl(c), 房主看隊友: await fl(h) }); }
 
   // 敵人由房主計算，會去打隊友
   const cp = await c.evaluate(() => [__G.P.x, __G.P.z]);
