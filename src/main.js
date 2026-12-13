@@ -97,7 +97,7 @@ if (INDOOR) { hemi.intensity = .55; moon.intensity = .18; }
 // 只是整支手電筒往角色身後平移（off），地上的光圈原封不動移到腳邊開始。aim：主光對著光源前方幾公尺、離地多高的點
 // 光源 1.3 公尺內的東西不投影：角色自己、身後的牆都不會擋住光；自己的手電筒不照亮自己見下面 noFlashSelf
 const FL = { ang: 25, dist: 15, off: -.92, h: .78, pen: .55, aim: 3.8, aimY: .2 };
-const flash = new THREE.SpotLight(0xfff1dc, 9, FL.dist, FL.ang * Math.PI / 180, FL.pen, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = 1.3;
+const flash = new THREE.SpotLight(0xfff1dc, 9, FL.dist, FL.ang * Math.PI / 180, FL.pen, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.normalBias = .03; flash.shadow.camera.near = 1.3;   // normalBias：牆面斜著被照時不會出現一條條的暗紋
 scene.add(flash, flash.target);
 // 自己的手電筒不照亮自己（主人 2026-12-13 試玩：光源在身體後面，角色背面會發亮）：主角模型、手上的槍換成不吃聚光燈的材質。
 // 整個遊戲只有這一個聚光燈（隊友的手電筒不是真的光），所以「不吃聚光燈」＝不被自己的手電筒照到；月光、燈、火照樣吃
@@ -106,7 +106,9 @@ const noSpotMat = m => { if (!m || m.userData.noSpot) return m; let c = NOSPOT.g
   c = m.clone(); c.userData.noSpot = 1; c.customProgramCacheKey = () => 'nospot';
   c.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0')); };
   NOSPOT.set(m.uuid, c); return c; };
-function noFlashSelf() { P.mesh?.traverse(o => { if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map(noSpotMat) : noSpotMat(o.material); }); }
+// 角色自己（含手上的槍）也不在手電筒的光裡投影：主角模型放在第 2 層，畫面與月光的影子看得到第 2 層，手電筒的影子看不到
+// （光源在身後 0.9 公尺，長槍的槍口會伸出「1.3 公尺內不投影」的範圍，槍尖的影子會變成光圈裡跟著晃的黑點，主人 2026-12-13 試玩回報）
+function noFlashSelf() { cam.layers.enable(2); moon.shadow.camera.layers.enable(2); P.mesh?.traverse(o => { if (o.isMesh && o.material) { o.material = Array.isArray(o.material) ? o.material.map(noSpotMat) : noSpotMat(o.material); o.layers.set(2); } }); }
 const muzzle = new THREE.PointLight(0xffd08a, 0, 7, 2); scene.add(muzzle);
 const POOL = []; for (let i = 0; i < 8; i++) { const p = new THREE.PointLight(0xffffff, 0, 6, 2); scene.add(p); POOL.push(p); }
 
