@@ -487,6 +487,11 @@ run('單人基本操作', async t => {
     t.check(s1.手電筒 === '關' && !s1.手電筒亮 && s1.天氣 === '多雲' && s1.v1 < s0.v0 && s1.背包打不開, '設定裡關手電筒、關雨（上方天氣變多雲）、拉近視野；設定開著時背包打不開', { s0, s1 });
     await p.evaluate(() => { document.getElementById('mFl').click(); document.getElementById('mRain').click(); document.getElementById('zOut').click(); document.getElementById('setX').click(); });
     t.check(await p.evaluate(() => !__G.setOpen && !__G.paused && document.getElementById('mFl').textContent === '開'), '關閉設定，回到遊戲');
+    // 右下角的手電筒鈕（主人 2026-12-14：開關燈要夠即時）：按一下關、再按一下開，跟設定裡的顯示一致；排在切換和背包中間
+    const fl = await p.evaluate(() => { const b = document.getElementById('bFl'), m = document.getElementById('mFl'), cx = id => { const r = document.getElementById(id).getBoundingClientRect(); return r.x + r.width / 2; }, st = () => [b.classList.contains('on'), m.textContent].join();
+      const o = { 原本: st() }; b.click(); o.按一下 = st(); b.click(); o.再按一下 = st(); o.在切換和背包中間 = cx('bSwap') < cx('bFl') && cx('bFl') < cx('bBag');
+      o.一樣大 = new Set([...document.querySelectorAll('#btns button')].map(x => Math.round(x.getBoundingClientRect().width))).size === 1; o.顆數 = document.querySelectorAll('#btns button').length; return o; });
+    t.check(fl.原本 === 'true,開' && fl.按一下 === 'false,關' && fl.再按一下 === 'true,開' && fl.在切換和背包中間 && fl.一樣大 && fl.顆數 === 6, '右下角「手電」鈕：按一下關、再按一下開，跟設定裡一致；排在切換和背包中間；六顆圓形按鈕一樣大', fl);
     // 裝備頁（T-028，主人 2026-12-13）：照文字版是獨立的一頁，不是第二個背包；背包裡不再有裝備欄，兩頁上方互相切換
     const bagSnd = await p.evaluate(() => { __G.PLAYED.length = 0; document.getElementById('bBag').click(); const 開 = !document.getElementById('bag').hidden; document.getElementById('bagX').click(); return 開 && document.getElementById('bag').hidden ? [...__G.PLAYED] : ['背包沒有開關成功']; });
     await p.evaluate(() => document.getElementById('tEq').click());

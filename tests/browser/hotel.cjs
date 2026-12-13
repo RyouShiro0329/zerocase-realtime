@@ -62,7 +62,7 @@ run('旅館第一次造訪的流程', async t => {
   t.check(await p.evaluate(() => __G.floor) === 'district_street', '走出西側門就到街區', await p.evaluate(() => __G.floor));
   // T-030：出去後還能回旅館，回來不會馬上又被送出去
   await until(p, () => !__G.switching, null, 30000);
-  await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } const sp = __G.P; __G.tp(8.5, 29.4); });
+  await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.tp(8.5, 29.4); });
   const canBack = await until(p, () => document.getElementById('bAct').textContent.includes('進去：旅館'), null, 20000);
   if (canBack) await p.evaluate(() => document.getElementById('bAct').click());
   await until(p, () => __G.floor === 'hotel_1f' && !__G.switching, null, 60000);

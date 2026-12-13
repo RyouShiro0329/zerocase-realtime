@@ -602,7 +602,7 @@ addEventListener('click', e => { if (!synthing && synth && tappable(e.target) ==
 // WASD／方向鍵移動、Shift 跑步；右鍵按住瞄準（越久越準）、左鍵開槍（沒按右鍵就是腰射，比較不準）
 // E 互動、Space／V 近戰、R 裝填、Tab／I 背包、P 角色、C 潛行、F 手電筒、滾輪縮放
 const keys = {}, mouse = { x: 0, y: 0, on: false, rmb: false, hip: 0 };
-const PCKEY = { bAct: 'E', bSwap: 'Q', bRel: 'R', bBag: 'Tab', bSneak: 'C' };
+const PCKEY = { bAct: 'E', bSwap: 'Q', bRel: 'R', bBag: 'Tab', bSneak: 'C', bFl: 'F' };
 function pcMode() { if (mouse.on) return; mouse.on = true; root.classList.add('pc'); for (const k in PCKEY) $(k)?.setAttribute('data-k', PCKEY[k]); }
 // 保險：電腦模式下只要有手指碰到畫面就切回觸控模式，不會整局卡在電腦模式（之後再用滑鼠、鍵盤會照原本的規則切回電腦模式）
 function touchMode() { if (!mouse.on) return; mouse.on = false; mouse.rmb = false; mouse.hip = 0; root.classList.remove('pc'); for (const k in PCKEY) $(k)?.removeAttribute('data-k'); }
@@ -652,8 +652,9 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); viewH = clamp(viewH 
 const scr2w = (sx, sy) => [.7071 * (sx + sy), .7071 * (sy - sx)];
 
 let flOn = true, rainOn = true;
-function toggleFlash() { flOn = !flOn; $('mFl').classList.toggle('on', flOn); $('mFl').textContent = flOn ? '開' : '關'; snd('click', .3); }
+function toggleFlash() { flOn = !flOn; $('mFl').classList.toggle('on', flOn); $('mFl').textContent = flOn ? '開' : '關'; $('bFl').classList.toggle('on', flOn); snd('click', .3); }
 $('mFl').onclick = toggleFlash;
+$('bFl').onclick = () => { if (!P.dead) toggleFlash(); };   // 右下角的手電筒鈕（主人 2026-12-14：開關燈要夠即時，不用進設定）；亮著時金框
 function setQ(hq) { HQ = hq; moon.castShadow = hq; $('mQ').textContent = hq ? '高' : '低'; resize(); scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
 $('mQ').onclick = () => setQ(!HQ);
 $('mRain').onclick = () => { rainOn = !rainOn; $('mRain').classList.toggle('on', rainOn); $('mRain').textContent = rainOn ? '開' : '關'; rainSound(rainOn); };
