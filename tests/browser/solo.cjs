@@ -491,6 +491,11 @@ run('單人基本操作', async t => {
     await p.evaluate(() => document.getElementById('tEq').click());
     const eq = await p.evaluate(() => ({ 裝備頁: __G.equipOpen, 背包關著: document.getElementById('bag').hidden, 暫停: __G.paused, 欄位: [...document.querySelectorAll('#equ #eqc .erow .sl')].map(e => e.firstChild.textContent), 改裝欄: [...document.querySelectorAll('#eqm .mr span')].map(e => e.textContent), 背包裡沒有裝備欄: !document.querySelector('#bag #eqc') }));
     t.check(eq.裝備頁 && eq.背包關著 && eq.暫停 && eq.欄位.join() === '槍,近戰' && eq.改裝欄.length > 0 && eq.背包裡沒有裝備欄, '按「裝備」打開裝備頁（不是背包）：槍、近戰兩欄，右邊是這把槍的改裝欄位；背包裡不再有裝備欄', eq);
+    // 點另一欄就換成手上拿那一把（主人 2026-12-13：不用「換手上的武器」鈕）
+    const hd = await p.evaluate(() => { const r = k => document.querySelector(`#eqc [data-hand="${k}"]`), on = k => r(k).classList.contains('on'), o = { 沒有換武器鈕: !document.querySelector('#eqc [data-swap]'), 原本: __G.INV.hand };
+      r('melee').click(); o.點近戰後 = __G.INV.hand; o.近戰標手上 = on('melee') && !on('gun'); __G.P.swapT = 0;
+      r('gun').click(); o.點槍後 = __G.INV.hand; o.槍標手上 = on('gun') && !on('melee'); return o; });
+    t.check(hd.沒有換武器鈕 && hd.原本 === 'gun' && hd.點近戰後 === 'melee' && hd.近戰標手上 && hd.點槍後 === 'gun' && hd.槍標手上, '裝備頁點「近戰」那一欄就換成手上拿近戰、點「槍」換回槍；沒有「換手上的武器」鈕', hd);
     await p.evaluate(() => document.getElementById('equBag').click());
     const sw1 = await p.evaluate(() => ({ 背包: !document.getElementById('bag').hidden, 裝備頁: __G.equipOpen }));
     await p.evaluate(() => document.getElementById('bagEq').click());
