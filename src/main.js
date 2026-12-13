@@ -881,9 +881,9 @@ function arrowMesh(i, gray) {
 const flashLit = (x, z) => { if (!flOn || P.dead) return false; const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); return d <= flash.distance && (d < .3 || (dx * P.fx + dz * P.fz) / d >= Math.cos(flash.angle)) && los(P.x, P.z, x, z); };
 const litAt = (x, z) => (inb(x | 0, z | 0) && LIT[I(x | 0, z | 0)] > .3) || flashLit(x, z);
 const cues = [];
-// 聽到敵人那邊傳來的聲音（R＝那個聲音原本的範圍）：中間有牆、在聽得到的距離內，才在腳邊出現一支方向歪掉的灰色箭頭（比紅色箭頭外圈一點）
+// 聽到敵人那邊傳來的聲音（R＝那個聲音原本的範圍）：隔牆、或在視野外（背後），在聽得到的距離內就在腳邊出現一支方向歪掉的灰色箭頭（比紅色箭頭外圈一點）
 function hear(x, z, R) {
-  if (P.dead || !started) return; const d = Math.hypot(x - P.x, z - P.z); if (d < .05 || !SN.hearOn(d, R, los(P.x, P.z, x, z))) return;
+  if (P.dead || !started) return; const d = Math.hypot(x - P.x, z - P.z); if (d < .05 || !SN.hearOn(d, R, los(P.x, P.z, x, z), SN.inCone(P.x, P.z, P.fx, P.fz, x, z))) return;
   const raw = Math.atan2(z - P.z, x - P.x), h = SN.arcHalf();
   const old = cues.find(c => Math.abs(Math.atan2(Math.sin(raw - c.raw), Math.cos(raw - c.raw))) < h); if (old) { old.t = 0; return; }   // 同一個方向又有聲音：延長，不重新歪
   cues.push({ raw, a: SN.cueAngle(P.x, P.z, x, z), t: 0 }); if (cues.length > 8) cues.shift();
