@@ -212,9 +212,10 @@ function renderMod() {
   M.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { hooks.mod?.(id, b.dataset.off, null); if (bagOpen()) renderBag(); });
 }
 // 從裝備頁按「改裝」：直接打開那把槍的改裝頁（T-028）
-export function openMod(id) { modGun = id; modOpen = null; openBag(); }
-export function openBag() { play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
-export function closeBag() { modGun = null; modOpen = null; if ($('bag').hidden) return; play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
+// quiet === true：從裝備頁切換過來，不算真的打開、關上背包，不播開關背包的聲音（主人 2026-12-14）；按鈕直接綁 closeBag 時傳進來的是事件，不算
+export function openMod(id, quiet) { modGun = id; modOpen = null; openBag(quiet); }
+export function openBag(quiet) { if (quiet !== true) play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
+export function closeBag(quiet) { modGun = null; modOpen = null; if ($('bag').hidden) return; if (quiet !== true) play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
 function esc(s) { return String(s).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
 const equipped = id => INV.firearm === id || INV.melee === id;
 export function renderBag() {
