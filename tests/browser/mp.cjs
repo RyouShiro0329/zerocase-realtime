@@ -1,5 +1,5 @@
 // 兩人連線（BroadcastChannel 開房，不連正式 Firebase）。參數 relay：強制走轉送。
-const { run, sum, besideSpot, nearestSpot, until, untilDo, settle } = require('../helpers/game.cjs');
+const { run, sum, besideSpot, nearestSpot, until, untilDo, settle, gameTime } = require('../helpers/game.cjs');
 const relay = process.argv[2] === 'relay', Q = 'net=bc&norender=1' + (relay ? '&p2p=0' : '');   // norender：只測邏輯與連線，不畫 3D（測試機上兩頁同時軟體算圖會把 CPU 吃光）
 // K-005：互動有時按了沒反應，原因待查。下面三個只用來在失敗時多印資訊，不影響檢查
 // 隊友現在會不會擋住互動的狀態（在頁面裡執行）
@@ -123,4 +123,47 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   const bag = await sum(c); await c.evaluate(() => __G.hurt(999999, '測試')); await until(h, n => __G.gi.reduce((a, g) => a + g.n, 0) === n, bag, 10000);
   const ground = await h.evaluate(() => __G.gi.reduce((a, g) => a + g.n, 0));
   t.check(await sum(c) === 0 && ground === bag, '隊友倒下，背包東西全部掉在地上（房主看得到）', [bag, ground]);
+
+  // T-022 瀕死與救援
+  t.check(await until(h, () => [...__G.MP.R.values()].some(R => R.dead), null, 10000), '隊友瀕死，房主那邊看得到');
+  t.check(await c.evaluate(() => __G.P.dead && document.getElementById('ch').textContent === '你倒下了'), '隊友那邊跳出「你倒下了」');
+  await c.evaluate(() => document.getElementById('cx').click());
+  // 瀕死只能慢慢爬：按著方向鍵一段遊戲時間，移動的距離不超過 0.5 公尺／秒（多留一點誤差）
+  { const p0 = await c.evaluate(() => [__G.P.x, __G.P.z, __G.gt]);
+    await c.evaluate(() => { __G.keys.KeyD = true; }); await gameTime(c, 1.5, 60000); await c.evaluate(() => { __G.keys.KeyD = false; __G.keys.KeyW = true; }); await gameTime(c, 1.5, 60000);
+    const p1 = await c.evaluate(() => { __G.keys.KeyW = false; return [__G.P.x, __G.P.z, __G.gt]; });
+    const d = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), gt = p1[2] - p0[2];
+    t.check(d > .1 && d <= .5 * gt + .2, '瀕死只能慢慢爬（不超過 0.5 公尺／秒）', { 爬了: Math.round(d * 100) / 100, 遊戲秒數: Math.round(gt * 10) / 10 }); }
+  t.check(await c.evaluate(() => !__G.INV.firearm && __G.INV.melee === 'fists'), '倒下時手上的槍和近戰武器也一起掉了（救起來不會拿著不存在的槍）');
+  t.check(await c.evaluate(() => { __G.fire(); __G.useItem('med'); return !__G.P.dead ? 'alive' : __G.P.healT > 0 ? 'heal' : 'ok'; }) === 'ok', '瀕死不能開槍、不能用東西');
+  // 房主走到隊友旁邊；沒有急救包救不起來
+  const cpos = await until(h, () => { const R = [...__G.MP.R.values()][0]; return R && R.dead; }, null, 5000) && await h.evaluate(() => { const R = [...__G.MP.R.values()][0];
+    for (const [dx, dz] of [[.5, 0], [-.5, 0], [0, .5], [0, -.5], [.4, .4], [-.4, -.4]]) { const x = R.x + dx, z = R.z + dz; if (!__G.solid(Math.floor(x), Math.floor(z)) && !__G.opaqueP(x, z)) { __G.tp(x, z); break; } }
+    __G.invTake('ifak', 99); return '急救：' + R.name; });
+  const noKit = await until(h, l => document.getElementById('bAct').dataset.l === l, cpos, 10000) && await h.evaluate(() => { document.getElementById('bAct').click(); return !__G.rev && document.getElementById('msg').innerText.includes('救不起'); });
+  t.check(noKit, '沒有單兵急救包：救不起來，會說原因', cpos);
+  // 有急救包：蹲著救（測試把秒數縮短成 2 秒），救起來剩 30%，流血止住，急救包用掉一份
+  await h.evaluate(() => { __G.RS.REV.t = 2; __G.invAdd('ifak', 1); });
+  await c.evaluate(() => { __G.P.bleed = 1; });
+  const aimed = await until(h, l => document.getElementById('bAct').dataset.l === l, cpos, 10000);
+  const started = aimed && await h.evaluate(() => { document.getElementById('bAct').click(); return !!__G.rev; });
+  const up = started && await until(c, () => !__G.P.dead, null, 60000);
+  const rv = await c.evaluate(() => ({ hp: __G.P.hp, mhp: __G.P.mhp, bleed: __G.P.bleed, card: !document.getElementById('card').hidden }));
+  t.check(up && rv.hp === Math.round(rv.mhp * .3) && !rv.bleed, '房主用單兵急救包把隊友救起來：剩 30% 生命、流血止住', { 按得到: aimed, 開始救: started, 隊友: rv });
+  t.check(await h.evaluate(() => __G.INV.items.filter(i => i.id === 'ifak').reduce((a, i) => a + i.n, 0)) === 0, '急救包用掉一份');
+  t.check(await until(h, () => [...__G.MP.R.values()].every(R => !R.dead), null, 10000), '房主那邊看到隊友站起來了');
+  // 反過來：房主倒下，隊友救房主（隊友的急救要房主判定，房主說成功才用掉急救包）
+  await h.evaluate(() => { __G.hurt(999999, '測試'); document.getElementById('cx').click(); });
+  const hpos = await until(c, () => [...__G.MP.R.values()].some(R => R.dead), null, 10000) && await c.evaluate(() => { const R = [...__G.MP.R.values()].find(R => R.dead);
+    for (const [dx, dz] of [[.5, 0], [-.5, 0], [0, .5], [0, -.5], [.4, .4], [-.4, -.4]]) { const x = R.x + dx, z = R.z + dz; if (!__G.solid(Math.floor(x), Math.floor(z)) && !__G.opaqueP(x, z)) { __G.tp(x, z); break; } }
+    __G.RS.REV.t = 2; __G.invAdd('ifak', 1); return '急救：' + R.name; });
+  const cAimed = await until(c, l => document.getElementById('bAct').dataset.l === l, hpos, 10000);
+  const cStarted = cAimed && await c.evaluate(() => { document.getElementById('bAct').click(); return !!__G.rev; });
+  const hUp = cStarted && await until(h, () => !__G.P.dead, null, 60000);
+  const used = await until(c, () => !__G.INV.items.some(i => i.id === 'ifak'), null, 10000);
+  t.check(hUp && used && await h.evaluate(() => __G.P.hp === Math.round(__G.P.mhp * .3)), '隊友救起房主：房主剩 30% 生命，隊友的急救包等房主確認後用掉', { 按得到: cAimed, 開始救: cStarted, 房主站起來: hUp, 急救包用掉: used });
+  // 全隊瀕死：這一局結束
+  await h.evaluate(() => __G.hurt(999999, '測試')); await c.evaluate(() => __G.hurt(999999, '測試'));
+  const over = await until(h, () => document.getElementById('ch').textContent === '全隊倒下了', null, 15000) && await until(c, () => document.getElementById('ch').textContent === '全隊倒下了', null, 15000);
+  t.check(over, '全隊瀕死：兩邊都跳出「全隊倒下了」');
 });

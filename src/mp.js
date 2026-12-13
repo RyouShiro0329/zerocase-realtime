@@ -3,7 +3,8 @@
    隊友：自己的移動、瞄準、開槍在自己手機上算（手感不延遲），打中敵人時把傷害送給房主結算。
    敵人打隊友：房主算出傷害與效果（倒地、抱住、流血…），送給那位隊友套用。
    第二階段：搜刮與地上物品由房主判定（先到先得），每人各自一個背包，搜索進度條隊友看得到。
-   還沒做：倒地扶起、隊友自己換樓層、房主斷線接任。 */
+   第三階段（T-022）：連線瀕死與救援：急救由房主判定（同一個人兩個人同時救只算一次），成功才用掉急救包；全隊瀕死由房主宣告結束。
+   還沒做：隊友自己換樓層、房主斷線接任。 */
 import * as THREE from 'three';
 import { openNet } from './net.js';
 import { markerGeo, markerList, lobVis, landFire, landGoo, addFire, addTrap, nadeAdd, trapRemove, spawnEnemy, dropEnemy, skillDef, breakDoor, updateHazardsOnly } from './enemies.js';
@@ -174,6 +175,7 @@ function hostEv(from, ev) {
   else if (t === 'shot') { showShot(ev[1], ev[2], ev[3], R); for (const o of MP.R.values()) if (o.id !== from) toP(o, ['shot', from, ev[1], ev[2], ev[3]]); }
   else if (t === 'hz' && ev[1] === 'trapRm') { trapRemove(...ev[2]); for (const o of MP.R.values()) if (o.id !== from) toP(o, ev); }
   else if (t === 'loot' || t === 'gpick' || t === 'gdrop') { const r = H.hostLoot(ev); if (r && R) toP(R, r); }
+  else if (t === 'rev') H.hostRevive(from, ev[1]);   // 隊友救好了某人（T-022）：房主判定，結果回給動手的人
   else if (t === 'free') { const e = H.Z.find(e => e.id === ev[1]); if (e && !e.dead) { e.stag = .9; H.moveUnit(e, ev[2], ev[3]); } }
 }
 function clientEv(ev) {
@@ -188,6 +190,9 @@ function clientEv(ev) {
   else if (t === 'shk') H.shake(ev[1]);
   else if (t === 'pfx') { const v = ev[1], P = H.P; for (const k of EK) if (k in v) P[k] = v[k]; if ('gb' in v) P.grabBy = v.gb ? H.Z.find(e => e.id === v.gb) || null : null; if (v.dx || v.dz) H.moveUnit(P, v.dx || 0, v.dz || 0); }
   else if (t === 'shot') { const R = MP.R.get(ev[1]); showShot(ev[2], ev[3], ev[4], R); }
+  else if (t === 'revd') H.revivedBy(ev[1]);   // 被救起來了（T-022）
+  else if (t === 'revR') H.revDone(!!ev[1], ev[2]);   // 自己的急救：房主說成功才用掉急救包
+  else if (t === 'wipe') H.teamWipe();   // 全隊瀕死，這一局結束
   else if (t === 'hz') { const [, k, a] = ev;
     if (k === 'fire') landFire(a[0], a[1], null, true, a[2] === MP.net.me); else if (k === 'goo') landGoo(a[0], a[1], null, true, a[2] === MP.net.me); else if (k === 'wall') addFire(a, true);
     else if (k === 'trap') addTrap(a[0], a[1], [a[2], a[3]]); else if (k === 'trapRm') trapRemove(a[0], a[1]); else if (k === 'nade') nadeAdd(a[0], a[1], a[2], a[3], null); else if (k === 'lob') lobVis(a[0], a[1], a[2], a[3], !!a[4]); }
