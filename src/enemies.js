@@ -2,6 +2,7 @@
 // 即時行為是把回合制規則換算成秒（「每回合行動 2 次」→ 攻擊間隔減半，「裝填一回合」→ 停頓約 2.5 秒）。
 import * as THREE from 'three';
 import DATA from './gamedata.json';
+import { stepRange } from './sense.js';
 export const EDEF = DATA.enemies;
 const rnd = (a, b) => a + Math.random() * (b - a), rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
@@ -591,7 +592,7 @@ function tick(e, dt) {
   }
   const fl = Math.hypot(e.fx, e.fz) || 1; e.fx /= fl; e.fz /= fl;
   e.moveSpeed = spd;
-  if (spd > .3 && (e.stepT = (e.stepT || 0) - dt * spd) <= 0) { e.stepT = t.vault ? .3 : .45; if (G.visibleAt(e.x, e.z) || d < 6) G.play(t.human ? 'step' : 'zstep', .4, e.x, e.z, { range: 9 }); }
+  if (spd > .3 && (e.stepT = (e.stepT || 0) - dt * spd) <= 0) { e.stepT = t.vault ? .3 : .45; const sr = stepRange(spd, t.walk); if (G.visibleAt(e.x, e.z) || d < sr) G.play(t.human ? 'step' : 'zstep', .4, e.x, e.z, { range: sr }); }   // 腳步聲：走路 9 公尺、奔跑 15 公尺內發出（原本一律 6 公尺；T-021 主人 2026-12-13 選）
   for (const o of G.Z) { if (o === e || o.dead) continue; const ox = e.x - o.x, oz = e.z - o.z, od = Math.hypot(ox, oz), mn = e.r + o.r - .02; if (od < mn && od > 1e-4) { const p = (mn - od) / 2; e.x += ox / od * p; e.z += oz / od * p; } }
   const mn = e.r + P.r - .04; if (d < mn) { e.x -= dx / d * (mn - d); e.z -= dz / d * (mn - d); }
   G.collide(e);

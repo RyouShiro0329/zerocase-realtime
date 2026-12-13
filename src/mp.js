@@ -97,8 +97,8 @@ function myState() {
     dn: r2(P.downT), gb: r2(P.grabT), gbi: P.grabBy ? P.grabBy.id : 0, rt: r2(P.rootT), bl: P.bleed ? 1 : 0, inf: r2(P.infect), hl: P.hurtLimb || 0, sn: P.sneak ? 1 : 0, fl: H.flOn() ? 1 : 0, bu: r2(P.burnT), dz2: r2(P.dazeT), hT: r2(P.healT), sr: r2(H.srch()) };
 }
 function snapshot() {
-  const P = H.P, a = H.aim, ps = [{ i: MP.net.me, n: MP.name, f: H.floor(), x: r2(P.x), z: r2(P.z), fx: r2(P.fx), fz: r2(P.fz), ms: r2(P.moveSpeed), a: a.on ? 1 : 0, hp: Math.round(P.hp), mh: P.mhp, d: P.dead ? 1 : 0, dn: r2(P.downT), sn: P.sneak ? 1 : 0, sr: r2(H.srch()) }];
-  for (const R of MP.R.values()) ps.push({ i: R.id, n: R.name, f: R.f, x: r2(R.x), z: R.z, fx: R.fx, fz: R.fz, ms: R.moveSpeed, a: R.aimT > 0 ? 1 : 0, hp: R.hp, mh: R.mhp, d: R.dead ? 1 : 0, dn: R.downT, sn: R.sneak ? 1 : 0, sr: R.sr || 0 });
+  const P = H.P, a = H.aim, ps = [{ i: MP.net.me, n: MP.name, f: H.floor(), x: r2(P.x), z: r2(P.z), fx: r2(P.fx), fz: r2(P.fz), ms: r2(P.moveSpeed), a: a.on ? 1 : 0, hp: Math.round(P.hp), mh: P.mhp, d: P.dead ? 1 : 0, dn: r2(P.downT), sn: P.sneak ? 1 : 0, sr: r2(H.srch()), fl: H.flOn() ? 1 : 0 }];   // fl：手電筒開著（T-021：隊友照到的敵人也算在亮處）
+  for (const R of MP.R.values()) ps.push({ i: R.id, n: R.name, f: R.f, x: r2(R.x), z: R.z, fx: R.fx, fz: R.fz, ms: R.moveSpeed, a: R.aimT > 0 ? 1 : 0, hp: R.hp, mh: R.mhp, d: R.dead ? 1 : 0, dn: R.downT, sn: R.sneak ? 1 : 0, sr: R.sr || 0, fl: R.fl ? 1 : 0 });
   const pl = players().concat(H.P.dead ? [H.P] : []);
   const near = (x, z) => pl.some(u => Math.hypot(u.x - x, u.z - z) < 24);
   const es = [];
@@ -119,7 +119,7 @@ function applySnap(s) {
   // 玩家
   const seen = new Set();
   for (const p of s.ps) { if (p.i === MP.net.me) continue; seen.add(p.i); const R = remote(p.i, p.n);
-    Object.assign(R, { f: p.f, x: p.x, z: p.z, fx: p.fx, fz: p.fz, moveSpeed: p.ms, aimT: p.a ? 1 : 0, hp: p.hp, mhp: p.mh, dead: !!p.d, downT: p.dn, sneak: !!p.sn, sr: p.sr || 0 }); }
+    Object.assign(R, { f: p.f, x: p.x, z: p.z, fx: p.fx, fz: p.fz, moveSpeed: p.ms, aimT: p.a ? 1 : 0, hp: p.hp, mhp: p.mh, dead: !!p.d, downT: p.dn, sneak: !!p.sn, sr: p.sr || 0, fl: !!p.fl }); }
   for (const id of [...MP.R.keys()]) if (!seen.has(id)) dropRemote(id);
   // 敵人
   const now = performance.now(), byId = new Map(H.Z.map(e => [e.id, e]));
@@ -178,8 +178,8 @@ function hostEv(from, ev) {
 }
 function clientEv(ev) {
   const [t] = ev;
-  if (t === 'snd') H.play(ev[1], ev[2], ev[3] ?? undefined, ev[4] ?? undefined, ev[5] || undefined);
-  else if (t === 'gr') H.groan(ev[1], ev[2], ev[3]);
+  if (t === 'snd') { H.play(ev[1], ev[2], ev[3] ?? undefined, ev[4] ?? undefined, ev[5] || undefined); if (ev[3] != null) H.hear(ev[3], ev[4], ev[5]?.range || 18); }   // 敵人那邊的聲音：隔牆時腳邊出現灰色箭頭（T-021，各自算自己的）
+  else if (t === 'gr') { H.groan(ev[1], ev[2], ev[3]); H.hear(ev[2], ev[3], 16); }
   else if (t === 'tr') H.tracer(ev[1], ev[2], ev[3], ev[4], ev[5]);
   else if (t === 'mz') H.muzzleAt(ev[1], ev[2]);
   else if (t === 'dc') H.decal(ev[1], ev[2], ev[3]);

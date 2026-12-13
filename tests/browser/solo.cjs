@@ -371,6 +371,26 @@ run('單人基本操作', async t => {
       const r = await p.evaluate(() => { __G.aim.t = 0; return { 改裝: __G.INV.mods.pistol ?? null, 腰射: __G.spread }; });
       t.check(b === '拆下（3 秒）' && h2 === 3 && r.改裝 === null && await lasers() === n0 + 1 && Math.abs(r.腰射 - hip0) < 1e-9, '拆下雷射：停下來 3 秒，雷射回到背包、腰射寬度恢復', { 按鈕: b, 秒數: h2, ...r, 原本腰射: hip0 }); }
     await p.evaluate(() => { const I = __G.INV; for (let i = I.items.length - 1; i >= 0; i--) if (I.items[i].id === 'laser') I.items.splice(i, 1); __G.equip('win_model70'); __G.P.swapT = 0; }); }
+  // 感知（T-021）：紅色箭頭只指前方視野角度內、沒有牆擋住的敵人；身邊 1 公尺內背後也指；隔牆的聲音才出現灰色箭頭，背後沒牆的不出現
+  // 位置、朝向、檢查都在同一次 evaluate 裡做完，等兩張畫面讓遊戲畫一次箭頭就讀（慢機器上也不會中間跑掉）
+  { const r = await p.evaluate(async () => {
+      const P = __G.P, two = () => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res))), open = (x, z) => !__G.solid(x | 0, z | 0) && !__G.opaqueP(x, z);
+      let spot = null, wall = null;
+      for (let x = 2.5; x < 40 && !(spot && wall); x += .5) for (let z = 2.5; z < 40 && !(spot && wall); z += .5) { if (!open(x, z)) continue;
+        if (!spot && open(x + 3, z) && open(x - .8, z) && open(x - 3, z) && __G.los(x, z, x + 3, z) && __G.los(x, z, x - .8, z) && __G.los(x, z, x - 3, z)) spot = [x, z];
+        if (!wall) for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) if (open(x + dx, z + dz) && !__G.los(x, z, x + dx, z + dz)) { wall = [x, z, x + dx, z + dz]; break; } }
+      if (!spot || !wall) return { 找不到位置: [spot, wall] };
+      const [x, z] = spot, o = {}, e = __G.spawnEnemy('infected', x + 3, z, { state: 'idle' }); e.think = e.stag = e.cd = 1e9; e.hp = e.mhp = 9999;
+      const look = async (fx, ex) => { __G.tp(x, z); P.fx = fx; P.fz = 0; e.x = ex; e.z = z; await two(); P.fx = fx; P.fz = 0; await two(); return __G.arrows.includes(e.id); };
+      o.前方3公尺 = await look(1, x + 3); o.背後3公尺 = await look(-1, x + 3); o.背後08公尺 = await look(1, x - .8);
+      e.mesh.removeFromParent(); e.bar.removeFromParent(); __G.Z.splice(__G.Z.indexOf(e), 1);
+      const n0 = __G.cues.length; __G.tp(wall[0], wall[1]); __G.hear(wall[2], wall[3], 18); o.隔牆有灰色箭頭 = __G.cues.length === n0 + 1;
+      __G.tp(x, z); P.fx = 1; P.fz = 0; const n1 = __G.cues.length; __G.hear(x - 3, z, 18); o.背後沒牆沒有灰色箭頭 = __G.cues.length === n1;
+      return o; });
+    t.check(r.前方3公尺 === true, '前方 3 公尺、沒有牆的敵人：腳邊有紅色箭頭', r);
+    t.check(r.背後3公尺 === false, '同一隻敵人在背後 3 公尺（視野外）：沒有箭頭', r);
+    t.check(r.背後08公尺 === true, '背後 0.8 公尺（身邊 1 公尺內）：有箭頭', r);
+    t.check(r.隔牆有灰色箭頭 === true && r.背後沒牆沒有灰色箭頭 === true, '隔牆的聲音出現灰色箭頭，背後沒牆的聲音不出現', r); }
   // 版本號三處（開頭第一頁、第二頁、遊戲中左下角）：文字相同、前 7 碼是目前的 commit；遊戲中的不壓到其他介面（主人 2026-12-11）
   { const head = require('child_process').execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim(), fs = require('fs');
     // 截圖是給人看的，不是判斷對錯：加 ZC_SHOT=1 才拍（GitHub 測試機軟體繪圖，1280×720 的截圖 30 秒拍不出來，2026-12-11 因此整支測試中斷）
