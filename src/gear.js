@@ -101,7 +101,7 @@ export const PART = {
   laser: { slot: 'side', guns: ['pistol', 'mp5', 'fal', 'sw_model500', 'remington870'], t: 6, off: 3, hip: .7 },
 };
 // 彈匣欄：可拆彈匣的槍（貝瑞塔、MP5、FAL）和雷明頓 870（彈倉延長管）；Model 70 是固定彈倉、S&W 500 是左輪，沒有
-const SLOTS = { win_model70: ['optic', 'stock'], pistol: ['side', 'mag'], mp5: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], fal: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], sw_model500: ['optic', 'side'], remington870: ['optic', 'side', 'mag', 'stock'] };
+export const SLOTS = { win_model70: ['optic', 'stock'], pistol: ['side', 'mag'], mp5: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], fal: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], sw_model500: ['optic', 'side'], remington870: ['optic', 'side', 'mag', 'stock'] };
 for (const k in SLOTS) WPN[k].slots = SLOTS[k];
 export const fits = (part, gun) => !!PART[part] && !!WPN[gun]?.slots?.includes(PART[part].slot) && PART[part].guns.includes(gun);
 export const modsOf = id => INV.mods[id] || {};
@@ -210,6 +210,8 @@ function renderMod() {
   M.querySelectorAll('[data-on]').forEach(b => b.onclick = () => { const k = b.dataset.on; modOpen = null; hooks.mod?.(id, PART[k].slot, k); if (bagOpen()) renderBag(); });
   M.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { hooks.mod?.(id, b.dataset.off, null); if (bagOpen()) renderBag(); });
 }
+// 從裝備頁按「改裝」：直接打開那把槍的改裝頁（T-028）
+export function openMod(id) { modGun = id; modOpen = null; openBag(); }
 export function openBag() { play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
 export function closeBag() { modGun = null; modOpen = null; if ($('bag').hidden) return; play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
 function esc(s) { return String(s).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }

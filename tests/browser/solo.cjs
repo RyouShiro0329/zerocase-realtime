@@ -489,8 +489,8 @@ run('單人基本操作', async t => {
     t.check(await p.evaluate(() => !__G.setOpen && !__G.paused && document.getElementById('mFl').textContent === '開'), '關閉設定，回到遊戲');
     // 裝備頁（T-028，主人 2026-12-13）：照文字版是獨立的一頁，不是第二個背包；背包裡不再有裝備欄，兩頁上方互相切換
     await p.evaluate(() => document.getElementById('tEq').click());
-    const eq = await p.evaluate(() => ({ 裝備頁: __G.equipOpen, 背包關著: document.getElementById('bag').hidden, 暫停: __G.paused, 欄位: [...document.querySelectorAll('#equ #eqc .erow .sl')].map(e => e.firstChild.textContent), 高: [...document.querySelectorAll('#equ #eqc .erow')].map(e => Math.round(e.getBoundingClientRect().height)), 沒寫手上: !document.getElementById('equ').innerText.includes('手上'), 沒有改裝欄: !document.getElementById('eqm'), 背包裡沒有裝備欄: !document.querySelector('#bag #eqc') }));
-    t.check(eq.裝備頁 && eq.背包關著 && eq.暫停 && eq.欄位.join() === '槍,近戰' && eq.高.length === 2 && eq.高[0] === eq.高[1] && eq.沒寫手上 && eq.沒有改裝欄 && eq.背包裡沒有裝備欄, '按「裝備」打開裝備頁（不是背包）：只有槍、近戰兩欄，兩格一樣大，不寫「手上」；背包裡不再有裝備欄', eq);
+    const eq = await p.evaluate(() => ({ 裝備頁: __G.equipOpen, 背包關著: document.getElementById('bag').hidden, 暫停: __G.paused, 欄位: [...document.querySelectorAll('#equ #eqc .erow .sl')].map(e => e.firstChild.textContent), 高: [...document.querySelectorAll('#equ #eqc .erow')].map(e => Math.round(e.getBoundingClientRect().height)), 沒寫手上: !document.getElementById('equ').innerText.includes('手上'), 改裝欄: [...document.querySelectorAll('#eqm .mr span')].map(e => e.textContent), 背包裡沒有裝備欄: !document.querySelector('#bag #eqc') }));
+    t.check(eq.裝備頁 && eq.背包關著 && eq.暫停 && eq.欄位.join() === '槍,近戰' && eq.高.length === 2 && eq.高[0] === eq.高[1] && eq.沒寫手上 && eq.改裝欄.length > 0 && eq.背包裡沒有裝備欄, '按「裝備」打開裝備頁（不是背包）：左邊槍、近戰兩格一樣大、不寫「手上」，右邊這把槍的改裝欄位；背包裡不再有裝備欄', eq);
     // 點另一欄就換成手上拿那一把（主人 2026-12-13：不用「換手上的武器」鈕）
     const hd = await p.evaluate(() => { const r = k => document.querySelector(`#eqc [data-hand="${k}"]`), on = k => r(k).classList.contains('on'), o = { 沒有換武器鈕: !document.querySelector('#eqc [data-swap]'), 原本: __G.INV.hand };
       r('melee').click(); o.點近戰後 = __G.INV.hand; o.近戰標手上 = on('melee') && !on('gun'); __G.P.swapT = 0;
@@ -502,7 +502,10 @@ run('單人基本操作', async t => {
     const sw2 = await p.evaluate(() => ({ 背包: !document.getElementById('bag').hidden, 裝備頁: __G.equipOpen, 暫停: __G.paused }));
     t.check(sw1.背包 && !sw1.裝備頁 && !sw2.背包 && sw2.裝備頁 && sw2.暫停, '裝備頁的「背包」和背包的「裝備」互相切換', { sw1, sw2 });
     t.check(await p.evaluate(() => !['bag', 'pick', 'chr', 'equ', 'set'].some(id => document.querySelector(`#${id} .bh`).innerText.includes('時間不會停'))), '背包、拾取、角色、裝備、設定的標題列不寫「時間不會停」（主人 2026-12-13）');
-    await p.evaluate(() => document.getElementById('equX').click());
+    await p.evaluate(() => document.querySelector('#eqm [data-mod]').click());
+    t.check(await p.evaluate(() => !__G.equipOpen && !document.getElementById('modp').hidden && document.getElementById('modp').innerText.includes('改裝：')), '裝備頁按「改裝」：直接到這把槍的改裝頁');
+    await p.evaluate(() => __G.closeBag());
+    await p.evaluate(() => { document.getElementById('tEq').click(); document.getElementById('equX').click(); });
     t.check(await p.evaluate(() => !__G.equipOpen && !__G.paused), '關閉裝備頁，回到遊戲');
     // 背景音樂（T-028，主人 2026-12-13）：平常循環探索曲；Boss 在追你時換戰鬥曲，Boss 倒下後淡回探索曲；設定裡可以關
     await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } });   // 前面的測試留下的敵人（可能有 Boss 在追）先清掉
