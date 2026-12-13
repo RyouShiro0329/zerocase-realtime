@@ -99,8 +99,8 @@ if (INDOOR) { hemi.intensity = .55; moon.intensity = .18; }
 const FL = { ang: 25, dist: 15, off: -.25, h: .6, pen: .35 };
 const flash = new THREE.SpotLight(0xfff1dc, 9, FL.dist, FL.ang * Math.PI / 180, FL.pen, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .7;   // 0.7 公尺內不投影：角色自己的身體、手上的槍不會在光裡投出一條影子（主人 2026-12-13 試玩回報前方照出去有一條影子）
 scene.add(flash, flash.target);
-// 自己的手電筒不照亮自己（主人 2026-12-13 試玩：光源在身體後面，角色屁股會發亮）：主角模型、手上的槍換成不吃聚光燈的材質。
-// 整個遊戲只有這一盞聚光燈（隊友的手電筒不是真的光），所以「不吃聚光燈」＝不被自己的手電筒照到；月光、燈、火照樣吃
+// 自己的手電筒不照亮自己（主人 2026-12-13 試玩：光源在身體後面，角色背面會發亮）：主角模型、手上的槍換成不吃聚光燈的材質。
+// 整個遊戲只有這一個聚光燈（隊友的手電筒不是真的光），所以「不吃聚光燈」＝不被自己的手電筒照到；月光、燈、火照樣吃
 const NOSPOT = new Map();
 const noSpotMat = m => { if (!m || m.userData.noSpot) return m; let c = NOSPOT.get(m.uuid); if (c) return c;
   c = m.clone(); c.userData.noSpot = 1; c.customProgramCacheKey = () => 'nospot';
@@ -865,7 +865,7 @@ function frame(now) {
   post.uniforms.uT.value = now / 1000; post.uniforms.uRain.value = rainOn && !INDOOR ? 1 : 0; post.uniforms.uHurt.value = P.hurtT / .6 + (P.hp < 60 ? .35 + .15 * Math.sin(now / 250) : 0);
 
   if (!NORENDER) renderer.render(postScene, postCam);
-  uiT -= dt || .016; if (uiT <= 0) { uiT = .15; hud(); noFlashSelf(); }   // 主角模型是慢慢載入的，定期把新出現的材質換掉（換過的不會再換）
+  uiT -= dt || .016; if (uiT <= 0) { uiT = .15; hud(); noFlashSelf(); }   // 主角模型是後來才讀進來的，定期把新出現的材質換掉（換過的不會再換）
   frames++; if (now - fpsT > 1000) { fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; if (started && HQ && !qChecked && (qN = (qN || 0) + 1) >= 4) { qChecked = true; if (fps < 28) { setQ(false); log('畫面有點卡，已自動降低畫質。（右上可以切回）', '#e0a46a'); } } }
   if (!started && pending === 0 && !ready) { ready = true; $('enter').disabled = $('enterNoFs').disabled = false; $('enter').textContent = '進入遊戲'; }
   else if (!started && !ready) $('enter').textContent = `正在建造場景…（${CHUNKS.size}）`;
