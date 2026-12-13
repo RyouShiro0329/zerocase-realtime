@@ -238,7 +238,7 @@ function vision() {
     for (let t = 0; t < R; t += .12) { const x = P.x + cx * t, z = P.z + cz * t; if (!inb(x | 0, z | 0)) return; const fx = Math.floor(x * FV), fz = Math.floor(z * FV); vis[fz * FW + fx] = 1;
       const gx = Math.floor(x), gz = Math.floor(z); if (opaqueAt(gx, gz) && t > .25 && opaqueP(x, z)) { if (!wallShape(I(gx, gz))) markCell(gx, gz); const c = COMP[I(gx, gz)]; if (c >= 0) BLD[c].vis = 1; return; } }
   };
-  const cone = SN.VIEW.cone, R = SN.VIEW.far;   // 前方 120°、最遠 15 公尺；身邊 2.5 公尺一圈（T-021，主人 2026-12-13）
+  const cone = SN.VIEW.cone, R = SN.VIEW.far;   // 前方 120°、最遠 15 公尺；身邊 1 公尺一圈（T-021，主人 2026-12-13）
   for (let i = 0; i <= 700; i++) ray(fa - cone + 2 * cone * i / 700, R);
   for (let i = 0; i < 200; i++) ray(i / 200 * 6.283, SN.VIEW.near);
   for (const b of BLD) { if (b.vis) b.seen = 1; }
