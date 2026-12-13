@@ -135,7 +135,20 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
     const d = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), gt = p1[2] - p0[2];
     t.check(d > .1 && d <= .5 * gt + .2, '瀕死只能慢慢爬（不超過 0.5 公尺／秒）', { 爬了: Math.round(d * 100) / 100, 遊戲秒數: Math.round(gt * 10) / 10 }); }
   t.check(await c.evaluate(() => !__G.INV.firearm && __G.INV.melee === 'fists'), '倒下時手上的槍和近戰武器也一起掉了（救起來不會拿著不存在的槍）');
-  t.check(await c.evaluate(() => { __G.fire(); __G.useItem('med'); return !__G.P.dead ? 'alive' : __G.P.healT > 0 ? 'heal' : 'ok'; }) === 'ok', '瀕死不能開槍、不能用東西');
+  // 瀕死不能開槍、不能用東西：先塞回一把裝滿的手槍、一包急救敷料，才驗得到（審查指出：背包掉光後本來就沒東西可用）
+  { const r = await c.evaluate(() => { const I = __G.INV; __G.invAdd('pistol', 1); __G.invAdd('med', 1); I.mags.pistol = 15; I.firearm = 'pistol'; I.hand = 'gun';
+      __G.fire(); __G.useItem('med'); const o = { 槍內: I.mags.pistol, 連發: __G.P.burst, 補血中: __G.P.healT, 瀕死: __G.P.dead };
+      __G.invTake('pistol', 1); __G.invTake('med', 1); I.firearm = null; I.hand = 'melee'; return o; });
+    t.check(r.槍內 === 15 && !(r.連發 > 0) && !(r.補血中 > 0) && r.瀕死, '瀕死不能開槍、不能用東西', r); }
+  // 瀕死只能爬：站在門邊、樓梯邊，互動鈕都是停用的，按了門也不會動（主人 2026-12-13）
+  { const r = await c.evaluate(() => { const P = __G.P, out = [];
+      const near = (x, z) => { for (const [dx, dz] of [[.5, 0], [-.5, 0], [0, .5], [0, -.5]]) { const X = x + dx, Z = z + dz; if (!__G.solid(Math.floor(X), Math.floor(Z)) && !__G.opaqueP(X, Z)) { __G.tp(X, Z); return true; } } return false; };
+      const d = __G.doors.find(d => !d.broken && !d.o.locked && near(d.x + .5, d.y + .5)); if (d) out.push(['門', __G.doors.indexOf(d), d.open]);
+      return { x: P.x, z: P.z, door: out[0] || null }; });
+    const ok1 = await gameTime(c, .3) && await c.evaluate(i => { const b = document.getElementById('bAct'), d = __G.doors[i], o = d.open; b.click(); return b.disabled && d.open === o; }, r.door ? r.door[1] : 0);
+    const s = await c.evaluate(() => { const s = __G.stairs.find(s => s.to); if (!s) return null; for (const [dx, dz] of [[0, 0], [.3, 0], [-.3, 0], [0, .3], [0, -.3]]) { const X = s.x + dx, Z = s.z + dz; if (!__G.solid(Math.floor(X), Math.floor(Z))) { __G.tp(X, Z); return __G.floor; } } return null; });
+    const ok2 = s && await gameTime(c, .3) && await c.evaluate(f => { const b = document.getElementById('bAct'); b.click(); return b.disabled && __G.floor === f && !__G.switching; }, s);
+    t.check(!!r.door && ok1 && ok2, '瀕死時門邊、樓梯邊的互動鈕都停用，開不了門、走不了樓梯', { 門: r.door, 門邊: ok1, 樓梯邊: ok2 }); }
   // 房主走到隊友旁邊；沒有急救包救不起來
   const cpos = await until(h, () => { const R = [...__G.MP.R.values()][0]; return R && R.dead; }, null, 5000) && await h.evaluate(() => { const R = [...__G.MP.R.values()][0];
     for (const [dx, dz] of [[.5, 0], [-.5, 0], [0, .5], [0, -.5], [.4, .4], [-.4, -.4]]) { const x = R.x + dx, z = R.z + dz; if (!__G.solid(Math.floor(x), Math.floor(z)) && !__G.opaqueP(x, z)) { __G.tp(x, z); break; } }
@@ -145,6 +158,15 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   // 有急救包：蹲著救（測試把秒數縮短成 2 秒），救起來剩 30%，流血止住，急救包用掉一份
   await h.evaluate(() => { __G.RS.REV.t = 2; __G.invAdd('ifak', 1); });
   await c.evaluate(() => { __G.P.bleed = 1; });
+  // 急救中開槍、用醫療用品都會中斷，急救包沒有用掉（主人 2026-12-13 PR #30 審查後選定）
+  { const ok0 = await until(h, l => document.getElementById('bAct').dataset.l === l, cpos, 10000);
+    const r = ok0 && await h.evaluate(async () => { const I = __G.INV, P = __G.P, b = document.getElementById('bAct'), kit = () => I.items.filter(i => i.id === 'ifak').length;
+      I.firearm = 'pistol'; I.hand = 'gun'; I.mags.pistol = 15; P.cyc = P.swapT = P.relT = P.fixT = 0;
+      b.click(); const a1 = !!__G.rev; __G.fire(); const shot = !__G.rev && __G.P.burst > 0;
+      P.cyc = P.swapT = 0; P.burst = 0; b.click(); const a2 = !!__G.rev; P.hp = P.mhp - 100; __G.useItem('med');
+      await new Promise(res => { const t0 = __G.gt; const f = () => __G.gt - t0 > .3 ? res() : requestAnimationFrame(f); f(); });
+      const healed = !__G.rev; P.healT = 0; P.hp = P.mhp; I.firearm = 'win_model70'; return { 開始救1: a1, 開槍中斷: shot, 開始救2: a2, 用藥中斷: healed, 急救包: kit() }; });
+    t.check(r && r.開始救1 && r.開槍中斷 && r.開始救2 && r.用藥中斷 && r.急救包 === 1, '急救中開槍、用醫療用品都會中斷，急救包沒有用掉', r); }
   const aimed = await until(h, l => document.getElementById('bAct').dataset.l === l, cpos, 10000);
   const started = aimed && await h.evaluate(() => { document.getElementById('bAct').click(); return !!__G.rev; });
   const up = started && await until(c, () => !__G.P.dead, null, 60000);

@@ -9,7 +9,7 @@ ITEMS.gunkit = { id: 'gunkit', name: '槍械保養組', cat: 'tool', w: 1, stack
 // 雷射瞄準器（T-020 第二個 PR）：改裝零件，在背包點槍按「改裝」打開改裝頁，裝在「側面導軌」那一欄
 ITEMS.laser = { id: 'laser', name: '雷射瞄準器', cat: 'tool', w: 1, stack: 3, desc: '夾在槍上的紅色雷射。沒時間好好瞄準的時候（腰射、邊走邊打）槍口指哪裡一眼就知道，瞄準線張得沒那麼開；停下來瞄準合到最細時沒有幫助。在背包點槍，按「改裝」裝上。', weaponId: null, ammoLabel: '', icon: '' };
 // 單兵急救包（T-022）：連線時蹲在瀕死的隊友旁邊用掉一份，把人救起來（不能自己用）
-ITEMS.ifak = { id: 'ifak', name: '單兵急救包', cat: 'healing', w: 1, stack: 1, desc: '軍警用的個人急救包：止血帶、止血紗布、加壓繃帶、人工呼吸面罩。連線時隊友倒下，走到旁邊按「急救」用掉一份，就能把人救起來（救起來血很少，流血會一起止住）。不能自己用。', use: '檢視', weaponId: null, ammoLabel: '', icon: '' };
+ITEMS.ifak = { id: 'ifak', name: '單兵急救包', cat: 'healing', w: 1, stack: 1, desc: '軍警用的個人急救包：止血帶、止血紗布、加壓繃帶。連線時隊友倒下，走到旁邊按「急救」用掉一份，就能把人救起來（救起來血很少，流血會一起止住）。不能自己用。', use: '檢視', weaponId: null, ammoLabel: '', icon: '' };
 const $ = id => document.getElementById(id);
 
 /* ================= 音效：解碼成 WebAudio 緩衝，有距離衰減與左右聲道 ================= */
