@@ -175,6 +175,7 @@ function hostEv(from, ev) {
   else if (t === 'shot') { showShot(ev[1], ev[2], ev[3], R); for (const o of MP.R.values()) if (o.id !== from) toP(o, ['shot', from, ev[1], ev[2], ev[3]]); }
   else if (t === 'hz' && ev[1] === 'trapRm') { trapRemove(...ev[2]); for (const o of MP.R.values()) if (o.id !== from) toP(o, ev); }
   else if (t === 'loot' || t === 'gpick' || t === 'gdrop') { const r = H.hostLoot(ev); if (r && R) toP(R, r); }
+  else if (t === 'xpE') { if (ev[1] === 'jam' || ev[1] === 'service') H.xpGive(ev[1]); }   // 隊友自己做完會給經驗的事（T-023，只有排除卡彈、保養；殺敵、搜索、急救由房主自己判定）：房主照同一層的人數平分
   else if (t === 'rev') H.hostRevive(from, ev[1]);   // 隊友救好了某人（T-022）：房主判定，結果回給動手的人
   else if (t === 'free') { const e = H.Z.find(e => e.id === ev[1]); if (e && !e.dead) { e.stag = .9; H.moveUnit(e, ev[2], ev[3]); } }
 }
@@ -190,6 +191,7 @@ function clientEv(ev) {
   else if (t === 'shk') H.shake(ev[1]);
   else if (t === 'pfx') { const v = ev[1], P = H.P; for (const k of EK) if (k in v) P[k] = v[k]; if ('gb' in v) P.grabBy = v.gb ? H.Z.find(e => e.id === v.gb) || null : null; if (v.dx || v.dz) H.moveUnit(P, v.dx || 0, v.dz || 0); }
   else if (t === 'shot') { const R = MP.R.get(ev[1]); showShot(ev[2], ev[3], ev[4], R); }
+  else if (t === 'xp') H.xpGot(ev[1]);   // 分到的經驗（T-023）
   else if (t === 'revd') H.revivedBy(ev[1]);   // 被救起來了（T-022）
   else if (t === 'revR') H.revDone(!!ev[1], ev[2]);   // 自己的急救：房主說成功才用掉急救包
   else if (t === 'wipe') H.teamWipe();   // 全隊瀕死，這一局結束
