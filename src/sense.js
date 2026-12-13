@@ -34,3 +34,7 @@ export const cueAngle = (px, pz, x, z, rnd = Math.random()) => Math.atan2(z - pz
 // 中間有牆（clear＝false）而且在聽得到的距離內才出現灰色箭頭；中間沒牆的（例如在背後）不出現（主人 2026-12-13 選 A；
 // 試玩時試過背後的也出現，主人覺得少了「聽到腳步、緊張到處找敵人」的感覺，改回只有隔牆）
 export const hearOn = (d, R, clear) => !clear && d <= hearRange(R);
+// 敵人的腳步聲傳多遠（主人 2026-12-13 選）：走路 9 公尺，奔跑 15 公尺（照現實估：平常走路的腳步聲安靜時約 10 公尺聽得到，跑起來大聲很多）。
+// spd：現在每秒走幾格；walk：這種敵人走路的速度，超過 1.15 倍算在跑
+export const STEP = { walk: 9, run: 15, runK: 1.15 };
+export const stepRange = (spd, walk) => spd > walk * STEP.runK ? STEP.run : STEP.walk;

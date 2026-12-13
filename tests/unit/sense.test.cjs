@@ -36,5 +36,7 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
   set({ per: 5 }); ok(near(N.arcHalf(), deg(32)) && near(N.hearRange(10), 7.5), '感知 5：方向偏差範圍變窄（±32°）、聽得更遠', [N.arcHalf(), N.hearRange(10)]); set({});
   { const a = [0, .5, 1].map(r => N.cueAngle(0, 0, 0, 5, r)), t = Math.PI / 2, h = N.arcHalf() * N.SENSE.jit;
     ok(near(a[1], t) && near(a[0], t - h) && near(a[2], t + h), '灰色箭頭的方向故意歪掉，最多半角的一半', a); }
+  ok(N.stepRange(.5, .5) === 9 && N.stepRange(.85, .5) === 15 && N.stepRange(2.3, .9) === 15 && N.stepRange(.9, .9) === 9, '腳步聲：走路 9 公尺、奔跑 15 公尺（感染者走 0.5、跑 0.85；獵食者走 0.9、跑 2.3）');
+  set({}); ok(near(N.hearRange(N.STEP.walk), 5.4) && near(N.hearRange(N.STEP.run), 9), '隔牆的腳步：走路 5.4 公尺、奔跑 9 公尺（感知 0）');
   console.log(`✓ sense：${n} 項通過`);
 })().catch(e => { console.error('✗ sense：' + e.message); process.exit(1); });
