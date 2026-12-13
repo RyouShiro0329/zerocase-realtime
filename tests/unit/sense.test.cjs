@@ -10,9 +10,9 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
   const at = (d, a, ms = 1) => ({ x: Math.cos(deg(a)) * d, z: Math.sin(deg(a)) * d, moveSpeed: ms, dead: false });
 
   set({});
-  ok(near(N.VIEW.cone, deg(50)) && N.VIEW.far === 15 && N.VIEW.near === 1, '前方視野：左右各 50°（共 100°）、最遠 15 公尺、身邊 1 公尺', N.VIEW);
-  ok(N.inCone(0, 0, 1, 0, 10, 0) && N.inCone(0, 0, 1, 0, Math.cos(deg(49)) * 10, Math.sin(deg(49)) * 10), '前方、49° 在視野角度內');
-  ok(!N.inCone(0, 0, 1, 0, Math.cos(deg(51)) * 10, Math.sin(deg(51)) * 10) && !N.inCone(0, 0, 1, 0, -10, 0), '51°、正後方不在視野角度內');
+  ok(near(N.VIEW.cone, deg(60)) && N.VIEW.far === 15 && N.VIEW.near === 1, '前方視野：左右各 60°（共 120°）、最遠 15 公尺、身邊 1 公尺', N.VIEW);
+  ok(N.inCone(0, 0, 1, 0, 10, 0) && N.inCone(0, 0, 1, 0, Math.cos(deg(59)) * 10, Math.sin(deg(59)) * 10), '前方、59° 在視野角度內');
+  ok(!N.inCone(0, 0, 1, 0, Math.cos(deg(61)) * 10, Math.sin(deg(61)) * 10) && !N.inCone(0, 0, 1, 0, -10, 0), '61°、正後方不在視野角度內');
   ok(N.inCone(0, 0, 1, 0, -.9, 0) && !N.inCone(0, 0, 1, 0, -1.1, 0), '身邊 1 公尺內不管朝向都算');
   // 感知範圍：感知 0＝15 公尺、每點 +5%；暗處 ×0.5、不動 ×0.5
   ok(N.arrowRange(true, true) === 15, '感知 0、亮處、在動：15 公尺', N.arrowRange(true, true));
@@ -22,7 +22,7 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
   set({});
   ok(N.arrowOn(at(10, 0), P, true, true), '前方 10 公尺、沒牆、亮處、在動：有箭頭');
   ok(!N.arrowOn(at(10, 0), P, false, true), '中間有牆：沒有箭頭');
-  ok(!N.arrowOn(at(10, 60), P, true, true), '在視野角度外（側面 60°）：沒有箭頭');
+  ok(!N.arrowOn(at(10, 90), P, true, true), '在視野角度外（正側面 90°）：沒有箭頭');
   ok(!N.arrowOn(at(16, 0), P, true, true), '感知 0：16 公尺外沒有箭頭');
   set({ per: 5 }); ok(N.arrowOn(at(16, 0), P, true, true), '感知 5：16 公尺有箭頭'); set({});
   ok(!N.arrowOn(at(8, 0), P, true, false) && N.arrowOn(at(7, 0), P, true, false), '暗處：8 公尺沒有、7 公尺有');

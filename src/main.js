@@ -93,8 +93,8 @@ const moon = new THREE.DirectionalLight(0x9ab0e0, .8); moon.castShadow = true; m
 Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80 }); moon.shadow.bias = -.0015; moon.shadow.normalBias = .03;
 scene.add(moon, moon.target);
 if (INDOOR) { hemi.intensity = .55; moon.intensity = .18; }
-// 手電筒（主人 2026-12-13：光要從角色正前方開始，原本往前 4 公尺照，腳前面有一段暗的）：照向前方 1 公尺的地面、光錐放寬，下緣落在腳前
-const flash = new THREE.SpotLight(0xfff1dc, 9, 13, .66, .5, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .7;   // 0.7 公尺內不投影：角色自己的身體、手上的槍不會在光裡投出一條影子（主人 2026-12-13 試玩回報前方照出去有一條影子）
+// 手電筒（主人 2026-12-13：光錐大小不變，光從腳前方 1 公尺開始；原本往前 4 公尺照，約 1.45 公尺才有光）：光錐下緣落在前方 1 公尺的地上
+const flash = new THREE.SpotLight(0xfff1dc, 9, 13, .42, .55, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .7;   // 0.7 公尺內不投影：角色自己的身體、手上的槍不會在光裡投出一條影子（主人 2026-12-13 試玩回報前方照出去有一條影子）
 scene.add(flash, flash.target);
 const muzzle = new THREE.PointLight(0xffd08a, 0, 7, 2); scene.add(muzzle);
 const POOL = []; for (let i = 0; i < 8; i++) { const p = new THREE.PointLight(0xffffff, 0, 6, 2); scene.add(p); POOL.push(p); }
@@ -841,7 +841,7 @@ function frame(now) {
   animateDoors(dt);
   // 光
   moon.position.set(camT.x - 10, 25, camT.z + 6); moon.target.position.copy(camT);
-  flash.visible = flOn && !P.dead; flash.position.set(P.x + P.fx * .2, .78, P.z + P.fz * .2); flash.target.position.set(P.x + P.fx * 1, 0, P.z + P.fz * 1);
+  flash.visible = flOn && !P.dead; flash.position.set(P.x + P.fx * .2, .78, P.z + P.fz * .2); flash.target.position.set(P.x + P.fx * 2.32, 0, P.z + P.fz * 2.32);
   muzzle.intensity *= .6;
   setListener(P.x, P.z); updateLights(now); updateCutaway(dt || .016); CUT.value.set(P.x, P.z, INDOOR ? 1 : 0, 0);
   for (const f of FLAMES) { f.quaternion.copy(cam.quaternion); f.material.uniforms.uT.value = now / 1000; }
@@ -898,7 +898,7 @@ function senseDraw(dt) {
   cues.forEach((c, i) => { const m = arrowMesh(i, true); m.visible = true; m.position.set(P.x + Math.cos(c.a) * 1, .04, P.z + Math.sin(c.a) * 1); m.rotation.y = -c.a; m.children[1].material.opacity = .9 * (1 - c.t / SN.SENSE.cueT); m.children[0].material.opacity = .5 * (1 - c.t / SN.SENSE.cueT); });
   for (let i = cues.length; i < arrows.gray.length; i++) arrows.gray[i].visible = false;
 }
-// 槍的準心（主人 2026-12-12 定案）：地上的紅色扇形＋槍口高度兩條短白線（感染者多、地上都是紅線時的瞄準參照）；
+// 槍的準心（主人 2026-12-12 定案）：槍口高度兩條短白線（地上的紅色扇形 2026-12-13 主人拿掉了）；
 // 鎖定目標、瞄準線合完時，目標頭上出現黃色準心＝這一槍打中會爆頭（霰彈槍不會爆頭，沒有準心）。原本還有一個慢慢縮的白圈，主人 2026-12-12 試玩後拿掉（提醒已經夠多）
 const aimWGeo = new THREE.BufferGeometry(); aimWGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(36).fill(0), 3));
 const aimW = new THREE.Mesh(aimWGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); aimW.frustumCulled = false; aimW.renderOrder = 5; aimW.visible = false; scene.add(aimW);
@@ -917,7 +917,8 @@ function aimLine() {
   const canc = !!stick.R && Math.hypot(stick.R.x, stick.R.y) <= .35; $('stickR').classList.toggle('cancel', canc);
   const melee = INV.hand === 'melee', w = W0(), on = aim.on && !P.dead && !canc && (melee || !!w);
   const t = on && aim.tgt;   // 目標腳下的紅圈 T-027 拿掉了（近戰改看扇形）；槍用白線與合完的準心
-  aimMesh.visible = on; meleeFan.visible = false; aim.fan = null; laser.visible = on && !melee && Object.values(modsOf(INV.firearm)).includes('laser'); aimW.visible = false; aimH.hidden = true; if (!on) return;   // 雷射線：槍裝了雷射瞄準器（改裝，T-020 第二個 PR）才有；敵人狙擊手的紅線在 enemies.js，不受影響
+  aimMesh.visible = false; meleeFan.visible = false;   // 用槍瞄準時地上的紅色扇形主人 2026-12-13 拿掉了（T-021 試玩），只剩槍口高度的白線與合完的準心
+  aim.fan = null; laser.visible = on && !melee && Object.values(modsOf(INV.firearm)).includes('laser'); aimW.visible = false; aimH.hidden = true; if (!on) return;   // 雷射線：槍裝了雷射瞄準器（改裝，T-020 第二個 PR）才有；敵人狙擊手的紅線在 enemies.js，不受影響
   // 近戰：畫出打得到的扇形（T-027：半角 arc、半徑 reach，敵人身體碰到就打到）；槍：散布錐＋雷射
   const a = Math.atan2(aim.dz, aim.dx), p = aimGeo.attributes.position;
   if (melee) { const m = MW(), s = m.arc * Math.PI / 180, L = m.reach; meleeFan.visible = true; aimMesh.visible = false; const q = meleeGeo.attributes.position;
