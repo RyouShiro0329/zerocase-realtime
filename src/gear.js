@@ -51,7 +51,9 @@ export const audioReady = k => !!BUF[k];
 export const audioCtx = () => AC;   // 測試用：效能記錄會暫停聲音比較
 const L = { x: 0, z: 0 };
 export function setListener(x, z) { L.x = x; L.z = z; }
+export const PLAYED = [];   // 最近要求播放的音效名稱（瀏覽器測試用；沒有音效裝置時也照記）
 export function play(k, vol = 1, x, z, opt = {}) {
+  PLAYED.push(k); if (PLAYED.length > 40) PLAYED.shift();
   if (!AC || !BUF[k]) return null;
   if (x !== undefined) { const d = Math.hypot(x - L.x, z - L.z), R = opt.range || 18; vol *= Math.max(0, 1 - d / R) ** 1.3; if (vol < .01) return null; }
   const s = AC.createBufferSource(); s.buffer = BUF[k]; s.loop = !!opt.loop;
@@ -211,9 +213,10 @@ function renderMod() {
   M.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { hooks.mod?.(id, b.dataset.off, null); if (bagOpen()) renderBag(); });
 }
 // 從裝備頁按「改裝」：直接打開那把槍的改裝頁（T-028）
-export function openMod(id) { modGun = id; modOpen = null; openBag(); }
-export function openBag() { play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
-export function closeBag() { modGun = null; modOpen = null; if ($('bag').hidden) return; play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
+// quiet === true：背包、裝備頁互相切換時不播開關背包的聲音（兩聲會重疊，主人 2026-12-14）；按鈕直接綁 closeBag 時傳進來的是事件，不算
+export function openMod(id, quiet) { modGun = id; modOpen = null; openBag(quiet); }
+export function openBag(quiet) { if (quiet !== true) play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
+export function closeBag(quiet) { modGun = null; modOpen = null; if ($('bag').hidden) return; if (quiet !== true) play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
 function esc(s) { return String(s).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
 const equipped = id => INV.firearm === id || INV.melee === id;
 export function renderBag() {
