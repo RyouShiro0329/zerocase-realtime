@@ -94,7 +94,7 @@ Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, 
 scene.add(moon, moon.target);
 if (INDOOR) { hemi.intensity = .55; moon.intensity = .18; }
 // 手電筒（主人 2026-12-13：光要從角色正前方開始，原本往前 4 公尺照，腳前面有一段暗的）：照向前方 1 公尺的地面、光錐放寬，下緣落在腳前
-const flash = new THREE.SpotLight(0xfff1dc, 9, 13, .66, .5, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .7;   // 0.7 公尺內不算陰影：角色自己的身體、手上的槍不會在光裡投出一條影子（主人 2026-12-13 試玩回報前方有奇怪的陰影）
+const flash = new THREE.SpotLight(0xfff1dc, 9, 13, .66, .5, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .7;   // 0.7 公尺內不投影：角色自己的身體、手上的槍不會在光裡投出一條影子（主人 2026-12-13 試玩回報前方照出去有一條影子）
 scene.add(flash, flash.target);
 const muzzle = new THREE.PointLight(0xffd08a, 0, 7, 2); scene.add(muzzle);
 const POOL = []; for (let i = 0; i < 8; i++) { const p = new THREE.PointLight(0xffffff, 0, 6, 2); scene.add(p); POOL.push(p); }
