@@ -1,5 +1,5 @@
 // 單人：開始、薄牆碰撞、開槍、搜索（要時間、移動中斷）、背包丟東西再撿回來
-const { run, sum, besideSpot, nearestSpot, until, btnLayout, gameTime } = require('../helpers/game.cjs');
+const { run, sum, besideSpot, nearestSpot, until, btnLayout, gameTime, pickUp } = require('../helpers/game.cjs');
 run('單人基本操作', async t => {
   const p = await t.page(); await t.solo(p);
   t.check(await p.evaluate(() => __G.floor) === 'hotel_3f', '從旅館三樓開始');
@@ -79,8 +79,44 @@ run('單人基本操作', async t => {
   t.check(await sum(p, 'bandage') === 0 && (await p.evaluate(() => __G.gi.map(g => g.id))).includes('bandage'), '繃帶從背包移到地上');
   await p.evaluate(() => { const g = __G.gi.find(g => g.id === 'bandage'); __G.tp(g.x + .05, g.z); }); await until(p, () => document.getElementById('bAct').textContent.startsWith('撿起'));
   t.check((await p.textContent('#bAct')).startsWith('撿起'), '站在旁邊時互動鈕顯示「撿起」', await p.textContent('#bAct'));
-  await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => __G.gi.length === 0);
+  { const pk = await pickUp(p, 'bandage'); t.check(pk.清單打開 && pk.點到 && pk.撿到, '按「撿起」跳出拾取清單，點繃帶撿起來', pk); }
   t.check(await sum(p, 'bandage') === before && (await p.evaluate(() => __G.gi.length)) === 0, '撿回來，數量一樣，地上沒了');
+  // 拾取清單（T-029）：只列 1.5 公尺內、有「身邊 N 樣」、打開時角色停下；點一下撿、拖到右邊丟、拖到背包某一樣上互換
+  { const box = sel => p.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+    const drag = async (a, b) => { await p.mouse.move(a[0], a[1]); await p.mouse.down(); for (let k = 1; k <= 6; k++) await p.mouse.move(a[0] + (b[0] - a[0]) * k / 6, a[1] + (b[1] - a[1]) * k / 6); await p.mouse.up(); };
+    const rowOf = id => p.evaluate(id => { const el = [...document.querySelectorAll('#pkL [data-g]')].find(b => __G.gi.find(g => g.gid === +b.dataset.g)?.id === id); return el ? '#pkL [data-g="' + el.dataset.g + '"]' : null; }, id);
+    const slotOf = id => p.evaluate(id => { const i = __G.INV.items.findIndex(x => x.id === id); return i < 0 ? null : '#pkGrid [data-i="' + i + '"]'; }, id);
+    await p.evaluate(() => { const P = __G.P, I = __G.INV; window.__pkInv = I.items.map(x => ({ ...x })); window.__pkRows = I.rows; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); I.rows = 8; __G.invAdd('bandage', 2); __G.invAdd('med', 1); __G.invAdd('ammo9', 10);
+      for (const id of ['bandage', 'med', 'ammo9']) __G.dropItem(I.items.find(x => x.id === id)); });
+    await until(p, () => ['bandage', 'med', 'ammo9'].every(id => __G.gi.some(g => g.id === id)), null, 10000);
+    const far = await p.evaluate(() => { const g = __G.gi.find(g => g.id === 'ammo9'); g.x += 2.5; return Math.hypot(g.x - __G.P.x, g.z - __G.P.z); });   // 彈藥移到 1.5 公尺外
+    await p.evaluate(() => { const g = __G.gi.find(g => g.id === 'bandage'); __G.tp(g.x + .05, g.z); });
+    await until(p, () => document.getElementById('bAct').textContent.startsWith('撿起'), null, 10000);
+    const lab = await p.textContent('#bAct');
+    await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => __G.pickOpen, null, 10000);
+    const L = await p.evaluate(() => ({ 清單: [...document.querySelectorAll('#pkL [data-g]')].map(b => __G.gi.find(g => g.gid === +b.dataset.g)?.id), 角色停下: __G.paused, 身邊: __G.nearGi().map(g => g.id) }));
+    t.check(far > 1.5 && L.清單.length === 2 && L.清單.includes('bandage') && L.清單.includes('med') && !L.清單.includes('ammo9') && L.角色停下, '拾取清單只列 1.5 公尺內的東西（遠一點的彈藥不在裡面），打開時角色停下', { 遠的距離: far, ...L });
+    t.check(/身邊 2 樣/.test(lab), '身邊有 2 樣時互動鈕寫「身邊 2 樣」', lab);
+    // 點一下：撿起，要跑進度條（不是馬上進背包）
+    const n0 = await sum(p, 'med'); await p.click(await rowOf('med'));
+    const busy = await p.evaluate(() => !!__G.srch && __G.srch.k === 'gi'); await until(p, () => !__G.gi.some(g => g.id === 'med') && !__G.srch, null, 30000);
+    const n1 = await sum(p, 'med'); t.check(busy && n1 > n0, '點一下清單裡的急救敷料：先跑撿拾進度條，再進背包', { 進度條: busy, 前: n0, 後: n1 });
+    // 背包的東西拖到右邊丟棄區：丟到地上、出現在清單
+    const s1 = await slotOf('med'); await drag(await box(s1), await box('#pkDrop'));
+    await until(p, () => __G.gi.some(g => g.id === 'med'), null, 10000);
+    t.check(await sum(p, 'med') === n0 && (await rowOf('med')) !== null, '背包的急救敷料拖到右邊：丟在地上，清單裡看得到', await sum(p, 'med'));
+    // 地上的繃帶拖到背包裡的急救敷料……先把急救敷料撿回來，再把繃帶拖到它身上：互換（急救敷料放到地上、繃帶進背包）
+    await p.click(await rowOf('med')); await until(p, () => !__G.gi.some(g => g.id === 'med') && !__G.srch, null, 30000);
+    const b0 = await sum(p, 'bandage'), bn = await p.evaluate(() => __G.gi.find(g => g.id === 'bandage').n); await drag(await box(await rowOf('bandage')), await box(await slotOf('med')));
+    await until(p, () => !__G.gi.some(g => g.id === 'bandage') && !__G.srch, null, 30000);
+    const sw = await p.evaluate(() => ({ 地上有急救敷料: __G.gi.some(g => g.id === 'med'), 背包急救敷料: __G.INV.items.filter(x => x.id === 'med').reduce((a, x) => a + x.n, 0) }));
+    sw.背包繃帶 = await sum(p, 'bandage'); t.check(sw.地上有急救敷料 && sw.背包急救敷料 === n0 && sw.背包繃帶 === b0 + bn, '地上的繃帶拖到背包裡的急救敷料上：互換，急救敷料放到地上、繃帶進背包', sw);
+    // 裝備中的槍拖到右邊：不能丟
+    const gun = await p.evaluate(() => __G.INV.firearm); await drag(await box(await slotOf(gun)), await box('#pkDrop'));
+    t.check(await p.evaluate(g => __G.INV.items.some(x => x.id === g) && !__G.gi.some(x => x.id === g), gun), '裝備中的槍拖到右邊：不會丟掉');
+    await p.click('#pickX'); t.check(await p.evaluate(() => !__G.pickOpen && !__G.paused), '關閉拾取清單，回到遊戲');
+    await p.evaluate(() => { const I = __G.INV; I.items.length = 0; for (const x of window.__pkInv) I.items.push({ ...x }); I.rows = window.__pkRows; for (const g of [...__G.gi]) g.x += 50; });   // 背包還原成測試前的樣子；地上剩下的東西移遠，後面的測試才不會對到
+  }
   // 裝備中的槍不能丟
   await p.evaluate(() => document.getElementById('bBag').click()); await until(p, () => !document.getElementById('bag').hidden, null, 5000);
   await p.evaluate(() => { const i = __G.INV.items.findIndex(i => i.id === __G.INV.firearm); document.querySelector(`#grid button.slot[data-i="${i}"]`).click(); });
@@ -309,7 +345,7 @@ run('單人基本操作', async t => {
     await until(p, () => __G.gi.some(g => g.id === 'pistol'), null, 30000);
     { const g = await p.evaluate(() => [JSON.stringify(__G.gi.find(g => g.id === 'pistol').st), __G.INV.cond.pistol === undefined]);
       await p.evaluate(() => { const g = __G.gi.find(g => g.id === 'pistol'); __G.tp(g.x + .05, g.z); }); await until(p, () => document.getElementById('bAct').textContent.startsWith('撿起：貝瑞塔'), null, 60000);   // 確認互動鈕對準的是這把手槍才按（K-005 的教訓：旁邊有別的東西時會按錯）
-      await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => !__G.gi.some(g => g.id === 'pistol'), null, 60000);
+      await pickUp(p, 'pistol');
       const r = await p.evaluate(() => [__G.INV.cond.pistol, __G.INV.jam.pistol]);
       t.check(g[0] === '[61.5,77,"eject",0]' && g[1] && JSON.stringify(r) === '[[61.5,77],{"k":"eject","known":false}]', '手槍丟在地上再撿回來：狀態、最大狀態、卡彈（還沒檢查）都跟著槍走', { 地上: g, 撿回來: r }); }
     // 保養中把那把槍丟到地上：保養中斷、保養組沒有用掉、地上那把狀態不變（審查員回報：原本照樣扣保養組，還替不在背包的槍憑空記一筆狀態）
