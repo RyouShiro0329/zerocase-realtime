@@ -92,6 +92,24 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #card button{width:100%;height:44px;margin-top:4px}
 #bag{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}
 #bag[hidden]{display:none}
+/* 拾取清單（T-029）：左邊地上的東西、右邊背包、最右邊丟棄區 */
+#pick{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}
+#pick[hidden]{display:none}
+.pw{width:min(780px,100%)}
+.pb{display:flex;gap:10px;padding:10px;min-height:0;overflow:auto;user-select:none;-webkit-user-select:none;touch-action:none}
+#pkL{flex:1 1 220px;min-width:180px;display:flex;flex-direction:column;gap:5px;overflow:auto}
+#pkL .gi{position:relative;display:grid;grid-template-columns:52px 1fr auto;gap:2px 8px;align-items:center;text-align:left;padding:4px 8px 6px 4px;font-size:13px;min-height:48px}
+#pkL .gi img,#pkL .gi .noimg{width:52px;height:38px;object-fit:contain;background:#030403;border:1px solid #2c2a25;border-radius:2px;font-size:10px;overflow:hidden}
+#pkL .gi b{font-weight:500}#pkL .gi small{color:#a8a090;font-size:11px}
+#pkL .gi.on{border-color:var(--gold)}
+#pkL .pr{position:absolute;left:4px;right:4px;bottom:2px;height:3px;background:rgba(255,255,255,.1)}#pkL .pr i{display:block;height:100%;width:0;background:var(--gold)}
+#pkR{--pc:52px;flex:0 0 auto;display:flex;flex-direction:column;gap:5px}
+#pkR .cat{font-size:11px;letter-spacing:2px;color:#777469}#pkR .hint2{color:#8b8578;font-size:11px;max-width:290px}
+#pkGrid{display:grid;grid-template-columns:repeat(5,var(--pc));gap:4px}
+#pkDrop{flex:0 0 54px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;line-height:1.5;color:#8b8578;border:1px dashed #4a473e;border-radius:3px}
+#pkDrop.on{border-color:var(--redhi);color:var(--redhi);background:rgba(140,58,46,.18)}
+#pkGhost{position:fixed;z-index:50;width:56px;height:42px;transform:translate(-50%,-50%);pointer-events:none;opacity:.85}
+#pkGhost img,#pkGhost .noimg{width:100%;height:100%;object-fit:contain;display:block;font-size:10px;color:#cfc8b8}
 /* 角色頁（T-023）：等級、經驗、加點 */
 #chr{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}
 #chr[hidden]{display:none}
@@ -198,6 +216,9 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="bag" hidden><div class="bw">
   <div class="bh"><b>背包</b><span id="bagCap"></span><span class="ps">時間不會停</span><span id="ver">版本 /*VER*/</span><button id="bagX">關閉</button></div>
   <div class="bb" id="bb"><div id="eqc"></div><div id="grid"></div><div id="det"></div></div><div id="modp" hidden></div></div></div>
+ <div id="pick" hidden><div class="bw pw">
+  <div class="bh"><b>撿東西</b><span>身邊 1.5 公尺內</span><span class="ps">時間不會停</span><button id="pickX">關閉</button></div>
+  <div class="pb"><div id="pkL"></div><div id="pkR"><div class="cat">背包　<span id="pkCap"></span></div><div id="pkGrid"></div><div class="hint2">點地上的東西放進背包；拖到背包裡的某一樣上就互換；背包的東西拖到右邊就丟在地上。</div></div><div id="pkDrop">拖到這裡<br>丟在地上</div></div></div></div>
  <div id="chr" hidden><div class="bw cw">
   <div class="bh"><b>角色</b><span class="ps">時間不會停</span><button id="chrX">關閉</button></div>
   <div id="chrB"></div></div></div>

@@ -1,5 +1,5 @@
 // 兩人連線（BroadcastChannel 開房，不連正式 Firebase）。參數 relay：強制走轉送。
-const { run, sum, besideSpot, nearestSpot, until, untilDo, settle, gameTime } = require('../helpers/game.cjs');
+const { run, sum, besideSpot, nearestSpot, until, untilDo, settle, gameTime, pickUp } = require('../helpers/game.cjs');
 const relay = process.argv[2] === 'relay', Q = 'net=bc&norender=1' + (relay ? '&p2p=0' : '');   // norender：只測邏輯與連線，不畫 3D（測試機上兩頁同時軟體算圖會把 CPU 吃光）
 // K-005：互動有時按了沒反應，原因待查。下面三個只用來在失敗時多印資訊，不影響檢查
 // 隊友現在會不會擋住互動的狀態（在頁面裡執行）
@@ -101,7 +101,7 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   t.check((await h.evaluate(() => __G.gi.map(g => g.id))).includes('ammo9') && (await c.evaluate(() => __G.gi.map(g => g.id))).includes('ammo9'), '隊友丟的東西兩邊地上都看得到');
   const hb = await sum(h, 'ammo9');
   await h.evaluate(() => { const g = __G.gi.find(g => g.id === 'ammo9'); __G.tp(g.x + .05, g.z); }); await until(h, () => document.getElementById('bAct').textContent.startsWith('撿起'));
-  await h.evaluate(() => document.getElementById('bAct').click()); await until(h, () => !__G.srch && !__G.gi.some(g => g.id === 'ammo9')); await untilDo(async () => await sum(h, 'ammo9') === hb + n, 10000); await until(c, () => !__G.gi.some(g => g.id === 'ammo9'), null, 10000);
+  await pickUp(h, 'ammo9'); await untilDo(async () => await sum(h, 'ammo9') === hb + n, 10000); await until(c, () => !__G.gi.some(g => g.id === 'ammo9'), null, 10000);
   t.check(await sum(h, 'ammo9') === hb + n, '房主撿到隊友丟的彈藥', [hb, n, await sum(h, 'ammo9')]);
   t.check(!(await c.evaluate(() => __G.gi.some(g => g.id === 'ammo9'))), '撿走後隊友那邊地上也沒了');
 
@@ -109,12 +109,14 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   // K-005（2026-12-11 本機偶發失敗，原因待查）：檢查內容和等待上限都沒改，只把每一段「有沒有等到、等了幾秒」和按下那一刻的狀態記下來，失敗時印出來
   const w1 = await timed(async () => { await h.evaluate(() => { __G.INV.mags.pistol = 7; __G.setGunSt('pistol', [64.5, 80, 'feed', 1]); __G.dropItem(__G.INV.items.find(i => i.id === 'pistol')); }); return until(c, () => __G.gi.some(g => g.id === 'pistol'), null, 10000); });
   await c.evaluate(() => { const L = __G.INV.items, k = L.findIndex(i => i.id === 'pistol'); if (k >= 0) L.splice(k, 1); __G.INV.mags.pistol = 0; const g = __G.gi.find(g => g.id === 'pistol'); __G.tp(g.x + .05, g.z); });
-  const w2 = await timed(() => until(c, () => document.getElementById('bAct').textContent.startsWith('撿起'))); const pickAt = await c.evaluate(pressState); const w3 = await timed(() => until(c, () => __G.INV.items.some(i => i.id === 'pistol')));
+  const w2 = await timed(() => until(c, () => document.getElementById('bAct').textContent.startsWith('撿起'))); const pickAt = await c.evaluate(pressState);
+  // 拾取清單（T-029）：按「撿起」跳出清單，在清單裡點那把手槍（不再撿「互動鈕對準的那一個」，K-005 撿錯東西的漏洞跟著消失）
+  let rowFound = false; const w3 = await timed(async () => { await until(c, () => __G.pickOpen, null, 10000); rowFound = await until(c, () => { const el = [...document.querySelectorAll('#pkL [data-g]')].find(b => __G.gi.find(g => g.gid === +b.dataset.g)?.id === 'pistol'); if (el) el.click(); return !!el; }, null, 60000); return until(c, () => __G.INV.items.some(i => i.id === 'pistol')); });
+  await c.evaluate(() => document.getElementById('pickX').click());
   { const got = await c.evaluate(() => [!!__G.INV.items.find(i => i.id === 'pistol'), __G.INV.mags.pistol]), onC = await c.evaluate(() => __G.gi.some(g => g.id === 'pistol')), onH = await h.evaluate(() => __G.gi.some(g => g.id === 'pistol'));
-    const near = pickAt.附近地上物品[0], other = pickAt.按鈕文字.startsWith('撿起') && (!near || near[0] !== 'pistol');
     t.check(JSON.stringify(got) === '[true,7]', '隊友撿到手槍，槍裡還是 7 發', { 隊友有手槍: got[0], 槍裡幾發: got[1], 地上那把還在: { 隊友這邊: onC, 房主那邊: onH },
       等待: { 等槍出現在隊友地上: w1, 等互動鈕變成撿起: w2, 等手槍進背包: w3 }, 隊友按下時: pickAt, 隊友現在: await c.evaluate(nowState),
-      判讀: !w1.等到 ? '房主丟的槍沒同步到隊友這邊' : !w2.等到 ? '互動鈕沒有變成「撿起」' : other ? '互動鈕對準的是撿起別的東西' : !got[0] && onC ? '按了撿起但沒撿到（地上的槍還在）' : !got[0] ? '地上的槍不見了但背包沒有' : '撿到了但子彈數不對' }); }
+      判讀: !w1.等到 ? '房主丟的槍沒同步到隊友這邊' : !w2.等到 ? '互動鈕沒有變成「撿起」' : !rowFound ? '拾取清單裡找不到那把手槍' : !got[0] && onC ? '按了撿起但沒撿到（地上的槍還在）' : !got[0] ? '地上的槍不見了但背包沒有' : '撿到了但子彈數不對' }); }
   // 槍械狀態跟著槍走（T-020）：房主丟的手槍狀態 64.5%（最大 80%）、卡著供彈不良（檢查過），隊友撿起來一樣
   { const st = await c.evaluate(() => [__G.INV.cond.pistol, __G.INV.jam.pistol]); t.check(JSON.stringify(st) === '[[64.5,80],{"k":"feed","known":true}]', '隊友撿到的手槍，狀態和卡彈跟房主丟的時候一樣', st); }
 

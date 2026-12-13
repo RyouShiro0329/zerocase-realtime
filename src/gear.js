@@ -150,7 +150,7 @@ export function clsLine(id) {
 // 槍械狀態（T-020）：cond＝狀態 [目前, 最大]（%）、heat＝熱度（0～1）、jam＝卡住的故障 { k: 種類, known: 檢查過了沒 }；跟 mags 一樣以槍的代號為鍵（一種槍只帶一把）
 export const INV = { cols: 5, rows: 4, items: [], firearm: null, melee: 'fists', hand: 'melee', mags: {}, cond: {}, heat: {}, jam: {}, mods: {} };
 const ORDER = ['firearm', 'melee-weapon', 'healing', 'treatment', 'tool', 'ammunition', 'material'];
-function layout(list) {
+export function layout(list) {
   const occ = Array.from({ length: INV.rows }, () => new Array(INV.cols).fill(null)), pos = [];
   const sorted = list.map((it, i) => ({ it, i })).sort((a, b) => ORDER.indexOf(ITEMS[a.it.id].cat) - ORDER.indexOf(ITEMS[b.it.id].cat) || a.i - b.i);
   for (const { it } of sorted) {

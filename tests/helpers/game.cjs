@@ -67,4 +67,13 @@ const btnLayout = p => p.evaluate(() => { const W = innerWidth, H = innerHeight,
   return bad; });
 // 等畫面穩定：剛開始時建場景、烘地面會有好幾秒的長畫面（測試機上兩頁同時跑可能一張 5 秒），會讓測試用的連線誤判對方離開；等到 3 秒內沒有超過 1 秒的畫面
 const settle = (pages, ms = 60000) => Promise.all(pages.map(p => p.evaluate(ms => new Promise(r => { const t0 = performance.now(); let lt = t0, ok = t0; const f = () => { const t = performance.now(); if (t - lt > 1000) ok = t; lt = t; if (t - ok > 3000 || t - t0 > ms) r(Math.round(t - t0)); else requestAnimationFrame(f); }; requestAnimationFrame(f); }), ms)));
-module.exports = { run, sum, besideSpot, nearestSpot, until, untilDo, gameTime, btnLayout, settle };
+// 拾取清單（T-029）：按互動鈕打開清單，在清單裡點地上的那一樣（id），等它從地上消失（撿進背包）再關掉清單。回傳每一步有沒有等到
+async function pickUp(p, id, ms = 60000) {
+  await p.evaluate(() => document.getElementById('bAct').click());
+  const open = await until(p, () => __G.pickOpen, null, 60000);
+  const row = open && await until(p, id => { const el = [...document.querySelectorAll('#pkL [data-g]')].find(b => __G.gi.find(g => g.gid === +b.dataset.g)?.id === id); if (el) el.click(); return !!el; }, id, 60000);   // 清單下一張畫面才重畫：慢機器上放寬
+  const got = row && await until(p, id => !__G.gi.some(g => g.id === id) && !__G.srch, id, ms);
+  await p.evaluate(() => document.getElementById('pickX').click());
+  return { 清單打開: !!open, 點到: !!row, 撿到: !!got };
+}
+module.exports = { run, sum, besideSpot, nearestSpot, until, untilDo, gameTime, btnLayout, settle, pickUp };
