@@ -93,11 +93,10 @@ const moon = new THREE.DirectionalLight(0x9ab0e0, .8); moon.castShadow = true; m
 Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80 }); moon.shadow.bias = -.0015; moon.shadow.normalBias = .03;
 scene.add(moon, moon.target);
 if (INDOOR) { hemi.intensity = .55; moon.intensity = .18; }
-// 手電筒（主人 2026-12-13 試玩後定案）：半角 25°、照 15 公尺，光源貼近角色；光錐上緣接近水平（照得到最遠），下緣落在前方約 0.7 公尺，
-// 腳前那一小段用很弱的溢光（flashSpill，照到地上反射回來的散光）補亮，前面不會有一段黑的
-const flash = new THREE.SpotLight(0xfff1dc, 9, 15, 25 * Math.PI / 180, .55, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .7;   // 0.7 公尺內不投影：角色自己的身體、手上的槍不會在光裡投出一條影子（主人 2026-12-13 試玩回報前方照出去有一條影子）
-const flashSpill = new THREE.PointLight(0xfff1dc, 1.6, 2.2, 1);
-scene.add(flash, flash.target, flashSpill);
+// 手電筒（主人 2026-12-13 試玩後定案）：半角 25°、照 15 公尺；地上那片光圈的起點盡量靠近角色：
+// 光源放低到手的高度（0.6 公尺）、在身前 0.15 公尺，光錐上緣對著 15 公尺外的地面，下緣落在前方約 0.6 公尺；光圈邊緣收窄一點（penumbra .35），起點看起來才不會往外退
+const flash = new THREE.SpotLight(0xfff1dc, 9, 15, 25 * Math.PI / 180, .35, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .7;   // 0.7 公尺內不投影：角色自己的身體、手上的槍不會在光裡投出一條影子（主人 2026-12-13 試玩回報前方照出去有一條影子）
+scene.add(flash, flash.target);
 const muzzle = new THREE.PointLight(0xffd08a, 0, 7, 2); scene.add(muzzle);
 const POOL = []; for (let i = 0; i < 8; i++) { const p = new THREE.PointLight(0xffffff, 0, 6, 2); scene.add(p); POOL.push(p); }
 
@@ -843,7 +842,7 @@ function frame(now) {
   animateDoors(dt);
   // 光
   moon.position.set(camT.x - 10, 25, camT.z + 6); moon.target.position.copy(camT);
-  flash.visible = flashSpill.visible = flOn && !P.dead; flash.position.set(P.x + P.fx * .1, .78, P.z + P.fz * .1); flash.target.position.set(P.x + P.fx * 1.77, 0, P.z + P.fz * 1.77); flashSpill.position.set(P.x + P.fx * .55, .35, P.z + P.fz * .55);
+  flash.visible = flOn && !P.dead; flash.position.set(P.x + P.fx * .15, .6, P.z + P.fz * .15); flash.target.position.set(P.x + P.fx * 1.31, 0, P.z + P.fz * 1.31);
   muzzle.intensity *= .6;
   setListener(P.x, P.z); updateLights(now); updateCutaway(dt || .016); CUT.value.set(P.x, P.z, INDOOR ? 1 : 0, 0);
   for (const f of FLAMES) { f.quaternion.copy(cam.quaternion); f.material.uniforms.uT.value = now / 1000; }
