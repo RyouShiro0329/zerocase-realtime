@@ -58,6 +58,17 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   await c.evaluate(() => { __G.aim.on = false; });
   await h.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } });   // 清掉所有敵人，後面的搜刮才不會被打斷
   await until(c, () => __G.Z.every(e => e.dead), null, 10000);   // 等隊友那邊也同步到敵人都倒了
+  // 經驗（T-023）：隊友打倒感染者由房主判定，同一層兩個人平分（各 2.5）；隊友自己排除卡彈（1）先告訴房主，也是平分（各 0.5）
+  { const xp = () => Promise.all([h, c].map(p => p.evaluate(() => __G.XV.XP.xp))), x0 = await xp();
+    const id = await h.evaluate(() => { const P = __G.P, e = __G.spawnEnemy('infected', P.x + 1, P.z, { state: 'idle' }); e.think = e.stag = e.cd = 1e9; e.hp = e.mhp = 1; return e.id; });
+    await until(c, id => __G.Z.some(e => e.id === id && !e.dead), id, 20000);
+    await c.evaluate(id => __G.damage(__G.Z.find(e => e.id === id), 50, 1, 0), id);
+    await until(h, x => __G.XV.XP.xp >= x + 2.5, x0[0], 20000); await until(c, x => __G.XV.XP.xp >= x + 2.5, x0[1], 20000);
+    const x1 = await xp(); t.check(x1[0] - x0[0] === 2.5 && x1[1] - x0[1] === 2.5, '隊友打倒感染者（一般 5）：房主、隊友各分到 2.5', { 房主: x1[0] - x0[0], 隊友: x1[1] - x0[1] });
+    await c.evaluate(() => __G.xpGive('jam'));
+    await until(h, x => __G.XV.XP.xp >= x + .5, x1[0], 20000); await until(c, x => __G.XV.XP.xp >= x + .5, x1[1], 20000);
+    const x2 = await xp(); t.check(x2[0] - x1[0] === .5 && x2[1] - x1[1] === .5, '隊友排除卡彈（1）：先告訴房主，兩個人各分到 0.5', { 房主: x2[0] - x1[0], 隊友: x2[1] - x1[1] });
+  }
 
   // 搜刮：兩人同時搜同一個櫃子，只有一人拿到
   // 挑一個附近（2.5 格內）沒有其他搜索點的櫃子：新旅館的客房裡床頭櫃、書桌、迷你吧靠得很近，兩人可能各自對到不同的櫃子
@@ -67,6 +78,7 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   for (const p of [h, c]) await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索'));
   const names = await Promise.all([h, c].map(p => p.evaluate(() => document.getElementById('bAct').textContent)));
   t.check(names[0] === names[1], '兩人對到同一個櫃子', names);
+  const xpOf = () => Promise.all([h, c].map(p => p.evaluate(() => __G.XV.XP.xp))), sx0 = await xpOf();   // 經驗（T-023）：搜完一個點 2，兩個人各 1
   await Promise.all([h, c].map(p => p.evaluate(() => document.getElementById('bAct').click())));
   const seen = await Promise.all([h, c].map(p => until(p, () => [...__G.MP.R.values()][0].sr > 0, null, 8000)));
   const st = p => p.evaluate(() => ({ R: [...__G.MP.R.values()].map(r => [r.name, r.sr]), srch: !!__G.srch, card: document.getElementById('card').hidden ? '' : document.getElementById('ch').textContent, msg: document.getElementById('msg').innerText.split('\n').slice(-3).join('／') }));
@@ -75,6 +87,7 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   for (const p of [h, c]) await until(p, () => !__G.srch);
   // 等結果出來：一人跳出搜到東西的卡片，另一人的訊息出現「隊友先搜走了」
   await untilDo(async () => { const r = await Promise.all([h, c].map(p => p.evaluate(() => [!document.getElementById('card').hidden, document.getElementById('msg').innerText.includes('隊友先搜走了')]))); return r.some(x => x[0]) && r.some(x => x[1]); }, 10000);
+  { await until(h, x => __G.XV.XP.xp >= x + 1, sx0[0], 20000); await until(c, x => __G.XV.XP.xp >= x + 1, sx0[1], 20000); const r = await xpOf(); t.check(r[0] - sx0[0] === 1 && r[1] - sx0[1] === 1, '搜完一個點（2）：只算一次，房主、隊友各分到 1', { 房主: r[0] - sx0[0], 隊友: r[1] - sx0[1] }); }
   const won = [];
   for (const p of [h, c]) won.push(await p.evaluate(() => { const open = !document.getElementById('card').hidden; if (open) { if (!/^搜索|：/.test(document.getElementById('ch').textContent) && !__G.spots.some(s => s.name === document.getElementById('ch').textContent)) console.log('非搜索卡片：' + document.getElementById('ch').textContent); document.getElementById('cx').click(); } return open; }));
   const lost = [];
@@ -169,12 +182,13 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
       await new Promise(res => { const t0 = __G.gt; const f = () => __G.gt - t0 > .3 ? res() : requestAnimationFrame(f); f(); });
       const healed = !__G.rev; P.healT = 0; P.hp = P.mhp; I.firearm = 'win_model70'; return { 開始救1: a1, 開槍中斷: shot, 開始救2: a2, 用藥中斷: healed, 急救包: kit() }; });
     t.check(r && r.開始救1 && r.開槍中斷 && r.開始救2 && r.用藥中斷 && r.急救包 === 1, '急救中開槍、用醫療用品都會中斷，急救包沒有用掉', r); }
-  const aimed = await until(h, l => document.getElementById('bAct').dataset.l === l, cpos, 10000);
+  const aimed = await until(h, l => document.getElementById('bAct').dataset.l === l, cpos, 10000), rx0 = await xpOf();   // 經驗（T-023）：救起隊友 10，同一層兩個人（瀕死的也算）各 5
   const started = aimed && await h.evaluate(() => { document.getElementById('bAct').click(); return !!__G.rev; });
   const up = started && await until(c, () => !__G.P.dead, null, 60000);
   const rv = await c.evaluate(() => ({ hp: __G.P.hp, mhp: __G.P.mhp, bleed: __G.P.bleed, card: !document.getElementById('card').hidden }));
   t.check(up && rv.hp === Math.round(rv.mhp * .3) && !rv.bleed, '房主用單兵急救包把隊友救起來：剩 30% 生命、流血止住', { 按得到: aimed, 開始救: started, 隊友: rv });
   t.check(await h.evaluate(() => __G.INV.items.filter(i => i.id === 'ifak').reduce((a, i) => a + i.n, 0)) === 0, '急救包用掉一份');
+  { await until(c, x => __G.XV.XP.xp >= x + 5, rx0[1], 20000); const r = await xpOf(); t.check(r[0] - rx0[0] === 5 && r[1] - rx0[1] === 5, '救起隊友（10）：房主、被救的隊友各分到 5', { 房主: r[0] - rx0[0], 隊友: r[1] - rx0[1] }); }
   t.check(await until(h, () => [...__G.MP.R.values()].every(R => !R.dead), null, 10000), '房主那邊看到隊友站起來了');
   // 反過來：房主倒下，隊友救房主（隊友的急救要房主判定，房主說成功才用掉急救包）
   await h.evaluate(() => { __G.hurt(999999, '測試'); document.getElementById('cx').click(); });
