@@ -175,7 +175,7 @@ function hostEv(from, ev) {
   else if (t === 'shot') { showShot(ev[1], ev[2], ev[3], R); for (const o of MP.R.values()) if (o.id !== from) toP(o, ['shot', from, ev[1], ev[2], ev[3]]); }
   else if (t === 'hz' && ev[1] === 'trapRm') { trapRemove(...ev[2]); for (const o of MP.R.values()) if (o.id !== from) toP(o, ev); }
   else if (t === 'loot' || t === 'gpick' || t === 'gdrop') { const r = H.hostLoot(ev); if (r && R) toP(R, r); }
-  else if (t === 'xpE') H.xpGive(ev[1]);   // 隊友做完會給經驗的事（T-023）：房主照同一層的人數平分
+  else if (t === 'xpE') { if (ev[1] === 'jam' || ev[1] === 'service') H.xpGive(ev[1]); }   // 隊友自己做完會給經驗的事（T-023，只有排除卡彈、保養；殺敵、搜索、急救由房主自己判定）：房主照同一層的人數平分
   else if (t === 'rev') H.hostRevive(from, ev[1]);   // 隊友救好了某人（T-022）：房主判定，結果回給動手的人
   else if (t === 'free') { const e = H.Z.find(e => e.id === ev[1]); if (e && !e.dead) { e.stag = .9; H.moveUnit(e, ev[2], ev[3]); } }
 }

@@ -189,7 +189,7 @@ initEnemies({ updateBody, get scene() { return ACT; }, get P() { return MP.cur |
   play: (k, v, x, z, o) => { const r = curRemote(); if (x === undefined && r) { relay(['snd', k, v, null, null, o || 0], r); return; } if (x !== undefined) hear(x, z, o?.range || 18); const h = play(k, v, x, z, o); if (MP.host && x !== undefined && !(o && o.local)) relay(['snd', k, v, r2(x), r2(z), o || 0]); return h; },
   groan: (v, x, z) => { groan(v, x, z); hear(x, z, 16); if (MP.host) relay(['gr', v, r2(x), r2(z)]); },
   tracer: (...a) => { tracer(...a); if (MP.host) relay(['tr', ...a.map(v => typeof v === 'number' ? r2(v) : v)]); },
-  makeNoise: (...a) => makeNoise(...a), damage: (...a) => MP.client ? undefined : damage(...a),
+  makeNoise: (...a) => makeNoise(...a), damage: (e, dm, dx, dz, head, o) => MP.client ? undefined : damage(e, dm, dx, dz, head, { ...o, env: 1 }),   // 火焰、手榴彈打到敵人：env＝不是玩家打的，倒下不給經驗（主人 2026-12-13 PR #31 審查後選定）
   visibleAt: (x, z) => window.__forceVis || visibleAt(x, z), seenAt: (x, z) => seen[Math.floor(z * FV) * FW + Math.floor(x * FV)] === 1, pLit: () => { const u = curRemote() || P; return LIT[I(u.x | 0, u.z | 0)] > .3; }, flOn: () => { const r = curRemote(); return r ? r.fl : flOn; },
   muzzle: (x, z) => { muzzleAt(x, z); if (MP.host) relay(['mz', r2(x), r2(z)]); }, firstSight: e => firstSight(e),
   get DOORS() { return DOORS; }, applyDoors, decal: (k, x, z) => { decalAt(k, x, z); if (MP.host) relay(['dc', k, r2(x), r2(z)]); },
@@ -392,7 +392,7 @@ function damage(e, dm, dx, dz, head, o) {
   if (e.armor > 0 && dm > 0) { dm = Math.round(dm * .7); e.armor--; play('bite', .8, e.x, e.z); if (visibleAt(e.x, e.z)) log(`硬化組織擋掉了部分傷害。（還剩 ${e.armor} 層）`, '#c0b0a0'); }
   e.hp -= dm; e.stag = o?.stag || .45; moveUnit(e, dx * (.25 + (o?.push || 0)), dz * (.25 + (o?.push || 0))); play(head ? 'headshot' : 'flesh', head ? .95 : .85, e.x, e.z);
   if (Math.random() < .6) { extraDecals.push({ k: 'blood', x: e.x + dx * .3, y: e.z + dz * .3, s: Math.random() * 1e9 }); rebakeAround(e.x, e.z); }
-  if (e.hp <= 0 && !e.dead) { e.dead = true; e.deadT = 0; e.moveSpeed = 0; e.aimT = e.lockT = e.windup = e.shotQ = 0; if (visibleAt(e.x, e.z)) log(`${e.name}倒下了。`, '#c0b0a0'); xpGive('kill:' + e.type); } else if (!e.dead && e.state !== 'chase') provoke(e);
+  if (e.hp <= 0 && !e.dead) { e.dead = true; e.deadT = 0; e.moveSpeed = 0; e.aimT = e.lockT = e.windup = e.shotQ = 0; if (visibleAt(e.x, e.z)) log(`${e.name}倒下了。`, '#c0b0a0'); if (!o?.env) xpGive('kill:' + e.type); } else if (!e.dead && e.state !== 'chase') provoke(e);
 }
 const G_shake = v => { camShake = Math.max(camShake, v); };
 // 近戰也用瞄準：先轉向瞄準方向（搖桿、滑鼠指的方向；近戰不鎖定），再揮

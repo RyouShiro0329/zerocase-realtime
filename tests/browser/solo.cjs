@@ -391,7 +391,6 @@ run('單人基本操作', async t => {
     t.check(r.背後3公尺 === false, '同一隻敵人在背後 3 公尺（視野外）：沒有箭頭', r);
     t.check(r.背後08公尺 === true, '背後 0.8 公尺（身邊 1 公尺內）：有箭頭', r);
     t.check(r.隔牆有灰色箭頭 === true && r.背後沒牆沒有灰色箭頭 === true, '隔牆的聲音出現灰色箭頭，背後沒牆的聲音不出現', r); }
-  // 版本號三處（開頭第一頁、第二頁、遊戲中左下角）：文字相同、前 7 碼是目前的 commit；遊戲中的不壓到其他介面（主人 2026-12-11）
   // 經驗與升級（T-023）：打倒感染者 5、獵食者 10；到 100 升級、右上角「角色」變亮；角色頁加體質，最大生命跟著變
   { const r0 = await p.evaluate(() => { const X = __G.XV, P = __G.P; if (!document.getElementById('card').hidden) document.getElementById('cx').click(); __G.closeBag(); for (const e of __G.Z) e.dead = true; X.XP.xp = 0; X.XP.spent = 0; Object.assign(__G.ST.CHAR.attr, { con: 0 }); __G.applyAttrs();
       const kill = t => { const e = __G.spawnEnemy(t, P.x + 2, P.z, { state: 'idle' }); e.think = e.stag = e.cd = 1e9; __G.damage(e, 9999, 1, 0); return X.XP.xp; };
@@ -407,8 +406,20 @@ run('單人基本操作', async t => {
     t.check(r2.體質 === 1 && r2.生命上限 === 210 && r2.點數 === 0 && r2.加力量鈕停用 && !r2.角色鈕還亮, '加 1 點體質：最大生命 200 → 210，點數用完、按鈕停用、角色鈕不再亮', r2);
     await p.evaluate(() => document.getElementById('chrX').click());
     t.check(await p.evaluate(() => document.getElementById('chr').hidden && !__G.paused), '關閉角色頁，回到遊戲');
+    // 火焰打倒的敵人不給經驗（主人 2026-12-13 PR #31 審查後選定：只有玩家打倒的才算殺敵）
+    const fx = await p.evaluate(() => { const X = __G.XV, P = __G.P, x0 = X.XP.xp; const e = __G.spawnEnemy('infected', P.x + 3, P.z, { state: 'idle' }); e.think = e.stag = e.cd = 1e9; e.hp = 1; __G.landFire(e.x, e.z); return { 倒下: e.dead, 經驗增加: X.XP.xp - x0 }; });
+    t.check(fx.倒下 && fx.經驗增加 === 0, '感染者被火燒死（不是玩家打的）：沒有經驗', fx);
+    // 排除卡彈 1、保養 2：走真正的排除與保養流程
+    const x1 = await p.evaluate(() => { const I = __G.INV; I.firearm = 'pistol'; I.hand = 'gun'; __G.setGunSt('pistol', [100, 100, 'misfire', 1]); __G.fixJam(); return __G.XV.XP.xp; });
+    const jamOk = await until(p, x => __G.XV.XP.xp > x, x1, 60000);
+    const x2 = await p.evaluate(() => { const X = __G.XV.XP.xp; __G.invAdd('gunkit', 1); __G.setGunSt('pistol', [50, 100]); __G.serviceGun('pistol'); return X; });
+    const svcOk = await until(p, x => __G.XV.XP.xp > x, x2, 90000);
+    const x3 = await p.evaluate(() => __G.XV.XP.xp);
+    t.check(jamOk && x2 - x1 === 1, '排除卡彈：經驗 +1', { 等到: jamOk, 增加: x2 - x1 });
+    t.check(svcOk && x3 - x2 === 2, '保養槍械：經驗 +2', { 等到: svcOk, 增加: x3 - x2 });
     await p.evaluate(() => { Object.assign(__G.ST.CHAR.attr, { con: 0 }); __G.XV.XP.xp = 0; __G.XV.XP.spent = 0; __G.applyAttrs(); });
   }
+  // 版本號三處（開頭第一頁、第二頁、遊戲中左下角）：文字相同、前 7 碼是目前的 commit；遊戲中的不壓到其他介面（主人 2026-12-11）
   { const head = require('child_process').execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim(), fs = require('fs');
     // 截圖是給人看的，不是判斷對錯：加 ZC_SHOT=1 才拍（GitHub 測試機軟體繪圖，1280×720 的截圖 30 秒拍不出來，2026-12-11 因此整支測試中斷）
     const shot = async (q, name) => { if (process.env.ZC_SHOT !== '1') return; fs.mkdirSync('test-results', { recursive: true }); await q.screenshot({ path: `test-results/${name}.png`, timeout: 120000 }); };
