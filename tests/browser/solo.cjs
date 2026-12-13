@@ -464,6 +464,32 @@ run('單人基本操作', async t => {
     t.check(r2.體質 === 1 && r2.生命上限 === 210 && r2.點數 === 0 && r2.加力量鈕停用 && !r2.角色鈕還亮, '加 1 點體質：最大生命 200 → 210，點數用完、按鈕停用、角色鈕不再亮', r2);
     await p.evaluate(() => document.getElementById('chrX').click());
     t.check(await p.evaluate(() => document.getElementById('chr').hidden && !__G.paused), '關閉角色頁，回到遊戲');
+    // 上方列（T-028，主人 2026-12-13）：照文字版。左邊地點、中間時鐘與天氣、右邊按鈕（最右邊設定）；按鈕不能被時鐘擋到
+    const tb = await p.evaluate(() => { const q = id => document.getElementById(id), r = e => e.getBoundingClientRect(), bs = [...document.querySelectorAll('#tb nav button')], br = bs.map(r), mid = r(document.querySelector('#tb .tbm')), lv = r(document.querySelector('#tb .tbl'));
+      return { 地點: q('tbP').textContent, 小字: q('tbS').textContent, 時間: q('tbT').textContent, 天氣: q('tbW').textContent, 按鈕: bs.map(b => b.textContent), 反灰: bs.filter(b => b.classList.contains('soon')).map(b => b.textContent),
+        設定最右: br.every(x => x.right <= br[br.length - 1].right) && br[br.length - 1].right <= innerWidth, 不重疊: mid.right <= br[0].left && lv.right <= mid.left && br.every((x, i) => !i || br[i - 1].right <= x.left), 時鐘寬: Math.round(r(q('tbSky')).width) }; });
+    t.check(tb.地點 === '旅館 3 樓' && tb.小字 === '單人' && tb.時間 === '第 1 天・夜晚' && tb.天氣 === '下雨', '上方列：左邊地點「旅館 3 樓」與「單人」、中間「第 1 天・夜晚」、天氣「下雨」', tb);
+    t.check(tb.按鈕.join() === '地圖,任務,備忘錄,狀態 ▾,裝備,角色,設定' && tb.反灰.join() === '地圖,任務,備忘錄' && tb.設定最右, '上方按鈕照文字版排：地圖、任務、備忘錄（還沒做，反灰）、狀態、裝備、角色、設定（最右邊）', tb);
+    t.check(tb.不重疊 && tb.時鐘寬 >= 100, '上方列的地點、時鐘、按鈕互不重疊，時鐘留足空間', tb);
+    await p.evaluate(() => document.querySelector('#tb [data-soon="地圖"]').click());
+    t.check(await until(p, () => document.getElementById('msg').innerText.includes('地圖還沒做好')), '按反灰的「地圖」：說還沒做好');
+    await p.evaluate(() => document.getElementById('tSt').click());
+    const dd = await p.evaluate(() => ({ 開著: __G.ddOpen, 內容: document.getElementById('tdd').innerText, 暫停: __G.paused }));
+    t.check(dd.開著 && dd.內容.includes('生命') && dd.內容.includes('體力') && dd.內容.includes('經驗') && dd.內容.includes('體質 1') && !dd.暫停, '按「狀態 ▾」往下展開：生命、體力、經驗、屬性；角色不會停下', dd);
+    await p.mouse.click(300, 300);
+    t.check(await until(p, () => !__G.ddOpen), '點下拉以外的地方，狀態下拉收起來');
+    await p.evaluate(() => document.getElementById('tSet').click());
+    const s0 = await p.evaluate(() => ({ 開著: __G.setOpen, 暫停: __G.paused, v0: __G.viewH, 手電筒: document.getElementById('mFl').textContent }));
+    await p.evaluate(() => { document.getElementById('mFl').click(); document.getElementById('mRain').click(); document.getElementById('zIn').click(); });
+    await until(p, () => document.getElementById('tbW').textContent === '多雲');
+    const s1 = await p.evaluate(() => ({ 手電筒: document.getElementById('mFl').textContent, 手電筒亮: document.getElementById('mFl').classList.contains('on'), 天氣: document.getElementById('tbW').textContent, v1: __G.viewH, 背包打不開: (document.getElementById('bBag').click(), document.getElementById('bag').hidden) }));
+    t.check(s0.開著 && s0.暫停 && s0.手電筒 === '開', '按「設定」打開設定，角色停下；手電筒顯示「開」', s0);
+    t.check(s1.手電筒 === '關' && !s1.手電筒亮 && s1.天氣 === '多雲' && s1.v1 < s0.v0 && s1.背包打不開, '設定裡關手電筒、關雨（上方天氣變多雲）、拉近視野；設定開著時背包打不開', { s0, s1 });
+    await p.evaluate(() => { document.getElementById('mFl').click(); document.getElementById('mRain').click(); document.getElementById('zOut').click(); document.getElementById('setX').click(); });
+    t.check(await p.evaluate(() => !__G.setOpen && !__G.paused && document.getElementById('mFl').textContent === '開'), '關閉設定，回到遊戲');
+    await p.evaluate(() => document.getElementById('tEq').click());
+    t.check(await p.evaluate(() => !document.getElementById('bag').hidden), '按「裝備」打開背包（裝備在背包左邊那一欄）');
+    await p.evaluate(() => __G.closeBag());
     // 火焰打倒的敵人不給經驗（主人 2026-12-13 PR #31 審查後選定：只有玩家打倒的才算殺敵）
     const fx = await p.evaluate(() => { const X = __G.XV, P = __G.P, x0 = X.XP.xp; const e = __G.spawnEnemy('infected', P.x + 3, P.z, { state: 'idle' }); e.think = e.stag = e.cd = 1e9; e.hp = 1; __G.landFire(e.x, e.z); return { 倒下: e.dead, 經驗增加: X.XP.xp - x0 }; });
     t.check(fx.倒下 && fx.經驗增加 === 0, '感染者被火燒死（不是玩家打的）：沒有經驗', fx);
