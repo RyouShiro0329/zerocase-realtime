@@ -726,7 +726,7 @@ function revUpdate(dt, moving) {
 const revAt = new Map();
 function hostRevive(from, to) {
   const me = MP.net.me, R = to === me ? P : MP.R.get(to), now = performance.now();
-  const ok = !!R && R.dead && !(now - (revAt.get(to) || -1e9) < RS.REV.dup * 1000);
+  const ok = !!R && R.dead && !R.out && !(now - (revAt.get(to) || -1e9) < RS.REV.dup * 1000);
   const who = from === me ? MP.name : MP.R.get(from)?.name || '隊友';
   if (ok) { revAt.set(to, now); if (to === me) revivedBy(who); else { relay(['revd', who], R); R.dead = false; } }
   if (from === me) revDone(ok, R ? (to === me ? MP.name : R.name) : '隊友');
@@ -744,6 +744,12 @@ function revivedBy(who) {
   const hp = RS.revive(P, P.mhp);
   if (downCard && !$('card').hidden) $('cx').click();
   log(`${who}用單兵急救包把你救了起來：止血帶勒緊、傷口塞進止血紗布。你站起來了。（生命 ${hp}/${P.mhp}）`, '#9fc79a');
+}
+// 隊友端：瀕死時房主換了樓層 → 死亡，不能再救，改成觀戰
+function dieOut() {
+  if (!P.dead || P.out) return; P.out = true; P.rev = null;
+  if (downCard && !$('card').hidden) $('cx').click();
+  card('你死了', '隊伍往別的樓層走了，沒有人能把你帶上。你在原地斷了氣。\n\n接下來你只能看著隊友。', '觀戰');
 }
 // 全隊都瀕死：這一局結束（存檔做好以後，這裡要刪存檔）
 function teamWipe() {
@@ -796,6 +802,7 @@ function update(dt, now) {
   // 剛掙脫的保護：不管是掙扎、自然鬆開還是敵人放手，只要這一刻從「被抱住」變成「沒被抱住」，0.6 秒內切換不換武器（審查員回報：原本只有最後一下掙扎剛好扣到 0 才有保護）
   if ((P.wasGrab || grab0) && P.grabT <= 0) P.freeT = .6; P.wasGrab = P.grabT > 0;
   srchUpdate(dt, mag > .12); revUpdate(dt, mag > .12);
+  if (P.out) { const R = [...MP.R.values()].find(R => !R.dead && R.f === F.id); if (R) { P.x = R.x; P.z = R.z; P.fx = R.fx; P.fz = R.fz; } }   // 死亡：觀戰，鏡頭與視野跟著一位還活著的隊友
   const busy = P.healT > 0 || P.dead || P.downT > 0 || P.grabT > 0 || P.rootT > 0;
   let sp = 0;
   if (mag > .12 && !busy) {
@@ -806,7 +813,7 @@ function update(dt, now) {
     const l = Math.hypot(mx, mz); moveUnit(P, mx / l * sp * dt, mz / l * sp * dt);
     if (!aim.on) { P.fx += (mx / l - P.fx) * Math.min(1, dt * 12); P.fz += (mz / l - P.fz) * Math.min(1, dt * 12); }
     stepT -= dt * sp; if (stepT <= 0) { stepT = .55; play('step', run ? .6 : P.sneak ? .2 : .4); makeNoise(P.x, P.z, run ? 5 : P.sneak ? .9 : 2.2); }
-  } else if (mag > .12 && P.dead && MP.started) {   // 瀕死（T-022）：只能慢慢爬
+  } else if (mag > .12 && P.dead && !P.out && MP.started) {   // 瀕死（T-022）：只能慢慢爬
     sp = RS.REV.crawl; const l = Math.hypot(mx, mz); moveUnit(P, mx / l * sp * dt, mz / l * sp * dt);
     P.fx += (mx / l - P.fx) * Math.min(1, dt * 4); P.fz += (mz / l - P.fz) * Math.min(1, dt * 4);
     stepT -= dt * sp; if (stepT <= 0) { stepT = .55; makeNoise(P.x, P.z, .9); }
@@ -849,7 +856,7 @@ function update(dt, now) {
   for (const s of SPOTS) { if (s.done && !s.text) continue; const dd = Math.hypot(P.x - s.x - .5, P.z - s.y - .5); if (dd < best) { best = dd; actTarget = s.done ? { k: 'reread', s, label: `再看一次：${s.name}` } : { k: 'spot', s, label: `搜索：${s.name}` }; } }
   for (const g of giList()) { const dd = Math.hypot(P.x - g.x, P.z - g.z); if (dd < Math.min(best, .9)) { best = dd; actTarget = { k: 'gi', g, label: `撿起：${ITEMS[g.id].name}${g.n > 1 ? ' ×' + g.n : ''}` }; } }
   // 瀕死的隊友（T-022）：身上有急救包時最優先（掉在旁邊的東西不會搶走互動鈕）；沒有急救包時照距離，才撿得到他掉的東西
-  if (!P.dead) for (const R of MP.R.values()) { if (!R.dead || R.f !== F.id) continue; const d0 = Math.hypot(P.x - R.x, P.z - R.z), dd = invCount(RS.REV.item) ? -.5 : d0; if (d0 <= RS.REV.r && dd < best) { best = dd; actTarget = { k: 'rev', R, label: `急救：${R.name}` }; } }
+  if (!P.dead) for (const R of MP.R.values()) { if (!R.dead || R.out || R.f !== F.id) continue; const d0 = Math.hypot(P.x - R.x, P.z - R.z), dd = invCount(RS.REV.item) ? -.5 : d0; if (d0 <= RS.REV.r && dd < best) { best = dd; actTarget = { k: 'rev', R, label: `急救：${R.name}` }; } }
   for (const s of STAIRS) { const dd = Math.hypot(P.x - s.x, P.z - s.z); if (dd < Math.min(best, s_isFloor(s) || s.block ? s.r + .3 : .8)) { best = dd; actTarget = { k: 'stairs', s, label: s.block ? '查看樓梯' : s_isFloor(s) ? s.name : s.v === 'ladder' ? '爬防火梯' : '下地鐵' }; } }
   // —— 旅館一樓大門 → 街區 ——
   if (F.indoor && EXIT && !switching && !MP.client && !P.dead && Math.hypot(P.x - (EXIT.x - .5), P.z - (EXIT.y - .5)) < .9) { const sp = FLOORS.district_street.objects.find(o => o.kind === 'spawn'); enterFloor('district_street', sp.x - .5, sp.y - .5, '你推開旅館的玻璃門，雨水打在臉上。街上比裡面更糟。'); }
@@ -898,7 +905,7 @@ function frame(now) {
   camT.x += sk[0]; camT.z += sk[1]; updateCam(); camT.x -= sk[0]; camT.z -= sk[1];
   const pending = chunksFor(now);
   // 角色
-  P.mesh.position.set(P.x, 0, P.z); P.mesh.rotation.y = Math.atan2(P.fx, P.fz); P.mesh.userData.body.position.y = P.sneak ? -.08 : 0; P.mesh.userData.body.scale.y = P.sneak && !P.mesh.userData.rig ? .44 : .5; animHuman(P, dt); updateBody(P, dt);
+  P.mesh.visible = !P.out; P.mesh.position.set(P.x, 0, P.z); P.mesh.rotation.y = Math.atan2(P.fx, P.fz); P.mesh.userData.body.position.y = P.sneak ? -.08 : 0; P.mesh.userData.body.scale.y = P.sneak && !P.mesh.userData.rig ? .44 : .5; animHuman(P, dt); updateBody(P, dt);
   if (P.dead && !P.mesh.userData.rig) { P.mesh.rotation.x = -Math.PI / 2 * .95; P.mesh.position.y = .12; }   // 新身體自己播倒地動作
   else { const k = P.downT > 0 ? 1 : 0; P.downA = (P.downA || 0) + (k - (P.downA || 0)) * Math.min(1, (dt || .016) * 10); P.mesh.rotation.order = 'YXZ'; P.mesh.rotation.x = -1.4 * P.downA; P.mesh.position.y = .1 * P.downA; }
   renderEnemies(dt, now); renderRemotes(dt); banners(dt); mpTick(dt);
@@ -1022,7 +1029,9 @@ const s_isFloor = s => !!s.to && s.to !== F.id && !!FLOORS[s.to];
 let switching = false;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function enterFloor(id, ax, az, text, fromNet) {
-  if (switching || (MP.client && !fromNet)) return; hostFloor(id, ax, az, text); switching = true; paused = true; stick.L = stick.R = null; aim.on = false; aim.tgt = null; P.burst = 0; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none');
+  if (switching || (MP.client && !fromNet)) return;
+  if (MP.host && MP.started) for (const R of MP.R.values()) if (R.dead && !R.out && R.f === F.id) { R.out = true; log(`${R.name}倒在原地，沒能被帶走。`, '#e06a5a'); }   // 換樓層時還瀕死的隊友就算死亡（主人 2026-12-13，免得沒人有急救包又換不了樓層而卡死）
+  hostFloor(id, ax, az, text); switching = true; paused = true; stick.L = stick.R = null; aim.on = false; aim.tgt = null; P.burst = 0; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none');
   play('stairs', .8); $('fade').classList.add('on'); await wait(380);
   cues.length = 0;   // 舊樓層的灰色箭頭不帶到新樓層（PR #28 審查）
   clearHazards(); FST[F.id].z = Z.slice(); for (const e of Z) { e.mark = null; e.lockT = 0; }
@@ -1034,7 +1043,7 @@ async function enterFloor(id, ax, az, text, fromNet) {
   await wait(60); $('fade').classList.remove('on'); paused = false; last = performance.now(); switching = false;
   if (text) log(text);
 }
-initMP({ hostRevive, revDone, revivedBy, teamWipe, hear: (x, z, R) => hear(x, z, R), P, Z, aim, scene, act: () => ACT, floor: () => F.id, makeHuman, animHuman, updateBody, log, play, groan, hurt, damage, makeNoise, moveUnit, tracer, muzzleAt, decal: decalAt, shake: v => { camShake = Math.max(camShake, v); }, DOORS: () => DOORS, applyDoors, enterFloor, switching: () => switching, card, begin: () => startGame(), solidAt, flOn: () => flOn, hostLoot, clientLoot, lootSync, applyLootSync, srch: () => P.srch ? Math.min(1, P.srch.t / P.srch.dur) : P.rev ? Math.min(1, P.rev.t / P.rev.dur) : P.healT > 0 ? 1 - P.healT / P.healMax : 0 });
+initMP({ hostRevive, revDone, revivedBy, teamWipe, dieOut, hear: (x, z, R) => hear(x, z, R), P, Z, aim, scene, act: () => ACT, floor: () => F.id, makeHuman, animHuman, updateBody, log, play, groan, hurt, damage, makeNoise, moveUnit, tracer, muzzleAt, decal: decalAt, shake: v => { camShake = Math.max(camShake, v); }, DOORS: () => DOORS, applyDoors, enterFloor, switching: () => switching, card, begin: () => startGame(), solidAt, flOn: () => flOn, hostLoot, clientLoot, lootSync, applyLootSync, srch: () => P.srch ? Math.min(1, P.srch.t / P.srch.dur) : P.rev ? Math.min(1, P.rev.t / P.rev.dur) : P.healT > 0 ? 1 - P.healT / P.healMax : 0 });
 // 第一次看到某種敵人：顯示舊版立繪與特性
 const sighted = new Set(), banQ = []; let banT = 0;
 function firstSight(e) { if (sighted.has(e.type)) return; sighted.add(e.type); banQ.push(e); }

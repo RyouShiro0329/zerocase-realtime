@@ -184,8 +184,23 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   const hUp = cStarted && await until(h, () => !__G.P.dead, null, 60000);
   const used = await until(c, () => !__G.INV.items.some(i => i.id === 'ifak'), null, 10000);
   t.check(hUp && used && await h.evaluate(() => __G.P.hp === Math.round(__G.P.mhp * .3)), '隊友救起房主：房主剩 30% 生命，隊友的急救包等房主確認後用掉', { 按得到: cAimed, 開始救: cStarted, 房主站起來: hUp, 急救包用掉: used });
+  // 隊友瀕死時房主換樓層：隊友就算死亡，不能再救，改成觀戰（主人 2026-12-13：免得沒人有急救包又換不了樓層而卡死）
+  await c.evaluate(() => { __G.hurt(999999, '測試'); document.getElementById('cx').click(); });
+  await until(h, () => [...__G.MP.R.values()].some(R => R.dead), null, 10000);
+  const f2 = await h.evaluate(() => { const s = __G.stairs.find(s => s.to && s.to !== __G.floor); __G.enterFloor(s.to, s.ax, s.az, '換樓層'); return s.to; });
+  const moved = await until(c, f => __G.floor === f && !__G.switching, f2, 20000) && await until(h, f => __G.floor === f && !__G.switching, f2, 20000);
+  const cOut = await c.evaluate(() => ({ 死亡: !!__G.P.out, 瀕死: __G.P.dead, 卡片: document.getElementById('ch').textContent }));
+  t.check(moved && cOut.死亡 && cOut.瀕死 && cOut.卡片 === '你死了', '隊友瀕死時房主換樓層：隊友就算死亡，跳出「你死了」', cOut);
+  // 不能再救：房主拿著急救包站到隊友的位置，互動鈕不會是「急救」；隊友的身體不顯示，鏡頭跟著房主（觀戰）
+  await c.evaluate(() => document.getElementById('cx').click());
+  const spect = await until(c, () => { const R = [...__G.MP.R.values()].find(R => !R.dead); return R && Math.hypot(__G.P.x - R.x, __G.P.z - R.z) < .3; }, null, 10000);
+  await until(h, () => [...__G.MP.R.values()].some(R => R.out), null, 10000);
+  const noRev = await h.evaluate(async () => { __G.invAdd('ifak', 1); const R = [...__G.MP.R.values()][0]; __G.tp(R.x, R.z);
+    await new Promise(res => { const t0 = __G.gt; const f = () => __G.gt - t0 > .3 ? res() : requestAnimationFrame(f); f(); });
+    return { 互動鈕: document.getElementById('bAct').dataset.l || '', 身體顯示: R.mesh.visible, 死亡: !!R.out }; });
+  t.check(spect && noRev.死亡 && !noRev.互動鈕.startsWith('急救') && !noRev.身體顯示, '死亡的隊友不能再救、身體不顯示，鏡頭跟著還活著的隊友（觀戰）', { 觀戰: spect, 房主: noRev });
   // 全隊瀕死：這一局結束
-  await h.evaluate(() => __G.hurt(999999, '測試')); await c.evaluate(() => __G.hurt(999999, '測試'));
+  await h.evaluate(() => __G.hurt(999999, '測試')); await c.evaluate(() => __G.hurt(999999, '測試'));   // 隊友已經死亡，房主倒下就是全隊倒下
   const over = await until(h, () => document.getElementById('ch').textContent === '全隊倒下了', null, 15000) && await until(c, () => document.getElementById('ch').textContent === '全隊倒下了', null, 15000);
   t.check(over, '全隊瀕死：兩邊都跳出「全隊倒下了」');
 });
