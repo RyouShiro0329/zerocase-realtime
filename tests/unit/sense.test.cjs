@@ -30,11 +30,10 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
   ok(!N.arrowOn({ ...at(5, 0), dead: true }, P, true, true), '死掉的敵人沒有箭頭');
   // 隔牆聲音
   ok(near(N.hearRange(10), 6), '隔牆聽得到的距離＝原本範圍 ×0.6', N.hearRange(10));
-  ok(N.hearOn(5, 10, false, false) && !N.hearOn(7, 10, false, false) && N.hearOn(5, 10, false, true), '隔牆：6 公尺內聽得到、7 公尺聽不到（不管在不在視野角度內）');
-  ok(N.hearOn(9, 10, true, false) && !N.hearOn(11, 10, true, false), '中間沒牆、在視野外（背後）：照原本的距離，9 公尺聽得到、11 公尺聽不到');
-  ok(!N.hearOn(2, 10, true, true), '中間沒牆、在視野內（看得到）：不出灰色箭頭，交給紅色箭頭');
+  ok(N.hearOn(5, 10, false) && !N.hearOn(7, 10, false), '隔牆：6 公尺內聽得到、7 公尺聽不到');
+  ok(!N.hearOn(2, 10, true), '中間沒牆（例如在背後）：不出現灰色箭頭（主人選：只有隔牆才顯示）');
   ok(near(N.arcHalf(), deg(40)), '感知 0：方向偏差範圍 ±40°');
-  set({ per: 5 }); ok(near(N.arcHalf(), deg(32)) && near(N.hearRange(10), 7.5) && near(N.hearRange(10, false), 12.5), '感知 5：方向偏差範圍變窄（±32°）、聽得更遠', [N.arcHalf(), N.hearRange(10)]); set({});
+  set({ per: 5 }); ok(near(N.arcHalf(), deg(32)) && near(N.hearRange(10), 7.5), '感知 5：方向偏差範圍變窄（±32°）、聽得更遠', [N.arcHalf(), N.hearRange(10)]); set({});
   { const a = [0, .5, 1].map(r => N.cueAngle(0, 0, 0, 5, r)), t = Math.PI / 2, h = N.arcHalf() * N.SENSE.jit;
     ok(near(a[1], t) && near(a[0], t - h) && near(a[2], t + h), '灰色箭頭的方向故意歪掉，最多半角的一半', a); }
   console.log(`✓ sense：${n} 項通過`);
