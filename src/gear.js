@@ -6,6 +6,8 @@ export const ITEMS = DATA.items;
 // 戰術版沒有、即時版自己加的道具（gamedata.json 由 tools/prep-from-tactics.cjs 整份產生，不要手改，所以寫在這裡）
 // 槍械保養組（T-020）：在背包點槍按「保養」用掉一份
 ITEMS.gunkit = { id: 'gunkit', name: '槍械保養組', cat: 'tool', w: 1, stack: 5, desc: '通條、刷子、槍油和擦拭布。在背包點槍，按「保養」用掉一份，把槍的狀態恢復到最大；每保養一次，最大狀態會降一點。', use: '保養', weaponId: null, ammoLabel: '', icon: '' };
+// 雷射瞄準器（T-020 第二個 PR）：改裝零件，在背包點槍按「改裝」打開改裝頁，裝在「側面導軌」那一欄
+ITEMS.laser = { id: 'laser', name: '雷射瞄準器', cat: 'tool', w: 1, stack: 3, desc: '夾在槍上的紅色雷射。沒時間好好瞄準的時候（腰射、邊走邊打）槍口指哪裡一眼就知道，瞄準線張得沒那麼開；停下來瞄準合到最細時沒有幫助。在背包點槍，按「改裝」裝上。', weaponId: null, ammoLabel: '', icon: '' };
 const $ = id => document.getElementById(id);
 
 /* ================= 音效：解碼成 WebAudio 緩衝，有距離衰減與左右聲道 ================= */
@@ -86,6 +88,21 @@ export const WPN = {
   sw_model500: { cls: 'heavyGun', str: 3, ammo: 'ammo500', cap: 5, mode: 'semi', cycle: .75, reload: 'mag', rt: 2.8, dmg: [98, 132], pel: 1, spread: [.17, .035], aimTime: 1, range: 15, noise: 17, fire: 'm500_fire', rl: 'm500_reload', pen: 2, rec: 65, heat: .03, revolver: 1 },
   remington870: { cls: 'heavyGun', manual: 1, ammo: 'shell', cap: 8, mode: 'pump', cycle: .8, reload: 'single', rt: .55, dmg: [19, 35], pel: 8, pelSpread: .12, spread: [.14, .06], aimTime: .5, range: 11, noise: 17, fire: 'sg_fire', cyc: 'sg_pump', cycDelay: .3, rlEach: 'sg_shell', rec: 35, heat: .04 },
 };
+// 改裝（T-020 第二個 PR，主人 2026-12-13 定案：欄位清單頁，參考生存遊戲的改裝介面，不用工具）
+// SLOT＝欄位名稱；WPN 的 slots＝這把槍有哪些欄位（照現實構造）；INV.mods[槍]＝{ 欄位: 零件 }
+// PART＝零件：slot 裝在哪一欄、guns 哪些槍裝得上、t／off 裝上／拆下要幾秒（屬性 0，吃智力）、hip 腰射與移動時瞄準線的倍率
+export const SLOT = { muzzle: '槍口', optic: '瞄具', side: '側面導軌', under: '下掛', mag: '彈匣', stock: '槍托' };   // 彈匣欄之後放擴容彈匣（跟卡彈的大彈匣規則接起來），目前沒有零件
+export const PART = {
+  // 雷射（主人選「腰射與移動更準」）：腰射寬度與移動時多張開的部分 ×0.7，合到最細的寬度與時間不變（數值暫定，試玩再調）
+  // 照現實（主人選）：貝瑞塔用扳機護弓夾式、S&W 500 用握把式、MP5／FAL／雷明頓 870 用導軌或護木夾具；Model 70 是裝瞄準鏡的獵槍，不裝
+  laser: { slot: 'side', guns: ['pistol', 'mp5', 'fal', 'sw_model500', 'remington870'], t: 6, off: 3, hip: .7 },
+};
+// 彈匣欄：可拆彈匣的槍（貝瑞塔、MP5、FAL）和雷明頓 870（彈倉延長管）；Model 70 是固定彈倉、S&W 500 是左輪，沒有
+const SLOTS = { win_model70: ['optic', 'stock'], pistol: ['side', 'mag'], mp5: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], fal: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], sw_model500: ['optic', 'side'], remington870: ['optic', 'side', 'mag', 'stock'] };
+for (const k in SLOTS) WPN[k].slots = SLOTS[k];
+export const fits = (part, gun) => !!PART[part] && !!WPN[gun]?.slots?.includes(PART[part].slot) && PART[part].guns.includes(gun);
+export const modsOf = id => INV.mods[id] || {};
+export const partIn = (id, slot) => modsOf(id)[slot] || null;
 // cls：徒手類／輕型近戰／重型近戰；str：力量需求（沒達到揮得慢、傷害少）
 // 範圍攻擊（T-027，主人 2026-12-12 定案）：reach＝觸及距離（公尺，從人的中心量到敵人身體邊緣）、arc＝扇形半角（度）；
 // 扇形碰到身體就打到，由近到遠依序吃 fall 的倍率（最後一個倍率給之後全部；0＝打不到，例如軍刀刺不穿第二隻）
@@ -116,7 +133,7 @@ export function meleeTargets(m, px, pz, fx, fz, list, see) {
 }
 
 // 道具類別（stats.js 的 ICLS_NAME）：新增道具時填這裡，效果自動套用（醫療吃智力）。材料、彈藥不屬於這四類
-export const ICLS = { med: 'medical', bandage: 'medical', painkiller: 'medical', splint: 'medical', antibiotic: 'medical', gunkit: 'tool' };
+export const ICLS = { med: 'medical', bandage: 'medical', painkiller: 'medical', splint: 'medical', antibiotic: 'medical', gunkit: 'tool', laser: 'tool' };
 // 背包、詳細說明用的一行：類別、手動上膛、力量需求（沒達到時寫出需要多少、目前多少）
 export function clsLine(id) {
   const w = WPN[id] || MELEE[id], ic = ICLS[id]; if (!w) return ic ? ICLS_NAME[ic] : '';
@@ -127,8 +144,9 @@ export function clsLine(id) {
 
 /* ================= 背包：5 欄，排數看力量（力量 0～1 是 4 排，每 2 點加 1 排），步槍類佔兩格 ================= */
 // 裝備欄兩格：槍、近戰（2026-12-10 主人定案）；hand＝現在拿在手上的是哪一格（gun／melee）
+// mods＝改裝（{ 欄位: 零件 }，T-020 第二個 PR）
 // 槍械狀態（T-020）：cond＝狀態 [目前, 最大]（%）、heat＝熱度（0～1）、jam＝卡住的故障 { k: 種類, known: 檢查過了沒 }；跟 mags 一樣以槍的代號為鍵（一種槍只帶一把）
-export const INV = { cols: 5, rows: 4, items: [], firearm: null, melee: 'fists', hand: 'melee', mags: {}, cond: {}, heat: {}, jam: {} };
+export const INV = { cols: 5, rows: 4, items: [], firearm: null, melee: 'fists', hand: 'melee', mags: {}, cond: {}, heat: {}, jam: {}, mods: {} };
 const ORDER = ['firearm', 'melee-weapon', 'healing', 'treatment', 'tool', 'ammunition', 'material'];
 function layout(list) {
   const occ = Array.from({ length: INV.rows }, () => new Array(INV.cols).fill(null)), pos = [];
@@ -159,11 +177,43 @@ export function usedCells() { const l = layout(INV.items); return l ? l.pos.redu
 let sel = null, hooks = {};
 export function bindBag(h) { hooks = h; $('bagX').onclick = closeBag; $('bag').addEventListener('pointerdown', e => { if (e.target.id === 'bag') closeBag(); }); }
 export const bagOpen = () => !$('bag').hidden;
+// 改裝頁（T-020 第二個 PR）：modGun＝正在看哪一把槍、modOpen＝展開了哪一欄的零件清單
+let modGun = null, modOpen = null;
+export const modPage = () => modGun;
+// 背包說明裡的一行：裝了哪些改裝
+export function modLine(id) { const m = Object.values(modsOf(id)); return m.length ? `<br>改裝：${m.map(k => ITEMS[k]?.name || k).join('、')}` : ''; }
+// 這把槍改裝後的效果（給玩家看的一句話）
+function modEffect(id) {
+  const out = []; for (const k of Object.values(modsOf(id))) { const pt = PART[k]; if (pt?.hip) out.push(`${ITEMS[k].name}：腰射與移動時的瞄準線 ×${pt.hip}（最細不變；縮的速度不變，所以從腰射合到最細比較快）`); }
+  return out.length ? out.join('<br>') : '沒有改裝。';
+}
+function renderMod() {
+  const id = modGun, d = ITEMS[id], wd = WPN[id], M = $('modp'), T = (k, on) => hooks.modT?.(k, on) ?? (on ? PART[k].t : PART[k].off);
+  let rows = '';
+  for (const sl of wd.slots) {
+    const cur = partIn(id, sl), open = modOpen === sl;
+    rows += `<div class="mrow${open ? ' open' : ''}" data-slot="${sl}"><span class="mn">${SLOT[sl]}</span><b class="${cur ? '' : 'none'}">${cur ? esc(ITEMS[cur].name) : '空'}</b>`
+      + (cur ? (hooks.room && !hooks.room(cur) ? '<button disabled>背包滿了，拆不下來</button>' : `<button data-off="${sl}">拆下（${T(cur, false)} 秒）</button>`) : `<button data-pick="${sl}">${open ? '收起' : '選零件'}</button>`) + '</div>';
+    if (open && !cur) {
+      const ps = [...new Set(INV.items.map(i => i.id))].filter(k => PART[k]?.slot === sl);
+      rows += '<div class="mlist">' + (ps.length ? ps.map(k => fits(k, id) ? `<button data-on="${k}">裝上${esc(ITEMS[k].name)}（${T(k, true)} 秒）</button>` : `<span class="no">${esc(ITEMS[k].name)}：這把槍裝不上</span>`).join('')
+        : '<span class="no">背包裡沒有能裝在這一欄的零件。</span>') + '</div>';
+    }
+  }
+  M.innerHTML = `<div class="mh"><button data-back>‹ 返回背包</button><b>改裝：${esc(d.name)}</b><small>${condHtml(id)}</small></div>`
+    + `<div class="mb"><div class="mg">${d.icon ? `<img src="${d.icon}" alt="">` : ''}<p>${modEffect(id)}</p><p class="hint2">裝上、拆下時要停下來，不能移動；受傷會中斷，零件不會不見。</p></div><div class="ms">${rows}</div></div>`;
+  M.querySelector('[data-back]').onclick = () => { modGun = null; play('click', .6); renderBag(); };
+  M.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { modOpen = modOpen === b.dataset.pick ? null : b.dataset.pick; play('click', .6); renderBag(); });
+  M.querySelectorAll('[data-on]').forEach(b => b.onclick = () => { const k = b.dataset.on; modOpen = null; hooks.mod?.(id, PART[k].slot, k); if (bagOpen()) renderBag(); });
+  M.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { hooks.mod?.(id, b.dataset.off, null); if (bagOpen()) renderBag(); });
+}
 export function openBag() { play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
-export function closeBag() { if ($('bag').hidden) return; play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
+export function closeBag() { modGun = null; modOpen = null; if ($('bag').hidden) return; play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
 function esc(s) { return String(s).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
 const equipped = id => INV.firearm === id || INV.melee === id;
 export function renderBag() {
+  if (modGun && !INV.items.some(i => i.id === modGun)) modGun = null;   // 那把槍不在背包了（丟掉、被搶）：回到背包
+  $('bb').hidden = !!modGun; $('modp').hidden = !modGun; if (modGun) { $('bagCap').textContent = `${usedCells()} / ${INV.cols * INV.rows} 格`; return renderMod(); }
   const L = layout(INV.items), g = $('grid'); let h = ''; g.style.gridTemplateRows = `repeat(${INV.rows},var(--cell,62px))`;
   for (let r = 0; r < INV.rows; r++) for (let c = 0; c < INV.cols; c++) if (!L.occ[r][c]) h += `<div class="slot empty" style="grid-row:${r + 1};grid-column:${c + 1}"></div>`;
   L.pos.forEach(p => {
@@ -200,11 +250,12 @@ function renderDetail() {
   const d = ITEMS[sel.id], wd = WPN[sel.id], m = MELEE[sel.id];
   let info = '', acts = [];
   if (wd || m) info = clsLine(sel.id) + (wd ? '<br>' : '');
-  if (wd) { info += `槍內 ${INV.mags[sel.id] ?? 0} / ${wd.cap} 發　・　備用 ${count(wd.ammo)} 發<br>${{ bolt: '栓動，每發手動拉槍機', semi: '半自動', burst: wd.burst + ' 發點放', pump: '泵動，每發手動上膛' }[wd.mode]}　・　${wd.reload === 'single' ? '逐發填彈' : '更換彈匣'}`; info += '<br>' + condHtml(sel.id); if (INV.firearm !== sel.id) acts.push(['equip', '裝備']); if (hooks.service && count('gunkit')) acts.push(['service', '保養']); }
+  if (wd) { info += `槍內 ${INV.mags[sel.id] ?? 0} / ${wd.cap} 發　・　備用 ${count(wd.ammo)} 發<br>${{ bolt: '栓動，每發手動拉槍機', semi: '半自動', burst: wd.burst + ' 發點放', pump: '泵動，每發手動上膛' }[wd.mode]}　・　${wd.reload === 'single' ? '逐發填彈' : '更換彈匣'}`; info += '<br>' + condHtml(sel.id) + modLine(sel.id); if (INV.firearm !== sel.id) acts.push(['equip', '裝備']); if (hooks.service && count('gunkit')) acts.push(['service', '保養']); if (hooks.mod && wd.slots?.length) acts.push(['mod', '改裝']); }
   else if (m) { if (INV.melee !== sel.id) acts.push(['equip', '裝備']); }
   else if (d.cat === 'ammunition') { const who = Object.entries(WPN).filter(([, w]) => w.ammo === sel.id).map(([k]) => ITEMS[k]?.name).filter(Boolean); info = `${count(sel.id)} 發${who.length ? '　・　' + who.join('、') + ' 使用' : ''}`; }
+  else if (PART[sel.id]) { const pt = PART[sel.id]; info = `改裝零件（${SLOT[pt.slot]}）　・　${count(sel.id)} 個<br>裝得上：${pt.guns.map(g => ITEMS[g]?.name).filter(Boolean).join('、')}`; }
   else { info = (ICLS[sel.id] ? clsLine(sel.id) + '　・　' : '') + (d.stack > 1 ? `${count(sel.id)} 個` : ''); const u = hooks.useLabel?.(sel.id); if (u) acts.push(['use', u]); }
   if (hooks.drop && !equipped(sel.id)) acts.push(['drop', '丟在地上']);
   D.innerHTML = `<div class="dh">${d.icon ? `<img src="${d.icon}" alt="">` : ''}<div><b>${esc(d.name)}</b><small>${info}</small></div></div><p>${esc(d.desc || '')}</p><div class="acts">${acts.map(([k, t]) => `<button data-a="${k}">${t}</button>`).join('')}</div>`;
-  D.querySelectorAll('button[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a, id = sel.id; if (a === 'equip') hooks.equip?.(id); if (a === 'use') hooks.use?.(id); if (a === 'service') hooks.service?.(id); if (a === 'drop') hooks.drop?.(sel); if (!INV.items.includes(sel)) sel = null; if (!bagOpen()) return; renderBag(); });
+  D.querySelectorAll('button[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a, id = sel.id; if (a === 'equip') hooks.equip?.(id); if (a === 'use') hooks.use?.(id); if (a === 'service') hooks.service?.(id); if (a === 'mod') { modGun = id; modOpen = null; } if (a === 'drop') hooks.drop?.(sel); if (!INV.items.includes(sel)) sel = null; if (!bagOpen()) return; renderBag(); });
 }

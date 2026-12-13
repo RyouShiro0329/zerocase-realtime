@@ -122,6 +122,18 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #det p{margin:0 0 8px}#det .hint2{color:#8b8578}
 #det .acts{display:flex;gap:6px}#det .acts button{flex:1;height:42px;font-size:14px;border-color:#8c7a50}
 #det .st2{border-top:1px solid #3a372f;padding-top:8px;color:#b8b0a0}
+/* 改裝頁（T-020 第二個 PR）：左邊槍與效果，右邊欄位清單（欄位清單，參考生存遊戲的改裝介面） */
+#modp{padding:10px;overflow:auto;min-height:0;font-size:13px;color:#d8d2c4}#modp[hidden],.bb[hidden]{display:none}
+#modp .mh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}#modp .mh b{font-size:15px;font-weight:500;color:var(--gold)}#modp .mh small{color:#a8a090;font-size:12px}
+#modp .mh button{height:36px;padding:0 12px;font-size:13px}
+#modp .mb{display:flex;gap:12px}#modp .mg{flex:0 0 200px;line-height:1.6}#modp .mg img{width:100%;height:90px;object-fit:contain;background:#030403;border:1px solid #625e53;border-radius:2px}
+#modp .mg p{margin:6px 0}#modp .hint2{color:#8b8578;font-size:12px}
+#modp .ms{flex:1 1 auto;display:flex;flex-direction:column;gap:5px;min-width:0}
+#modp .mrow{display:grid;grid-template-columns:76px 1fr auto;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--line);border-radius:3px;background:rgba(0,0,0,.35)}
+#modp .mrow.open{border-color:var(--gold)}#modp .mn{font-size:12px;color:var(--muted);letter-spacing:1px}#modp .mrow b{font-weight:500}#modp .mrow b.none{color:#6f695f;font-weight:400}
+#modp .mrow button{height:34px;padding:0 10px;font-size:13px;border-color:#8c7a50}
+#modp .mlist{display:flex;flex-direction:column;gap:5px;padding:0 0 4px 84px}#modp .mlist button{height:38px;font-size:13px;border-color:var(--gold);color:var(--gold)}#modp .mlist .no{color:#8b8578;font-size:12px}
+@media(max-width:700px){#modp .mg{flex-basis:150px}}
 @media(max-width:700px){#eqc{flex-basis:150px}}
 @media(max-height:330px){#grid{--cell:52px}}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:6}#fade.on{opacity:1;pointer-events:auto}
@@ -172,7 +184,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="prog"><b></b></div>
  <div id="bag" hidden><div class="bw">
   <div class="bh"><b>背包</b><span id="bagCap"></span><span class="ps">時間不會停</span><span id="ver">版本 /*VER*/</span><button id="bagX">關閉</button></div>
-  <div class="bb"><div id="eqc"></div><div id="grid"></div><div id="det"></div></div></div></div>
+  <div class="bb" id="bb"><div id="eqc"></div><div id="grid"></div><div id="det"></div></div><div id="modp" hidden></div></div></div>
  <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
  </div>
  <div id="fade"></div>

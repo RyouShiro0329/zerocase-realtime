@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows, meleeTargets } from './gear.js';
+import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows, meleeTargets, PART, SLOT, fits, partIn, modsOf } from './gear.js';
 import * as ST from './stats.js';
 import * as JM from './jam.js';
 import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf } from './world.js';
@@ -317,9 +317,14 @@ function pickTarget() {
   return best;
 }
 // 瞄準進度 aim.t（秒）和瞄準線寬度是同一件事：0＝腰射寬度、aimT＝最細（合完）、負的＝比腰射還寬，最低 aimLo＝最寬（腰射＋AIM.move）。寬度和 aim.t 成正比，所以縮、張都是勻速
-const aimSlope = w => (w.spread[0] - w.spread[1]) / ST.aimT(w);   // 每秒縮多少半角（弧度）
-const aimLo = w => -AIM.move / aimSlope(w);
-const spread = () => { const w = W0(); return (P.hurtLimb === 'arm' ? .06 : 0) + (P.dazeT > 0 ? .1 : 0) + w.spread[0] - aimSlope(w) * clamp(aim.t, aimLo(w), ST.aimT(w)); };
+// 改裝（T-020 第二個 PR）：雷射讓腰射寬度與移動時多張開的部分變窄（PART 的 hip），最細的寬度不變；這裡的 w 都是手上那把槍
+// 縮的速度（每秒縮多少角度）跟沒裝一樣（主人 2026-12-13 選，PR #27 審查發現）：雷射只是讓起點比較窄，所以從腰射合到最細比較快（aimFull 比 aimT 短），移動後、後座回穩也不會變慢
+const hipK = () => { let k = 1; for (const p of Object.values(modsOf(INV.firearm))) k *= PART[p]?.hip || 1; return k; };
+const hipW = w => w.spread[0] * hipK();   // 腰射寬度（半角）
+const aimSlope = w => (w.spread[0] - w.spread[1]) / ST.aimT(w);   // 每秒縮多少半角（弧度），不受改裝影響
+const aimFull = w => hipK() === 1 ? ST.aimT(w) : (hipW(w) - w.spread[1]) / aimSlope(w);   // 從腰射合到最細要幾秒（沒改裝就是 aimT）
+const aimLo = w => -AIM.move * hipK() / aimSlope(w);
+const spread = () => { const w = W0(); return (P.hurtLimb === 'arm' ? .06 : 0) + (P.dazeT > 0 ? .1 : 0) + hipW(w) - aimSlope(w) * clamp(aim.t, aimLo(w), aimFull(w)); };
 const magOf = () => INV.mags[INV.firearm] || 0;
 function fire() {
   if (INV.hand === 'melee') return meleeAim();   // 拿近戰武器：右搖桿放開＝朝瞄準方向揮
@@ -341,7 +346,7 @@ function shoot() {
     return; }
   INV.mags[gid]--; P.burst--; cond[0] = Math.max(0, cond[0] - JM.wearOf(w)); INV.heat[gid] = Math.min(1, (INV.heat[gid] || 0) + JM.heatOf(w));   // 每開一發照後座能量磨損、變燙
   const st = aim.shotTgt; if (st && !st.dead && los(P.x, P.z, st.x, st.z)) { const dx = st.x - P.x, dz = st.z - P.z, l = Math.hypot(dx, dz) || 1; aim.dx = dx / l; aim.dz = dz / l; }
-  const tk = clamp(aim.t / ST.aimT(w), 0, 1);   // 開槍當下瞄準線合起的比例（1＝合完，這一槍打中會爆頭）
+  const tk = clamp(aim.t / aimFull(w), 0, 1);   // 開槍當下瞄準線合起的比例（1＝合完，這一槍打中會爆頭）
   aim.off = (Math.random() * 2 - 1) * spread();   // 這一槍偏離瞄準方向的角度（測試會讀）
   const a0 = Math.atan2(aim.dz, aim.dx) + aim.off;   // 子彈在兩條瞄準線之間平均分布
   play(w.fire, 1, undefined, undefined, { jit: .05 }); muzzle.position.set(P.x + Math.cos(a0) * .5, .8, P.z + Math.sin(a0) * .5); muzzle.intensity = 34;
@@ -356,7 +361,7 @@ function shoot() {
   myShot(w.fire, trs, [r2(P.x + Math.cos(a0) * .5), r2(P.z + Math.sin(a0) * .5)]);
   for (const [u, dm0] of hits) { const head = w.pel === 1 && tk >= 1 && u === st,   // 爆頭不擲骰：瞄準線合完（準心出現）那一槍打中鎖定的目標才算；沒合完只會打到身體或打空
     dm = Math.round(dm0 * (head ? 2 : 1)); const dx = u.x - P.x, dz = u.z - P.z, l = Math.hypot(dx, dz) || 1; damage(u, dm, dx / l, dz / l, head); log(head ? `爆頭。${u.name}${u.dead ? '直接倒下' : '晃了一下'}。（-${dm}）` : `命中${u.name}。（-${dm}）`, '#ffd0a0'); }
-  makeNoise(P.x, P.z, w.noise); { const r = ST.recoil(w), w0 = spread(); aim.t = Math.max(aimLo(w), Math.min(aim.t, ST.aimT(w)) - r.kick / aimSlope(w)); camShake = Math.max(camShake, r.shake); aim.rec = { ...r, w0, w1: spread() }; }   // 後座力（T-019）：照後座能量與力量擴張一段（最多到最寬）、鏡頭震動
+  makeNoise(P.x, P.z, w.noise); { const r = ST.recoil(w), w0 = spread(); aim.t = Math.max(aimLo(w), Math.min(aim.t, aimFull(w)) - r.kick / aimSlope(w)); camShake = Math.max(camShake, r.shake); aim.rec = { ...r, w0, w1: spread() }; }   // 後座力（T-019）：照後座能量與力量擴張一段（最多到最寬）、鏡頭震動
   if (mf) { setJam(gid, mf); P.burst = 0; return; }   // 這發打出去了，但下一發卡住（退殼不良、供彈不良、卡殼）
   if (P.burst <= 0) { P.cyc = ST.cycleT(w); if (w.cyc) play(w.cyc, .8, undefined, undefined, { delay: (w.cycDelay || 0) * P.cyc / w.cycle }); }   // 手動上膛的拉栓、泵動吃敏捷
   else P.burstT = w.bi;
@@ -404,10 +409,12 @@ function struggle() {
 }
 // 槍械狀態與卡彈（T-020）：狀態 [目前, 最大]；卡住時裝填鈕變成「檢查」→「排除」；檢查、排除、保養的時間吃智力
 const condOf = id => INV.cond[id] || (INV.cond[id] = [100, 100]);
-// 槍掉到地上、撿起來時跟著槍走的狀態：[目前, 最大, 卡住的種類（沒有就 0）, 檢查過了沒]
-const gunSt = id => { if (!WPN[id]) return 0; const c = condOf(id), j = INV.jam[id]; return [Math.round(c[0] * 100) / 100, Math.round(c[1] * 100) / 100, j ? j.k : 0, j?.known ? 1 : 0]; };
-function setGunSt(id, st) { if (!WPN[id]) return; const a = Array.isArray(st) ? st : [100, 100]; INV.cond[id] = [+a[0] || 0, +a[1] || 0]; INV.heat[id] = 0; if (a[2] && JM.MALF[a[2]]) INV.jam[id] = { k: a[2], known: !!a[3] }; else delete INV.jam[id]; }
-function forgetGun(id) { delete INV.mags[id]; delete INV.cond[id]; delete INV.heat[id]; delete INV.jam[id]; }
+// 槍掉到地上、撿起來時跟著槍走的狀態：[目前, 最大, 卡住的種類（沒有就 0）, 檢查過了沒, 改裝 { 欄位: 零件 }（有改裝才有這一格）]
+const gunSt = id => { if (!WPN[id]) return 0; const c = condOf(id), j = INV.jam[id], m = modsOf(id), a = [Math.round(c[0] * 100) / 100, Math.round(c[1] * 100) / 100, j ? j.k : 0, j?.known ? 1 : 0]; if (Object.keys(m).length) a.push({ ...m }); return a; };
+function setGunSt(id, st) { if (!WPN[id]) return; const a = Array.isArray(st) ? st : [100, 100]; INV.cond[id] = [+a[0] || 0, +a[1] || 0]; INV.heat[id] = 0; if (a[2] && JM.MALF[a[2]]) INV.jam[id] = { k: a[2], known: !!a[3] }; else delete INV.jam[id];
+  const m = {}; if (a[4] && typeof a[4] === 'object') for (const [sl, k] of Object.entries(a[4])) if (fits(k, id) && PART[k].slot === sl) m[sl] = k;   // 連線傳來的改裝也檢查一次：欄位、零件對得上才收
+  if (Object.keys(m).length) INV.mods[id] = m; else delete INV.mods[id]; }
+function forgetGun(id) { delete INV.mags[id]; delete INV.cond[id]; delete INV.heat[id]; delete INV.jam[id]; delete INV.mods[id]; }
 function setJam(id, k) {
   const known = JM.knowsAtOnce(); INV.jam[id] = { k, known }; P.burst = 0; P.relT = 0;
   log(known ? `槍卡住了：${JM.MALF[k].name}。按「排除」。` : '槍卡住了！按「檢查」看是哪裡卡住。', '#e06a5a');
@@ -431,6 +438,26 @@ function serviceGun(id) {
   const c = condOf(id); if (c[0] >= c[1] - .5 && !INV.jam[id]) return log('這把槍的狀態已經是最好的了。', '#e0a46a');
   const t = +JM.serviceT().toFixed(1); closeBag(); P.healT = t; P.healMax = t; P.healId = 'gunkit'; P.svcGun = id; P.fixT = 0; P.relT = 0; play('rummage', .7);
   log(`你停下來拆開${ITEMS[id].name}保養……（${t} 秒，不能移動）`);
+}
+// 改裝（T-020 第二個 PR）：改裝頁按「裝上／拆下」，關上背包、停下來花時間（不能移動，受傷會中斷、零件不會不見），時間吃智力
+const modT = (k, on) => +((on ? PART[k].t : PART[k].off) * ST.quick('int')).toFixed(1);
+function modJob(id, slot, part) {
+  if (!WPN[id]?.slots?.includes(slot) || !invCount(id) || P.healT > 0 || P.downT > 0) return;
+  const cur = partIn(id, slot);
+  if (part) { if (cur || !fits(part, id) || !invCount(part)) return; }
+  else { if (!cur) return; if (!roomFor(cur)) return log(`背包滿了，拆下來的${ITEMS[cur].name}放不下。`, '#e0a46a'); }
+  const t = modT(part || cur, !!part); closeBag(); P.healT = t; P.healMax = t; P.healId = 'mod'; P.modJob = { id, slot, part }; P.fixT = 0; P.relT = 0; play('click', .7);
+  log(part ? `你停下來把${ITEMS[part].name}裝到${ITEMS[id].name}上……（${t} 秒，不能移動）` : `你停下來把${ITEMS[cur].name}從${ITEMS[id].name}上拆下來……（${t} 秒，不能移動）`);
+}
+function modDone() {
+  const { id, slot, part } = P.modJob || {}; P.modJob = null; if (!id) return;
+  if (!invCount(id)) return log('那把槍已經不在背包裡，改裝中斷了。', '#e0a46a');
+  if (part) { if (partIn(id, slot) || !invTake(part, 1)) return log(`背包裡已經沒有${ITEMS[part].name}了，改裝中斷了。`, '#e0a46a');
+    INV.mods[id] = { ...modsOf(id), [slot]: part }; play('equip', .7); return log(`${ITEMS[part].name}裝好了。${ITEMS[id].name}的${SLOT[slot]}：${ITEMS[part].name}。`, '#9fc79a'); }
+  const cur = partIn(id, slot); if (!cur) return;
+  if (!invAdd(cur, 1)) return log(`背包滿了，拆下來的${ITEMS[cur].name}放不下，改裝中斷了。`, '#e0a46a');
+  const m = { ...modsOf(id) }; delete m[slot]; if (Object.keys(m).length) INV.mods[id] = m; else delete INV.mods[id]; play('equip', .6);
+  log(`你把${ITEMS[cur].name}拆下來，放回背包。`, '#9fc79a');
 }
 function reload() {
   if (W0() && INV.jam[INV.firearm]) return fixJam();
@@ -465,7 +492,7 @@ bindBag({
   hint: () => '背包打開時，時間不會停，周圍的感染者照樣會過來。',
   onOpen() { const ps = document.querySelector('#bag .ps'); if (ps) ps.textContent = '時間不會停'; paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
   onClose() { paused = false; bagUp = false; last = performance.now(); hud(); },
-  equip, use: useItem, service: serviceGun, unequip, swap: () => swapHand(),
+  equip, use: useItem, service: serviceGun, mod: modJob, modT, room: id => roomFor(id), unequip, swap: () => swapHand(),
   useLabel: id => HEAL[id]?.lbl,
   statusHtml: () => `<div class="st2">生命 ${P.hp}/${P.mhp}${P.bleed ? '　<b style="color:#e06a5a">流血中</b>' : ''}${P.infect ? `　感染 ${P.infect}%` : ''}${P.painT > 0 ? '　止痛中' : ''}<br>槍械：${INV.firearm ? ITEMS[INV.firearm].name : '沒有'}<br>近戰：${ITEMS[INV.melee]?.name || MELEE[INV.melee]?.name || '徒手'}<br>屬性：${ST.ATTRS.map(k => ST.ATTR_NAME[k] + ' ' + ST.pt(k)).join('　')}</div>`,
 });
@@ -726,7 +753,7 @@ function update(dt, now) {
   const fl = Math.hypot(P.fx, P.fz) || 1; P.fx /= fl; P.fz /= fl;
   // 瞄準線寬度（T-019，主人 2026-12-12 定案）：在移動就勻速張回最寬；站著瞄準時勻速縮到最細（最多到合完，不會因為瞄得久就連續好幾槍爆頭）；
   // 站著沒瞄準：比腰射寬的照樣勻速縮回腰射，比腰射細的在 AIM.drop 秒內放回腰射（還有子彈沒射出去時先不放，不然放開右搖桿那一槍會少了合完）
-  { const w = W0(); if (!w) aim.t = 0; else { const cap = ST.aimT(w), lo = aimLo(w);
+  { const w = W0(); if (!w) aim.t = 0; else { const cap = aimFull(w), lo = aimLo(w);
     if (sp > .05) aim.t = Math.max(lo, Math.min(aim.t, cap) - dt * (cap - lo) / AIM.open);
     else if (aim.on) aim.t = Math.min(cap, aim.t + dt);
     else if (aim.t < 0) aim.t = Math.min(0, aim.t + dt);
@@ -743,7 +770,7 @@ function update(dt, now) {
       if (w.reload === 'mag') { if (P.relT >= rt) { const n = invTake(w.ammo, Math.min(w.cap - magOf(), invCount(w.ammo))); INV.mags[INV.firearm] += n; P.relT = 0; } }
       else if (P.relT >= rt) { P.relT = .001; if (magOf() < w.cap && invCount(w.ammo)) { invTake(w.ammo, 1); INV.mags[INV.firearm]++; play(w.rlEach, .75); } if (magOf() >= w.cap || !invCount(w.ammo)) { P.relT = 0; if (w.rlEnd) play(w.rlEnd, .7); else if (w.cyc) play(w.cyc, .7); } } } }
   if (P.bleed) { P.bleedT -= dt; if (P.bleedT <= 0) { P.bleedT = 1.5; P.hp = Math.max(1, P.hp - 1); if (Math.random() < .25) { extraDecals.push({ k: 'blood', x: P.x, y: P.z, s: Math.random() * 1e9 }); rebakeAround(P.x, P.z); } } }
-  if (P.healT > 0) { P.healT -= dt; $('prog').style.display = 'block'; $('prog').firstChild.style.width = (1 - P.healT / P.healMax) * 100 + '%'; if (P.healT <= 0) { const id = P.healId; if (id === 'gunkit' && !invCount(P.svcGun)) log('那把槍已經不在背包裡，保養中斷了（保養組沒有用掉）。', '#e0a46a'); else if (invTake(id, 1)) log(HEAL[id].run(), '#9fc79a'); $('prog').style.display = 'none'; } }
+  if (P.healT > 0) { P.healT -= dt; $('prog').style.display = 'block'; $('prog').firstChild.style.width = (1 - P.healT / P.healMax) * 100 + '%'; if (P.healT <= 0) { const id = P.healId; if (id === 'mod') modDone(); else if (id === 'gunkit' && !invCount(P.svcGun)) log('那把槍已經不在背包裡，保養中斷了（保養組沒有用掉）。', '#e0a46a'); else if (invTake(id, 1)) log(HEAL[id].run(), '#9fc79a'); $('prog').style.display = 'none'; } }
   else if (P.srch) { $('prog').style.display = 'block'; $('prog').firstChild.style.width = Math.min(1, P.srch.t / P.srch.dur) * 100 + '%'; }
   else if (P.fixT > 0) { $('prog').style.display = 'block'; $('prog').firstChild.style.width = (1 - P.fixT / P.fixMax) * 100 + '%'; }
   else $('prog').style.display = 'none';
@@ -856,7 +883,7 @@ function aimLine() {
   const canc = !!stick.R && Math.hypot(stick.R.x, stick.R.y) <= .35; $('stickR').classList.toggle('cancel', canc);
   const melee = INV.hand === 'melee', w = W0(), on = aim.on && !P.dead && !canc && (melee || !!w);
   const t = on && aim.tgt;   // 目標腳下的紅圈 T-027 拿掉了（近戰改看扇形）；槍用白線與合完的準心
-  aimMesh.visible = on; meleeFan.visible = false; aim.fan = null; laser.visible = on && !melee && !!w.laser; aimW.visible = false; aimH.hidden = true; if (!on) return;   // 雷射線：槍有改造（laser）才有，目前沒有這種槍；敵人狙擊手的紅線在 enemies.js，不受影響
+  aimMesh.visible = on; meleeFan.visible = false; aim.fan = null; laser.visible = on && !melee && Object.values(modsOf(INV.firearm)).includes('laser'); aimW.visible = false; aimH.hidden = true; if (!on) return;   // 雷射線：槍裝了雷射瞄準器（改裝，T-020 第二個 PR）才有；敵人狙擊手的紅線在 enemies.js，不受影響
   // 近戰：畫出打得到的扇形（T-027：半角 arc、半徑 reach，敵人身體碰到就打到）；槍：散布錐＋雷射
   const a = Math.atan2(aim.dz, aim.dx), p = aimGeo.attributes.position;
   if (melee) { const m = MW(), s = m.arc * Math.PI / 180, L = m.reach; meleeFan.visible = true; aimMesh.visible = false; const q = meleeGeo.attributes.position;
@@ -864,7 +891,7 @@ function aimLine() {
     q.needsUpdate = true; meleeGeo.computeBoundingSphere(); aim.fan = { a, s, L }; return; }   // aim.fan：測試會讀
   const s = spread(), h = raycast(P.x, P.z, aim.dx, aim.dz, 26, P), L = Math.min(h.t, 9);
   p.setXYZ(0, P.x, .05, P.z); p.setXYZ(1, P.x + Math.cos(a - s) * L, .05, P.z + Math.sin(a - s) * L); p.setXYZ(2, P.x + Math.cos(a + s) * L, .05, P.z + Math.sin(a + s) * L); p.needsUpdate = true; aimGeo.computeBoundingSphere();
-  aimMarks(a, s, h.t, t, clamp(aim.t / ST.aimT(w), 0, 1), w); if (!laser.visible) return;
+  aimMarks(a, s, h.t, t, clamp(aim.t / aimFull(w), 0, 1), w); if (!laser.visible) return;
   const lp = laser.geometry.attributes.position; lp.setXYZ(0, P.x + aim.dx * .5, .72, P.z + aim.dz * .5); lp.setXYZ(1, h.x, .72, h.z); lp.needsUpdate = true; laser.geometry.computeBoundingSphere();
   laser.material.color.set(h.unit && h.unit !== P ? 0xff2010 : 0xff8060);
 }
@@ -927,4 +954,4 @@ function startGame() { audio(); started = true; last = performance.now(); $('loa
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { JM, clearHazards, setGunSt, serviceGun, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, WPN, AIM, ST, applyAttrs, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
