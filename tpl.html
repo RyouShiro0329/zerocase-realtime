@@ -145,9 +145,13 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #setB .pco{display:none}.pc #setB .pco{display:block}
 #setB .sg{display:flex;gap:6px}#setB .sg button{height:34px;min-width:64px;font-size:13px;padding:0 10px}
 .bw{width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:3px;box-shadow:0 24px 90px rgba(0,0,0,.72);overflow:hidden}
+/* 頁面（背包、裝備、角色、設定、拾取清單）：整個螢幕、半透明，看得到後面的遊戲（主人 2026-12-13） */
+#bag,#pick,#chr,#equ,#set{padding:0;background:rgba(0,0,0,.15)}
+#bag>.bw,#pick>.bw,#chr>.bw,#equ>.bw,#set>.bw{width:100%;height:100%;max-height:none;border:0;border-radius:0;box-shadow:none;background:linear-gradient(160deg,rgba(26,25,21,.88),rgba(8,8,7,.9))}
+#bag>.bw>.bh,#pick>.bw>.bh,#chr>.bw>.bh,#equ>.bw>.bh,#set>.bw>.bh{background:rgba(6,6,5,.7)}
 .bh{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #3a372f}
 .bh b{font-size:16px;font-weight:500;letter-spacing:.1em;color:var(--gold)}.bh span{font-size:12px;color:var(--muted)}.bh .ps{color:var(--redhi)}
-.bh #ver{font-size:10px;color:#6f695f;margin-left:auto}.bh #ver+button{margin-left:10px}.bh button{margin-left:auto;height:36px;padding:0 14px;font-size:13px}
+.bh #ver{font-size:10px;color:#6f695f;margin-left:auto}.bh #ver+button{margin-left:10px}.bh #bagEq+button,.bh #equBag+button{margin-left:0}.bh button{margin-left:auto;height:36px;padding:0 14px;font-size:13px}
 .bb{display:flex;gap:10px;padding:10px;min-height:0;overflow:auto}
 #grid{--cell:62px;flex:0 0 auto;display:grid;grid-template-columns:repeat(5,var(--cell));grid-template-rows:repeat(4,var(--cell));gap:5px}
 .slot{position:relative;padding:0;border-radius:3px;background:#0b0c0a;border:1px solid #4a473e;overflow:hidden}
@@ -158,7 +162,14 @@ button.on{border-color:var(--gold);color:var(--gold)}
 .slot em{position:absolute;left:0;top:0;font-style:normal;font-size:10px;background:#8c3a2e;color:#fff;padding:1px 4px;border-bottom-right-radius:3px}
 .slot.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
 .slot.eq{border-color:#a8554a}
-#eqc{flex:0 0 172px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+/* 裝備頁（T-028，照文字版）：左邊欄位、右邊這把槍的改裝欄位；上面「背包」「關閉」 */
+#equ{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}#equ[hidden]{display:none}
+#equ .eb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;padding:10px 12px 12px;overflow:auto;min-height:0}
+#eqm{display:flex;flex-direction:column;gap:6px;font-size:12px}#eqm .cat{font-size:11px;letter-spacing:2px;color:#777469}#eqm p{margin:0 0 2px;color:#a8a090;font-size:11px;line-height:1.5}
+#eqm .mr{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:3px;background:rgba(0,0,0,.35)}#eqm .mr span{color:var(--gold);font-size:12px}#eqm .mr b{font-weight:500;font-size:13px}#eqm .mr b.no{color:#77746a;font-weight:400}
+#eqm .mod{height:38px;font-size:13px;border-color:var(--gold);color:var(--gold)}
+.bh #bagEq{margin-left:10px}.bh #equBag{margin-left:auto}
+#eqc{display:flex;flex-direction:column;gap:6px;font-size:12px}
 #eqc .cat{font-size:11px;letter-spacing:2px;color:#777469}
 #eqc .erow{display:grid;grid-template-columns:auto 44px 1fr;grid-template-rows:auto auto;gap:2px 6px;align-items:center;padding:5px 6px;border:1px solid var(--line);border-radius:3px;background:rgba(0,0,0,.35)}
 #eqc .erow.on{border-color:var(--gold)}
@@ -186,7 +197,7 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #modp .mrow button{height:34px;padding:0 10px;font-size:13px;border-color:#8c7a50}
 #modp .mlist{display:flex;flex-direction:column;gap:5px;padding:0 0 4px 84px}#modp .mlist button{height:38px;font-size:13px;border-color:var(--gold);color:var(--gold)}#modp .mlist .no{color:#8b8578;font-size:12px}
 @media(max-width:700px){#modp .mg{flex-basis:150px}}
-@media(max-width:700px){#eqc{flex-basis:150px}}
+
 @media(max-height:330px){#grid{--cell:52px}}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:6}#fade.on{opacity:1;pointer-events:auto}
 img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
@@ -237,17 +248,20 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="act"></div>
  <div id="prog"><b></b></div>
  <div id="bag" hidden><div class="bw">
-  <div class="bh"><b>背包</b><span id="bagCap"></span><span class="ps">時間不會停</span><span id="ver">版本 /*VER*/</span><button id="bagX">關閉</button></div>
-  <div class="bb" id="bb"><div id="eqc"></div><div id="grid"></div><div id="det"></div></div><div id="modp" hidden></div></div></div>
+  <div class="bh"><b>背包</b><span id="bagCap"></span><span class="ps">時間不會停</span><span id="ver">版本 /*VER*/</span><button id="bagEq">裝備</button><button id="bagX">關閉</button></div>
+  <div class="bb" id="bb"><div id="grid"></div><div id="det"></div></div><div id="modp" hidden></div></div></div>
  <div id="pick" hidden><div class="bw pw">
   <div class="bh"><b>撿東西</b><span>身邊 1.5 公尺內</span><span class="ps">時間不會停</span><button id="pickX">關閉</button></div>
   <div class="pb"><div id="pkL"></div><div id="pkR"><div class="cat">背包　<span id="pkCap"></span></div><div id="pkGrid"></div><div class="hint2">點地上的東西放進背包；拖到背包裡的某一樣上就互換；背包的東西拖到右邊就丟在地上。</div></div><div id="pkDrop">拖到這裡<br>丟在地上</div></div></div></div>
  <div id="chr" hidden><div class="bw cw">
   <div class="bh"><b>角色</b><span class="ps">時間不會停</span><button id="chrX">關閉</button></div>
   <div id="chrB"></div></div></div>
+ <div id="equ" hidden><div class="bw">
+  <div class="bh"><b>裝備</b><span class="ps">時間不會停</span><button id="equBag">背包</button><button id="equX">關閉</button></div>
+  <div class="eb"><div id="eqc"></div><div id="eqm"></div></div></div></div>
  <div id="set" hidden><div class="bw">
   <div class="bh"><b>設定</b><span class="ps">時間不會停</span><button id="setX">關閉</button></div>
-  <div id="setB"><div class="sr"><b>手電筒</b><div class="sg"><button id="mFl" class="on">開</button></div><small class="pco">電腦按 F 也可以開關</small></div><div class="sr"><b>雨</b><div class="sg"><button id="mRain" class="on">開</button></div></div><div class="sr"><b>畫質</b><div class="sg"><button id="mQ">高</button></div><small>畫面卡的時候會自動降低</small></div><div class="sr"><b>視野</b><div class="sg"><button id="zIn">拉近 ＋</button><button id="zOut">拉遠 －</button></div><small class="pco">電腦用滑鼠滾輪</small></div><div class="sr"><b>畫面</b><div class="sg"><button id="sFull">全螢幕</button></div></div></div></div></div>
+  <div id="setB"><div class="sr"><b>手電筒</b><div class="sg"><button id="mFl" class="on">開</button></div><small class="pco">電腦按 F 也可以開關</small></div><div class="sr"><b>雨</b><div class="sg"><button id="mRain" class="on">開</button></div></div><div class="sr"><b>畫質</b><div class="sg"><button id="mQ">高</button></div><small>畫面卡的時候會自動降低</small></div><div class="sr"><b>視野</b><div class="sg"><button id="zIn">拉近 ＋</button><button id="zOut">拉遠 －</button></div><small class="pco">電腦用滑鼠滾輪</small></div><div class="sr"><b>背景音樂</b><div class="sg"><button id="mBgm" class="on">開</button></div></div><div class="sr"><b>畫面</b><div class="sg"><button id="sFull">全螢幕</button></div></div></div></div></div>
  <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
  </div>
  <div id="fade"></div>

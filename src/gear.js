@@ -21,6 +21,7 @@ export function initAudio() {
   if (!loading) { synthAll(); loading = true; for (const [k, u] of Object.entries(DATA.sfx)) fetch(u).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { BUF[k] = buf; if (k === 'rain' && rainWanted) rain(true); }).catch(() => { }); }
   return AC;
 }
+DATA.sfx.ui_click = 'assets/sfx/ui_click.mp3';   // 文字版的按鈕音效（T-028，主人 2026-12-13）
 // 舊版沒有的聲音用程式合成：撞門、木門碎裂、玻璃、爆炸、嘶吼、捕獸夾、揮擊破風、倒地
 function synthAll() {
   const R = AC.sampleRate, mk = (sec, f) => { const n = Math.floor(sec * R), b = AC.createBuffer(1, n, R), d = b.getChannelData(0); let lp = 0, ph = 0; for (let i = 0; i < n; i++) { const t = i / R; const r = f(t, Math.random() * 2 - 1, v => (lp += (v - lp) * .08), dph => (ph += dph / R)); d[i] = r; } let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] *= .89 / (m || 1); return b; };
@@ -100,7 +101,7 @@ export const PART = {
   laser: { slot: 'side', guns: ['pistol', 'mp5', 'fal', 'sw_model500', 'remington870'], t: 6, off: 3, hip: .7 },
 };
 // 彈匣欄：可拆彈匣的槍（貝瑞塔、MP5、FAL）和雷明頓 870（彈倉延長管）；Model 70 是固定彈倉、S&W 500 是左輪，沒有
-const SLOTS = { win_model70: ['optic', 'stock'], pistol: ['side', 'mag'], mp5: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], fal: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], sw_model500: ['optic', 'side'], remington870: ['optic', 'side', 'mag', 'stock'] };
+export const SLOTS = { win_model70: ['optic', 'stock'], pistol: ['side', 'mag'], mp5: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], fal: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], sw_model500: ['optic', 'side'], remington870: ['optic', 'side', 'mag', 'stock'] };
 for (const k in SLOTS) WPN[k].slots = SLOTS[k];
 export const fits = (part, gun) => !!PART[part] && !!WPN[gun]?.slots?.includes(PART[part].slot) && PART[part].guns.includes(gun);
 export const modsOf = id => INV.mods[id] || {};
@@ -209,6 +210,8 @@ function renderMod() {
   M.querySelectorAll('[data-on]').forEach(b => b.onclick = () => { const k = b.dataset.on; modOpen = null; hooks.mod?.(id, PART[k].slot, k); if (bagOpen()) renderBag(); });
   M.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { hooks.mod?.(id, b.dataset.off, null); if (bagOpen()) renderBag(); });
 }
+// 從裝備頁按「改裝」：直接打開那把槍的改裝頁（T-028）
+export function openMod(id) { modGun = id; modOpen = null; openBag(); }
 export function openBag() { play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
 export function closeBag() { modGun = null; modOpen = null; if ($('bag').hidden) return; play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
 function esc(s) { return String(s).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
@@ -223,21 +226,21 @@ export function renderBag() {
     const badge = wd ? `${INV.mags[p.it.id] ?? 0}/${wd.cap}` : d.stack > 1 ? '×' + p.it.n : '';
     h += `<button class="slot${sel === p.it ? ' sel' : ''}${equipped(p.it.id) ? ' eq' : ''}" data-i="${idx}" style="grid-row:${p.r + 1};grid-column:${p.c + 1}/span ${p.w}">${d.icon ? `<img src="${d.icon}" alt="">` : `<span class="noimg">${esc(d.name)}</span>`}${badge ? `<i>${badge}</i>` : ''}${equipped(p.it.id) ? '<em>裝備中</em>' : ''}</button>`;
   });
-  g.innerHTML = h; renderEquip();
+  g.innerHTML = h; if (!$('equ').hidden) renderEquip();
   g.querySelectorAll('button.slot').forEach(b => b.onclick = () => { sel = INV.items[+b.dataset.i]; play('click', .6); renderBag(); });
   $('bagCap').textContent = `${usedCells()} / ${INV.cols * INV.rows} 格`;
   renderDetail();
 }
 // 裝備欄（參考文字版：欄位名稱、圖示、名字與一行說明、收起）；手上那一格標金色
-function renderEquip() {
+export function renderEquip() {
   const E = $('eqc'); if (!E) return; const gun = INV.firearm, mel = INV.melee, wd = gun && WPN[gun], m = MELEE[mel];
   const ico = id => ITEMS[id]?.icon ? `<img src="${ITEMS[id].icon}" alt="">` : '<span class="noico"></span>';
   const row = (k, lab, id, name, sub, canOff) => `<div class="erow${INV.hand === k ? ' on' : ''}"><span class="sl">${lab}${INV.hand === k ? '<em>手上</em>' : ''}</span>${ico(id)}<div class="in"><b>${esc(name)}</b><small>${sub}</small></div>${canOff ? `<button data-off="${k}">收起</button>` : ''}</div>`;
   E.innerHTML = '<div class="cat">裝備</div>' + row('gun', '槍', gun, gun ? ITEMS[gun].name : '沒有', wd ? `槍內 ${INV.mags[gun] ?? 0} / ${wd.cap}　備用 ${count(wd.ammo)}<br>${condHtml(gun, 1)}` : '在背包點槍，按「裝備」', !!gun)
     + row('melee', '近戰', mel, ITEMS[mel]?.name || m?.name || '徒手', m ? `傷害 ${m.dmg[0]}～${m.dmg[1]}` : '', mel !== 'fists')
     + `<button class="swap" data-swap ${gun ? '' : 'disabled'}>換手上的武器</button>`;
-  E.querySelectorAll('button[data-off]').forEach(b => b.onclick = () => { hooks.unequip?.(b.dataset.off); renderBag(); });
-  const sw = E.querySelector('[data-swap]'); if (sw) sw.onclick = () => { hooks.swap?.(); renderBag(); };
+  E.querySelectorAll('button[data-off]').forEach(b => b.onclick = () => { hooks.unequip?.(b.dataset.off); hooks.equipChanged?.(); });
+  const sw = E.querySelector('[data-swap]'); if (sw) sw.onclick = () => { hooks.swap?.(); hooks.equipChanged?.(); };
 }
 // 槍的狀態一行（T-020）：狀態 xx%／最大 yy%、卡住了什麼、過熱；short＝裝備欄用的短版（手機橫向很窄）
 export function condHtml(id, short) {

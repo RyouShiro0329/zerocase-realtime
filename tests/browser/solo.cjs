@@ -487,9 +487,33 @@ run('單人基本操作', async t => {
     t.check(s1.手電筒 === '關' && !s1.手電筒亮 && s1.天氣 === '多雲' && s1.v1 < s0.v0 && s1.背包打不開, '設定裡關手電筒、關雨（上方天氣變多雲）、拉近視野；設定開著時背包打不開', { s0, s1 });
     await p.evaluate(() => { document.getElementById('mFl').click(); document.getElementById('mRain').click(); document.getElementById('zOut').click(); document.getElementById('setX').click(); });
     t.check(await p.evaluate(() => !__G.setOpen && !__G.paused && document.getElementById('mFl').textContent === '開'), '關閉設定，回到遊戲');
+    // 裝備頁（T-028，主人 2026-12-13）：照文字版是獨立的一頁，不是第二個背包；背包裡不再有裝備欄，兩頁上方互相切換
     await p.evaluate(() => document.getElementById('tEq').click());
-    t.check(await p.evaluate(() => !document.getElementById('bag').hidden), '按「裝備」打開背包（裝備在背包左邊那一欄）');
+    const eq = await p.evaluate(() => ({ 裝備頁: __G.equipOpen, 背包關著: document.getElementById('bag').hidden, 暫停: __G.paused, 欄位: [...document.querySelectorAll('#equ #eqc .erow .sl')].map(e => e.firstChild.textContent), 改裝欄: [...document.querySelectorAll('#eqm .mr span')].map(e => e.textContent), 背包裡沒有裝備欄: !document.querySelector('#bag #eqc') }));
+    t.check(eq.裝備頁 && eq.背包關著 && eq.暫停 && eq.欄位.join() === '槍,近戰' && eq.改裝欄.length > 0 && eq.背包裡沒有裝備欄, '按「裝備」打開裝備頁（不是背包）：槍、近戰兩欄，右邊是這把槍的改裝欄位；背包裡不再有裝備欄', eq);
+    await p.evaluate(() => document.getElementById('equBag').click());
+    const sw1 = await p.evaluate(() => ({ 背包: !document.getElementById('bag').hidden, 裝備頁: __G.equipOpen }));
+    await p.evaluate(() => document.getElementById('bagEq').click());
+    const sw2 = await p.evaluate(() => ({ 背包: !document.getElementById('bag').hidden, 裝備頁: __G.equipOpen, 暫停: __G.paused }));
+    t.check(sw1.背包 && !sw1.裝備頁 && !sw2.背包 && sw2.裝備頁 && sw2.暫停, '裝備頁的「背包」和背包的「裝備」互相切換', { sw1, sw2 });
+    await p.evaluate(() => document.querySelector('#eqm [data-mod]').click());
+    t.check(await p.evaluate(() => !__G.equipOpen && !document.getElementById('modp').hidden && document.getElementById('modp').innerText.includes('改裝：')), '裝備頁按「改裝」：直接到這把槍的改裝頁');
     await p.evaluate(() => __G.closeBag());
+    // 背景音樂（T-028，主人 2026-12-13）：平常循環探索曲；Boss 在追你時換戰鬥曲，Boss 倒下後淡回探索曲；設定裡可以關
+    await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } });   // 前面的測試留下的敵人（可能有 Boss 在追）先清掉
+    await until(p, () => __G.musicState().mode === 'explore' && __G.musicState().playing.join() === 'explore', null, 60000);
+    const m0 = await p.evaluate(() => __G.musicState());
+    t.check(m0.on && m0.mode === 'explore' && m0.playing.join() === 'explore', '背景音樂：平常播探索曲', m0);
+    const boss = await p.evaluate(() => { const P = __G.P, e = __G.spawnEnemy('owlchief', P.x + 6, P.z, { state: 'chase' }); e.think = e.stag = e.cd = 1e9; e.state = 'chase'; window.__boss = e; return e.type; });
+    const toBoss = await until(p, () => __G.musicState().mode === 'boss' && __G.musicState().playing.includes('boss'), null, 30000);
+    t.check(toBoss, 'Boss（梟首）在追你：換成戰鬥曲', await p.evaluate(() => __G.musicState()));
+    await p.evaluate(() => { const e = window.__boss; e.dead = true; e.hp = -1; });
+    const back = await until(p, () => __G.musicState().mode === 'explore' && __G.musicState().playing.join() === 'explore', null, 60000);
+    t.check(back, 'Boss 倒下後淡回探索曲（戰鬥曲停掉）', await p.evaluate(() => __G.musicState()));
+    await p.evaluate(() => { document.getElementById('tSet').click(); document.getElementById('mBgm').click(); });
+    const off = await until(p, () => __G.musicState().playing.length === 0, null, 20000);
+    await p.evaluate(() => { document.getElementById('mBgm').click(); document.getElementById('setX').click(); });
+    t.check(off && await until(p, () => __G.musicState().playing.join() === 'explore', null, 20000), '設定裡關掉背景音樂就停，再打開又播探索曲', boss);
     // 火焰打倒的敵人不給經驗（主人 2026-12-13 PR #31 審查後選定：只有玩家打倒的才算殺敵）
     const fx = await p.evaluate(() => { const X = __G.XV, P = __G.P, x0 = X.XP.xp; const e = __G.spawnEnemy('infected', P.x + 3, P.z, { state: 'idle' }); e.think = e.stag = e.cd = 1e9; e.hp = 1; __G.landFire(e.x, e.z); return { 倒下: e.dead, 經驗增加: X.XP.xp - x0 }; });
     t.check(fx.倒下 && fx.經驗增加 === 0, '感染者被火燒死（不是玩家打的）：沒有經驗', fx);
