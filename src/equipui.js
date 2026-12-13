@@ -10,7 +10,7 @@ let hooks = {};
 export function bindEquip(h) {
   hooks = h;
   $('equX').onclick = () => closeEquip();
-  $('equBag').onclick = () => { closeEquip(); openBag(true); };
+  $('equBag').onclick = () => { closeEquip(); openBag(); };
 }
 export const equipOpen = () => !$('equ').hidden;
 export function openEquip() { $('equ').hidden = false; renderEquipPage(); hooks.onOpen?.(); }
@@ -24,5 +24,5 @@ export function renderEquipPage() {
   M.innerHTML = `<div class="cat">槍的改裝（${esc(ITEMS[gun].name)}）</div>`
     + (sl.length ? sl.map(k => `<div class="mr"><span>${SLOT[k]}</span>${m[k] ? `<b>${esc(ITEMS[m[k]]?.name || m[k])}</b>` : '<b class="no">空著</b>'}</div>`).join('') : '<p>這把槍沒有可以改裝的地方。</p>')
     + (sl.length ? '<button class="mod" data-mod>改裝</button>' : '');
-  const b = M.querySelector('[data-mod]'); if (b) b.onclick = () => { closeEquip(); openMod(gun, true); };
+  const b = M.querySelector('[data-mod]'); if (b) b.onclick = () => { closeEquip(); openMod(gun); };
 }

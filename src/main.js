@@ -561,9 +561,9 @@ bindEquip({
   onOpen() { paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
   onClose() { bagUp = false; if (P.dead || switching) return; paused = false; last = performance.now(); hud(); },
 });
-$('bagEq').onclick = () => { closeBag(true); openEquip(); };
+$('bagEq').onclick = () => { closeBag(); openEquip(); };
 // 文字版的按鈕音效（T-028）：上方列、設定、背包、裝備、角色、卡片這些介面按鈕；遊戲裡的圓形動作鈕不放
-addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#btns') && !b.classList.contains('slot') && b.id !== 'mFl') play('ui_click', .5); }, true);
+addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#btns') && !b.classList.contains('slot') && b.id !== 'mFl') play('click', .6); }, true);   // 介面按鈕聲：戰術版的短「喀」一聲（主人 2026-12-14：文字版那個兩下的按鈕聲在這裡聽起來很怪，換掉）
 // 起始裝備（主人 2026-12-10 晚指示，測連線期間）：背包塞滿六把槍、五種子彈、五種補血用品（剛好 20 格；T-022 起止痛藥換成單兵急救包），彈匣全滿，手上拿 Model 70；近戰是拳頭
 // 正式版開局要不要回到「空手、在旅館裡找」之後再決定（HANDOFF D-011）
 const START_KIT = [['win_model70', 1], ['remington870', 1], ['fal', 1], ['mp5', 1], ['pistol', 1], ['sw_model500', 1], ['ammo308', 999], ['shell', 999], ['ammo762', 999], ['ammo9', 999], ['ammo500', 999], ['med', 5], ['bandage', 5], ['ifak', 1], ['splint', 2], ['antibiotic', 3]];   // T-022：止痛藥換成單兵急救包（背包剛好 20 格放不下第 21 種）

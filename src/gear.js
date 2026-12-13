@@ -21,7 +21,6 @@ export function initAudio() {
   if (!loading) { synthAll(); loading = true; for (const [k, u] of Object.entries(DATA.sfx)) fetch(u).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { BUF[k] = buf; if (k === 'rain' && rainWanted) rain(true); }).catch(() => { }); }
   return AC;
 }
-DATA.sfx.ui_click = 'assets/sfx/ui_click.mp3';   // 文字版的按鈕音效（T-028，主人 2026-12-13）
 // 舊版沒有的聲音用程式合成：撞門、木門碎裂、玻璃、爆炸、嘶吼、捕獸夾、揮擊破風、倒地
 function synthAll() {
   const R = AC.sampleRate, mk = (sec, f) => { const n = Math.floor(sec * R), b = AC.createBuffer(1, n, R), d = b.getChannelData(0); let lp = 0, ph = 0; for (let i = 0; i < n; i++) { const t = i / R; const r = f(t, Math.random() * 2 - 1, v => (lp += (v - lp) * .08), dph => (ph += dph / R)); d[i] = r; } let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] *= .89 / (m || 1); return b; };
@@ -213,10 +212,9 @@ function renderMod() {
   M.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { hooks.mod?.(id, b.dataset.off, null); if (bagOpen()) renderBag(); });
 }
 // 從裝備頁按「改裝」：直接打開那把槍的改裝頁（T-028）
-// quiet === true：背包、裝備頁互相切換時不播開關背包的聲音（兩聲會重疊，主人 2026-12-14）；按鈕直接綁 closeBag 時傳進來的是事件，不算
-export function openMod(id, quiet) { modGun = id; modOpen = null; openBag(quiet); }
-export function openBag(quiet) { if (quiet !== true) play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
-export function closeBag(quiet) { modGun = null; modOpen = null; if ($('bag').hidden) return; if (quiet !== true) play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
+export function openMod(id) { modGun = id; modOpen = null; openBag(); }
+export function openBag() { play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
+export function closeBag() { modGun = null; modOpen = null; if ($('bag').hidden) return; play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
 function esc(s) { return String(s).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
 const equipped = id => INV.firearm === id || INV.melee === id;
 export function renderBag() {
@@ -242,7 +240,7 @@ export function renderEquip() {
   E.innerHTML = '<div class="cat">裝備</div>' + row('gun', '槍', gun, gun ? ITEMS[gun].name : '沒有', wd ? `槍內 ${INV.mags[gun] ?? 0} / ${wd.cap}　備用 ${count(wd.ammo)}<br>${condHtml(gun, 1)}` : '在背包點槍，按「裝備」', !!gun)
     + row('melee', '近戰', mel, ITEMS[mel]?.name || m?.name || '徒手', m ? `傷害 ${m.dmg[0]}～${m.dmg[1]}` : '', mel !== 'fists');
   E.querySelectorAll('button[data-off]').forEach(b => b.onclick = () => { hooks.unequip?.(b.dataset.off); hooks.equipChanged?.(); });
-  E.querySelectorAll('[data-hand]').forEach(r => r.onclick = e => { if (e.target.closest('button') || INV.hand === r.dataset.hand || (r.dataset.hand === 'gun' && !gun)) return; play('ui_click', .5); hooks.swap?.(r.dataset.hand); hooks.equipChanged?.(); });
+  E.querySelectorAll('[data-hand]').forEach(r => r.onclick = e => { if (e.target.closest('button') || INV.hand === r.dataset.hand || (r.dataset.hand === 'gun' && !gun)) return; play('click', .6); hooks.swap?.(r.dataset.hand); hooks.equipChanged?.(); });
 }
 // 槍的狀態一行（T-020）：狀態 xx%／最大 yy%、卡住了什麼、過熱；short＝裝備欄用的短版（手機橫向很窄）
 export function condHtml(id, short) {
