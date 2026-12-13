@@ -638,16 +638,27 @@ function startPick(g) {
   if (!roomFor(g.id)) { log('背包放不下了。把東西拖到背包裡的某一樣上可以互換。', '#e0a46a'); return false; }
   P.srch = { k: 'gi', g, f: F.id, t: 0, dur: PICK_T }; play('rummage', .5); return true;
 }
-// 拾取清單：身邊 1.5 公尺內地上的東西（近的在上面）
-const nearGi = () => giList().map(g => [g, Math.hypot(P.x - g.x, P.z - g.z)]).filter(a => a[1] <= PICK_R).sort((a, b) => a[1] - b[1]).map(a => a[0]);
+// 拾取清單：身邊 1.5 公尺內、看得到（不隔牆）的地上東西（近的在上面）
+const nearGi = () => giList().map(g => [g, Math.hypot(P.x - g.x, P.z - g.z)]).filter(a => a[1] <= PICK_R && los(P.x, P.z, a[0].x, a[0].z)).sort((a, b) => a[1] - b[1]).map(a => a[0]);
 bindPick({
   list: nearGi, busy: () => P.srch?.k === 'gi' ? P.srch : null, pick: g => startPick(g),
   drop: it => { if (INV.firearm === it.id || INV.melee === it.id) return log('裝備中的東西要先收起來才能丟。', '#e0a46a'); dropItem(it); },
-  // 互換：背包那樣先放到地上，再撿地上那樣（連線時一樣由房主判定，被隊友先撿走的話，丟下的那樣就留在地上）
-  swap: (g, it) => { if (P.srch || P.healT > 0) return; if (INV.firearm === it.id || INV.melee === it.id) return log('裝備中的東西要先收起來才能換掉。', '#e0a46a'); dropItem(it); startPick(g); },
+  // 互換：先算好「拿掉背包那樣之後，地上那樣放不放得下、是不是重複的槍」，換得成才把背包那樣放到地上、再撿地上那樣
+  // （連線時一樣由房主判定，被隊友先撿走的話，丟下的那樣就留在地上）。同一種東西就是合併（只撿，不丟）（PR #32 審查修正）
+  swap: (g, it) => {
+    if (P.srch || P.healT > 0) return;
+    if (g.id === it.id && !WPN[g.id]) return startPick(g);
+    if (INV.firearm === it.id || INV.melee === it.id) return log('裝備中的東西要先收起來才能換掉。', '#e0a46a');
+    const i = INV.items.indexOf(it); if (i < 0) return; INV.items.splice(i, 1);
+    const dup = WPN[g.id] && invCount(g.id), room = roomFor(g.id); INV.items.splice(i, 0, it);
+    if (dup) return log(`你已經有一把${ITEMS[g.id].name}了，換不了。`, '#e0a46a');
+    if (!room) return log(`把${ITEMS[it.id].name}拿出來，${ITEMS[g.id].name}還是放不下，換不了。`, '#e0a46a');
+    dropItem(it); startPick(g);
+  },
   blocked: () => P.dead || switching,
   onOpen() { closeBag(); paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
-  onClose() { paused = false; bagUp = false; last = performance.now(); hud(); },
+  // 倒下、換樓層時被迫關掉：暫停交給卡片、換樓層自己管，不在這裡解除（PR #32 審查修正）
+  onClose() { bagUp = false; if (P.dead || switching) return; paused = false; last = performance.now(); hud(); },
 });
 function spotDone(f, i) { const s = FST[f]?.spots[i]; if (!s || s.done) return false; s.done = true; if (s.text) s.m.scale.setScalar(.6); else s.m.visible = false; return true; }   // 有文字的調查點搜過以後還能再看（標記變小），物品只拿一次
 async function grantSpot(s) {

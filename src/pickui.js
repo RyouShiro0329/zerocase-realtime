@@ -56,7 +56,8 @@ function onDown(e) {
 }
 function onMove(e) {
   if (!D || e.pointerId !== D.pid) return;
-  if (!D.ghost) { if (Math.hypot(e.clientX - D.x0, e.clientY - D.y0) < 8) return; D.ghost = document.createElement('div'); D.ghost.id = 'pkGhost'; D.ghost.innerHTML = D.html; document.body.appendChild(D.ghost); }
+  // 直拿手機（畫面轉成橫向）時，拖曳的影子跟著轉（PR #32 審查修正）
+  if (!D.ghost) { if (Math.hypot(e.clientX - D.x0, e.clientY - D.y0) < 8) return; D.ghost = document.createElement('div'); D.ghost.id = 'pkGhost'; const R = document.getElementById('root'); if (R?.classList.contains('rot') || R?.classList.contains('rotL')) D.ghost.style.transform = `translate(-50%,-50%) rotate(${R.classList.contains('rot') ? 90 : -90}deg)`; D.ghost.innerHTML = D.html; document.body.appendChild(D.ghost); }
   D.ghost.style.left = e.clientX + 'px'; D.ghost.style.top = e.clientY + 'px';
   const t = document.elementFromPoint(e.clientX, e.clientY); $('pkDrop').classList.toggle('on', D.kind === 'i' && !!t?.closest('#pkDrop, #pkL'));
 }
