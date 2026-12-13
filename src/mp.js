@@ -3,7 +3,8 @@
    隊友：自己的移動、瞄準、開槍在自己手機上算（手感不延遲），打中敵人時把傷害送給房主結算。
    敵人打隊友：房主算出傷害與效果（倒地、抱住、流血…），送給那位隊友套用。
    第二階段：搜刮與地上物品由房主判定（先到先得），每人各自一個背包，搜索進度條隊友看得到。
-   還沒做：倒地扶起、隊友自己換樓層、房主斷線接任。 */
+   第三階段（T-022）：連線瀕死與救援：急救由房主判定（同一個人兩個人同時救只算一次），成功才用掉急救包；房主換樓層時還瀕死的隊友就算死亡（觀戰）；全隊瀕死由房主宣告結束。
+   還沒做：隊友自己換樓層、房主斷線接任。 */
 import * as THREE from 'three';
 import { openNet } from './net.js';
 import { markerGeo, markerList, lobVis, landFire, landGoo, addFire, addTrap, nadeAdd, trapRemove, spawnEnemy, dropEnemy, skillDef, breakDoor, updateHazardsOnly } from './enemies.js';
@@ -41,7 +42,7 @@ function dropRemote(id) { const R = MP.R.get(id); if (!R) return; R.mesh.removeF
 export function renderRemotes(dt) {
   const k = Math.min(1, (dt || .016) * 12);
   for (const R of MP.R.values()) {
-    const here = R.f === H.floor(); R.mesh.visible = R.tag.visible = here; if (!here) continue;
+    const here = R.f === H.floor() && !R.out; R.mesh.visible = R.tag.visible = here; if (!here) { R.pb.visible = false; continue; }   // 死亡的隊友（觀戰中）不顯示
     R.vx += (R.x - R.vx) * k; R.vz += (R.z - R.vz) * k;
     if (Math.hypot(R.x - R.vx, R.z - R.vz) > 3) { R.vx = R.x; R.vz = R.z; }
     const m = R.mesh; m.position.set(R.vx, 0, R.vz); m.rotation.y = Math.atan2(R.fx, R.fz);
@@ -93,12 +94,12 @@ export function tick(dt) {
 }
 function myState() {
   const P = H.P, a = H.aim;
-  return { k: 'st', f: H.floor(), x: r2(P.x), z: r2(P.z), fx: r2(P.fx), fz: r2(P.fz), ms: r2(P.moveSpeed), a: a.on ? 1 : 0, at: a.on && a.tgt ? a.tgt.id : 0, aT: r2(a.t), hp: Math.round(P.hp), mh: P.mhp, d: P.dead ? 1 : 0,
+  return { k: 'st', f: H.floor(), x: r2(P.x), z: r2(P.z), fx: r2(P.fx), fz: r2(P.fz), ms: r2(P.moveSpeed), a: a.on ? 1 : 0, at: a.on && a.tgt ? a.tgt.id : 0, aT: r2(a.t), hp: Math.round(P.hp), mh: P.mhp, d: P.dead ? 1 : 0, o: P.out ? 1 : 0,
     dn: r2(P.downT), gb: r2(P.grabT), gbi: P.grabBy ? P.grabBy.id : 0, rt: r2(P.rootT), bl: P.bleed ? 1 : 0, inf: r2(P.infect), hl: P.hurtLimb || 0, sn: P.sneak ? 1 : 0, fl: H.flOn() ? 1 : 0, bu: r2(P.burnT), dz2: r2(P.dazeT), hT: r2(P.healT), sr: r2(H.srch()) };
 }
 function snapshot() {
   const P = H.P, a = H.aim, ps = [{ i: MP.net.me, n: MP.name, f: H.floor(), x: r2(P.x), z: r2(P.z), fx: r2(P.fx), fz: r2(P.fz), ms: r2(P.moveSpeed), a: a.on ? 1 : 0, hp: Math.round(P.hp), mh: P.mhp, d: P.dead ? 1 : 0, dn: r2(P.downT), sn: P.sneak ? 1 : 0, sr: r2(H.srch()), fl: H.flOn() ? 1 : 0 }];   // fl：手電筒開著（T-021：隊友照到的敵人也算在亮處）
-  for (const R of MP.R.values()) ps.push({ i: R.id, n: R.name, f: R.f, x: r2(R.x), z: R.z, fx: R.fx, fz: R.fz, ms: R.moveSpeed, a: R.aimT > 0 ? 1 : 0, hp: R.hp, mh: R.mhp, d: R.dead ? 1 : 0, dn: R.downT, sn: R.sneak ? 1 : 0, sr: R.sr || 0, fl: R.fl ? 1 : 0 });
+  for (const R of MP.R.values()) ps.push({ i: R.id, n: R.name, f: R.f, x: r2(R.x), z: R.z, fx: R.fx, fz: R.fz, ms: R.moveSpeed, a: R.aimT > 0 ? 1 : 0, hp: R.hp, mh: R.mhp, d: R.dead ? 1 : 0, o: R.out ? 1 : 0, dn: R.downT, sn: R.sneak ? 1 : 0, sr: R.sr || 0, fl: R.fl ? 1 : 0 });
   const pl = players().concat(H.P.dead ? [H.P] : []);
   const near = (x, z) => pl.some(u => Math.hypot(u.x - x, u.z - z) < 24);
   const es = [];
@@ -119,7 +120,7 @@ function applySnap(s) {
   // 玩家
   const seen = new Set();
   for (const p of s.ps) { if (p.i === MP.net.me) continue; seen.add(p.i); const R = remote(p.i, p.n);
-    Object.assign(R, { f: p.f, x: p.x, z: p.z, fx: p.fx, fz: p.fz, moveSpeed: p.ms, aimT: p.a ? 1 : 0, hp: p.hp, mhp: p.mh, dead: !!p.d, downT: p.dn, sneak: !!p.sn, sr: p.sr || 0, fl: !!p.fl }); }
+    Object.assign(R, { f: p.f, x: p.x, z: p.z, fx: p.fx, fz: p.fz, moveSpeed: p.ms, aimT: p.a ? 1 : 0, hp: p.hp, mhp: p.mh, dead: !!p.d, out: !!p.o, downT: p.dn, sneak: !!p.sn, sr: p.sr || 0, fl: !!p.fl }); }
   for (const id of [...MP.R.keys()]) if (!seen.has(id)) dropRemote(id);
   // 敵人
   const now = performance.now(), byId = new Map(H.Z.map(e => [e.id, e]));
@@ -159,7 +160,7 @@ export function clientUpdate(dt) {
 function onMsg(from, o) {
   if (o.k === 'sn') { if (MP.client && from === MP.net.hostId) applySnap(o); return; }
   if (o.k === 'st') { if (!MP.host) return; const R = remote(from, (MP.net.roster.find(x => x.id === from) || {}).name);
-    Object.assign(R, { f: o.f, x: o.x, z: o.z, fx: o.fx, fz: o.fz, moveSpeed: o.ms, aimT: o.a ? 1 : 0, at: o.at, aT: o.aT, hp: o.hp, mhp: o.mh, dead: !!o.d, downT: o.dn, grabT: o.gb, rootT: o.rt, bleed: o.bl, infect: o.inf, hurtLimb: o.hl, sneak: !!o.sn, fl: !!o.fl, burnT: o.bu, dazeT: o.dz2, healT: o.hT, sr: o.sr || 0 });
+    Object.assign(R, { f: o.f, x: o.x, z: o.z, fx: o.fx, fz: o.fz, moveSpeed: o.ms, aimT: o.a ? 1 : 0, at: o.at, aT: o.aT, hp: o.hp, mhp: o.mh, dead: !!o.d, out: !!o.o || R.out && !!o.d, downT: o.dn, grabT: o.gb, rootT: o.rt, bleed: o.bl, infect: o.inf, hurtLimb: o.hl, sneak: !!o.sn, fl: !!o.fl, burnT: o.bu, dazeT: o.dz2, healT: o.hT, sr: o.sr || 0 });
     R.grabBy = o.gbi ? H.Z.find(e => e.id === o.gbi) || null : null; R.lastSt = performance.now(); return; }   // lastSt：最後一次收到隊友狀態的時間（測試失敗時印出來看）
   if (o.k === 'ev') { for (const ev of o.a) try { MP.host ? hostEv(from, ev) : clientEv(ev); } catch (e) { console.error(e); } return; }
   if (o.k === 'start' && MP.client) return startClient(o);
@@ -174,6 +175,7 @@ function hostEv(from, ev) {
   else if (t === 'shot') { showShot(ev[1], ev[2], ev[3], R); for (const o of MP.R.values()) if (o.id !== from) toP(o, ['shot', from, ev[1], ev[2], ev[3]]); }
   else if (t === 'hz' && ev[1] === 'trapRm') { trapRemove(...ev[2]); for (const o of MP.R.values()) if (o.id !== from) toP(o, ev); }
   else if (t === 'loot' || t === 'gpick' || t === 'gdrop') { const r = H.hostLoot(ev); if (r && R) toP(R, r); }
+  else if (t === 'rev') H.hostRevive(from, ev[1]);   // 隊友救好了某人（T-022）：房主判定，結果回給動手的人
   else if (t === 'free') { const e = H.Z.find(e => e.id === ev[1]); if (e && !e.dead) { e.stag = .9; H.moveUnit(e, ev[2], ev[3]); } }
 }
 function clientEv(ev) {
@@ -188,11 +190,15 @@ function clientEv(ev) {
   else if (t === 'shk') H.shake(ev[1]);
   else if (t === 'pfx') { const v = ev[1], P = H.P; for (const k of EK) if (k in v) P[k] = v[k]; if ('gb' in v) P.grabBy = v.gb ? H.Z.find(e => e.id === v.gb) || null : null; if (v.dx || v.dz) H.moveUnit(P, v.dx || 0, v.dz || 0); }
   else if (t === 'shot') { const R = MP.R.get(ev[1]); showShot(ev[2], ev[3], ev[4], R); }
+  else if (t === 'revd') H.revivedBy(ev[1]);   // 被救起來了（T-022）
+  else if (t === 'revR') H.revDone(!!ev[1], ev[2]);   // 自己的急救：房主說成功才用掉急救包
+  else if (t === 'wipe') H.teamWipe();   // 全隊瀕死，這一局結束
   else if (t === 'hz') { const [, k, a] = ev;
     if (k === 'fire') landFire(a[0], a[1], null, true, a[2] === MP.net.me); else if (k === 'goo') landGoo(a[0], a[1], null, true, a[2] === MP.net.me); else if (k === 'wall') addFire(a, true);
     else if (k === 'trap') addTrap(a[0], a[1], [a[2], a[3]]); else if (k === 'trapRm') trapRemove(a[0], a[1]); else if (k === 'nade') nadeAdd(a[0], a[1], a[2], a[3], null); else if (k === 'lob') lobVis(a[0], a[1], a[2], a[3], !!a[4]); }
   else if (t === 'spot' || t === 'gadd' || t === 'grm' || t === 'lootR' || t === 'gpickR') H.clientLoot(ev);
-  else if (t === 'floor') { const [, id, ax, az, text] = ev; const o = MP.order.indexOf(MP.net.me), off = [[.5, 0], [0, .5], [-.5, 0], [0, -.5]][Math.max(0, o) % 4]; clearMarkers(); H.enterFloor(id, ax + off[0], az + off[1], text, true); }
+  else if (t === 'floor') { const [, id, ax, az, text] = ev; if (H.P.dead) H.dieOut();   // 瀕死時房主換樓層：就算死亡（T-022）
+    const o = MP.order.indexOf(MP.net.me), off = [[.5, 0], [0, .5], [-.5, 0], [0, -.5]][Math.max(0, o) % 4]; clearMarkers(); H.enterFloor(id, ax + off[0], az + off[1], text, true); }
 }
 function showShot(snd, trs, mz, R) {
   for (const t of trs || []) H.tracer(...t);
