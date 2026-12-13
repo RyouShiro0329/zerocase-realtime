@@ -2,8 +2,8 @@
 // 這個檔只放資料與換算，不碰畫面，單元測試直接 import；畫在主角腳邊的部分在 main.js 的 senseDraw。
 import { up } from './stats.js';
 
-// 前方視野：左右各 60°（共 120°，人眼雙眼認得出東西的範圍）、最遠 15 公尺；身邊 2.5 公尺一圈不管朝向都看得到
-export const VIEW = { cone: Math.PI / 3, far: 15, near: 2.5 };
+// 前方視野：左右各 50°（共 100°）、最遠 15 公尺；身邊 1 公尺一圈不管朝向都看得到（主人 2026-12-13 試玩後從 120°、2.5 公尺改小）
+export const VIEW = { cone: 50 * Math.PI / 180, far: 15, near: 1 };
 // range：紅色箭頭的感知範圍（感知 0 的人，公尺），每點感知 +5%（stats.js 的 up）
 // dark：敵人站在暗處（手電筒照到算亮處）範圍 ×0.5；still：不動的敵人 ×0.5；stillSpd：每秒移動少於這個算不動
 // wall：隔牆聽得到的距離＝聲音原本的範圍 ×0.6 ×感知倍率
@@ -11,7 +11,7 @@ export const VIEW = { cone: Math.PI / 3, far: 15, near: 2.5 };
 // （主人 2026-12-13 試看後把淡白色弧改成灰色箭頭；arc 還是「同一個方向」的判斷範圍與歪掉的基準）
 export const SENSE = { range: 15, dark: .5, still: .5, stillSpd: .05, wall: .6, arc: 40 * Math.PI / 180, jit: .5, cueT: 1.5 };
 
-// 敵人在不在前方 120° 內，或在身邊 2.5 公尺內（距離另外看感知範圍）
+// 敵人在不在前方視野角度內，或在身邊一圈內（距離另外看感知範圍）
 export function inCone(px, pz, fx, fz, x, z) {
   const dx = x - px, dz = z - pz, d = Math.hypot(dx, dz);
   if (d <= VIEW.near) return true;
