@@ -32,5 +32,5 @@ export const hearRange = R => R * SENSE.wall * up('per');
 export const arcHalf = () => SENSE.arc / up('per');
 export const cueAngle = (px, pz, x, z, rnd = Math.random()) => Math.atan2(z - pz, x - px) + (rnd * 2 - 1) * arcHalf() * SENSE.jit;
 // 中間有牆（clear＝false）而且在聽得到的距離內才出現灰色箭頭；中間沒牆的（例如在背後）不出現（主人 2026-12-13 選 A；
-// 試玩時試過背後的也出現，主人覺得少了「聽到腳步、緊張到處找敵人」的氣氛，改回只有隔牆）
+// 試玩時試過背後的也出現，主人覺得少了「聽到腳步、緊張到處找敵人」的感覺，改回只有隔牆）
 export const hearOn = (d, R, clear) => !clear && d <= hearRange(R);
