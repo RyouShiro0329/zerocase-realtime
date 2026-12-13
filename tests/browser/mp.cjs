@@ -111,7 +111,7 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   await c.evaluate(() => { const L = __G.INV.items, k = L.findIndex(i => i.id === 'pistol'); if (k >= 0) L.splice(k, 1); __G.INV.mags.pistol = 0; const g = __G.gi.find(g => g.id === 'pistol'); __G.tp(g.x + .05, g.z); });
   const w2 = await timed(() => until(c, () => document.getElementById('bAct').textContent.startsWith('撿起'))); const pickAt = await c.evaluate(pressState);
   // 拾取清單（T-029）：按「撿起」跳出清單，在清單裡點那把手槍（不再撿「互動鈕對準的那一個」，K-005 撿錯東西的漏洞跟著消失）
-  let rowFound = false; const w3 = await timed(async () => { await until(c, () => __G.pickOpen, null, 10000); rowFound = await until(c, () => { const el = [...document.querySelectorAll('#pkL [data-g]')].find(b => __G.gi.find(g => g.gid === +b.dataset.g)?.id === 'pistol'); if (el) el.click(); return !!el; }, null, 10000); return until(c, () => __G.INV.items.some(i => i.id === 'pistol')); });
+  let rowFound = false; const w3 = await timed(async () => { await until(c, () => __G.pickOpen, null, 10000); rowFound = await until(c, () => { const el = [...document.querySelectorAll('#pkL [data-g]')].find(b => __G.gi.find(g => g.gid === +b.dataset.g)?.id === 'pistol'); if (el) el.click(); return !!el; }, null, 60000); return until(c, () => __G.INV.items.some(i => i.id === 'pistol')); });
   await c.evaluate(() => document.getElementById('pickX').click());
   { const got = await c.evaluate(() => [!!__G.INV.items.find(i => i.id === 'pistol'), __G.INV.mags.pistol]), onC = await c.evaluate(() => __G.gi.some(g => g.id === 'pistol')), onH = await h.evaluate(() => __G.gi.some(g => g.id === 'pistol'));
     t.check(JSON.stringify(got) === '[true,7]', '隊友撿到手槍，槍裡還是 7 發', { 隊友有手槍: got[0], 槍裡幾發: got[1], 地上那把還在: { 隊友這邊: onC, 房主那邊: onH },

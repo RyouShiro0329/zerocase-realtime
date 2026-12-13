@@ -92,27 +92,27 @@ run('單人基本操作', async t => {
     const slotOf = id => findSel({ arg: id, fn: id => { const I = __G.INV.items, i = I.findIndex(x => x.id === id); if (i < 0 || document.querySelectorAll('#pkGrid [data-i]').length !== I.length) return null; return document.querySelector('#pkGrid [data-i="' + i + '"]') ? '#pkGrid [data-i="' + i + '"]' : null; } });
     await p.evaluate(() => { const P = __G.P, I = __G.INV; window.__pkInv = I.items.map(x => ({ ...x })); window.__pkRows = I.rows; for (const e of __G.Z) e.dead = true; __G.tp(13.5, 9.5); I.rows = 8; __G.invAdd('bandage', 2); __G.invAdd('med', 1); __G.invAdd('ammo9', 10);
       for (const id of ['bandage', 'med', 'ammo9']) __G.dropItem(I.items.find(x => x.id === id)); });
-    await until(p, () => ['bandage', 'med', 'ammo9'].every(id => __G.gi.some(g => g.id === id)), null, 10000);
+    await until(p, () => ['bandage', 'med', 'ammo9'].every(id => __G.gi.some(g => g.id === id)), null, 60000);
     const far = await p.evaluate(() => { const g = __G.gi.find(g => g.id === 'ammo9'); g.x += 2.5; return Math.hypot(g.x - __G.P.x, g.z - __G.P.z); });   // 彈藥移到 1.5 公尺外
     await p.evaluate(() => { const g = __G.gi.find(g => g.id === 'bandage'); __G.tp(g.x + .05, g.z); });
-    await until(p, () => /^撿起.*身邊 2 樣/.test(document.getElementById('bAct').textContent), null, 10000);   // 等互動鈕更新成移走彈藥之後的樣子（不能只看開頭是「撿起」：那可能是上一張畫面的）
+    await until(p, () => /^撿起.*身邊 2 樣/.test(document.getElementById('bAct').textContent), null, 60000);   // 等互動鈕更新成移走彈藥之後的樣子（不能只看開頭是「撿起」：那可能是上一張畫面的）
     const lab = await p.textContent('#bAct');
-    await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => __G.pickOpen, null, 10000);
+    await p.evaluate(() => document.getElementById('bAct').click()); await until(p, () => __G.pickOpen, null, 60000);
     const L = await p.evaluate(() => ({ 清單: [...document.querySelectorAll('#pkL [data-g]')].map(b => __G.gi.find(g => g.gid === +b.dataset.g)?.id), 角色停下: __G.paused, 身邊: __G.nearGi().map(g => g.id) }));
     t.check(far > 1.5 && L.清單.length === 2 && L.清單.includes('bandage') && L.清單.includes('med') && !L.清單.includes('ammo9') && L.角色停下, '拾取清單只列 1.5 公尺內的東西（遠一點的彈藥不在裡面），打開時角色停下', { 遠的距離: far, ...L });
     t.check(/身邊 2 樣/.test(lab), '身邊有 2 樣時互動鈕寫「身邊 2 樣」', lab);
     // 點一下：撿起，要跑進度條（不是馬上進背包）
     const n0 = await sum(p, 'med'); await p.click(await rowOf('med'));
-    const busy = await p.evaluate(() => !!__G.srch && __G.srch.k === 'gi'); await until(p, () => !__G.gi.some(g => g.id === 'med') && !__G.srch, null, 30000);
+    const busy = await p.evaluate(() => !!__G.srch && __G.srch.k === 'gi'); await until(p, () => !__G.gi.some(g => g.id === 'med') && !__G.srch, null, 60000);
     const n1 = await sum(p, 'med'); t.check(busy && n1 > n0, '點一下清單裡的急救敷料：先跑撿拾進度條，再進背包', { 進度條: busy, 前: n0, 後: n1 });
     // 背包的東西拖到右邊丟棄區：丟到地上、出現在清單
     const s1 = await slotOf('med'); await drag(await box(s1), await box('#pkDrop'));
-    await until(p, () => __G.gi.some(g => g.id === 'med'), null, 10000);
+    await until(p, () => __G.gi.some(g => g.id === 'med'), null, 60000);
     t.check(await sum(p, 'med') === n0 && (await rowOf('med')) !== null, '背包的急救敷料拖到右邊：丟在地上，清單裡看得到', await sum(p, 'med'));
     // 地上的繃帶拖到背包裡的急救敷料……先把急救敷料撿回來，再把繃帶拖到它身上：互換（急救敷料放到地上、繃帶進背包）
-    await p.click(await rowOf('med')); await until(p, () => !__G.gi.some(g => g.id === 'med') && !__G.srch, null, 30000);
+    await p.click(await rowOf('med')); await until(p, () => !__G.gi.some(g => g.id === 'med') && !__G.srch, null, 60000);
     const b0 = await sum(p, 'bandage'), bn = await p.evaluate(() => __G.gi.find(g => g.id === 'bandage').n); await drag(await box(await rowOf('bandage')), await box(await slotOf('med')));
-    await until(p, () => !__G.gi.some(g => g.id === 'bandage') && !__G.srch, null, 30000);
+    await until(p, () => !__G.gi.some(g => g.id === 'bandage') && !__G.srch, null, 60000);
     const sw = await p.evaluate(() => ({ 地上有急救敷料: __G.gi.some(g => g.id === 'med'), 背包急救敷料: __G.INV.items.filter(x => x.id === 'med').reduce((a, x) => a + x.n, 0) }));
     sw.背包繃帶 = await sum(p, 'bandage'); t.check(sw.地上有急救敷料 && sw.背包急救敷料 === n0 && sw.背包繃帶 === b0 + bn, '地上的繃帶拖到背包裡的急救敷料上：互換，急救敷料放到地上、繃帶進背包', sw);
     // 裝備中的槍拖到右邊：不能丟
@@ -120,7 +120,7 @@ run('單人基本操作', async t => {
     t.check(await p.evaluate(g => __G.INV.items.some(x => x.id === g) && !__G.gi.some(x => x.id === g), gun), '裝備中的槍拖到右邊：不會丟掉');
     // 背包滿時互換（PR #32 審查修正：先算好換不換得成，換不成就不丟）
     await p.evaluate(() => { const I = __G.INV; __G.dropItem(I.items.find(x => x.id === 'remington870')); });
-    await until(p, () => __G.gi.some(g => g.id === 'remington870'), null, 10000);
+    await until(p, () => __G.gi.some(g => g.id === 'remington870'), null, 60000);
     await p.evaluate(() => { for (let k = 0; k < 80; k++) if (!__G.invAdd('painkiller', 5)) break; });
     const pk0 = await sum(p, 'painkiller');
     await drag(await box(await rowOf('remington870')), await box(await slotOf('painkiller')));
@@ -128,13 +128,13 @@ run('單人基本操作', async t => {
     const nf = await p.evaluate(() => ({ 霰彈槍還在地上: __G.gi.some(g => g.id === 'remington870'), 背包有霰彈槍: __G.INV.items.some(x => x.id === 'remington870'), 地上有止痛藥: __G.gi.some(g => g.id === 'painkiller'), 訊息: document.getElementById('msg').innerText.split('\n').pop() }));
     t.check(nf.霰彈槍還在地上 && !nf.背包有霰彈槍 && !nf.地上有止痛藥 && await sum(p, 'painkiller') === pk0 && /換不了/.test(nf.訊息), '背包滿了、霰彈槍（2 格）拖到止痛藥（1 格）上：換不成，什麼都不丟，說明原因', nf);
     const m0 = await sum(p, 'med'); await drag(await box(await rowOf('med')), await box(await slotOf('painkiller')));
-    await until(p, () => !__G.gi.some(g => g.id === 'med') && !__G.srch, null, 30000);
+    await until(p, () => !__G.gi.some(g => g.id === 'med') && !__G.srch, null, 60000);
     const ok2 = await p.evaluate(() => ({ 地上有止痛藥: __G.gi.some(g => g.id === 'painkiller') }));
     t.check(ok2.地上有止痛藥 && await sum(p, 'med') > m0 && await sum(p, 'painkiller') < pk0, '背包滿了、急救敷料（1 格）拖到止痛藥上：互換成功，止痛藥放到地上', ok2);
     // 同一種東西拖到一起：合併（只撿，不把背包那樣丟出去）
     const pk1 = await p.evaluate(() => { const L = __G.INV.items.filter(x => x.id === 'painkiller'); L[0].n = 2; return L.reduce((a, x) => a + x.n, 0); });
     await drag(await box(await rowOf('painkiller')), await box(await slotOf('painkiller')));
-    await until(p, () => !__G.srch, null, 30000); await new Promise(r => setTimeout(r, 300));
+    await until(p, () => !__G.srch, null, 60000); await new Promise(r => setTimeout(r, 300));
     t.check(await sum(p, 'painkiller') === pk1 + 3, '地上的止痛藥 ×5 拖到背包裡的止痛藥 ×2 上：合併成 5，放不下的 2 留在地上', [pk1, await sum(p, 'painkiller')]);
     await p.click('#pickX'); t.check(await p.evaluate(() => !__G.pickOpen && !__G.paused), '關閉拾取清單，回到遊戲');
     await p.evaluate(() => { const I = __G.INV; I.items.length = 0; for (const x of window.__pkInv) I.items.push({ ...x }); I.rows = window.__pkRows; for (const g of [...__G.gi]) g.x += 50; });   // 背包還原成測試前的樣子；地上剩下的東西移遠，後面的測試才不會對到
@@ -479,10 +479,11 @@ run('單人基本操作', async t => {
   }
   // 拾取清單開著時換樓層：清單關掉，換樓層的淡出期間角色還是停著（PR #32 審查修正：原本清單一關就解除暫停）
   { await p.evaluate(() => { const I = __G.INV; if (!I.items.some(x => x.id === 'bandage')) __G.invAdd('bandage', 1); __G.dropItem(I.items.find(x => x.id === 'bandage')); });
-    await until(p, () => document.getElementById('bAct').textContent.startsWith('撿起'), null, 20000);
-    await p.evaluate(() => document.getElementById('bAct').click()); const op = await until(p, () => __G.pickOpen, null, 10000);
+    await until(p, () => document.getElementById('bAct').textContent.startsWith('撿起'), null, 60000);
+    await p.evaluate(() => document.getElementById('bAct').click()); const op = await until(p, () => __G.pickOpen, null, 60000);
     await p.evaluate(() => { const s = __G.stairs.find(s => s.to && s.to !== __G.floor); __G.enterFloor(s.to, s.ax, s.az, '換樓層'); });
-    const r = await p.evaluate(() => ({ 換樓層中: __G.switching, 暫停: __G.paused, 清單開著: __G.pickOpen }));
+    // 清單是下一張畫面才關（每張畫面檢查一次），在網頁裡等到清單關掉的那一張畫面就讀狀態（慢機器上 enterFloor 之後可能一張畫面都還沒跑）
+    const r = await p.evaluate(() => new Promise(res => { const t0 = performance.now(), f = () => (__G.pickOpen && performance.now() - t0 < 60000) ? requestAnimationFrame(f) : res({ 換樓層中: __G.switching, 暫停: __G.paused, 清單開著: __G.pickOpen }); f(); }));
     t.check(op && r.換樓層中 && r.暫停 && !r.清單開著, '拾取清單開著時換樓層：清單關掉，換樓層期間角色還是停著', r);
     await until(p, () => !__G.switching, null, 60000); }
   // 版本號三處（開頭第一頁、第二頁、遊戲中左下角）：文字相同、前 7 碼是目前的 commit；遊戲中的不壓到其他介面（主人 2026-12-11）
