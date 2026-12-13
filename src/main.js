@@ -93,11 +93,11 @@ const moon = new THREE.DirectionalLight(0x9ab0e0, .8); moon.castShadow = true; m
 Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80 }); moon.shadow.bias = -.0015; moon.shadow.normalBias = .03;
 scene.add(moon, moon.target);
 if (INDOOR) { hemi.intensity = .55; moon.intensity = .18; }
-// 手電筒（主人 2026-12-13 試玩後定案）：半角 25°、照 15 公尺；地上那片光圈的起點盡量靠近角色：
-// 光源在手的高度（h 0.6 公尺），往角色身後移 0.25 公尺（off，光錐大小不變，光圈起點才落在腳邊），光錐上緣對著 dist 公尺外的地面；光圈邊緣收窄一點（pen）
-// 身體、槍在光源 0.7 公尺內不投影，所以光源在身體裡也不會把自己的影子投在光圈上
-const FL = { ang: 25, dist: 15, off: -.25, h: .6, pen: .35 };
-const flash = new THREE.SpotLight(0xfff1dc, 9, FL.dist, FL.ang * Math.PI / 180, FL.pen, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .7;   // 0.7 公尺內不投影：角色自己的身體、手上的槍不會在光裡投出一條影子（主人 2026-12-13 試玩回報前方照出去有一條影子）
+// 手電筒（主人 2026-12-13 試玩後）：光照出去的樣子跟原本一樣（半角 25°、照 15 公尺、往下壓的角度不變、邊緣淡出），
+// 只是整支手電筒往角色身後平移（off），地上的光圈原封不動移到腳邊開始。aim：主光對著光源前方幾公尺、離地多高的點
+// 光源 1.3 公尺內的東西不投影：角色自己、身後的牆都不會擋住光；自己的手電筒不照亮自己見下面 noFlashSelf
+const FL = { ang: 25, dist: 15, off: -.92, h: .78, pen: .55, aim: 3.8, aimY: .2 };
+const flash = new THREE.SpotLight(0xfff1dc, 9, FL.dist, FL.ang * Math.PI / 180, FL.pen, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = 1.3;
 scene.add(flash, flash.target);
 // 自己的手電筒不照亮自己（主人 2026-12-13 試玩：光源在身體後面，角色背面會發亮）：主角模型、手上的槍換成不吃聚光燈的材質。
 // 整個遊戲只有這一個聚光燈（隊友的手電筒不是真的光），所以「不吃聚光燈」＝不被自己的手電筒照到；月光、燈、火照樣吃
@@ -852,7 +852,7 @@ function frame(now) {
   animateDoors(dt);
   // 光
   moon.position.set(camT.x - 10, 25, camT.z + 6); moon.target.position.copy(camT);
-  flash.visible = flOn && !P.dead; { const a = FL.ang * Math.PI / 180, t = FL.off + FL.h / Math.tan(a + Math.atan(FL.h / FL.dist)); flash.angle = a; flash.distance = FL.dist; flash.penumbra = FL.pen; flash.position.set(P.x + P.fx * FL.off, FL.h, P.z + P.fz * FL.off); flash.target.position.set(P.x + P.fx * t, 0, P.z + P.fz * t); }
+  flash.visible = flOn && !P.dead; flash.angle = FL.ang * Math.PI / 180; flash.distance = FL.dist; flash.penumbra = FL.pen; flash.position.set(P.x + P.fx * FL.off, FL.h, P.z + P.fz * FL.off); flash.target.position.set(P.x + P.fx * (FL.off + FL.aim), FL.aimY, P.z + P.fz * (FL.off + FL.aim));
   muzzle.intensity *= .6;
   setListener(P.x, P.z); updateLights(now); updateCutaway(dt || .016); CUT.value.set(P.x, P.z, INDOOR ? 1 : 0, 0);
   for (const f of FLAMES) { f.quaternion.copy(cam.quaternion); f.material.uniforms.uT.value = now / 1000; }
