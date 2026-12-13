@@ -1,5 +1,5 @@
-// 旅館第一次造訪的流程（2026-12-11 新旅館）：鐵撬的巨響引出 310 的感染者、調查可以再看一次、逃生梯回不來、
-// 204 的子彈、健身房的貝瑞塔剩 7 發、主樓梯下 1 樓、讀卡鐵門看得到、西側門走到街區
+// 旅館第一次造訪的流程（2026-12-11 新旅館）：鐵撬的巨響引出 310 的感染者、調查可以再看一次、逃生梯可以來回走（T-030）、
+// 204 的子彈、健身房的貝瑞塔剩 7 發、主樓梯下 1 樓、讀卡鐵門看得到、西側門走到街區、從街區走回旅館（T-030）
 const { run, until, gameTime } = require('../helpers/game.cjs');
 run('旅館第一次造訪的流程', async t => {
   const p = await t.page(); await p.click('#go'); await until(p, () => !document.getElementById('load') && __G.gt > .3, null, 60000);
@@ -28,13 +28,22 @@ run('旅館第一次造訪的流程', async t => {
   const broke = await until(p, () => { const d = __G.doors.find(d => d.x === 21 && d.y === 15); return !!d && (d.broken || d.open); }, null, 180000);
   t.check(broke, '310 的感染者把房門撞破');
   const t2 = await act('電梯門', '再看一次'); t.check(/鐵撬卡在門縫/.test(t2) && !/你找到/.test(t2), '電梯門可以再看一次，不會再拿到東西', t2);
-  // 逃生梯：下去回不來
+  // 逃生梯：下去 2 樓
   await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.tp(2.2, 8.7); });
   await until(p, () => document.getElementById('bAct').textContent.includes('2 樓'), null, 8000);
   await p.evaluate(() => document.getElementById('bAct').click());
   await until(p, () => __G.floor === 'hotel_2f' && !__G.switching, null, 60000);
+  // T-030（主人 2026-12-14）：從哪座樓梯下去，就能從那座走回來
+  const goStairs = async (x, z, word, floor) => { await p.evaluate(([x, z]) => __G.tp(x, z), [x, z]); const ok = await until(p, w => document.getElementById('bAct').textContent.includes(w) && !__G.switching, word, 20000);
+    if (ok) await p.evaluate(() => document.getElementById('bAct').click()); await until(p, f => __G.floor === f && !__G.switching, floor, 60000); return p.evaluate(() => __G.floor); };
   const lg = await p.evaluate(() => document.body.innerText);
-  t.check(/沒有門把/.test(lg), '下到 2 樓，畫面提示門回不去', lg.slice(-200));
+  const back3 = await goStairs(2.2, 8.7, '往上：3 樓', 'hotel_3f');
+  const back3ok = back3 === 'hotel_3f' && await p.evaluate(() => { __G.tp(2.2, 8.7); return true; }) && await until(p, () => document.getElementById('bAct').textContent.includes('往下：2 樓'), null, 20000);
+  t.check(!/沒有門把/.test(lg) && back3ok, '西側逃生梯下到 2 樓後可以走回 3 樓，回到 3 樓還能再下去（不再提示門回不去）', { back3, 文字: lg.slice(-120) });
+  await goStairs(2.2, 8.7, '往下：2 樓', 'hotel_2f');
+  await p.evaluate(() => __G.tp(4.0, 8.7)); await until(p, () => document.getElementById('bAct').textContent.includes('查看樓梯'), null, 20000);
+  await p.evaluate(() => document.getElementById('bAct').click());
+  t.check(await until(p, () => /鮮紅色/.test(document.body.innerText) && __G.floor === 'hotel_2f', null, 20000), '2 樓逃生梯往下照樣被菌絲堵住（只能查看）');
   await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } });
   const t3 = await act('204 衣櫃'); t.check(/你找到.*×12/.test(t3), '204 拿到 12 發 9mm', t3);
   const t4 = await act('握著槍的男人'); t.check(/貝瑞塔/.test(t4), '健身房拿到貝瑞塔', t4);
@@ -51,4 +60,15 @@ run('旅館第一次造訪的流程', async t => {
   // 出口
   await p.evaluate(() => __G.tp(1.6, 22.5)); await until(p, () => __G.floor === 'district_street' || !document.getElementById('card').hidden, null, 30000);
   t.check(await p.evaluate(() => __G.floor) === 'district_street', '走出西側門就到街區', await p.evaluate(() => __G.floor));
+  // T-030：出去後還能回旅館，回來不會馬上又被送出去
+  await until(p, () => !__G.switching, null, 30000);
+  await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } const sp = __G.P; __G.tp(8.5, 29.4); });
+  const canBack = await until(p, () => document.getElementById('bAct').textContent.includes('進去：旅館'), null, 20000);
+  if (canBack) await p.evaluate(() => document.getElementById('bAct').click());
+  await until(p, () => __G.floor === 'hotel_1f' && !__G.switching, null, 60000);
+  await gameTime(p, 1.5);
+  const bk = await p.evaluate(() => ({ 樓層: __G.floor, 換樓層中: __G.switching, 文字: /回到旅館的大廳/.test(document.body.innerText) }));
+  t.check(canBack && bk.樓層 === 'hotel_1f' && !bk.換樓層中 && bk.文字, '街區的旅館門口可以走回旅館 1 樓，進門後不會馬上又被送到街上', { canBack, ...bk });
+  await p.evaluate(() => __G.tp(1.6, 22.5));
+  t.check(await until(p, () => __G.floor === 'district_street' && !__G.switching, null, 60000), '回到旅館後，走到西側門還是出得去');
 });

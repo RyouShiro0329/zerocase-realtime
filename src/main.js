@@ -215,6 +215,10 @@ function floorState() {
   st.spots = SPOTMARK.map(s => ({ ...s, x: s.cx - .5, y: s.cz - .5, done: false, name: s.o.name, text: s.o.interaction?.text || '', rewards: fixRewards(s.o.interaction?.rewards) }));
   st.gi = [];
   st.stairs = F.objects.filter(o => o.kind === 'stairs').map(o => { const fl = (o.targetFloor && o.targetFloor !== F.id) || o.blockText; return { x: fl ? o.x - 1 + o.w / 2 : o.x - .5, z: fl ? o.y - 1 + o.h / 2 : o.y - .5, ax: o.arrivalX - .5, az: o.arrivalY - .5, v: o.variant, name: o.name, to: o.targetFloor, r: Math.max(o.w, o.h) * .6, block: o.blockText || '', oneWay: o.oneWayText || '' }; });
+  // 街區可以走回旅館（T-030，主人 2026-12-14：出去後還能回來）：入口在旅館門口旁邊，回到 1 樓西側門裡面（離出口遠一點，才不會一進門又被送出來）
+  if (F.id === 'district_street' && FLOORS.hotel_1f) { const sp = F.objects.find(o => o.kind === 'spawn'), ex = FLOORS.hotel_1f.objects.find(o => o.kind === 'exit');
+    if (sp && ex) { const x = sp.x - 1.5, z = sp.y - .9; st.stairs.push({ x, z, ax: ex.x + 1.2, az: ex.y - .5, v: 'door', name: '進去：旅館', to: 'hotel_1f', r: .7, block: '', oneWay: '', text: '你推開玻璃門，回到旅館的大廳。' });
+      const r = new THREE.Mesh(new THREE.RingGeometry(.45, .55, 32), new THREE.MeshBasicMaterial({ color: 0x78e696, transparent: true, opacity: .7 })); r.rotation.x = -Math.PI / 2; r.position.set(x, .03, z); st.act.add(r); } }
   return st;
 }
 function useFloorState() { const st = floorState(); ACT = st.act; scene.add(ACT); Z.splice(0, Z.length, ...st.z); SPOTS = st.spots; STAIRS = st.stairs; SPAWN = F.objects.find(o => o.kind === 'spawn'); EXIT = F.objects.find(o => o.kind === 'exit'); return st; }
@@ -858,7 +862,7 @@ $('bAct').onclick = async () => {
   else if (a.k === 'gi') openPick();   // 拾取清單（T-029）：列出身邊的東西，點哪一樣撿哪一樣
   else if (a.k === 'stairs' && MP.client) { log('目前由房主帶隊換樓層：請房主走到樓梯。', '#e0a46a'); }
   else if (a.k === 'stairs' && a.s.block) log(a.s.block, '#c8b898');
-  else if (a.k === 'stairs' && s_isFloor(a.s)) { const s = a.s, down = floorNum(s.to) < floorNum(F.id); await enterFloor(s.to, s.ax, s.az, (down ? `你踩著積灰的樓梯往下走，來到${FLOORS[s.to].name}。` : `你往上走，來到${FLOORS[s.to].name}。`) + (s.oneWay ? s.oneWay : '')); }
+  else if (a.k === 'stairs' && s_isFloor(a.s)) { const s = a.s, down = floorNum(s.to) < floorNum(F.id); await enterFloor(s.to, s.ax, s.az, s.text ? s.text : (down ? `你踩著積灰的樓梯往下走，來到${FLOORS[s.to].name}。` : `你往上走，來到${FLOORS[s.to].name}。`) + (s.oneWay ? s.oneWay : '')); }
   else if (a.k === 'stairs') { const s = a.s; play('stairs', .8); await card(s.v === 'ladder' ? '防火梯 → 屋頂' : '地鐵站', s.v === 'ladder' ? '你爬上屋頂，在雨裡穿過兩棟樓，從另一頭的防火梯爬下來，落在第七街。' : '你走下樓梯，摸黑穿過月台，從 4 號出口爬回地面。'); P.x = s.ax; P.z = s.az; for (const c of fogC.keys()) fogC[c] = 0; }
 };
 
@@ -1115,7 +1119,7 @@ function objective() {
   if (EXIT) return { x: EXIT.x - .5, z: EXIT.y - .5, t: '離開旅館' };
   const s = STAIRS.find(s => s.to && FLOORS[s.to] && floorNum(s.to) < floorNum(F.id) && floorNum(s.to) > 0) || STAIRS[0]; return { x: s.x, z: s.z, t: '找到下樓的樓梯' };
 }
-const actVerb = L => (L.split(/[：:]/)[0].match(/^(搜索|撿起|打開|關上|查看|往下|往上|爬|下)/) || [L.slice(0, 2)])[0];
+const actVerb = L => (L.split(/[：:]/)[0].match(/^(搜索|撿起|打開|關上|查看|往下|往上|進去|爬|下)/) || [L.slice(0, 2)])[0];
 const s_isFloor = s => !!s.to && s.to !== F.id && !!FLOORS[s.to];
 // 換樓層：畫面淡出 → 收起這層 → 建好（或取回）下一層 → 淡入
 let switching = false;
