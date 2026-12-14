@@ -10,6 +10,7 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 
 ## 開頭畫面
 - 案件封面（`assets/ui/cover.webp`）、零號標誌（`assets/ui/zero-mark.webp`）：主人用 AI 生成，主人擁有（主人 2026-12-10 在對話中說明）。取自文字版的 `img/opening-case-cover.png`、`img/opening-zero-mark.png`，縮小並轉為 WebP。
+- 第二頁三張角色卡的圖（`assets/ui/cat_custom.webp`、`cat_story.webp`、`cat_guest.webp`）：主人的素材，取自文字版（RyouShiro0329/zerocase）的 `img/cat_custom.webp`、`img/cat_story.webp`、`img/cat_guest.webp`，720×720，原檔照搬沒有修改（主人 2026-12-15 在對話中同意沿用）。
 
 ## 人物的骨架與動作
 - **Universal Animation Library（Standard）**（`assets/models/quaternius-ual-anims.glb`）：作者 Quaternius（https://quaternius.com ）。來源：https://quaternius.itch.io/universal-animation-library 的 `Unreal-Godot/UAL1_Standard.glb`，主人 2026-12-11 下載後提供。授權：CC0 1.0 Universal（壓縮檔內的 `License.txt` 標示）。修改：只保留骨架與 13 個動作（站、走、慢跑、衝刺、蹲著站／走、手槍瞄準、裝填、出拳兩種、互動、受擊、倒地），拿掉假人模型與手指骨頭（7.6 MB → 0.32 MB）。遊戲開始時讀取。
@@ -23,6 +24,9 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 - 文字版的按鈕音效（`ui_click.mp3`，主人自製）2026-12-14 主人決定不用，已從倉庫拿掉；介面按鈕改用下面戰術版的 `click.mp3`。
 - **戰鬥曲**（`assets/sfx/bgm_boss.mp3`）：Kevin MacLeod〈Hitman〉（https://incompetech.com ，ISRC USUAN1300013），Creative Commons Attribution 4.0（CC BY 4.0，https://creativecommons.org/licenses/by/4.0/ ）。署名："Hitman" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0。改作：取原曲 0～114 秒（一般段）、首尾各 20ms 淡化、轉檔，不變速不變調（文字版 `tools/process-hitman.py` 做的）。檔案是文字版的 `sfx/bgm_hitman_battle.mp3` 原檔照搬（SHA-256 0bd92ae7…0010e9）。作者未參與或替本遊戲背書。
 - **探索曲**（`assets/sfx/bgm_explore.mp3`）：文字版的 `sfx/bgm.mp3`（〈Evil〉）原檔照搬（SHA-256 1adb6a64…8b38b3）。**授權待查核**：文字版的授權紀錄（`docs/audio/LICENSES_AND_ORIGINS.md`、`audio-library/CATALOG.md`）寫「待查核」，沒有作者與授權。主人 2026-12-13 指示先搬過來用（跟 RULES 第二節「授權不明的素材不准放進倉庫」衝突，以主人最新指示為準）；查到作者、來源、授權後補在這裡。
+
+## 鎖門聲
+- **鎖門聲**（`assets/sfx/door_locked.mp3`）：主人自己合成的音效 `D_GACHA.WAV`，主人擁有（主人 2026-12-15 在對話中提供檔案並說明「那個是我自己合成的」；SHA-256 2d727cf9…3522b9，0.70 秒、22050 Hz 單聲道）。轉成 44.1 kHz 單聲道 MP3，沒有裁切、沒有調音量。文字版的授權紀錄（`docs/audio/LICENSES_AND_ORIGINS.md`）還寫著「尚未確認」，那邊之後可以照這個說明更新。
 
 ## 音效、圖示
 音效與道具圖示取自主人的《零號病例》戰術版（RyouShiro0329/zerocase-tactics），用 `tools/prep-from-tactics.cjs` 轉檔。以下授權說明原文照抄自該倉庫的 `THIRD_PARTY_AUDIO_CREDITS.md`（即時版只用到其中一部分）：

@@ -3,7 +3,9 @@ const { run, until, settle } = require('../helpers/game.cjs');
 run('四人連線', async t => {
   const ctx = await t.newContext(), ps = [];
   for (let i = 0; i < 4; i++) ps.push(await t.page('net=bc&norender=1', null, ctx)   /* 不畫 3D，見 mp.cjs */);
-  await ps[0].fill('#mpName', '房主'); for (let i = 1; i < 4; i++) await ps[i].fill('#mpName', '隊友' + i);
+  // 名字現在是建立倖存者時取的（存在裝置上）：測試直接寫進去，再重新讀一次角色資料
+  const setName = (p, n) => p.evaluate(n => { __G.BD.CB.name = n; __G.BD.save(); }, n);
+  await setName(ps[0], '房主'); for (let i = 1; i < 4; i++) await setName(ps[i], '隊友' + i);
   await t.room(ps, 7000);
   await until(ps[0], () => document.querySelectorAll('#mpBox .mpp').length === 4 && [...__G.MP.net.links.values()].filter(l => l.direct).length === 3, null, 30000);
   t.check((await ps[0].$$('#mpBox .mpp')).length === 4, '房主大廳有 4 人');

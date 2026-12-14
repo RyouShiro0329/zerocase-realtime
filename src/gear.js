@@ -43,9 +43,14 @@ function synthAll() {
   // 倒地
   BUF.thud = mk(.35, (t, w, lp, ph) => (Math.sin(ph(60 * Math.exp(-t * 8) + 35) * 6.283) + lp(w) * 1.2) * env(t, .003, 14));
 }
+export const hasSnd = k => !!BUF[k];
 // 總線：輕度壓縮，避免多個聲音疊在一起時爆音
 let OUT = null;
-function out() { if (!OUT) { OUT = AC.createDynamicsCompressor(); OUT.threshold.value = -12; OUT.knee.value = 8; OUT.ratio.value = 4; OUT.attack.value = .003; OUT.release.value = .2; const m = AC.createGain(); m.gain.value = .9; OUT.connect(m); m.connect(AC.destination); } return OUT; }
+function out() { if (!OUT) { OUT = AC.createDynamicsCompressor(); OUT.threshold.value = -12; OUT.knee.value = 8; OUT.ratio.value = 4; OUT.attack.value = .003; OUT.release.value = .2; OUTG = AC.createGain(); OUTG.gain.value = sfxOn ? .9 : 0; OUT.connect(OUTG); OUTG.connect(AC.destination); } return OUT; }
+// 設定裡的「音效」開關（照文字版；主人 2026-12-15）：關掉時所有音效（含雨聲、嘶吼）靜音，背景音樂另外開關
+let OUTG = null, sfxOn = true;
+export const sfxState = () => sfxOn;
+export function setSfx(on) { sfxOn = !!on; if (OUTG) OUTG.gain.value = sfxOn ? .9 : 0; }
 export const audioReady = k => !!BUF[k];
 export const audioCtx = () => AC;   // 測試用：效能記錄會暫停聲音比較
 const L = { x: 0, z: 0 };

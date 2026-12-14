@@ -122,6 +122,8 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #chrB .attr button{height:32px;padding:0 8px;font-size:14px}#chrB .attr button.nopt{visibility:hidden}
 #chrB .rl{position:relative;display:block;min-width:70px;height:16px;--tk:#6b675c;background:linear-gradient(var(--tk),var(--tk)) 0 11px/100% 1px no-repeat,repeating-linear-gradient(90deg,var(--tk) 0 1px,transparent 1px calc(100%/var(--r))) 0 8px/100% 4px no-repeat,repeating-linear-gradient(90deg,#a8a28f 0 1px,transparent 1px calc(500%/var(--r))) 0 5px/100% 7px no-repeat}
 #chrB .rl i{position:absolute;display:block}#chrB .rl .f{left:0;top:10px;height:3px;background:var(--gold)}#chrB .rl .mk{top:0;width:0;height:0;border:5px solid transparent;border-top:7px solid #d0503c;border-bottom:0;transform:translateX(-50%)}
+#gcreate .rl{position:relative;display:block;min-width:70px;height:16px;--tk:#6b675c;background:linear-gradient(var(--tk),var(--tk)) 0 11px/100% 1px no-repeat,repeating-linear-gradient(90deg,var(--tk) 0 1px,transparent 1px calc(100%/var(--r))) 0 8px/100% 4px no-repeat,repeating-linear-gradient(90deg,#a8a28f 0 1px,transparent 1px calc(500%/var(--r))) 0 5px/100% 7px no-repeat}
+#gcreate .rl i{position:absolute;display:block}#gcreate .rl .f{left:0;top:10px;height:3px;background:var(--gold)}#gcreate .rl .mk{top:0;width:0;height:0;border:5px solid transparent;border-top:7px solid #d0503c;border-bottom:0;transform:translateX(-50%)}
 #chrB .note{margin:2px 0 0;color:#8b8578;font-size:11px;line-height:1.6}#chrB .note b{color:#c8ad70;font-weight:500}
 .bar.xp{height:3px}.bar.xp b{background:#c8ad70}
 #mChr.on{border-color:#ffd76a;color:#ffd76a}
@@ -152,6 +154,7 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #setB .sr{display:grid;grid-template-columns:72px 1fr;gap:4px 10px;align-items:center;padding:7px 0;border-top:1px solid #2c2a25}#setB .sr:nth-child(-n+2){border-top:0}
 #setB .sr b{font-weight:500}#setB .sr small{grid-column:2;color:#8b8578;font-size:11px}
 #setB .pco{display:none}.pc #setB .pco{display:block}
+#setC{padding:6px 14px 14px;overflow:auto;user-select:text;-webkit-user-select:text}#setC[hidden],#setB[hidden]{display:none}#setC h4{margin:12px 0 4px;font-size:14px;font-weight:700;color:var(--gold)}#setC p{margin:3px 0;font-size:12px;line-height:1.6;color:#b9b3a6;overflow-wrap:anywhere}#set .bh #setBack{margin-left:auto}#set .bh #setBack:not([hidden])+#setX{margin-left:8px}
 #setB .sg{display:flex;gap:6px}#setB .sg button{height:34px;min-width:64px;font-size:13px;padding:0 10px}
 .bw{width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:3px;box-shadow:0 24px 90px rgba(0,0,0,.72);overflow:hidden}
 .bh{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #3a372f}
@@ -217,16 +220,64 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
 #load h2{margin:0 0 4px;font-size:26px;font-weight:400;letter-spacing:.3em;color:var(--gold)}
 #load .sub{font-size:13px;letter-spacing:.3em;color:var(--gold)}
 #load #enter{height:52px;padding:0 44px;font-size:19px;letter-spacing:.25em;margin-top:8px;border-color:var(--gold);color:var(--gold)}
-#load #go{height:48px;padding:0 36px;font-size:18px;letter-spacing:.2em;border-color:var(--gold);color:var(--gold)}
 #load .ghost{background:none;border:0;box-shadow:none;color:var(--muted);text-decoration:underline;font-size:13px;height:36px}
 #load .tip{font-size:12px;color:var(--muted)}
 #load .ver{position:absolute;right:10px;bottom:8px;font-size:11px;color:#6f695f}
+#load.g2 .ver{display:none}
+/* 第二頁：版面、按鈕位置、大小、字級完全照文字版（RyouShiro0329/zerocase 的 .home／.hhead／.hcats／.hfoot／.sh／.mlist；主人 2026-12-15）。文字版的 #stage.short（畫面高 480 以下）這裡用容器查詢，直拿手機轉 90 度時也對 */
+#load{container:zcload/size}
+#load #gate2{justify-content:flex-start;align-items:stretch;gap:0;padding:8px 14px;height:100%;min-height:0;box-sizing:border-box;background:radial-gradient(ellipse at 30% 20%,#14130f 0%,#060605 70%);font-size:16px;line-height:1.65}
+#ghome,#gjoin,#glob,#gcreate{display:flex;flex-direction:column;flex:1;min-height:0}#ghome{gap:10px;position:relative}#ghome[hidden],#gjoin[hidden],#glob[hidden],#gcreate[hidden]{display:none}
+#gate2 .sh,#gate2 .sbody,#gate2 .ctabs,#gate2 .cfoot{max-width:1200px;margin-left:auto;margin-right:auto;width:100%}
+#gate2 button{background:linear-gradient(180deg,#292a26,#111210);border:1px solid #5a574e;border-radius:3px;box-shadow:inset 0 0 15px #000,0 2px 8px #000;color:var(--ink);height:auto}
+#gate2 button:active:not(:disabled){border-color:var(--gold)}#gate2 button:disabled{opacity:.38}
+#gate2 .hhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex:none}
+#gate2 .k{display:block;color:#777469;font-size:10px;line-height:1.2;letter-spacing:2px;text-transform:uppercase}
+#gate2 .hhead h1{margin:0;padding:0;font-size:32px;line-height:1.65;letter-spacing:.3em;font-weight:900}
+#gate2 .hinfo{display:flex;flex-direction:column;align-items:flex-end;gap:0}
+#gate2 .note{margin:0;font-size:11.5px;color:var(--muted);line-height:1.55}
+#gate2 .shard{font-size:12px;color:#d9c38f;letter-spacing:1px}
+#gate2 .hcats{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;container-type:size}
+#gate2 .hcat{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:6px;text-align:left;padding:12px 14px;border:1px solid #57544a;border-radius:6px;background:#070706 center/cover no-repeat;box-shadow:inset 0 0 22px #000,0 4px 14px #000;color:var(--ink);font:inherit;min-height:0;height:min(100%,calc((100cqw - 20px)/3));align-self:center}
+#gate2 .hcat[data-cat=custom]{background-image:url(assets/ui/cat_custom.webp);background-position:center 40%}
+#gate2 .hcat[data-cat=story]{background-image:url(assets/ui/cat_story.webp);background-position:center 62%}
+#gate2 .hcat[data-cat=guest]{background-image:url(assets/ui/cat_guest.webp);background-position:center 40%}
+#gate2 .hcat::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.55) 58%,rgba(0,0,0,.92) 100%);pointer-events:none}
+#gate2 .hcat>*{position:relative;z-index:1}
+#gate2 .hcat:active,#gate2 .hcat:focus-visible{border-color:var(--gold)}
+#gate2 .hcat b{font-size:20.8px;font-weight:700;letter-spacing:.2em;color:var(--gold);text-shadow:0 2px 6px #000}
+#gate2 .hcat small{color:#c9c4b6;font-size:12.5px;line-height:1.5;text-shadow:0 1px 4px #000}
+#gate2 .hcat em{font-size:11px;font-style:normal;color:#d9c38f}
+#gate2 .hcat:disabled{opacity:1;filter:grayscale(.7) brightness(.62)}
+#gate2 .hfoot{flex:none;display:flex;align-items:stretch;gap:10px}
+#gate2 .avrow{display:flex;align-items:center;gap:8px;margin:0;flex:none}
+#gate2 .av{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;font-weight:700;font-size:20px;line-height:1;color:#111;background:#c8ad70;flex:none;box-shadow:0 0 0 1px #000}
+#gate2 .avbt{display:flex;flex-direction:column;gap:4px;width:64px}#gate2 .avbt button{padding:0;min-height:24px;font-size:12.5px;width:100%;white-space:nowrap}
+#gate2 .hmain{flex:1;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#gate2 .hmain>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:52px;padding:5px 8px;font-size:14.4px;line-height:1.25}
+#gate2 .hmain>button small{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10px;color:var(--muted)}
+#gate2 .sh{display:flex;align-items:center;gap:12px;border-bottom:1px solid rgba(85,82,72,.6);padding-bottom:6px;margin-bottom:8px;flex:none}
+#gate2 .sh h2{margin:0;flex:1;font-size:18.4px;letter-spacing:.2em;color:var(--gold);font-weight:900}
+#gate2 .sh button{padding:6px 14px;min-height:36px;font-size:13.6px}
+#gate2 .sbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#gate2 .note.ct{text-align:center}#gate2 .sbody .note{font-size:12.8px;margin:4px 0}
+#gate2 .code{font-weight:900;font-size:38.4px;line-height:1.1;letter-spacing:.35em;color:var(--gold);text-align:center;margin:4px 0}
+#gate2 .keys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:360px;margin:6px auto}#gate2 .keys button{min-height:44px;font-weight:700;font-size:17.6px}
+#gate2 .seg{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px;align-items:center}#gate2 .seg.ct{justify-content:center}#gate2 .seg button{padding:6px 14px;min-height:34px;font-size:13.6px}
+#gate2 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+#gate2 .plist{display:flex;flex-direction:column;gap:6px}
+#gate2 .prow{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:3px;background:rgba(15,16,14,.9)}#gate2 .prow b{flex:1;min-width:0;font-weight:700}#gate2 .prow small{font-size:11px;color:var(--muted)}#gate2 .prow .ok{color:var(--ok)}
+#gate2 .prow .av{width:30px;height:30px;font-size:14px}
+#gate2 .ctabs{display:flex;gap:5px;flex:none;margin-bottom:6px;flex-wrap:wrap}#gate2 .ctabs button{padding:6px 12px;min-height:34px;font-size:13.8px}#gate2 .ctabs .on,#gate2 .seg .on{border-color:var(--gold);color:var(--gold)}
+#gate2 .cfoot{flex:none;display:flex;align-items:center;gap:10px;border-top:1px solid rgba(85,82,72,.6);padding-top:6px;margin-top:6px;font-size:12px;color:var(--muted)}#gate2 .cfoot b{color:var(--ink)}#gate2 .cfoot button{margin-left:auto;padding:8px 20px;min-height:40px;font-size:15.2px}
+#load #gate2 .inp{background:#0c0d0b;border:1px solid #5a574e;border-radius:3px;color:var(--ink);font:inherit;padding:8px 10px;width:100%;height:auto;box-sizing:border-box;text-align:left;user-select:text;-webkit-user-select:text}
+#gate2 .cstat{display:grid;grid-template-columns:4.5em 1fr auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #2a2925}#gate2 .cstat small{grid-column:1/-1;color:var(--muted);font-size:11px;margin-top:-4px}#gate2 .cstat .pm{display:flex;align-items:center;gap:6px}#gate2 .cstat .pm button{width:36px;height:34px;padding:0;font-size:17.6px}
+#gate2 .rlw{display:flex;align-items:center;gap:10px}#gate2 .rlw .rl{flex:1}#gate2 .rlw em{font-style:normal;white-space:nowrap}
+#gate2 #gtoast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);padding:6px 14px;border:1px solid var(--line);border-radius:3px;background:rgba(6,6,5,.92);font-size:13px;white-space:nowrap}#gate2 #gtoast[hidden]{display:none}
+@container zcload (max-height:480px){#gate2 .hhead h1{font-size:24px}#gate2 .hcat{padding:8px 10px;gap:3px}#gate2 .hcat b{font-size:17.6px}#gate2 .hcat small{font-size:11.2px;line-height:1.35}#gate2 .hmain>button{min-height:44px;font-size:13.4px}#gate2 .av{width:40px;height:40px}}
+#set.top{z-index:8}
 #load .pck{text-align:center;line-height:1.8;color:#7d776c}
-#load.lob .tip,#load.lob #go,#load.lob .mpb,#load.lob .mpn,#load.lob .mpj{display:none}
-#load .mpb{display:flex;gap:10px}#load .mpb button,#load #mpStart,#load #mpGo{height:42px;padding:0 18px;font-size:15px}
-#load .mpn,#load .mpj{display:flex;gap:8px;align-items:center;color:var(--muted)}#load input{height:36px;width:120px;background:rgba(0,0,0,.6);border:1px solid var(--line);border-radius:3px;color:var(--ink);font:inherit;font-size:16px;padding:0 8px;text-align:center}
-#mpBox{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:20px;color:#c8c0b0}#mpBox .mpc{font-size:15px}#mpBox .mpc b{font-size:28px;letter-spacing:.2em;color:var(--gold);margin-left:6px}
-#mpBox .mpl{display:flex;flex-direction:column;gap:4px;min-width:220px}#mpBox .mpp{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line);padding:4px 10px;border-radius:3px}#mpBox .mpp small{margin-left:auto;color:var(--ok)}#mpBox .mpt{font-size:12px;color:#8a8478}
+#load input{height:36px;width:120px;background:rgba(0,0,0,.6);border:1px solid var(--line);border-radius:3px;color:var(--ink);font:inherit;font-size:16px;padding:0 8px;text-align:center}
 @media(max-height:330px){#load h1{font-size:34px}#load .mark{width:44px;height:44px}#load .pg{gap:6px}}
 /* 頁面（背包、裝備、角色、設定、拾取清單）：整個螢幕、半透明，看得到後面的遊戲（主人 2026-12-13） */
 #bag,#pick,#chr,#equ,#set{padding:0;background:rgba(0,0,0,.15)}
@@ -269,8 +320,8 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
   <div class="bh"><b>裝備</b><button id="equBag">背包</button><button id="equX">關閉</button></div>
   <div class="eb"><div id="eqc"></div><div id="eqm"></div></div></div></div>
  <div id="set" hidden><div class="bw">
-  <div class="bh"><b>設定</b><button id="setX">關閉</button></div>
-  <div id="setB"><div class="sr"><b>手電筒</b><div class="sg"><button id="mFl" class="on">開</button></div><small class="pco">電腦按 F 也可以開關</small></div><div class="sr"><b>雨</b><div class="sg"><button id="mRain" class="on">開</button></div></div><div class="sr"><b>畫質</b><div class="sg"><button id="mQ">高</button></div><small>畫面卡的時候會自動降低</small></div><div class="sr"><b>視野</b><div class="sg"><button id="zIn">拉近 ＋</button><button id="zOut">拉遠 －</button></div><small class="pco">電腦用滑鼠滾輪</small></div><div class="sr"><b>背景音樂</b><div class="sg"><button id="mBgm" class="on">開</button></div></div><div class="sr"><b>畫面</b><div class="sg"><button id="sFull">全螢幕</button></div></div></div></div></div>
+  <div class="bh"><b id="setT">設定</b><button id="setBack" hidden>← 回設定</button><button id="setX">關閉</button></div>
+  <div id="setB"><div class="sr"><b>手電筒</b><div class="sg"><button id="mFl" class="on">開</button></div><small class="pco">電腦按 F 也可以開關</small></div><div class="sr"><b>雨</b><div class="sg"><button id="mRain" class="on">開</button></div></div><div class="sr"><b>畫質</b><div class="sg"><button id="mQ">高</button></div><small>畫面卡的時候會自動降低</small></div><div class="sr"><b>視野</b><div class="sg"><button id="zIn">拉近 ＋</button><button id="zOut">拉遠 －</button></div><small class="pco">電腦用滑鼠滾輪</small></div><div class="sr"><b>音效</b><div class="sg"><button id="mSfx" class="on">開</button></div></div><div class="sr"><b>背景音樂</b><div class="sg"><button id="mBgm" class="on">開</button></div></div><div class="sr"><b>畫面</b><div class="sg"><button id="sFull">全螢幕</button></div></div><div class="sr"><b>其他</b><div class="sg"><button id="sCred">製作與授權</button><button id="sQuit" hidden>回到選單</button></div><small id="sQuitN" hidden>回到選單之後，這一局的進度會消失。</small></div><div class="sr pco" id="pcKeys"><b>按鍵</b><small style="grid-column:2">WASD 移動・Shift 跑步・右鍵瞄準・左鍵開槍・E 互動・Q 切換武器（1 槍、2 近戰）・R 裝填・Tab 背包・P 角色・C 潛行・F 手電筒・滾輪縮放</small></div></div><div id="setC" hidden>/*CREDITS*/</div></div></div>
  <div id="dark"></div>
  <div id="slp" hidden><b id="slpT"></b><span id="slpS"></span><button id="slpX">起來</button></div>
  <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
@@ -279,8 +330,16 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="load">
   <div class="pg" id="gate1"><img class="mark" src="assets/ui/zero-mark.webp" alt=""><div class="k">ZeroCase · Chapter One</div><h1>零號病例</h1><div class="sub">即時版</div>
    <button id="enter" disabled>正在建造場景…</button><div class="tip">會切換成橫向全螢幕並開啟音效</div><button id="enterNoFs" class="ghost" disabled>不要全螢幕，直接進入</button></div>
-  <div class="pg" id="gate2" hidden><h2>零號病例</h2><button id="go">單人開始</button><div id="mpMenu"></div><div class="tip pck" id="pcKeys" hidden>WASD 移動・Shift 跑步・右鍵瞄準・左鍵開槍<br>E 互動・Q 切換武器（1 槍、2 近戰）・R 裝填・Tab 背包・P 角色・C 潛行・F 手電筒・滾輪縮放</div></div>
-  <div class="ver">版本 /*VER*/</div><!-- 版本號：第一頁、第二頁共用，固定在 #load 右下角；第二頁改版也不要動這個位置 -->
+  <div class="pg" id="gate2" hidden><!-- 第二頁：照文字版的主頁（標題列、三種角色卡、底下一列），選了倖存者才到「要怎麼玩？」（主人 2026-12-15，T-015 外殼） -->
+   <div id="ghome"><div class="hhead"><div class="ttl"><span class="k">ZeroCase · 2038</span><h1>零號病例</h1></div><div class="hinfo"><span class="shard">碎片 <span id="gShard">0</span></span><span class="note">遊玩 <span id="gRuns">0</span> 次　通關 <span id="gClears">0</span> 次</span><span class="note" id="gver">/*VER*/</span></div></div>
+    <div class="hcats"><button class="hcat" data-cat="custom"><b>倖存者</b><small>自己決定名字、屬性、天賦、技能和帶什麼東西。</small></button><button class="hcat" data-cat="story" disabled><b>劇情角色</b><small>固定的職業與人物。在某些地方，會有只屬於他們的劇情和選項。</small><em>尚未開放</em></button><button class="hcat" data-cat="guest" disabled><b>訪客</b><small>故事外的獨立角色，有專屬的天賦與技能。</small><em>尚未開放</em></button></div>
+    <div class="hfoot"><span class="avrow"><span class="av" id="gAv">玩</span><span class="avbt"><button data-g="av" disabled>頭像</button></span></span><div class="hmain"><button id="mpHost" data-g="host">開房間<small>產生房號，大廳裡等隊友</small></button><button id="mpJoin" data-g="join">加入房間<small>輸入房號</small></button><button data-g="unlock" disabled>收藏與解鎖<small>尚未開放</small></button><button data-g="set">設定</button></div></div><div id="gtoast" hidden></div></div>
+   <div id="gcreate" hidden></div>
+   <div id="gjoin" hidden><div class="sh"><h2>加入房間</h2><button id="gback">返回</button></div>
+    <div class="sbody"><p class="note ct">輸入房主畫面上的四位數房號</p><div class="code" id="mpCode">____</div><div class="keys" id="mpKeys"></div><div class="seg ct"><button data-key="del">刪除</button><button id="mpGo" disabled>加入</button></div><p class="note ct" id="mpMsg"></p></div></div>
+   <div id="glob" hidden><div class="sh"><h2>房間</h2><span class="shard" id="mpRole"></span><button id="mpLeave">離開</button></div>
+    <div class="sbody"><div class="two" id="mpBox"></div></div></div></div>
+  <div class="ver">版本 /*VER*/</div><!-- 版本號：第一頁在右下角；第二頁照文字版放在標題列右上（#gver），這個在第二頁藏起來（主人 2026-12-15） -->
  </div>
 </div>
 <script>window.__FLOORS=/*FLOOR*/null;window.__FACE=/*FACE*/"";</script>

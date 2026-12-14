@@ -30,6 +30,9 @@
 | `tools/hotel/spec.cjs` | 旅館細節：門（鎖、描述）、窗、開口、家具、敵人、搜索文字 | — |
 | `tools/hotel/gen.cjs` | 把 plan＋spec 產生成 floors.json 的旅館樓層 | — |
 | `tools/hotel/render-plan.cjs` | 畫平面圖 PNG（給主人看格局） | — |
+| `src/build.js` | 建立倖存者（第二頁）：角色資料（名字、屬性配點，存在裝置上）、配點規則、建立倖存者頁的畫面 | `normalize` `used` `bump` `apply` `charName` `bindCreate` `openCreate` |
+| `src/version.json` | 版本號的唯一來源（`v`、`b`、`t`），建置時由 `tools/build.cjs` 寫進網頁 | — |
+| `tools/release.cjs` | 升版：`node tools/release.cjs patch\|minor\|major` 改 `src/version.json` | — |
 | `tools/font/subset.py` | 產生楷體子集 `assets/fonts/zc-kai.woff2`（遊戲用到的字） | — |
 | `tools/blender/gen.py` | 用 Blender＋MPFB（MakeHuman）產生人物模型的 JSON（9 種人物的設定在 `CFG`）；安裝步驟在同資料夾的 README.md | — |
 | `tools/build.cjs` | 建置 `dist/` | — |

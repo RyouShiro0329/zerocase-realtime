@@ -33,19 +33,19 @@ async function run(name, fn) {
         txt() { const L = __G.actList; return (this.want && L.find(this.want)) || L[0] || ''; },
         act(pre) { const m = pre ? (l => l.startsWith(pre)) : this.want; const b = document.getElementById('bAct'); b.click();
           if (!document.getElementById('card').hidden && document.getElementById('ch').textContent === '互動') { const bs = [...document.querySelectorAll('#cb button')]; ((m && bs.find(x => m(x.textContent))) || bs[0]).click(); } return b; } }; });
-      await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#enterNoFs:not([disabled])', { timeout: 90000 }); await p.click('#enterNoFs'); await p.waitForSelector('#mpHost', { timeout: 10000 }); return p;   // 開頭畫面第一頁 → 第二頁選單
+      await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#enterNoFs:not([disabled])', { timeout: 90000 }); await p.click('#enterNoFs'); await p.waitForSelector('#mpHost', { timeout: 10000 }); return p;   // 開頭畫面第一頁 → 第二頁主頁（三種角色卡；底下一列有開房間、加入房間）
     },
     newContext: (vp, o) => b.newContext({ viewport: vp || { width: 844, height: 390 }, ...o }),   // o：其他設定，例如手機觸控 { isMobile: true, hasTouch: true }
     // 單人開始：按「進入遊戲」，清掉附近敵人、補血。2026-12-10 起正式開局是空手，測試另外給一套舊版開局的全武器背包（kit:false 就不給）
-    async solo(p, o = {}) { await p.click('#go'); await until(p, () => !document.getElementById('load') && __G.gt > .3, null, 60000); await p.evaluate(kit => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.P.hp = __G.P.mhp = 99999; if (kit) __G.giveTestKit(); }, o.kit !== false); },
+    async solo(p, o = {}) { await p.click('#ghome [data-cat="custom"]'); await p.click('#go');   /* 倖存者 → 建立倖存者 →「下一步」 */ await until(p, () => !document.getElementById('load') && __G.gt > .3, null, 60000); await p.evaluate(kit => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.P.hp = __G.P.mhp = 99999; if (kit) __G.giveTestKit(); }, o.kit !== false); },
     // 連線：第一頁開房，其他頁加入，房主按開始
     async room(pages, waitMs = 6000) {
       const [h, ...cs] = pages; await h.click('#mpHost'); await h.waitForSelector('#mpBox .mpc b', { timeout: 15000 });
       const code = await h.textContent('#mpBox .mpc b');
-      for (const c of cs) { await c.click('#mpJoin'); await c.fill('#mpCode', code); await c.click('#mpGo'); }
+      for (const c of cs) { await c.click('#mpJoin'); for (const d of code) await c.click(`#mpKeys [data-key="${d}"]`); await c.click('#mpGo'); }   // 加入房間頁是數字鍵盤（照文字版）
       // 等房主連上每一位隊友、每位隊友都進到大廳（waitMs 是原本固定等待的秒數，現在當成最長等待時間的基準）
       await until(h, n => !!__G.MP.net && __G.MP.net.links.size >= n, cs.length, waitMs * 5);
-      for (const c of cs) await until(c, () => document.getElementById('mpBox').textContent.includes('等房主按開始'), null, waitMs * 5);
+      for (const c of cs) await until(c, () => !document.getElementById('glob').hidden && document.getElementById('mpRole').textContent.includes('等待房主開始'), null, waitMs * 5);
       return code;
     },
   };

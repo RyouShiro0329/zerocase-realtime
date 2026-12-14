@@ -28,7 +28,7 @@ export function weatherMarkup(kind) { return `<svg viewBox="0 0 24 24" aria-hidd
 
 let hooks = {}, last = '';
 // h.place()：{ name, sub }；h.rain()：有沒有下雨；h.status()：狀態下拉的內容（html）；h.equip()：打開裝備頁；
-// h.soon(名稱)：還沒做的按鈕；h.onOpen／onClose：設定打開、關掉（跟背包一樣角色停下、時間不停）；h.canOpen()：現在能不能開設定
+// h.soon(名稱)：還沒做的按鈕；h.onOpen／onClose：設定打開、關掉（跟背包一樣角色停下、時間不停）；h.canOpen()：現在能不能開設定；h.inGame()：遊戲開始了沒（開始了才有「回到選單」）；h.quitLabel()：那顆鈕的字
 export function bindTop(h) {
   hooks = h;
   document.querySelectorAll('#tb [data-soon]').forEach(b => { b.onclick = () => hooks.soon?.(b.dataset.soon); });
@@ -36,6 +36,8 @@ export function bindTop(h) {
   $('tEq').onclick = () => { closeDD(); hooks.equip?.(); };
   $('tSet').onclick = () => { closeDD(); if (setOpen()) closeSet(); else if (!hooks.canOpen || hooks.canOpen()) openSet(); };
   $('setX').onclick = () => closeSet();
+  // 製作與授權（照文字版：設定裡點進去，「← 回設定」回來）
+  $('sCred').onclick = () => credits(true); $('setBack').onclick = () => credits(false);
   // 狀態下拉：點下拉以外的地方就收起來（照文字版）
   addEventListener('pointerdown', e => { if (ddOpen() && !e.target.closest('#tdd,#tSt')) closeDD(); }, true);
 }
@@ -45,7 +47,8 @@ export function closeDD() { if (!ddOpen()) return; $('tdd').hidden = true; $('tS
 let ddLast = '';
 function renderDD() { if (!ddOpen()) return; const h = hooks.status?.() || ''; if (h !== ddLast) { ddLast = h; $('tddB').innerHTML = h; } }
 export const setOpen = () => !$('set').hidden;
-export function openSet() { $('set').hidden = false; hooks.onOpen?.(); }
+function credits(on) { $('setB').hidden = on; $('setC').hidden = !on; $('setBack').hidden = !on; $('setT').textContent = on ? '製作與授權' : '設定'; if (on) $('setC').scrollTop = 0; }
+export function openSet() { credits(false); const g = !!hooks.inGame?.(); $('sQuit').hidden = !g; $('sQuitN').hidden = !g; $('sQuit').textContent = hooks.quitLabel?.() || '回到選單'; $('set').hidden = false; hooks.onOpen?.(); }
 export function closeSet() { if (!setOpen()) return; $('set').hidden = true; hooks.onClose?.(); }
 // 每張畫面呼叫；內容有變才改畫面
 export function renderTop() {
