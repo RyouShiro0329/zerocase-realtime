@@ -8,12 +8,12 @@ import { NOW, EXTRA, TIRED, daylight } from './fatigue.js';
 // place：睡的地方的恢復倍率；fireFloor：睡在燒著的營火旁邊的地板
 // ff：快轉倍率（48 倍：小睡 4 小時約等 10 秒、深睡 8 小時約 20 秒）；step：快轉時每一步模擬幾秒；budget：每張畫面最多花幾毫秒模擬（手機慢就睡久一點，不會卡死）
 // reach：離床、沙發多近算睡在上面；aware：這個距離內有正過來查看的敵人就不能睡（在追的不看距離）；napWake：小睡時敵人靠近到這個距離就醒；bangWake：深睡時這個距離內有撞門、破門聲就醒
-// grog：被驚醒後動作遲鈍幾秒（現實時間）；soreH：睡地板醒來痠痛幾小時（遊戲時間），至少要睡 soreMin 小時才會痠痛；wakeFade：驚醒時畫面幾秒內慢慢亮起
+// grog：被驚醒後動作遲鈍幾秒（現實時間）；soreH：睡地板醒來痠痛幾小時（遊戲時間），至少要睡 soreMin 小時才會痠痛；wakeFade：驚醒時眼睛花幾秒才完全睜開（中間會闔上兩次）；wakeSoft：自己醒來時睜眼的秒數
 export const REST = {
   nap: { name: '小睡片刻', h: 4, rec: 35 }, deep: { name: '深層睡眠', h: 8, rec: 100 },
   place: { bed: 1, sofa: .8, floor: .6 }, placeName: { bed: '床', sofa: '沙發', floor: '地板' }, fireFloor: .8,
   ff: 48, step: .1, budget: 10, reach: 1, aware: 20, napWake: 5, bangWake: 10,
-  grog: 4, grogSlow: 1.5, grogMove: .6, soreH: 2, soreMin: 1, soreSpread: 1.25, wakeFade: 2.5,
+  grog: 4, grogSlow: 1.5, grogMove: .6, soreH: 2, soreMin: 1, soreSpread: 1.25, wakeFade: 2.8, wakeSoft: 1,
 };
 export const placeK = (place, fire) => place === 'floor' && fire ? REST.fireFloor : REST.place[place];
 // 睡滿可以恢復多少 % 疲勞
@@ -60,19 +60,28 @@ export function afterTick(dt, now = NOW.s) {
 }
 
 // 短暫失神（主人 2026-12-14 選）：只在「撐不住了」（疲勞 100%）才有，每 60 秒一次，不用機率。
-// 像眨眼（主人 2026-12-14：不要整個直接黑掉）：眼皮先慢慢垂下來當預兆（warn 秒內垂到一半），接著閉上 dark 秒，再用 open 秒很快睜開；操作不中斷，只是看不到。疲勞降到 100% 以下就重新計時。
-export const FAINT = { every: 60, warn: 1.5, dark: 1, open: .35, t: 0 };
-// 畫面：中間一個橢圓形的開口，像眼睛（主人 2026-12-14：改成橢圓形）。開口上下的半徑照閉了多少縮到 0，左右的半徑從 EYE.rx 縮到 EYE.rxMin（畫面寬的 %，兩邊的眼角才會收進畫面裡，看得出是橢圓）；
-// 邊緣從半徑的 EYE.edge 成開始變黑。EYE.ry 剛好大到全睜時四個角落也不會黑（單元測試會算）
-export const EYE = { rx: 120, rxMin: 40, ry: 77, edge: .78 };
-export const eyeRx = v => { const k = 1 - Math.max(0, Math.min(1, v)); return +(EYE.rxMin + (EYE.rx - EYE.rxMin) * k * k * k).toFixed(1); };   // 閉了 v 時，開口左右的半徑（畫面寬的 %）
-export const eyeRy = v => +(EYE.ry * (1 - Math.max(0, Math.min(1, v)))).toFixed(1);   // 閉了 v（0～1）時，開口上下的半徑（畫面高的 %）
-// 回傳眼皮閉了多少（0＝睜開、1＝全閉）
+// 畫面照主人給的參考影片（第一人稱睜眼、閉眼）：眼睛是寬寬的杏仁形開口、邊緣柔和，半閉時畫面是糊的。
+// 快睡著：眼皮垂下來、撐開、又垂下來，最後撐不住闔上（warn 秒），闔著 dark 秒，再用 open 秒睜開；操作不中斷，只是看不到。疲勞降到 100% 以下就重新計時。
+// 驚醒：睜開一條縫、又闔上、睜大一點、眨一下、才完全睜開（REST.wakeFade 秒）。
+export const FAINT = { every: 60, warn: 3, dark: 1, open: .6, t: 0 };
+// 關鍵格 [進度 0～1, 眼睛閉了多少 0～1]，中間用平滑曲線接
+const DROOP = [[0, 0], [.28, .5], [.42, .15], [.68, .8], [.8, .45], [1, 1]];
+const STARTLE = [[0, 1], [.18, .72], [.32, 1], [.6, .3], [.72, .82], [1, 0]];
+const curve = (ks, p) => { p = Math.max(0, Math.min(1, p)); for (let i = 1; i < ks.length; i++) if (p <= ks[i][0]) { const [a, va] = ks[i - 1], [b, vb] = ks[i], t = (p - a) / (b - a); return va + (vb - va) * t * t * (3 - 2 * t); } return ks[ks.length - 1][1]; };
+export const droopCurve = p => curve(DROOP, p), wakeCurve = p => curve(STARTLE, p);
+// 眼睛的形狀：橢圓形的開口。v＝閉了多少。上下的半徑（畫面高的 %）照睜開多少變大；左右的半徑（畫面寬的 %）平常是 EYE.rx（眼角剛好在畫面兩邊外面一點），
+// 快全睜時兩個半徑都再放大，全睜時整個畫面都在開口裡。邊緣從半徑的 EYE.edge 成開始變暗（柔和的邊）
+export const EYE = { rx: 62, ry: 85, edge: .45, wide: .7 };
+const wideK = v => { const o = 1 - Math.max(0, Math.min(1, v)), k = Math.max(0, (o - EYE.wide) / (1 - EYE.wide)); return k * k; };
+export const eyeRx = v => +(EYE.rx + 250 * wideK(v)).toFixed(1);
+export const eyeRy = v => +(EYE.ry * (1 - Math.max(0, Math.min(1, v))) + 200 * wideK(v)).toFixed(1);
+// 回傳眼睛閉了多少（0＝睜開、1＝全閉）
 export function faintTick(dt, on) {
   if (!on) { FAINT.t = 0; return 0; }
-  FAINT.t += dt; const a = FAINT.every - FAINT.warn;
-  const end = FAINT.every + FAINT.dark; if (FAINT.t >= end + FAINT.open) { FAINT.t = 0; return 0; }
-  return FAINT.t >= end ? 1 - (FAINT.t - end) / FAINT.open : FAINT.t >= FAINT.every ? 1 : FAINT.t > a ? .5 * (FAINT.t - a) / FAINT.warn : 0;
+  FAINT.t += dt; const a = FAINT.every - FAINT.warn, end = FAINT.every + FAINT.dark;
+  if (FAINT.t >= end + FAINT.open) { FAINT.t = 0; return 0; }
+  if (FAINT.t >= end) { const t = (FAINT.t - end) / FAINT.open; return 1 - t * t * (3 - 2 * t); }
+  return FAINT.t >= FAINT.every ? 1 : FAINT.t > a ? droopCurve((FAINT.t - a) / FAINT.warn) : 0;
 }
 
 // 營火（主人 2026-12-14 選「自己生火」；配方最多三樣，因為之後的合成只有三格）：木柴＋打火機，打火機不會用掉

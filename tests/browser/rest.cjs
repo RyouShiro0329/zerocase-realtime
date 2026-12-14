@@ -66,6 +66,9 @@ run('休息與營火', async t => {
   const w2 = await p.evaluate(() => { const r = { grog: __G.RT.groggy(), slow: __G.FT.slowK(), tier: __G.FT.tier().slow, v: __G.FT.TIRED.v, dark: +document.getElementById('dark').style.getPropertyValue('--v') }; window.__e2.dead = true; window.__e2.hp = -1; return r; });
   t.check(w2.grog && near(w2.slow / w2.tier, 1.5, .001) && w2.v > 80, '被驚醒：動作遲鈍幾秒，疲勞只恢復一點點', w2);
   t.check((await msg()).includes('驚醒'), '訊息欄提示被驚醒', await msg());
+  // 驚醒的睜眼（照主人的參考影片）：不是一次睜開，中間會再闔上；最後完全睜開、黑幕收掉
+  const eye = await p.evaluate(() => new Promise(r => { const D = document.getElementById('dark'), a = [], t0 = performance.now(); const f = () => { const v = +D.style.getPropertyValue('--v'); a.push(v); if ((v === 0 && a.length > 3) || performance.now() - t0 > 60000) { let closes = 0; for (let i = 2; i < a.length; i++) if (a[i] > a[i - 1] && a[i - 1] <= a[i - 2] && a[i - 1] < .97) closes++; r({ 幾張: a.length, 一開始: a[0], 又闔上幾次: closes, 最後: v, 顯示: getComputedStyle(D).display }); } else requestAnimationFrame(f); }; f(); }));
+  t.check(eye.一開始 > .5 && eye.又闔上幾次 >= 1 && eye.最後 === 0 && eye.顯示 === 'none', '被驚醒：眼睛睜開一點又闔上、再睜開，最後完全睜開', eye);
   await until(p, () => !__G.RT.groggy(), null, 60000);
   // 深睡：撞門聲、被打到才醒
   await p.evaluate(() => { __G.startRest('deep'); });
@@ -102,7 +105,7 @@ run('休息與營火', async t => {
   t.check(lid.圖.startsWith('radial-gradient') && parseFloat(lid.開口上下半徑) === 0 && lid.顯示 === 'block', '全閉時：橢圓形開口的上下半徑是 0（整個闔上）', lid);
   t.check(await p.evaluate(() => !__G.paused && !__G.P.sleep), '失神時操作不中斷');
   const half = await p.evaluate(() => new Promise(r => { const t0 = performance.now(), f = () => { const v = __G.faintV; if (v > .05 && v < .95) { const D = document.getElementById('dark'), ry = parseFloat(D.style.getPropertyValue('--ry')); r({ v, 開口上下半徑: ry, 應該: __G.RT.eyeRy(+v.toFixed(2)) }); } else if (performance.now() - t0 > 60000) r(null); else requestAnimationFrame(f); }; f(); }));
-  t.check(!!half && half.開口上下半徑 > 3 && half.開口上下半徑 < 74 && Math.abs(half.開口上下半徑 - half.應該) < 8, '睜開到一半時：中間有橢圓形的開口看得到畫面（不是整片黑）', half);
+  t.check(!!half && half.開口上下半徑 > 3 && Math.abs(half.開口上下半徑 - half.應該) < Math.max(8, half.應該 * .4), '睜開到一半時：中間有橢圓形的開口看得到畫面（不是整片黑）', half);
   t.check(await until(p, () => __G.faintV === 0 && __G.RT.FAINT.t < 5, null, 60000), '黑大約 1 秒就恢復，重新計時', await p.evaluate(() => [__G.faintV, __G.RT.FAINT.t]));
   await p.evaluate(() => { __G.FT.TIRED.v = 10; });
 

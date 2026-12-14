@@ -55,20 +55,27 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
   reset(80); S = R.begin('deep', 'floor', false); F.NOW.s = 600; r = R.wake(S, false); ok(!r.sore, '在地板上才躺一下就起來：不會痠痛');
   reset(95); R.AFTER.soreS = 99999; R.afterTick(0); ok(near(F.spreadK(), 1.5 * R.REST.soreSpread), '痠痛和疲勞的瞄準線倍率相乘', F.spreadK());
 
-  // 短暫失神：只在撐不住了，每 60 秒一次，先暗一下再全黑 1 秒，不用機率
+  // 短暫失神：只在撐不住了，每 60 秒一次，不用機率。快睡著：眼皮垂下、撐開、又垂下，最後闔上約 1 秒，再睜開
   reset(); ok(R.FAINT.every === 60, '每 60 秒一次', R.FAINT.every);
-  let dark = 0, first = -1, warn = 0; for (let t = 0; t < 180; t += .05) { const v = R.faintTick(.05, true); if (v >= 1) { dark += .05; if (first < 0) first = t; } else if (v > 0) warn += .05; }
-  ok(near(first, 60, .11), '第一次全黑在 60 秒', first);
-  ok(dark > 1.8 && dark < 2.3, '180 秒內眼皮全閉兩次、每次約 1 秒（第三次剛好還沒開始）', dark);
-  ok(warn > 3.3 && warn < 4.2, '閉上之前眼皮先慢慢垂下來（1.5 秒）、之後很快睜開（0.35 秒）', warn);
-  { R.FAINT.t = 0; let last = 0, mono = true, peak = 0; for (let t = 0; t < 62; t += .05) { const v = R.faintTick(.05, true); if (v > 0 && peak < 1) { if (v < last - 1e-9) mono = false; peak = Math.max(peak, v); } last = v; } ok(mono && peak === 1, '眼皮是慢慢閉上的（不是一下全黑）'); R.FAINT.t = 0; }
-  // 眼睛的形狀：橢圓形的開口，全睜時四個角落也不會黑，越閉越扁，全閉是 0
-  { const E = R.EYE, corner = Math.hypot(50 / R.eyeRx(0), 50 / R.eyeRy(0)), top = v => 50 / R.eyeRy(v);
-    ok(corner <= E.edge, '全睜：畫面四個角落都在開口裡（不會黑）', corner);
-    ok(top(.5) > E.edge && 30 / R.eyeRx(.5) < E.edge && 50 / R.eyeRx(.5) >= 1 && Math.hypot(45 / R.eyeRx(.5), 35 / R.eyeRy(.5)) > 1, '閉到一半：上下已經變黑、中間一帶還看得到、左右兩端的眼角與四個角落全黑（橢圓形的眼睛，不是上下兩條黑邊）', [top(.5), 30 / R.eyeRx(.5), 50 / R.eyeRx(.5)]);
-    ok(R.eyeRx(0) === E.rx && R.eyeRx(1) === E.rxMin && R.eyeRx(.5) < R.eyeRx(.2), '越閉眼角越往中間收', [R.eyeRx(0), R.eyeRx(.5), R.eyeRx(1)]);
-    ok(R.eyeRy(1) === 0 && R.eyeRy(.25) > R.eyeRy(.5) && R.eyeRy(.5) > R.eyeRy(.75), '越閉開口越扁，全閉時開口是 0', [R.eyeRy(.25), R.eyeRy(.5), R.eyeRy(.75), R.eyeRy(1)]); }
-  reset(); for (let t = 0; t < 59; t += .05) R.faintTick(.05, true); ok(R.faintTick(.05, false) === 0 && R.FAINT.t === 0, '疲勞降到 100% 以下：不黑，重新計時');
+  let dark = 0, first = -1, part = 0; const seq = []; for (let t = 0; t < 180; t += .05) { const v = R.faintTick(.05, true); if (t < 62) seq.push(v); if (v >= 1) { dark += .05; if (first < 0) first = t; } else if (v > 0) part += .05; }
+  ok(near(first, 60, .11), '第一次整個闔上在 60 秒', first);
+  ok(dark > 1.8 && dark < 2.3, '180 秒內闔上兩次、每次約 1 秒（第三次剛好還沒開始）', dark);
+  ok(near(part, 2 * (R.FAINT.warn + R.FAINT.open), .5), '闔上之前眼皮先撐 3 秒、之後 0.6 秒睜開', part);
+  { let ups = 0, downs = 0, peakBefore = 0; for (let i = 1; i < seq.length && seq[i] < 1; i++) { if (seq[i] > seq[i - 1] + 1e-9 && (i < 2 || seq[i - 1] <= seq[i - 2] + 1e-9)) ups++; if (seq[i] < seq[i - 1] - 1e-9 && seq[i - 1] > seq[i - 2] + 1e-9) { downs++; peakBefore = Math.max(peakBefore, seq[i - 1]); } }
+    ok(ups >= 3 && downs >= 2 && peakBefore > .4 && peakBefore < 1, '快睡著：眼皮垂下來又撐開至少兩次，才撐不住闔上（不是一下全黑）', { 垂下幾次: ups, 撐開幾次: downs, 撐開前最多閉到: peakBefore }); }
+  ok(R.droopCurve(0) === 0 && R.droopCurve(1) === 1, '撐不住的曲線：從睜開到闔上');
+  // 驚醒（照主人的參考影片）：從閉著開始，睜開一條縫、又闔上、睜大一點、眨一下、才完全睜開
+  { const w = []; for (let p = 0; p <= 1.0001; p += .01) w.push(R.wakeCurve(p)); let closes = 0, minBeforeFirstClose = 1; for (let i = 2; i < w.length; i++) if (w[i] < w[i - 1] - 1e-9 && w[i - 1] > w[i - 2] + 1e-9) { closes++; } for (let i = 0; i < w.length && !(i > 5 && w[i] >= .999); i++) minBeforeFirstClose = Math.min(minBeforeFirstClose, w[i]);
+    ok(w[0] === 1 && Math.abs(w[w.length - 1]) < 1e-9, '驚醒的曲線：從闔著開始，最後完全睜開', [w[0], w[w.length - 1]]);
+    ok(closes === 2, '驚醒：中間又闔上兩次（睜一條縫又闔上、睜大一點再眨一下）', closes);
+    ok(minBeforeFirstClose > .6 && minBeforeFirstClose < .9, '驚醒：第一次只睜開一條縫', minBeforeFirstClose); }
+  // 眼睛的形狀：橢圓形的開口，邊緣柔和；全睜時整個畫面都在開口裡，越閉越扁，全閉是 0
+  { const E = R.EYE, n = (x, y, v) => Math.hypot(x / R.eyeRx(v), y / R.eyeRy(v));
+    ok(n(50, 50, 0) <= E.edge, '全睜：畫面四個角落都在開口裡（不會暗）', n(50, 50, 0));
+    ok(n(0, 50, .5) > 1 && n(0, 0, .5) === 0 && n(25, 0, .5) < E.edge && n(50, 0, .5) > E.edge && n(45, 30, .5) > 1, '閉到一半：上下全黑、中間清楚、兩邊眼角開始變暗、四個角落全黑（橢圓形的眼睛，不是上下兩條黑邊）', [n(0, 50, .5), n(25, 0, .5), n(50, 0, .5), n(45, 30, .5)]);
+    ok(R.eyeRy(1) === 0 && R.eyeRy(.25) > R.eyeRy(.5) && R.eyeRy(.5) > R.eyeRy(.75), '越閉開口越扁，全閉時開口是 0', [R.eyeRy(.25), R.eyeRy(.5), R.eyeRy(.75), R.eyeRy(1)]);
+    ok(R.eyeRx(.5) === E.rx && R.eyeRx(0) > 2 * E.rx, '半閉時眼角在畫面兩邊；快全睜時開口放大到蓋過整個畫面', [R.eyeRx(.5), R.eyeRx(0)]); }
+  reset(); for (let t = 0; t < 59.9; t += .05) R.faintTick(.05, true); ok(R.faintTick(.05, false) === 0 && R.FAINT.t === 0, '疲勞降到 100% 以下：不闔眼，重新計時');
   reset(); let any = 0; for (let t = 0; t < 300; t += .05) any = Math.max(any, R.faintTick(.05, false)); ok(any === 0, '沒到撐不住了：永遠不會失神');
 
   // 營火
