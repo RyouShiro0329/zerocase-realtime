@@ -109,12 +109,13 @@ function snapshot() {
       sk: e.sk ? [e.sk.def.id, e.sk.ph, r2(e.sk.t)] : 0, at: r2(e.aimT || 0), sq: e.shotQ || 0, lk: r2(e.lockT || 0), ba: r2(e.bashAnim || 0), sg: r2(e.stag || 0), iv: e.inv ? 1 : 0, v: e.variant, ar: e.armor || 0 });
   }
   const lt = (MP.syncT -= RATE) <= 0 ? (MP.syncT = 1, H.lootSync()) : 0;
-  return { k: 'sn', f: H.floor(), ps, es, lt, dr: H.DOORS().map(d => d.broken ? 2 : d.open ? 1 : 0).join(''), mk: markerList(near) };
+  return { k: 'sn', gt: Math.round(H.FT.NOW.s), f: H.floor(), ps, es, lt, dr: H.DOORS().map(d => d.broken ? 2 : d.open ? 1 : 0).join(''), mk: markerList(near) };
 }
 
 /* ---------- 隊友端：套用房主的畫面 ---------- */
 const MK = new Map();
 function applySnap(s) {
+  if (s.gt != null && Math.abs(s.gt - H.FT.NOW.s) > 20) H.FT.NOW.s = s.gt;   // 時間以房主為準（T-024）：差超過 20 遊戲秒才對時，免得時鐘抖動
   if (s.f !== H.floor() || H.switching()) return;
   MP.lastSnap = performance.now();
   // 玩家
