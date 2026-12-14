@@ -880,8 +880,7 @@ const actMenu = () => actList.length > 1 && actList[0].d >= 0 && !chased();
 $('bAct').onclick = async () => {
   audio(); if (!actTarget || paused || P.dead) return;
   if (!actMenu()) return doAct(actTarget);
-  const L = actList.slice(), k = await choice('互動', '', L.map((a, i) => [i, a.label]), '關閉', true);
-  if (k != null && !P.dead) doAct(L[+k]);
+  const L = actList.slice(); choice('互動', '', L.map((a, i) => [i, a.label]), '關閉', true, k => { if (k != null && !P.dead) doAct(L[+k]); });   // 點了馬上做（不等下一輪）
 };
 async function doAct(a) {
   if (a.k === 'rev') return startRev(a.R);
@@ -914,8 +913,8 @@ function restPlace() {
 }
 // 有選項的卡片（跟 card 共用同一個外框）：回傳選了哪一個，按取消回傳 null
 // live：跟背包、拾取清單一樣，打開時角色停下、時間照走（單人也不暫停）；第一個選項在電腦上按 E 就選（連按兩下 E＝直接做最近的那一樣）
-function choice(title, body, opts, cancel = '取消', live = false) { paused = true; listUp = live; return new Promise(r => { $('ch').textContent = title; $('cb').innerHTML = (body ? body.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join('') : '') + opts.map(([k, t], i) => `<button data-k="${k}"${live && !i ? ' data-first' : ''}>${esc(t)}</button>`).join(''); $('cx').textContent = cancel; $('card').hidden = false;
-  const done = k => { $('card').hidden = true; paused = false; listUp = false; last = performance.now(); r(k); }; $('cx').onclick = () => done(null); $('cb').querySelectorAll('button').forEach(b => { b.onclick = () => done(b.dataset.k); }); }); }
+function choice(title, body, opts, cancel = '取消', live = false, onPick) { paused = true; listUp = live; return new Promise(r => { $('ch').textContent = title; $('cb').innerHTML = (body ? body.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join('') : '') + opts.map(([k, t], i) => `<button data-k="${k}"${live && !i ? ' data-first' : ''}>${esc(t)}</button>`).join(''); $('cx').textContent = cancel; $('card').hidden = false;
+  const done = k => { $('card').hidden = true; paused = false; listUp = false; last = performance.now(); onPick?.(k); r(k); }; $('cx').onclick = () => done(null); $('cb').querySelectorAll('button').forEach(b => { b.onclick = () => done(b.dataset.k); }); }); }
 const restWhy = () => P.healT > 0 || P.srch || P.rev || P.fixT > 0 ? '先把手上的事做完。' : RT.blocked(P, Z);
 async function restMenu() {
   if (!started || P.sleep || switching || !$('card').hidden || bagOpen() || pickOpen() || charOpen() || equipOpen() || setOpen()) return;

@@ -25,6 +25,14 @@ async function run(name, fn) {
       p.on('framenavigated', f => { if (f === p.mainFrame() && p.__loaded) console.log('  （第 ' + p.__n + ' 頁重新載入了）'); p.__loaded = 1; }); p.__n = ++n0; p.on('console', m => { if (m.text().startsWith('非搜索卡片')) console.log(`  （第 ${p.__n} 頁）${m.text()}`); });
       // THROTTLE=4：把瀏覽器速度降到 1/4，在本機模擬 GitHub 比較慢的測試機
       if (process.env.THROTTLE) { const cdp = await c.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.THROTTLE }); }
+      // 互動清單（主人 2026-12-14）：身邊不只一樣可以互動時，互動鈕會跳清單。測試用 __T 讀「身邊有哪些可以互動」、按互動鈕並在清單裡點要的那一樣：
+      //   has／inc／is：身邊有沒有開頭是、包含、等於這段字的目標（有的話記住，下一次 act 就點它）；txt：記住的那一樣（沒有就是最近的）；act(開頭)：按互動鈕，跳清單就點那一樣（沒指定就點最近的）
+      await p.addInitScript(() => { window.__T = { want: null,
+        hit(f) { const ok = __G.actList.some(f); if (ok) this.want = f; return ok; },
+        has(s) { return this.hit(l => l.startsWith(s)); }, inc(s) { return this.hit(l => l.includes(s)); }, is(s) { return this.hit(l => l === s); },
+        txt() { const L = __G.actList; return (this.want && L.find(this.want)) || L[0] || ''; },
+        act(pre) { const m = pre ? (l => l.startsWith(pre)) : this.want; this.want = null; const b = document.getElementById('bAct'); b.click();
+          if (!document.getElementById('card').hidden && document.getElementById('ch').textContent === '互動') { const bs = [...document.querySelectorAll('#cb button')]; ((m && bs.find(x => m(x.textContent))) || bs[0]).click(); } return b; } }; });
       await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#enterNoFs:not([disabled])', { timeout: 90000 }); await p.click('#enterNoFs'); await p.waitForSelector('#mpHost', { timeout: 10000 }); return p;   // 開頭畫面第一頁 → 第二頁選單
     },
     newContext: (vp, o) => b.newContext({ viewport: vp || { width: 844, height: 390 }, ...o }),   // o：其他設定，例如手機觸控 { isMobile: true, hasTouch: true }
@@ -69,7 +77,7 @@ const btnLayout = p => p.evaluate(() => { const W = innerWidth, H = innerHeight,
 const settle = (pages, ms = 60000) => Promise.all(pages.map(p => p.evaluate(ms => new Promise(r => { const t0 = performance.now(); let lt = t0, ok = t0; const f = () => { const t = performance.now(); if (t - lt > 1000) ok = t; lt = t; if (t - ok > 3000 || t - t0 > ms) r(Math.round(t - t0)); else requestAnimationFrame(f); }; requestAnimationFrame(f); }), ms)));
 // 拾取清單（T-029）：按互動鈕打開清單，在清單裡點地上的那一樣（id），等它從地上消失（撿進背包）再關掉清單。回傳每一步有沒有等到
 async function pickUp(p, id, ms = 60000) {
-  await p.evaluate(() => document.getElementById('bAct').click());
+  await p.evaluate(() => { __T.act('撿起'); });
   const open = await until(p, () => __G.pickOpen, null, 60000);
   const row = open && await until(p, id => { const el = [...document.querySelectorAll('#pkL [data-g]')].find(b => __G.gi.find(g => g.gid === +b.dataset.g)?.id === id); if (el) el.click(); return !!el; }, id, 60000);   // 清單下一張畫面才重畫：慢機器上放寬
   const got = row && await until(p, id => !__G.gi.some(g => g.id === id) && !__G.srch, id, ms);

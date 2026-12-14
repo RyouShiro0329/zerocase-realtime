@@ -17,7 +17,7 @@ run('休息與營火', async t => {
   await p.evaluate(() => { const P = __G.P; for (let r = 2; r < 12; r++) for (let a = 0; a < 16; a++) { const x = P.x + Math.cos(a * .4) * r, z = P.z + Math.sin(a * .4) * r; if (!__G.solid(Math.floor(x), Math.floor(z))) { __G.tp(x, z); if (__G.restPlace().place === 'floor') return; } } });
   t.check(await p.evaluate(() => __G.restPlace().place) === 'floor', '旁邊沒有床和沙發：只能睡地板', await p.evaluate(() => __G.restPlace()));
   t.check(await beside('bed'), '站到床邊：可以睡在床上', await p.evaluate(() => __G.restPlace()));
-  t.check(await until(p, () => (document.getElementById('bAct').dataset.l || '').startsWith('休息：'), null, 15000), '床邊的互動鈕變成「休息」', await p.evaluate(() => document.getElementById('bAct').dataset.l));
+  t.check(await until(p, () => __T.has('休息：'), null, 15000), '床邊的互動鈕變成「休息」', await p.evaluate(() => __T.txt()));
 
   // —— 休息卡片 ——
   await p.evaluate(() => { __G.FT.TIRED.v = 90; document.getElementById('tSt').click(); });
@@ -113,8 +113,8 @@ run('休息與營火', async t => {
   t.check(c1.wood === 2 && c1.lighter === 1 && near(c1.h, 4, .2), '用掉一份木柴、打火機還在；一份燒 4 小時', c1);
   t.check(c1.lit && c1.d <= .8, '營火旁算亮處', { 生火前這裡亮不亮: lit0, ...c1 });
   await p.evaluate(() => { const c = __G.camps[0]; __G.tp(c.x + .35, c.z + .35); });
-  t.check(await until(p, () => (document.getElementById('bAct').dataset.l || '').startsWith('添柴：營火'), null, 15000), '走到營火旁：互動鈕變成「添柴」', await p.evaluate(() => document.getElementById('bAct').dataset.l));
-  await p.evaluate(() => document.getElementById('bAct').click());
+  t.check(await until(p, () => __T.has('添柴：營火'), null, 15000), '走到營火旁：互動鈕變成「添柴」', await p.evaluate(() => __T.txt()));
+  await p.evaluate(() => __T.act());
   t.check(await until(p, () => Math.abs(__G.RT.hoursLeft(__G.camps[0]) - 8) < .3, null, 10000) && await p.evaluate(() => __G.INV.items.filter(i => i.id === 'firewood').reduce((a, i) => a + i.n, 0)) === 1, '添柴：再燒 4 小時，用掉一份木柴', await p.evaluate(() => __G.RT.hoursLeft(__G.camps[0])));
   // 睡在營火旁的地板：×0.8
   if (await p.evaluate(() => __G.restPlace().place) !== 'floor') await p.evaluate(() => { const c = __G.camps[0]; __G.tp(c.x, c.z); });
@@ -134,11 +134,11 @@ run('休息與營火', async t => {
   await p.evaluate(() => { for (const e of [window.__ea, window.__eb]) { e.dead = true; e.hp = -1; } __G.P.sneak = false; });
   // 熄掉、重新點
   await p.evaluate(() => { __G.camps[0].until = __G.FT.NOW.s - 1; });
-  t.check(await until(p, () => __G.camps[0].on === false && (document.getElementById('bAct').dataset.l || '').startsWith('點火'), null, 15000), '燒完就熄：互動鈕變成「點火」', await p.evaluate(() => [__G.camps[0].on, document.getElementById('bAct').dataset.l]));
+  t.check(await until(p, () => __G.camps[0].on === false && __T.has('點火'), null, 15000), '燒完就熄：互動鈕變成「點火」', await p.evaluate(() => [__G.camps[0].on, __T.txt()]));
   t.check(await p.evaluate(() => { const c = __G.camps[0]; return __G.tileLit(c.x, c.z); }) === lit0, '熄掉以後不再照亮', lit0);
-  await p.evaluate(() => { __G.invTake('lighter', 1); document.getElementById('bAct').click(); });
+  await p.evaluate(() => { __G.invTake('lighter', 1); __T.act(); });
   t.check(await p.evaluate(() => __G.camps[0].on === false && !__G.RT.burning(__G.camps[0])) && (await msg()).includes('打火機'), '沒有打火機：熄掉的火點不起來', await msg());
-  await p.evaluate(() => { __G.invAdd('lighter', 1); document.getElementById('bAct').click(); });
+  await p.evaluate(() => { __G.invAdd('lighter', 1); __T.act(); });
   t.check(await until(p, () => __G.camps[0].on === true, null, 10000) && await p.evaluate(() => __G.INV.items.filter(i => i.id === 'firewood').length === 0), '有打火機和木柴：重新點燃，用掉最後一份木柴');
 
   // —— 白天的街區算亮處，室內不跟著變 ——
@@ -175,7 +175,7 @@ run('休息與營火', async t => {
   await c.evaluate(() => { __G.INV.items.length = 0; __G.invAdd('firewood', 2); __G.invAdd('lighter', 1); __G.useItem('firewood'); });
   t.check(await until(h, () => __G.camps.length === 1, null, 300000) && await until(c, () => __G.camps.length === 1 && __G.camps[0].on === true, null, 30000), '隊友生火：房主和隊友那邊都多了一堆營火');
   await c.evaluate(() => { const k = __G.camps[0]; __G.tp(k.x + .3, k.z + .3); });
-  await until(c, () => (document.getElementById('bAct').dataset.l || '').startsWith('添柴'), null, 15000);
-  await c.evaluate(() => document.getElementById('bAct').click());
+  await until(c, () => __T.has('添柴'), null, 15000);
+  await c.evaluate(() => __T.act());
   t.check(await until(h, () => Math.abs(__G.RT.hoursLeft(__G.camps[0]) - 8) < .5, null, 20000) && await until(c, () => Math.abs(__G.RT.hoursLeft(__G.camps[0]) - 8) < .5, null, 20000), '隊友添柴：房主那邊的營火跟著多燒 4 小時', await h.evaluate(() => __G.RT.hoursLeft(__G.camps[0])));
 });
