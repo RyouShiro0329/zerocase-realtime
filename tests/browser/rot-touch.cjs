@@ -126,10 +126,11 @@ run('假橫向觸控（直立 390×844）', async t => {
       await p.evaluate(() => { const d = document.createElement('div'); d.id = 'zcLong'; d.style.cssText = 'height:900px;flex:0 0 20px'; document.getElementById('det').appendChild(d); });
       if (!(await scrollCheck(`${label}：背包（塞入長內容）`, '#bag .bb'))) t.check(false, `${label}：背包塞入長內容後應該超出`, await p.evaluate(() => { const e = document.querySelector('#bag .bb'); return [e.scrollHeight, e.clientHeight]; }));
       await p.evaluate(() => document.getElementById('zcLong')?.remove()); await tap('bagX'); await until(p, () => document.getElementById('bag').hidden, null, 5000); }
-    { let si = -1; const want = () => /^(搜索|再看一次)/.test(document.getElementById('bAct').textContent);
+    { let si = -1; const want = () => /^(搜索|再看一次)/.test(__T.txt());
       for (const i of await p.evaluate(() => __G.spots.map((s, i) => s.text ? i : -1).filter(i => i >= 0))) { if (!(await besideSpot(p, i))) continue; if (await until(p, want, null, 3000)) { si = i; break; } }
-      let open = false; if (si >= 0) { await tap('bAct'); open = await until(p, () => !document.getElementById('card').hidden, null, 60000); }
-      t.check(open, `${label}：手指點互動鈕調查，跳出文字卡片`, { 轉向: r, 搜索點: si, 互動鈕: await p.textContent('#bAct'), 搜索中: await p.evaluate(() => !!__G.srch) });
+      let open = false; if (si >= 0) { await tap('bAct'); await p.evaluate(() => { if (document.getElementById('ch').textContent === '互動') [...document.querySelectorAll('#cb button')].find(b => /^(搜索|再看一次)/.test(b.textContent))?.click(); });   // 身邊不只一樣時會先跳互動清單：點搜索那一項
+        open = await until(p, () => !document.getElementById('card').hidden, null, 60000); }
+      t.check(open, `${label}：手指點互動鈕調查，跳出文字卡片`, { 轉向: r, 搜索點: si, 互動鈕: await p.evaluate(() => __T.txt()), 搜索中: await p.evaluate(() => !!__G.srch) });
       if (open) {
         const real = await p.evaluate(() => { const e = document.querySelector('#card>div'); return e.scrollHeight - e.clientHeight; });
         console.log(`  （${label}：卡片實際內容超出 ${real}px；以下塞入測試用長內容）`);

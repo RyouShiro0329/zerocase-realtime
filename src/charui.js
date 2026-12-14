@@ -22,14 +22,14 @@ const ruler = (v, R) => { const pc = Math.min(100, Math.max(0, v / R * 100)); re
 const vbar = (cls, lab, word, pc) => `<div class="stb ${cls}"><span><span>${lab}</span><b>${word}</b></span><span class="vb"><i style="width:${Math.max(0, Math.min(100, pc))}%"></i></span></div>`;
 export function renderChar() {
   if (!$('chr') || $('chr').hidden) return;
-  const L = XV.level(), xp = XV.XP.xp, a = XV.need(L), b = XV.need(L + 1), pts = XV.points(), v = hooks.vit?.() || { hp: 0, mhp: 1, st: 0 };
+  const L = XV.level(), xp = XV.XP.xp, a = XV.need(L), b = XV.need(L + 1), pts = XV.points(), v = hooks.vit?.() || { hp: 0, mhp: 1, st: 0, fat: 0, fatName: '' };
   const R = rulerR(ST.ATTRS.map(k => ST.CHAR.attr[k] || 0));
   const rows = ST.ATTRS.map(k => {
     const n = ST.CHAR.attr[k] || 0, c = XV.cost(n);
     return `<div class="attr"><span>${ST.ATTR_NAME[k]}</span>${ruler(n, R)}<span class="av">${n}</span><button data-up="${k}" class="${pts ? '' : 'nopt'}"${pts < c ? ' disabled' : ''}>＋${c > 1 ? c : ''}</button></div>`;
   }).join('');
   $('chrB').innerHTML = `<div class="sheet"><div class="hd">${hooks.face?.() ? `<img src="${hooks.face()}" alt="">` : ''}<div><b>${esc(hooks.name?.() || '你')}</b><div class="ab">等級 ${L}</div></div></div>`
-    + `<div class="vit">${vbar('hp', '生命', `${Math.round(v.hp)}／${v.mhp}`, v.hp / v.mhp * 100)}${vbar('st', '體力', `${Math.round(v.st)}%`, v.st)}${vbar('xp', '經驗', `${Math.floor(xp)}／${b}`, (xp - a) / (b - a) * 100)}</div>`
+    + `<div class="vit">${vbar('hp', '生命', `${Math.round(v.hp)}／${v.mhp}`, v.hp / v.mhp * 100)}${vbar('st', '體力', `${Math.round(v.st)}%`, v.st)}${vbar('xp', '經驗', `${Math.floor(xp)}／${b}`, (xp - a) / (b - a) * 100)}${vbar('fat', '疲勞', `${Math.floor(v.fat || 0)}%${v.fatName ? '・' + v.fatName : ''}`, v.fat || 0)}</div>`
     + `<div class="kv"><span>等級</span><b class="cl">${L}${pts ? `　<b class="on">可分配 ${pts} 點</b>` : ''}</b><span>經驗</span><b>${Math.floor(xp)}／${b}（升到 ${L + 1} 級）</b></div>`
     + `<div class="attrs">${rows}</div>`
     + (pts ? '<p class="note">每 +1：0～4 花 1 點、5～9 花 2 點、10～14 花 3 點，依此類推。</p>' : '')

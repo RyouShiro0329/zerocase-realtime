@@ -115,7 +115,7 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #chrB .sheet{display:flex;flex-direction:column;gap:8px;max-width:620px}
 #chrB .hd{display:flex;gap:10px;align-items:center}#chrB .hd img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid var(--gold)}#chrB .hd b{font-size:17px;font-weight:500}#chrB .hd .ab{font-size:12px;color:var(--muted)}
 #chrB .vit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px}#chrB .stb{font-size:11px;color:var(--muted)}#chrB .stb.hp{grid-column:1/-1}#chrB .stb>span:first-child{display:flex;justify-content:space-between}#chrB .stb b{color:var(--ink);font-weight:500}
-#chrB .vb{display:block;height:6px;margin-top:2px;background:rgba(255,255,255,.08);border:1px solid #3a372f}#chrB .vb i{display:block;height:100%}#chrB .hp .vb i{background:#b3473f}#chrB .st .vb i{background:#c8ad70}#chrB .xp .vb i{background:#8c7a50}
+#chrB .vb{display:block;height:6px;margin-top:2px;background:rgba(255,255,255,.08);border:1px solid #3a372f}#chrB .vb i{display:block;height:100%}#chrB .hp .vb i{background:#b3473f}#chrB .st .vb i{background:#c8ad70}#chrB .xp .vb i{background:#8c7a50}#chrB .stb.fat{grid-column:1/-1}#chrB .fat .vb i{background:#7f8fa6}
 #chrB .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:12px;color:var(--muted)}#chrB .kv b{color:var(--ink);font-weight:500}#chrB .kv b.on{color:#ffd76a}
 #chrB .attrs{display:flex;flex-direction:column;gap:4px}
 #chrB .attr{display:grid;grid-template-columns:3em minmax(70px,1fr) 2.5em 48px;gap:10px;align-items:center;font-size:14px}#chrB .attr .av{text-align:right}
@@ -139,8 +139,12 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #tb nav button.soon{opacity:.38}
 #tdd{position:absolute;right:8px;top:50px;z-index:4;width:min(420px,calc(100% - 16px));background:var(--panel);border:1px solid var(--gold);border-radius:3px;box-shadow:0 12px 40px rgba(0,0,0,.7);padding:8px 12px;font-size:12px;line-height:1.5}
 #tdd[hidden]{display:none}#tdd .dh{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}#tdd .dh b{font-size:15px;font-weight:500;color:var(--gold);letter-spacing:.06em}#tdd .dh span{color:var(--muted)}
-#tdd .dg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px}#tdd .dg div{display:flex;flex-direction:column}#tdd .dg small{display:flex;justify-content:space-between;color:#a8a090;font-size:10px}
+#tdd .dg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px}#tdd .dg div{display:flex;flex-direction:column}#tdd .dg small{display:flex;justify-content:space-between;color:#a8a090;font-size:10px}
 #tdd .db{height:4px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden}#tdd .db i{display:block;height:100%}
+#tdd #ddRest{width:100%;height:36px;margin-top:8px}
+#dark{position:absolute;inset:0;pointer-events:none;z-index:5;display:none;--v:0;--rx:312%;--ry:285%;background:radial-gradient(ellipse var(--rx) var(--ry) at 50% 50%,rgba(0,0,0,0) 45%,rgba(0,0,0,.8) 72%,#000 100%);-webkit-backdrop-filter:blur(calc(var(--v)*7px)) brightness(calc(1 - var(--v)*.45));backdrop-filter:blur(calc(var(--v)*7px)) brightness(calc(1 - var(--v)*.45))}
+#slp{position:absolute;inset:0;background:#000;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
+#slp[hidden]{display:none}#slp b{font-size:20px;font-weight:500;letter-spacing:.1em;color:var(--gold)}#slp span{font-size:13px;line-height:1.8;color:#a8a090;white-space:pre-wrap}#slp button{width:160px;height:44px;margin-top:10px}
 #tdd p{margin:4px 0 0;color:#cfc8bc}#tdd p small{color:#a8a090}
 /* 設定（T-028）：手電筒、雨、畫質、視野、全螢幕 */
 #set{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}#set[hidden]{display:none}
@@ -243,7 +247,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="obj"><svg id="arrow" viewBox="0 0 16 16"><path d="M8 1 14 14 8 10 2 14Z" fill="#bff0c8"/></svg><span id="objt"></span></div>
  <div id="tb"><div class="tbl"><b id="tbP"></b><small id="tbS"></small></div><div class="tbm"><div class="tbc"><div id="tbSky"></div><small id="tbT"></small></div><div id="tbW"></div></div>
   <nav aria-label="遊戲工具"><button class="soon" data-soon="地圖">地圖</button><button class="soon" data-soon="任務">任務</button><button class="soon" data-soon="備忘錄">備忘錄</button><button id="tSt">狀態 ▾</button><button id="tEq">裝備</button><button id="mChr">角色</button><button id="tSet">設定</button></nav></div>
- <div id="tdd" hidden></div>
+ <div id="tdd" hidden><div id="tddB"></div><button id="ddRest">休息</button></div>
  <div id="aimRing">右手滑動瞄準</div>
  <div id="btns"><button id="bAct">互動</button><button id="bSwap">切換</button><button id="bRel">裝填</button><button id="bSneak">潛行</button><button id="bFl" class="on">手電</button><button id="bBag">背包</button></div>
  <div id="ammo"></div>
@@ -256,7 +260,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
   <div class="bh"><b>背包</b><span id="bagCap"></span><span id="ver">版本 /*VER*/</span><button id="bagEq">裝備</button><button id="bagX">關閉</button></div>
   <div class="bb" id="bb"><div id="grid"></div><div id="det"></div></div><div id="modp" hidden></div></div></div>
  <div id="pick" hidden><div class="bw pw">
-  <div class="bh"><b>撿東西</b><span>身邊 1.5 公尺內</span><button id="pickX">關閉</button></div>
+  <div class="bh"><b>撿東西</b><span>身邊 1 公尺內</span><button id="pickX">關閉</button></div>
   <div class="pb"><div id="pkL"></div><div id="pkR"><div class="cat">背包　<span id="pkCap"></span></div><div id="pkGrid"></div><div class="hint2">點地上的東西放進背包；拖到背包裡的某一樣上就互換；背包的東西拖到右邊就丟在地上。</div></div><div id="pkDrop">拖到這裡<br>丟在地上</div></div></div></div>
  <div id="chr" hidden><div class="bw cw">
   <div class="bh"><b>角色</b><button id="chrX">關閉</button></div>
@@ -267,6 +271,8 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="set" hidden><div class="bw">
   <div class="bh"><b>設定</b><button id="setX">關閉</button></div>
   <div id="setB"><div class="sr"><b>手電筒</b><div class="sg"><button id="mFl" class="on">開</button></div><small class="pco">電腦按 F 也可以開關</small></div><div class="sr"><b>雨</b><div class="sg"><button id="mRain" class="on">開</button></div></div><div class="sr"><b>畫質</b><div class="sg"><button id="mQ">高</button></div><small>畫面卡的時候會自動降低</small></div><div class="sr"><b>視野</b><div class="sg"><button id="zIn">拉近 ＋</button><button id="zOut">拉遠 －</button></div><small class="pco">電腦用滑鼠滾輪</small></div><div class="sr"><b>背景音樂</b><div class="sg"><button id="mBgm" class="on">開</button></div></div><div class="sr"><b>畫面</b><div class="sg"><button id="sFull">全螢幕</button></div></div></div></div></div>
+ <div id="dark"></div>
+ <div id="slp" hidden><b id="slpT"></b><span id="slpS"></span><button id="slpX">起來</button></div>
  <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
  </div>
  <div id="fade"></div>

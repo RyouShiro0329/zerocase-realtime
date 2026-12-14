@@ -1,10 +1,11 @@
 // 上方列（T-028，主人 2026-12-13）：照文字版的上方列。
 // 左邊地點（大字）與單人／連線（小字）；中間天空時鐘、第幾天與時段、天氣；右邊分類按鈕：地圖、任務、備忘錄（還沒做，反灰）、狀態 ▾、裝備、角色、設定（最右邊）。
-// 時間要等 T-024 才會走，現在固定在開場的第 1 天 20:00（夜晚）。天氣跟著「設定」裡的雨。
+// 時間從第 1 天 20:00 開始走（T-024，現實 1 秒＝遊戲 30 秒，算法在 fatigue.js）。天氣跟著「設定」裡的雨。
 // 天空時鐘與天氣圖示的畫法照文字版（RyouShiro0329/zerocase 的 src/engine_c_surv.js：skyClockMarkup、weatherMarkup）。
+import { clockOf } from './fatigue.js';
 const $ = id => document.getElementById(id);
 
-export const CLOCK = { day: 1, hour: 20 };   // T-024 做好時間之後改成跟著遊戲時間走
+export const CLOCK = { day: 1, hour: 20 };   // 跟著遊戲時間走（T-024）：renderTop 每張畫面從 fatigue.js 的 clockOf 更新
 const PERN = { dawn: '清晨', day: '白天', dusk: '黃昏', night: '夜晚' };
 export const periodOf = h => h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night';
 export const timeTxt = (c = CLOCK) => `第 ${c.day} 天・${PERN[periodOf(c.hour)]}`;
@@ -42,13 +43,14 @@ export const ddOpen = () => !$('tdd').hidden;
 export function openDD() { $('tdd').hidden = false; ddLast = ''; $('tSt').classList.add('on'); renderDD(); }
 export function closeDD() { if (!ddOpen()) return; $('tdd').hidden = true; $('tSt').classList.remove('on'); }
 let ddLast = '';
-function renderDD() { if (!ddOpen()) return; const h = hooks.status?.() || ''; if (h !== ddLast) { ddLast = h; $('tdd').innerHTML = h; } }
+function renderDD() { if (!ddOpen()) return; const h = hooks.status?.() || ''; if (h !== ddLast) { ddLast = h; $('tddB').innerHTML = h; } }
 export const setOpen = () => !$('set').hidden;
 export function openSet() { $('set').hidden = false; hooks.onOpen?.(); }
 export function closeSet() { if (!setOpen()) return; $('set').hidden = true; hooks.onClose?.(); }
 // 每張畫面呼叫；內容有變才改畫面
 export function renderTop() {
-  const p = hooks.place?.() || { name: '', sub: '' }, w = weatherOf(hooks.rain?.()), k = `${p.name}|${p.sub}|${w}|${CLOCK.day}|${CLOCK.hour}`;
+  Object.assign(CLOCK, clockOf());
+  const p = hooks.place?.() || { name: '', sub: '' }, w = weatherOf(hooks.rain?.()), k = `${p.name}|${p.sub}|${w}|${CLOCK.day}|${Math.floor(CLOCK.hour * 10)}`;   // 太陽、月亮每 0.1 小時（現實 12 秒）才重畫一次
   if (k !== last) { last = k; $('tbP').textContent = p.name; $('tbS').textContent = p.sub; $('tbSky').innerHTML = skyClockMarkup(); $('tbT').textContent = timeTxt(); $('tbW').innerHTML = weatherMarkup(w); }
   renderDD();
 }
