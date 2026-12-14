@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows, meleeTargets, PART, SLOT, fits, partIn, modsOf } from './gear.js';
+import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, PLAYED, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows, meleeTargets, PART, SLOT, fits, partIn, modsOf } from './gear.js';
 import * as ST from './stats.js';
 import * as JM from './jam.js';
 import * as SN from './sense.js';
@@ -215,6 +215,10 @@ function floorState() {
   st.spots = SPOTMARK.map(s => ({ ...s, x: s.cx - .5, y: s.cz - .5, done: false, name: s.o.name, text: s.o.interaction?.text || '', rewards: fixRewards(s.o.interaction?.rewards) }));
   st.gi = [];
   st.stairs = F.objects.filter(o => o.kind === 'stairs').map(o => { const fl = (o.targetFloor && o.targetFloor !== F.id) || o.blockText; return { x: fl ? o.x - 1 + o.w / 2 : o.x - .5, z: fl ? o.y - 1 + o.h / 2 : o.y - .5, ax: o.arrivalX - .5, az: o.arrivalY - .5, v: o.variant, name: o.name, to: o.targetFloor, r: Math.max(o.w, o.h) * .6, block: o.blockText || '', oneWay: o.oneWayText || '' }; });
+  // 街區可以走回旅館（T-030，主人 2026-12-14：出去後還能回來）：入口在旅館門口旁邊，回到 1 樓西側門裡面（離出口遠一點，才不會一進門又被送出來）
+  if (F.id === 'district_street' && FLOORS.hotel_1f) { const sp = F.objects.find(o => o.kind === 'spawn'), ex = FLOORS.hotel_1f.objects.find(o => o.kind === 'exit');
+    if (sp && ex) { const x = sp.x - 1.5, z = sp.y - .9; st.stairs.push({ x, z, ax: ex.x + 1.2, az: ex.y - .5, v: 'door', name: '進去：旅館', to: 'hotel_1f', r: .7, block: '', oneWay: '', text: '你推開玻璃門，回到旅館的大廳。' });
+      const r = new THREE.Mesh(new THREE.RingGeometry(.45, .55, 32), new THREE.MeshBasicMaterial({ color: 0x78e696, transparent: true, opacity: .7 })); r.rotation.x = -Math.PI / 2; r.position.set(x, .03, z); st.act.add(r); } }
   return st;
 }
 function useFloorState() { const st = floorState(); ACT = st.act; scene.add(ACT); Z.splice(0, Z.length, ...st.z); SPOTS = st.spots; STAIRS = st.stairs; SPAWN = F.objects.find(o => o.kind === 'spawn'); EXIT = F.objects.find(o => o.kind === 'exit'); return st; }
@@ -557,9 +561,9 @@ bindEquip({
   onOpen() { paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
   onClose() { bagUp = false; if (P.dead || switching) return; paused = false; last = performance.now(); hud(); },
 });
-$('bagEq').onclick = () => { closeBag(); openEquip(); };
+$('bagEq').onclick = () => { closeBag(true); openEquip(); };
 // 文字版的按鈕音效（T-028）：上方列、設定、背包、裝備、角色、卡片這些介面按鈕；遊戲裡的圓形動作鈕不放
-addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#btns') && !b.classList.contains('slot') && b.id !== 'mFl') play('ui_click', .5); }, true);
+addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#btns') && !b.classList.contains('slot') && b.id !== 'mFl') play('click', .6); }, true);   // 介面按鈕聲：戰術版的短「喀」一聲（主人 2026-12-14：文字版那個兩下的按鈕聲換掉）
 // 起始裝備（主人 2026-12-10 晚指示，測連線期間）：背包塞滿六把槍、五種子彈、五種補血用品（剛好 20 格；T-022 起止痛藥換成單兵急救包），彈匣全滿，手上拿 Model 70；近戰是拳頭
 // 正式版開局要不要回到「空手、在旅館裡找」之後再決定（HANDOFF D-011）
 const START_KIT = [['win_model70', 1], ['remington870', 1], ['fal', 1], ['mp5', 1], ['pistol', 1], ['sw_model500', 1], ['ammo308', 999], ['shell', 999], ['ammo762', 999], ['ammo9', 999], ['ammo500', 999], ['med', 5], ['bandage', 5], ['ifak', 1], ['splint', 2], ['antibiotic', 3]];   // T-022：止痛藥換成單兵急救包（背包剛好 20 格放不下第 21 種）
@@ -598,7 +602,7 @@ addEventListener('click', e => { if (!synthing && synth && tappable(e.target) ==
 // WASD／方向鍵移動、Shift 跑步；右鍵按住瞄準（越久越準）、左鍵開槍（沒按右鍵就是腰射，比較不準）
 // E 互動、Space／V 近戰、R 裝填、Tab／I 背包、P 角色、C 潛行、F 手電筒、滾輪縮放
 const keys = {}, mouse = { x: 0, y: 0, on: false, rmb: false, hip: 0 };
-const PCKEY = { bAct: 'E', bSwap: 'Q', bRel: 'R', bBag: 'Tab', bSneak: 'C' };
+const PCKEY = { bAct: 'E', bSwap: 'Q', bRel: 'R', bBag: 'Tab', bSneak: 'C', bFl: 'F' };
 function pcMode() { if (mouse.on) return; mouse.on = true; root.classList.add('pc'); for (const k in PCKEY) $(k)?.setAttribute('data-k', PCKEY[k]); }
 // 保險：電腦模式下只要有手指碰到畫面就切回觸控模式，不會整局卡在電腦模式（之後再用滑鼠、鍵盤會照原本的規則切回電腦模式）
 function touchMode() { if (!mouse.on) return; mouse.on = false; mouse.rmb = false; mouse.hip = 0; root.classList.remove('pc'); for (const k in PCKEY) $(k)?.removeAttribute('data-k'); }
@@ -648,8 +652,9 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); viewH = clamp(viewH 
 const scr2w = (sx, sy) => [.7071 * (sx + sy), .7071 * (sy - sx)];
 
 let flOn = true, rainOn = true;
-function toggleFlash() { flOn = !flOn; $('mFl').classList.toggle('on', flOn); $('mFl').textContent = flOn ? '開' : '關'; snd('click', .3); }
+function toggleFlash() { flOn = !flOn; $('mFl').classList.toggle('on', flOn); $('mFl').textContent = flOn ? '開' : '關'; $('bFl').classList.toggle('on', flOn); snd('click', .3); }
 $('mFl').onclick = toggleFlash;
+$('bFl').onclick = () => { if (!P.dead) toggleFlash(); };   // 右下角的手電筒鈕（主人 2026-12-14：開關燈要夠即時，不用進設定）；亮著時金框
 function setQ(hq) { HQ = hq; moon.castShadow = hq; $('mQ').textContent = hq ? '高' : '低'; resize(); scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
 $('mQ').onclick = () => setQ(!HQ);
 $('mRain').onclick = () => { rainOn = !rainOn; $('mRain').classList.toggle('on', rainOn); $('mRain').textContent = rainOn ? '開' : '關'; rainSound(rainOn); };
@@ -858,7 +863,7 @@ $('bAct').onclick = async () => {
   else if (a.k === 'gi') openPick();   // 拾取清單（T-029）：列出身邊的東西，點哪一樣撿哪一樣
   else if (a.k === 'stairs' && MP.client) { log('目前由房主帶隊換樓層：請房主走到樓梯。', '#e0a46a'); }
   else if (a.k === 'stairs' && a.s.block) log(a.s.block, '#c8b898');
-  else if (a.k === 'stairs' && s_isFloor(a.s)) { const s = a.s, down = floorNum(s.to) < floorNum(F.id); await enterFloor(s.to, s.ax, s.az, (down ? `你踩著積灰的樓梯往下走，來到${FLOORS[s.to].name}。` : `你往上走，來到${FLOORS[s.to].name}。`) + (s.oneWay ? s.oneWay : '')); }
+  else if (a.k === 'stairs' && s_isFloor(a.s)) { const s = a.s, down = floorNum(s.to) < floorNum(F.id); await enterFloor(s.to, s.ax, s.az, s.text ? s.text : (down ? `你踩著積灰的樓梯往下走，來到${FLOORS[s.to].name}。` : `你往上走，來到${FLOORS[s.to].name}。`) + (s.oneWay ? s.oneWay : '')); }
   else if (a.k === 'stairs') { const s = a.s; play('stairs', .8); await card(s.v === 'ladder' ? '防火梯 → 屋頂' : '地鐵站', s.v === 'ladder' ? '你爬上屋頂，在雨裡穿過兩棟樓，從另一頭的防火梯爬下來，落在第七街。' : '你走下樓梯，摸黑穿過月台，從 4 號出口爬回地面。'); P.x = s.ax; P.z = s.az; for (const c of fogC.keys()) fogC[c] = 0; }
 };
 
@@ -1115,7 +1120,7 @@ function objective() {
   if (EXIT) return { x: EXIT.x - .5, z: EXIT.y - .5, t: '離開旅館' };
   const s = STAIRS.find(s => s.to && FLOORS[s.to] && floorNum(s.to) < floorNum(F.id) && floorNum(s.to) > 0) || STAIRS[0]; return { x: s.x, z: s.z, t: '找到下樓的樓梯' };
 }
-const actVerb = L => (L.split(/[：:]/)[0].match(/^(搜索|撿起|打開|關上|查看|往下|往上|爬|下)/) || [L.slice(0, 2)])[0];
+const actVerb = L => (L.split(/[：:]/)[0].match(/^(搜索|撿起|打開|關上|查看|往下|往上|進去|爬|下)/) || [L.slice(0, 2)])[0];
 const s_isFloor = s => !!s.to && s.to !== F.id && !!FLOORS[s.to];
 // 換樓層：畫面淡出 → 收起這層 → 建好（或取回）下一層 → 淡入
 let switching = false;
@@ -1158,4 +1163,4 @@ function startGame() { audio(); musicStart(); started = true; last = performance
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };

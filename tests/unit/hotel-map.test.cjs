@@ -2,7 +2,7 @@
 //  1. 家具、物件不壓在牆或地圖外；床頭靠著牆
 //  2. 出口在地圖內、站得到
 //  3. 樓梯：目標樓層存在、對面也有樓梯回來、上下位置對齊、抵達點站得住
-//  4. 第一次造訪的路線走得通（3 樓 312 → 西側逃生梯 → 2 樓 → 主樓梯 → 1 樓 → 西側門），沿路的重點調查點走得到
+//  4. 第一次造訪的路線走得通（3 樓 312 → 西側逃生梯 → 2 樓 → 主樓梯 → 1 樓 → 西側門；西側逃生梯可以走回 3 樓），沿路的重點調查點走得到
 //  5. 鎖住的門真的擋路：第一次造訪進不了 3 樓主樓梯、員工梯、鎖著的客房、讀卡鐵門後面，也到不了地下室和頂樓
 //  6. data/floors.json 跟 tools/hotel 產生的一致（改格局要改 tools/hotel，不要手改 floors.json）
 //  7. 互動物件（有文字或物品的）不重疊在同一格；每個都走得到或確定在鎖著的房間裡
@@ -71,15 +71,20 @@ const sp = F3.objects.find(o => o.kind === 'spawn'), r3 = reach(F3, sp.x - 1, sp
 const need = (F, r, pred, what) => { const o = F.objects.find(pred); if (!o) bad.push(`${F.id} 找不到${what}`); else if (!r(o)) bad.push(`${F.id} 走不到${what}`); else ok.push(what); return o; };
 const never = (F, r, pred, what) => { const o = F.objects.find(pred); if (!o) bad.push(`${F.id} 找不到${what}`); else if (r(o)) bad.push(`${F.id} 第一次就走得到${what}（應該被鎖住）`); };
 const named = n => o => o.name === n;
-const down3 = need(F3, r3, o => o.kind === 'stairs' && o.targetFloor === 'hotel_2f' && o.oneWayText, '3 樓往 2 樓的西側逃生梯');
+const down3 = need(F3, r3, o => o.kind === 'stairs' && o.targetFloor === 'hotel_2f' && o.x < 10, '3 樓往 2 樓的西側逃生梯');
 for (const n of ['312 床頭櫃', '312 書桌', '312 窗戶', '電梯門', '電梯面板', '310 浴室', '308 行李', '306 床頭櫃', '304 浴室', '房務員', '製冰機底下', '301 的地圖']) need(F3, r3, named(n), `3 樓「${n}」`);
-never(F3, r3, o => o.kind === 'stairs' && o.targetFloor === 'hotel_2f' && !o.oneWayText, '3 樓主樓梯（門被腳踏車鎖纏死）');
+never(F3, r3, o => o.kind === 'stairs' && o.targetFloor === 'hotel_2f' && o.x > 10, '3 樓主樓梯（門被腳踏車鎖纏死）');
 for (const n of ['302 床鋪', '303 床鋪', '305 床鋪', '314 床鋪']) never(F3, r3, named(n), `鎖著的客房（${n}）`);
 if (!F3.objects.find(named('電梯門')).interaction.rewards.some(r => r.kind === 'crowbar')) bad.push('3 樓電梯門拿不到鐵撬');
 const r2 = reach(F2, down3.arrivalX - 1, down3.arrivalY - 1);
 const down2 = need(F2, r2, o => o.kind === 'stairs' && o.targetFloor === 'hotel_1f', '2 樓往 1 樓的主樓梯');
 for (const n of ['卡住門的滅火器', '204 衣櫃', '204 的床', '203 書桌', '最裡面的烘衣機', '握著槍的男人', '置物櫃', '印表機', '自助餐檯', '送菜升降機', '露台欄杆']) need(F2, r2, named(n), `2 樓「${n}」`);
-if (F2.objects.some(o => o.kind === 'stairs' && o.targetFloor === 'hotel_3f')) bad.push('2 樓有回 3 樓的樓梯（逃生梯是單向的，主樓梯往上被堵住）');
+// T-030（主人 2026-12-14：從哪座樓梯下去，就能從那座走回來）：西側逃生梯可以回 3 樓，而且回到 3 樓的位置走得回下樓的那座樓梯；主樓梯往上照樣被堵住
+const up2 = need(F2, r2, o => o.kind === 'stairs' && o.targetFloor === 'hotel_3f' && o.x < 10, '2 樓回 3 樓的西側逃生梯');
+if (up2 && !reach(F3, up2.arrivalX - 1, up2.arrivalY - 1)(down3)) bad.push('從 2 樓回到 3 樓以後，走不回西側逃生梯');
+if (up2 && !r3({ x: up2.arrivalX, y: up2.arrivalY, w: 1, h: 1 })) bad.push('從 2 樓回到 3 樓的位置，跟 3 樓走廊不相通');
+if ([F3, F2].some(F => F.objects.some(o => o.oneWayText))) bad.push('旅館還有回不來的樓梯（oneWayText）');
+if (F2.objects.some(o => o.kind === 'stairs' && o.targetFloor === 'hotel_3f' && o.x > 10)) bad.push('2 樓主樓梯通得到 3 樓（往上應該被堵住，之後才開）');
 for (const n of ['201 床鋪', '202 床鋪', '206 床鋪']) never(F2, r2, named(n), `鎖著的客房（${n}）`);
 const gun = F2.objects.find(named('握著槍的男人'))?.interaction.rewards.find(r => r.kind === 'pistol');
 if (!gun || gun.mag !== 7) bad.push('2 樓健身房的貝瑞塔應該剩 7 發');

@@ -487,7 +487,13 @@ run('單人基本操作', async t => {
     t.check(s1.手電筒 === '關' && !s1.手電筒亮 && s1.天氣 === '多雲' && s1.v1 < s0.v0 && s1.背包打不開, '設定裡關手電筒、關雨（上方天氣變多雲）、拉近視野；設定開著時背包打不開', { s0, s1 });
     await p.evaluate(() => { document.getElementById('mFl').click(); document.getElementById('mRain').click(); document.getElementById('zOut').click(); document.getElementById('setX').click(); });
     t.check(await p.evaluate(() => !__G.setOpen && !__G.paused && document.getElementById('mFl').textContent === '開'), '關閉設定，回到遊戲');
+    // 右下角的手電筒鈕（主人 2026-12-14：開關燈要夠即時）：按一下關、再按一下開，跟設定裡的顯示一致；排在切換和背包中間
+    const fl = await p.evaluate(() => { const b = document.getElementById('bFl'), m = document.getElementById('mFl'), cx = id => { const r = document.getElementById(id).getBoundingClientRect(); return r.x + r.width / 2; }, st = () => [b.classList.contains('on'), m.textContent].join();
+      const o = { 原本: st() }; b.click(); o.按一下 = st(); b.click(); o.再按一下 = st(); o.在切換和背包中間 = cx('bSwap') < cx('bFl') && cx('bFl') < cx('bBag');
+      o.一樣大 = new Set([...document.querySelectorAll('#btns button')].map(x => Math.round(x.getBoundingClientRect().width))).size === 1; o.顆數 = document.querySelectorAll('#btns button').length; return o; });
+    t.check(fl.原本 === 'true,開' && fl.按一下 === 'false,關' && fl.再按一下 === 'true,開' && fl.在切換和背包中間 && fl.一樣大 && fl.顆數 === 6, '右下角「手電」鈕：按一下關、再按一下開，跟設定裡一致；排在切換和背包中間；六顆圓形按鈕一樣大', fl);
     // 裝備頁（T-028，主人 2026-12-13）：照文字版是獨立的一頁，不是第二個背包；背包裡不再有裝備欄，兩頁上方互相切換
+    const bagSnd = await p.evaluate(() => { __G.PLAYED.length = 0; document.getElementById('bBag').click(); const 開 = !document.getElementById('bag').hidden; document.getElementById('bagX').click(); return 開 && document.getElementById('bag').hidden ? [...__G.PLAYED] : ['背包沒有開關成功']; });
     await p.evaluate(() => document.getElementById('tEq').click());
     const eq = await p.evaluate(() => ({ 裝備頁: __G.equipOpen, 背包關著: document.getElementById('bag').hidden, 暫停: __G.paused, 欄位: [...document.querySelectorAll('#equ #eqc .erow .sl')].map(e => e.firstChild.textContent), 高: [...document.querySelectorAll('#equ #eqc .erow')].map(e => Math.round(e.getBoundingClientRect().height)), 沒寫手上: !document.getElementById('equ').innerText.includes('手上'), 改裝欄: [...document.querySelectorAll('#eqm .mr span')].map(e => e.textContent), 背包裡沒有裝備欄: !document.querySelector('#bag #eqc') }));
     t.check(eq.裝備頁 && eq.背包關著 && eq.暫停 && eq.欄位.join() === '槍,近戰' && eq.高.length === 2 && eq.高[0] === eq.高[1] && eq.沒寫手上 && eq.改裝欄.length > 0 && eq.背包裡沒有裝備欄, '按「裝備」打開裝備頁（不是背包）：左邊槍、近戰兩格一樣大、不寫「手上」，右邊這把槍的改裝欄位；背包裡不再有裝備欄', eq);
@@ -496,11 +502,13 @@ run('單人基本操作', async t => {
       r('melee').click(); o.點近戰後 = __G.INV.hand; o.近戰標手上 = on('melee') && !on('gun'); __G.P.swapT = 0;
       r('gun').click(); o.點槍後 = __G.INV.hand; o.槍標手上 = on('gun') && !on('melee'); return o; });
     t.check(hd.沒有換武器鈕 && hd.原本 === 'gun' && hd.點近戰後 === 'melee' && hd.近戰標手上 && hd.點槍後 === 'gun' && hd.槍標手上, '裝備頁點「近戰」那一欄就換成手上拿近戰、點「槍」換回槍；沒有「換手上的武器」鈕', hd);
-    await p.evaluate(() => document.getElementById('equBag').click());
+    await p.evaluate(() => { __G.PLAYED.length = 0; document.getElementById('equBag').click(); });
     const sw1 = await p.evaluate(() => ({ 背包: !document.getElementById('bag').hidden, 裝備頁: __G.equipOpen }));
     await p.evaluate(() => document.getElementById('bagEq').click());
+    const swSnd = await p.evaluate(() => __G.PLAYED.join());
     const sw2 = await p.evaluate(() => ({ 背包: !document.getElementById('bag').hidden, 裝備頁: __G.equipOpen, 暫停: __G.paused }));
     t.check(sw1.背包 && !sw1.裝備頁 && !sw2.背包 && sw2.裝備頁 && sw2.暫停, '裝備頁的「背包」和背包的「裝備」互相切換', { sw1, sw2 });
+    t.check(swSnd.split(',').includes('click') && !swSnd.includes('ui_click') && !swSnd.includes('zipper') && bagSnd.includes('click') && !bagSnd.includes('ui_click') && bagSnd.filter(k => k === 'zipper').length === 2, '介面按鈕聲是短的一聲（click），不再用文字版那個兩下的按鈕聲；背包、裝備頁互相切換不播拉鍊聲，真的打開、關上背包才各一聲拉鍊（主人 2026-12-14）', { 切換時: swSnd, 開關背包: bagSnd });
     t.check(await p.evaluate(() => !['bag', 'pick', 'chr', 'equ', 'set'].some(id => document.querySelector(`#${id} .bh`).innerText.includes('時間不會停'))), '背包、拾取、角色、裝備、設定的標題列不寫「時間不會停」（主人 2026-12-13）');
     await p.evaluate(() => document.querySelector('#eqm [data-mod]').click());
     t.check(await p.evaluate(() => !__G.equipOpen && !document.getElementById('modp').hidden && document.getElementById('modp').innerText.includes('改裝：')), '裝備頁按「改裝」：直接到這把槍的改裝頁');
