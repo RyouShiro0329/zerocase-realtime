@@ -163,6 +163,13 @@ run('休息與營火', async t => {
     const first = __G.actList[0], menu = __G.actMenu; document.getElementById('bAct').click(); const o = { menu, first, 卡片: document.getElementById('card').hidden ? '' : document.getElementById('ch').textContent, 搜索中: !!__G.srch };
     if (!document.getElementById('card').hidden) document.getElementById('cx').click(); __G.P.srch = null; e.dead = true; e.hp = -1; return o; });
   t.check(!ch.menu && ch.卡片 !== '互動' && (ch.first.startsWith('搜索') ? ch.搜索中 : ch.卡片 === '休息'), '有敵人在追的時候：不跳清單，直接做最近的那一樣', ch);
+  // 門：身邊只有門時按互動鈕直接開關（清單裡的門也一樣開得了）
+  const dr = await p.evaluate(async () => { const fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (const d of __G.doors) { if (d.o.locked || d.broken) continue; for (const [dx, dz] of [[.7, 0], [-.7, 0], [0, .7], [0, -.7]]) { const x = d.x + .5 + dx, z = d.y + .5 + dz; if (__G.solid(Math.floor(x), Math.floor(z))) continue; __G.tp(x, z); await fr(); await new Promise(r => setTimeout(r, 400)); await fr();
+      const L = __G.actList, b = document.getElementById('bAct'); if (!L.some(l => l.includes(d.o.name)) || b.disabled) continue; const was = d.open; b.click();
+      if (!document.getElementById('card').hidden) [...document.querySelectorAll('#cb button')].find(x => x.textContent.includes(d.o.name)).click();
+      return { 門: d.o.name, 清單: L, 原本開著: was, 現在開著: d.open }; } } return null; });
+  t.check(!!dr && dr.原本開著 !== dr.現在開著, '按互動鈕開關門', dr);
   // 1 公尺、要看得到：隔著牆的東西不能互動
   const wall = await p.evaluate(async () => { const fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), F = window.__FLOORS[__G.floor], free = (x, z) => !__G.solid(Math.floor(x), Math.floor(z));
     __G.dropRaw('bandage', 1, 0, __G.P.x, __G.P.z); const g = __G.gi[__G.gi.length - 1], dist = () => Math.hypot(__G.P.x - g.x, __G.P.z - g.z);

@@ -876,7 +876,7 @@ const ACT_R = 1;   // 互動距離（公尺）：門、搜索點、營火、床�
 const chased = () => Z.some(e => !e.dead && e.state === 'chase');
 // 身邊不只一樣可以互動時，按互動鈕跳清單讓玩家選（主人 2026-12-14；床邊有床頭櫃、門邊有櫃子時不好對到要的那一個）。
 // 例外：有敵人在追的時候直接做最近的那一個（多半是關門），逃命時不用選；身上有急救包、旁邊有瀕死的隊友時直接救
-const actMenu = () => actList.length > 1 && actList[0].d >= 0 && !chased();
+const actMenu = () => actList.length > 1 && actList[0].dist >= 0 && !chased();
 const actLabel = () => !actTarget ? '' : actMenu() ? `互動：身邊 ${actList.length} 樣` : actTarget.label;   // 互動鈕上要寫的字
 $('bAct').onclick = async () => {
   audio(); if (!actTarget || paused || P.dead) return;
@@ -1078,7 +1078,7 @@ function update(dt, now) {
   // —— 互動對象 ——（主人 2026-12-14：距離統一 1 公尺（ACT_R），而且要看得到，不能隔著牆；身邊不只一樣時按互動鈕跳清單，見 actMenu）
   actTarget = null; actList = [];
   if (!P.dead) {   // 瀕死時沒有互動對象
-    const see = (x, z) => los(P.x, P.z, x, z), put = (d, a) => { a.d = d; actList.push(a); };
+    const see = (x, z) => los(P.x, P.z, x, z), put = (dist, a) => { a.dist = dist; actList.push(a); };
     for (const d of DOORS) { if (d.broken) continue; const dd = Math.hypot(P.x - d.x - .5, P.z - d.y - .5); if (dd < ACT_R && (dd < .5 || see(P.x + (d.x + .5 - P.x) * (dd - .45) / dd, P.z + (d.y + .5 - P.z) * (dd - .45) / dd))) put(dd, { k: 'door',   // 關著的門本身擋視線：只看到門板前面那一段
       d, label: d.o.locked ? `查看${d.o.name}` : d.open ? `關上${d.o.name}` : `打開${d.o.name}` }); }
     for (const s of SPOTS) { if (s.done && !s.text) continue; const dd = Math.hypot(P.x - s.x - .5, P.z - s.y - .5); if (dd < ACT_R && see(s.x + .5, s.y + .5)) put(dd, s.done ? { k: 'reread', s, label: `再看一次：${s.name}` } : { k: 'spot', s, label: `搜索：${s.name}` }); }
@@ -1089,7 +1089,7 @@ function update(dt, now) {
     for (const R of MP.R.values()) { if (!R.dead || R.out || R.f !== F.id) continue; const d0 = Math.hypot(P.x - R.x, P.z - R.z); if (d0 <= RS.REV.r) put(invCount(RS.REV.item) ? -.5 : d0, { k: 'rev', R, label: `急救：${R.name}` }); }
     // 樓梯是一整塊區域，照原本離中心的距離算（人要走進那一塊才算，所以不用再看視線）
     for (const s of STAIRS) { const dd = Math.hypot(P.x - s.x, P.z - s.z); if (dd < (s_isFloor(s) || s.block ? s.r + .3 : .8)) put(dd, { k: 'stairs', s, label: s.block ? '查看樓梯' : s_isFloor(s) ? s.name : s.v === 'ladder' ? '爬防火梯' : '下地鐵' }); }
-    actList.sort((a, b) => a.d - b.d); actTarget = actList[0] || null;
+    actList.sort((a, b) => a.dist - b.dist); actTarget = actList[0] || null;
   }
   // —— 旅館一樓大門 → 街區 ——
   if (F.indoor && EXIT && !switching && !MP.client && !P.dead && Math.hypot(P.x - (EXIT.x - .5), P.z - (EXIT.y - .5)) < .9) { const sp = FLOORS.district_street.objects.find(o => o.kind === 'spawn'); enterFloor('district_street', sp.x - .5, sp.y - .5, '你推開旅館的玻璃門，雨水打在臉上。街上比裡面更糟。'); }

@@ -190,9 +190,9 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
     const r = ok0 && await h.evaluate(async () => { const I = __G.INV, P = __G.P, b = document.getElementById('bAct'), kit = () => I.items.filter(i => i.id === 'ifak').length;
       I.firearm = 'pistol'; I.hand = 'gun'; I.mags.pistol = 15; P.cyc = P.swapT = P.relT = P.fixT = 0;
       __T.act('急救'); const a1 = !!__G.rev; __G.fire(); const shot = !__G.rev && __G.P.burst > 0;
-      P.cyc = P.swapT = 0; P.burst = 0; b.click(); const a2 = !!__G.rev; P.hp = P.mhp - 100; __G.useItem('med');
+      P.cyc = P.swapT = 0; P.burst = 0; __T.act('急救'); const a2 = !!__G.rev, st2 = a2 ? '' : JSON.stringify([__G.actList, __G.actMenu, __G.paused, P.relT, P.fixT, P.healT, !!P.srch, document.getElementById('card').hidden, document.getElementById('msg').innerText.slice(-80)]); P.hp = P.mhp - 100; __G.useItem('med');
       await new Promise(res => { const t0 = __G.gt; const f = () => __G.gt - t0 > .3 ? res() : requestAnimationFrame(f); f(); });
-      const healed = !__G.rev; P.healT = 0; P.hp = P.mhp; I.firearm = 'win_model70'; return { 開始救1: a1, 開槍中斷: shot, 開始救2: a2, 用藥中斷: healed, 急救包: kit() }; });
+      const healed = !__G.rev; P.healT = 0; P.hp = P.mhp; I.firearm = 'win_model70'; return { 開始救1: a1, 開槍中斷: shot, 開始救2: a2, 沒開始時的狀態: st2, 用藥中斷: healed, 急救包: kit() }; });
     t.check(r && r.開始救1 && r.開槍中斷 && r.開始救2 && r.用藥中斷 && r.急救包 === 1, '急救中開槍、用醫療用品都會中斷，急救包沒有用掉', r); }
   const aimed = await until(h, l => __T.is(l), cpos, 10000), rx0 = await xpOf();   // 經驗（T-023）：救起隊友 10，同一層兩個人（瀕死的也算）各 5
   const started = aimed && await h.evaluate(() => { __T.act(); return !!__G.rev; });
