@@ -298,7 +298,7 @@ function log(t, c = '#e6e0d4') { msgs.push({ t, c, at: performance.now() }); if 
 function renderMsg() { const now = performance.now(); $('msg').innerHTML = msgs.map(m => `<div style="color:${m.c};opacity:${clamp(1 - (now - m.at - 4000) / 1500, 0, 1)}">${m.t}</div>`).join(''); }
 const esc = s => s.replace(/[<>&]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[m]));
 let paused = false, bagUp = false;   // 背包打開時 paused（角色停下、不能操作），但時間照樣流逝（2026-12-10 主人定案）
-function card(title, body, btn = '繼續') { paused = true; return new Promise(r => { $('ch').textContent = title; $('cb').innerHTML = body.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join(''); $('cx').textContent = btn; $('card').hidden = false; $('cx').onclick = () => { $('card').hidden = true; paused = false; last = performance.now(); r(); }; }); }
+function card(title, body, btn = '繼續') { paused = true; listUp = false; return new Promise(r => { $('ch').textContent = title; $('cb').innerHTML = body.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join(''); $('cx').textContent = btn; $('card').hidden = false; $('cx').onclick = () => { $('card').hidden = true; paused = false; last = performance.now(); r(); }; }); }
 $('face').src = window.__FACE;
 
 /* =============== 噪音 =============== */
@@ -652,7 +652,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { const dd = ddOpen(), page = pickOpen() || setOpen() || equipOpen() || charOpen() || bagOpen(); closeDD(); if (dd && !page) return; if (pickOpen()) closePick(); else if (setOpen()) closeSet(); else if (equipOpen()) closeEquip(); else if (charOpen()) closeChar(); else if (bagOpen()) closeBag(); else if (!$('card').hidden) $('cx').click(); return; }
   if (e.code === 'KeyI' || e.code === 'Tab') { if (pickOpen() || charOpen() || setOpen() || equipOpen()) return; bagOpen() ? closeBag() : $('bBag').click(); return; }
   if (e.code === 'KeyP') { if (!pickOpen()) $('mChr').click(); return; }
-  if (!$('card').hidden) { if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') $('cx').click(); return; }
+  if (!$('card').hidden) { if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') ($('cb').querySelector('button[data-first]') || $('cx')).click(); return; }
   if (pickOpen()) { if (e.code === 'KeyE') closePick(); return; }
   if (bagOpen() || charOpen() || setOpen() || equipOpen()) return;
   if (e.code === 'KeyF') toggleFlash();
@@ -871,9 +871,19 @@ function teamWipe() {
   if (!$('card').hidden) $('card').hidden = true;
   card('全隊倒下了', '最後一個人也倒下了。雨水沖淡了地上的血，沒有人再站起來。\n\n這一局結束。', '回到選單').then(() => location.reload());
 }
-let actTarget = null;
+let actTarget = null, actList = [], listUp = false;
+const ACT_R = 1;   // 互動距離（公尺）：門、搜索點、營火、床與沙發、地上的東西（pickui.js 的 PICK_R）都一樣（主人 2026-12-14：全部統一成 1 公尺）
+const chased = () => Z.some(e => !e.dead && e.state === 'chase');
+// 身邊不只一樣可以互動時，按互動鈕跳清單讓玩家選（主人 2026-12-14；床邊有床頭櫃、門邊有櫃子時很難對到要的那一個）。
+// 例外：有敵人在追的時候直接做最近的那一個（多半是關門），逃命時不用選；身上有急救包、旁邊有瀕死的隊友時直接救
+const actMenu = () => actList.length > 1 && actList[0].d >= 0 && !chased();
 $('bAct').onclick = async () => {
-  audio(); const a = actTarget; if (!a || paused || P.dead) return;
+  audio(); if (!actTarget || paused || P.dead) return;
+  if (!actMenu()) return doAct(actTarget);
+  const L = actList.slice(), k = await choice('互動', '', L.map((a, i) => [i, a.label]), '關閉', true);
+  if (k != null && !P.dead) doAct(L[+k]);
+};
+async function doAct(a) {
   if (a.k === 'rev') return startRev(a.R);
   if (a.k === 'door' && a.d.o.locked) { play('click', .7); makeNoise(P.x, P.z, 1.2); log(a.d.o.lockText || `${a.d.o.name || '門'}鎖著。`, '#c8b898'); }
   else if (a.k === 'door') { const d = a.d; if (d.open && Math.hypot(P.x - d.x - .5, P.z - d.y - .5) < .45) return; d.open = !d.open; applyDoors();
@@ -899,12 +909,13 @@ const restSpots = () => RESTC[F.id] || (RESTC[F.id] = F.objects.filter(o => o.ki
 // 現在可以睡在哪裡：身邊的床優先，再來沙發，都沒有就是地板
 function restPlace() {
   let best = null;
-  for (const s of restSpots()) { const d = Math.hypot(P.x - clamp(P.x, s.x0, s.x1), P.z - clamp(P.z, s.z0, s.z1)); if (d > RT.REST.reach) continue; if (!best || (s.place === 'bed') > (best.place === 'bed') || (s.place === best.place && d < best.d)) best = { ...s, d }; }
+  for (const s of restSpots()) { const d = Math.hypot(P.x - clamp(P.x, s.x0, s.x1), P.z - clamp(P.z, s.z0, s.z1)); if (d > RT.REST.reach || !los(P.x, P.z, clamp(P.x, s.x0, s.x1), clamp(P.z, s.z0, s.z1))) continue; if (!best || (s.place === 'bed') > (best.place === 'bed') || (s.place === best.place && d < best.d)) best = { ...s, d }; }
   return best || { place: 'floor', name: '地板', d: 0 };
 }
 // 有選項的卡片（跟 card 共用同一個外框）：回傳選了哪一個，按取消回傳 null
-function choice(title, body, opts, cancel = '取消') { paused = true; return new Promise(r => { $('ch').textContent = title; $('cb').innerHTML = body.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join('') + opts.map(([k, t]) => `<button data-k="${k}">${esc(t)}</button>`).join(''); $('cx').textContent = cancel; $('card').hidden = false;
-  const done = k => { $('card').hidden = true; paused = false; last = performance.now(); r(k); }; $('cx').onclick = () => done(null); $('cb').querySelectorAll('button').forEach(b => { b.onclick = () => done(b.dataset.k); }); }); }
+// live：跟背包、拾取清單一樣，打開時角色停下、時間照走（單人也不暫停）；第一個選項在電腦上按 E 就選（連按兩下 E＝直接做最近的那一樣）
+function choice(title, body, opts, cancel = '取消', live = false) { paused = true; listUp = live; return new Promise(r => { $('ch').textContent = title; $('cb').innerHTML = (body ? body.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join('') : '') + opts.map(([k, t], i) => `<button data-k="${k}"${live && !i ? ' data-first' : ''}>${esc(t)}</button>`).join(''); $('cx').textContent = cancel; $('card').hidden = false;
+  const done = k => { $('card').hidden = true; paused = false; listUp = false; last = performance.now(); r(k); }; $('cx').onclick = () => done(null); $('cb').querySelectorAll('button').forEach(b => { b.onclick = () => done(b.dataset.k); }); }); }
 const restWhy = () => P.healT > 0 || P.srch || P.rev || P.fixT > 0 ? '先把手上的事做完。' : RT.blocked(P, Z);
 async function restMenu() {
   if (!started || P.sleep || switching || !$('card').hidden || bagOpen() || pickOpen() || charOpen() || equipOpen() || setOpen()) return;
@@ -1064,18 +1075,22 @@ function update(dt, now) {
   // —— 敵人（連線時由房主計算；隊友只套用房主送來的畫面） ——
   if (MP.client) clientUpdate(dt); else updateEnemies(dt);
   campTick();
-  // —— 互動對象 ——
-  actTarget = null; let best = P.dead ? -1 : 1.1;   // 瀕死時沒有互動對象
-  for (const d of DOORS) { if (d.broken) continue; const dd = Math.hypot(P.x - d.x - .5, P.z - d.y - .5); if (dd < best) { best = dd; actTarget = { k: 'door', d, label: d.o.locked ? `查看${d.o.name}` : d.open ? `關上${d.o.name}` : `打開${d.o.name}` }; } }
-  for (const s of SPOTS) { if (s.done && !s.text) continue; const dd = Math.hypot(P.x - s.x - .5, P.z - s.y - .5); if (dd < best) { best = dd; actTarget = s.done ? { k: 'reread', s, label: `再看一次：${s.name}` } : { k: 'spot', s, label: `搜索：${s.name}` }; } }
-  for (const g of giList()) { const dd = Math.hypot(P.x - g.x, P.z - g.z); if (dd < Math.min(best, .9)) { best = dd; actTarget = { k: 'gi', g, label: `撿起：${ITEMS[g.id].name}${g.n > 1 ? ' ×' + g.n : ''}` }; } }
-  for (const c of camps()) { const dd = Math.hypot(P.x - c.x, P.z - c.z); if (dd < Math.min(best, .9)) { best = dd; actTarget = { k: 'camp', c, label: RT.burning(c) ? `添柴：營火（還能燒 ${RT.hoursLeft(c).toFixed(1)} 小時）` : '點火：熄掉的營火' }; } }
-  // 床、沙發（T-024 第二個 PR）：旁邊有門、櫃子、地上的東西時讓它們優先（休息也可以從「狀態 ▾」按）
-  if (!P.dead && !actTarget) { const pl = restPlace(); if (pl.place !== 'floor') actTarget = { k: 'rest', label: `休息：${pl.name}` }; }
-  if (actTarget?.k === 'gi') { const n = nearGi().length; if (n > 1) actTarget.label += `（身邊 ${n} 樣）`; }
-  // 瀕死的隊友（T-022）：身上有急救包時最優先（掉在旁邊的東西不會搶走互動鈕）；沒有急救包時照距離，才撿得到他掉的東西
-  if (!P.dead) for (const R of MP.R.values()) { if (!R.dead || R.out || R.f !== F.id) continue; const d0 = Math.hypot(P.x - R.x, P.z - R.z), dd = invCount(RS.REV.item) ? -.5 : d0; if (d0 <= RS.REV.r && dd < best) { best = dd; actTarget = { k: 'rev', R, label: `急救：${R.name}` }; } }
-  for (const s of STAIRS) { const dd = Math.hypot(P.x - s.x, P.z - s.z); if (dd < Math.min(best, s_isFloor(s) || s.block ? s.r + .3 : .8)) { best = dd; actTarget = { k: 'stairs', s, label: s.block ? '查看樓梯' : s_isFloor(s) ? s.name : s.v === 'ladder' ? '爬防火梯' : '下地鐵' }; } }
+  // —— 互動對象 ——（主人 2026-12-14：距離統一 1 公尺（ACT_R），而且要看得到，不能隔著牆；身邊不只一樣時按互動鈕跳清單，見 actMenu）
+  actTarget = null; actList = [];
+  if (!P.dead) {   // 瀕死時沒有互動對象
+    const see = (x, z) => los(P.x, P.z, x, z), put = (d, a) => { a.d = d; actList.push(a); };
+    for (const d of DOORS) { if (d.broken) continue; const dd = Math.hypot(P.x - d.x - .5, P.z - d.y - .5); if (dd < ACT_R && (dd < .5 || see(P.x + (d.x + .5 - P.x) * (dd - .45) / dd, P.z + (d.y + .5 - P.z) * (dd - .45) / dd))) put(dd, { k: 'door',   // 關著的門本身擋視線：只看到門板前面那一段
+      d, label: d.o.locked ? `查看${d.o.name}` : d.open ? `關上${d.o.name}` : `打開${d.o.name}` }); }
+    for (const s of SPOTS) { if (s.done && !s.text) continue; const dd = Math.hypot(P.x - s.x - .5, P.z - s.y - .5); if (dd < ACT_R && see(s.x + .5, s.y + .5)) put(dd, s.done ? { k: 'reread', s, label: `再看一次：${s.name}` } : { k: 'spot', s, label: `搜索：${s.name}` }); }
+    { const gs = nearGi(); if (gs.length) { const g = gs[0]; put(Math.hypot(P.x - g.x, P.z - g.z), { k: 'gi', g, label: `撿起：${ITEMS[g.id].name}${g.n > 1 ? ' ×' + g.n : ''}${gs.length > 1 ? `（身邊 ${gs.length} 樣）` : ''}` }); } }   // 地上的東西併成一列，點了進拾取清單
+    for (const c of camps()) { const dd = Math.hypot(P.x - c.x, P.z - c.z); if (dd < ACT_R && see(c.x, c.z)) put(dd, { k: 'camp', c, label: RT.burning(c) ? `添柴：營火（還能燒 ${RT.hoursLeft(c).toFixed(1)} 小時）` : '點火：熄掉的營火' }); }
+    { const pl = restPlace(); if (pl.place !== 'floor') put(pl.d, { k: 'rest', label: `休息：${pl.name}` }); }   // 床、沙發（T-024 第二個 PR）
+    // 瀕死的隊友（T-022）：身上有急救包時最優先，而且不進清單，直接救（救人不能多一步）；沒有急救包時照距離，才撿得到他掉的東西
+    for (const R of MP.R.values()) { if (!R.dead || R.out || R.f !== F.id) continue; const d0 = Math.hypot(P.x - R.x, P.z - R.z); if (d0 <= RS.REV.r) put(invCount(RS.REV.item) ? -.5 : d0, { k: 'rev', R, label: `急救：${R.name}` }); }
+    // 樓梯是一整塊區域，照原本離中心的距離算（走進那一塊才算）
+    for (const s of STAIRS) { const dd = Math.hypot(P.x - s.x, P.z - s.z); if (dd < (s_isFloor(s) || s.block ? s.r + .3 : .8) && see(s.x, s.z)) put(dd, { k: 'stairs', s, label: s.block ? '查看樓梯' : s_isFloor(s) ? s.name : s.v === 'ladder' ? '爬防火梯' : '下地鐵' }); }
+    actList.sort((a, b) => a.d - b.d); actTarget = actList[0] || null;
+  }
   // —— 旅館一樓大門 → 街區 ——
   if (F.indoor && EXIT && !switching && !MP.client && !P.dead && Math.hypot(P.x - (EXIT.x - .5), P.z - (EXIT.y - .5)) < .9) { const sp = FLOORS.district_street.objects.find(o => o.kind === 'spawn'); enterFloor('district_street', sp.x - .5, sp.y - .5, '你推開旅館的玻璃門，雨水打在臉上。街上比裡面更糟。'); }
   // —— 勝利 ——
@@ -1109,7 +1124,7 @@ function updateCutaway(dt) {
 function frame(now) {
   requestAnimationFrame(frame);
   musicTick(Math.min(.1, (now - last) / 1000), started && Z.some(e => !e.dead && XV.ENEMY_TIER[e.type] === 'boss' && e.state === 'chase'));   // 背景音樂：Boss 在追你時換成戰鬥曲
-  let dt = Math.min(.05, (now - last) / 1000); last = now; if ((paused && !bagUp && !P.sleep && !MP.started) || !started) dt = 0;
+  let dt = Math.min(.05, (now - last) / 1000); last = now; if ((paused && !bagUp && !listUp && !P.sleep && !MP.started) || !started) dt = 0;
   // 睡覺快轉（T-024 第二個 PR，主人選「真的加速模擬」）：同一張畫面連跑很多步，世界照原本的規則走；每張畫面最多花 budget 毫秒，慢的手機就睡久一點
   if (dt > 0 && ffOn()) { const t0 = performance.now(); let n = Math.max(1, Math.round(RT.REST.ff * dt / RT.REST.step)); ffMute = true; try { while (n-- > 0 && ffOn() && performance.now() - t0 < RT.REST.budget) update(RT.REST.step, now); } finally { ffMute = false; } }
   else if (dt > 0) update(dt, now);
@@ -1242,7 +1257,7 @@ function hud() {
   if (!w) { const mi = ITEMS[INV.melee]; $('ammo').innerHTML = `${mi?.icon ? `<img src="${mi.icon}" alt="">` : ''}<span><small>近戰</small><br>${mi?.name || '徒手'}</span>`; } else $('ammo').innerHTML = `${it.icon ? `<img src="${it.icon}" alt="">` : ''}<span><small>${it.name}</small><br>${magOf()}<small> / ${invCount(w.ammo)}</small>${P.swapT > 0 ? '<small>　換槍中</small>' : P.fixT > 0 ? `<small>　${P.fixK === 'inspect' ? '檢查中' : '排除中'}</small>` : INV.jam[INV.firearm] ? '<small style="color:#e06a5a">　卡彈</small>' : P.relT > 0 ? '<small>　裝填中</small>' : (INV.heat[INV.firearm] || 0) > JM.JAM.heatHot ? '<small style="color:#e0a46a">　過熱</small>' : P.cyc > .2 && w.cyc ? `<small>　${w.mode === 'pump' ? '上膛' : '拉槍機'}</small>` : ''}</span>`;
   const ob = objective(), ex = ob.x - P.x, ez = ob.z - P.z, dist = Math.hypot(ex, ez) * 1.9;
   const sx = .7071 * (ex - ez), sy = .7071 * (ex + ez) * .63; $('arrow').style.transform = `rotate(${Math.atan2(sx, -sy)}rad)`; $('objt').textContent = `${F.indoor ? F.name + '・' : ''}${ob.t}　約 ${Math.round(dist)} 公尺`;
-  { const L = actTarget ? actTarget.label : ''; if ($('bAct').dataset.l !== L) { $('bAct').dataset.l = L; $('bAct').innerHTML = `<span class="tag">${esc(L)}</span>${esc(L ? actVerb(L) : '互動')}`; } $('bAct').disabled = !actTarget; }
+  { const L = !actTarget ? '' : actMenu() ? `互動：身邊 ${actList.length} 樣` : actTarget.label; if ($('bAct').dataset.l !== L) { $('bAct').dataset.l = L; $('bAct').innerHTML = `<span class="tag">${esc(L)}</span>${esc(L ? actVerb(L) : '互動')}`; } $('bAct').disabled = !actTarget; }
   { const jm = w && INV.jam[INV.firearm], L = jm ? (jm.known ? '排除' : '檢查') : '裝填'; if ($('bRel').textContent !== L) $('bRel').textContent = L; $('bRel').classList.toggle('on', !!jm); $('bRel').disabled = !w || (!jm && (magOf() >= w.cap || !invCount(w.ammo))); } $('bSwap').disabled = P.grabT > 0 || P.freeT > 0 || !INV.firearm;   // 被抱住、剛掙脫時不能換武器（掙扎改成甩左搖桿，主人 2026-12-12）
   renderMsg();
 }
@@ -1296,4 +1311,4 @@ function startGame() { audio(); musicStart(); started = true; last = performance
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { dropRaw, RT, restMenu, startRest, wakeUp, restPlace, campBuild, campFeed, get camps() { return camps(); }, get ffOn() { return ffOn(); }, get faintV() { return faintV; }, tileLit, FT, get runAnim() { return !!P.mesh?.userData.rig?.run; }, PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { get actList() { return actList.map(a => a.label); }, get actMenu() { return actMenu(); }, dropRaw, RT, restMenu, startRest, wakeUp, restPlace, campBuild, campFeed, get camps() { return camps(); }, get ffOn() { return ffOn(); }, get faintV() { return faintV; }, tileLit, FT, get runAnim() { return !!P.mesh?.userData.rig?.run; }, PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };

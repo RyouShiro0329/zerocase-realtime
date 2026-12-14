@@ -12,7 +12,7 @@ import { NOW, EXTRA, TIRED, daylight } from './fatigue.js';
 export const REST = {
   nap: { name: '小睡片刻', h: 4, rec: 35 }, deep: { name: '深層睡眠', h: 8, rec: 100 },
   place: { bed: 1, sofa: .8, floor: .6 }, placeName: { bed: '床', sofa: '沙發', floor: '地板' }, fireFloor: .8,
-  ff: 48, step: .1, budget: 10, reach: 1.2, aware: 20, napWake: 5, bangWake: 10,
+  ff: 48, step: .1, budget: 10, reach: 1, aware: 20, napWake: 5, bangWake: 10,
   grog: 4, grogSlow: 1.5, grogMove: .6, soreH: 2, soreMin: 1, soreSpread: 1.25, wakeFade: 2.5,
 };
 export const placeK = (place, fire) => place === 'floor' && fire ? REST.fireFloor : REST.place[place];
