@@ -38,19 +38,23 @@ run('時間與疲勞', async t => {
   const d0 = await dur(0), d1 = await dur(95);
   t.check(d0[1] === 'spot' && d1[1] === 'spot' && d0[0] > 0 && near(d1[0] / d0[0], 2, .001), '精疲力竭時搜索要花兩倍時間', { 清醒: d0, 精疲力竭: d1 });
 
-  // 移動：撐不住了還是算「跑步」（速度被疲勞拖到 1.2 以下，不能因此被當成走路）
+  // 移動：撐不住了還是能跑、看得出來在跑，只是體力掉得很快（主人 2026-12-14 選）；速度被疲勞拖到 1.2 以下，不能因此被當成走路
   await p.evaluate(() => { __G.FT.TIRED.v = 0; __G.aim.on = false; __G.P.st = 100; __G.keys.ShiftLeft = true; __G.keys.KeyD = true; });
   await until(p, () => __G.P.moveSpeed > 1.5, null, 15000); const v0 = await p.evaluate(() => __G.P.moveSpeed);
+  await p.evaluate(() => { __G.P.st = 100; }); const dr0 = await rate(() => [__G.P.st, __G.gt], .3);
   await p.evaluate(() => { __G.FT.TIRED.v = 100; __G.P.st = 100; });
   await until(p, () => __G.P.moveSpeed < 1.5 && __G.P.moveSpeed > .5, null, 15000); const v1 = await p.evaluate(() => __G.P.moveSpeed);
   t.check(near(v0, 1.75, .01) && near(v1 / v0, .65, .01), '撐不住了：跑步速度剩 65%', [v0, v1]);
   await p.evaluate(() => { __G.P.st = 100; });
   const drain = await rate(() => [__G.P.st, __G.gt, __G.P.moveSpeed], .5);
-  t.check(near(-drain.per, 14, .1), '撐不住了還在跑：體力照樣每秒扣 14，不會邊跑邊回', drain);
+  t.check(near(-dr0.per, 14, .1) && near(-drain.per, 28, .1), '跑步耗體力：清醒每秒 14，撐不住了每秒 28（不會邊跑邊回）', { 清醒: dr0, 撐不住了: drain });
+  await p.evaluate(() => { __G.P.st = 100; });
+  t.check(await until(p, () => __G.P.run === true && __G.runAnim === true, null, 15000), '撐不住了還在跑：人物播的是跑步動作，不是走路', await p.evaluate(() => [__G.P.run, __G.runAnim, __G.P.moveSpeed]));
   await p.evaluate(() => { __G.FT.TIRED.v = 10; __G.P.st = 100; });
   const rn = await rate(() => [__G.FT.TIRED.v, __G.gt, __G.P.moveSpeed], .5);
   t.check(rn.b[2] > 1.5 && near(rn.per, base * (1 + F0.run), .05), '跑步時疲勞累積快 6 成', { 每秒: rn.per, 應該: base * (1 + F0.run) });
   await p.evaluate(() => { __G.keys.ShiftLeft = false; __G.keys.KeyD = false; });
+  t.check(await until(p, () => __G.P.run === false && __G.runAnim === false, null, 15000), '放開以後換回走路、站著的動作');
 
   // 跨段提示與狀態列
   await until(p, () => __G.P.moveSpeed < .01, null, 10000);

@@ -41,8 +41,9 @@ const assert = require('assert'), path = require('path'), fs = require('fs'), { 
   ok(T.map(t => t.from).join() === '0,50,75,90,100', '五段：0、50、75、90、100', T.map(t => t.from));
   ok([0, 49.9, 50, 74.9, 75, 89.9, 90, 99.9, 100].map(v => F.tierIx(v)).join() === '0,0,1,1,2,2,3,3,4', '剛好到門檻才進下一段');
   ok(T[0].slow === 1 && T[0].work === 1 && T[0].move === 1 && T[0].spread === 1 && T[0].vig === 0, '50% 以下完全沒有影響', T[0]);
-  for (let i = 1; i < T.length; i++) ok(T[i].slow > T[i - 1].slow && T[i].work > T[i - 1].work && T[i].move <= T[i - 1].move && T[i].spread >= T[i - 1].spread && T[i].vig >= T[i - 1].vig, `「${T[i].name}」比「${T[i - 1].name}」更重`, T[i]);
+  for (let i = 1; i < T.length; i++) ok(T[i].slow > T[i - 1].slow && T[i].work > T[i - 1].work && T[i].move <= T[i - 1].move && T[i].stam >= T[i - 1].stam && T[i].spread >= T[i - 1].spread && T[i].vig >= T[i - 1].vig, `「${T[i].name}」比「${T[i - 1].name}」更重`, T[i]);
   ok(T[3].work >= 2 && T[3].spread > 1 && T[3].vig > 0, '精疲力竭：搜索時間至少兩倍、子彈更散、畫面邊緣變暗', T[3]);
+  ok(T[0].stam === 1 && T[1].stam === 1 && T[2].stam > 1 && T[4].stam === 2 && F.stamK() === F.tier().stam, '跑步耗體力：很累起變多，撐不住了兩倍', T.map(t => t.stam));
   ok(T[4].move < T[3].move && T[4].spread > T[3].spread && T[4].slow > T[3].slow, '撐不住了：比精疲力竭再重一級', T[4]);
   F.TIRED.v = 95; ok(F.slowK() === T[3].slow && F.workK() === T[3].work && F.moveK() === T[3].move && F.spreadK() === T[3].spread && F.vig() === T[3].vig, '倍率跟著目前的疲勞');
   ok(F.TIER_MSG.length === T.length && F.TIER_MSG.slice(1).every(Boolean), '每一段都有提示文字');

@@ -21,13 +21,13 @@ export const warm = h => { const d = daylight(h); return 4 * d * (1 - d); };
 export const FAT = { full: 24, move: .3, run: .6, swing: .1 };
 // 分段：from＝疲勞到多少 % 進入這一段
 // slow：瞄準線合起來、換彈、換槍、排除卡彈的時間倍率；work：搜索、用醫療用品、保養、急救隊友的時間倍率；
-// move：移動速度倍率；spread：瞄準線寬度倍率（子彈更散）；vig：畫面邊緣變暗（0～1）
+// move：移動速度倍率；stam：跑步消耗體力的倍率（很累還是能跑，只是體力掉得很快；主人 2026-12-14 選）；spread：瞄準線寬度倍率（子彈更散）；vig：畫面邊緣變暗（0～1）
 export const TIERS = [
-  { from: 0, name: '清醒', slow: 1, work: 1, move: 1, spread: 1, vig: 0 },
-  { from: 50, name: '疲倦', slow: 1.15, work: 1.25, move: 1, spread: 1, vig: 0 },
-  { from: 75, name: '很累', slow: 1.35, work: 1.5, move: .9, spread: 1.25, vig: 0 },
-  { from: 90, name: '精疲力竭', slow: 1.6, work: 2, move: .8, spread: 1.5, vig: .6 },
-  { from: 100, name: '撐不住了', slow: 2, work: 3, move: .65, spread: 2, vig: 1 },
+  { from: 0, name: '清醒', slow: 1, work: 1, move: 1, stam: 1, spread: 1, vig: 0 },
+  { from: 50, name: '疲倦', slow: 1.15, work: 1.25, move: 1, stam: 1, spread: 1, vig: 0 },
+  { from: 75, name: '很累', slow: 1.35, work: 1.5, move: .9, stam: 1.25, spread: 1.25, vig: 0 },
+  { from: 90, name: '精疲力竭', slow: 1.6, work: 2, move: .8, stam: 1.5, spread: 1.5, vig: .6 },
+  { from: 100, name: '撐不住了', slow: 2, work: 3, move: .65, stam: 2, spread: 2, vig: 1 },
 ];
 export const TIRED = { v: 0 };   // 目前角色的疲勞（%）
 export const tierIx = (v = TIRED.v) => { let i = 0; for (let k = 0; k < TIERS.length; k++) if (v >= TIERS[k].from) i = k; return i; };
@@ -37,6 +37,6 @@ export const rate = act => 100 / FAT.full * (1 + (act === 'run' ? FAT.run : act 
 // 過了 dt 秒（現實時間）；回傳有沒有跨進更累的一段（畫面用來提示）
 export function tire(dt, act) { const a = tierIx(); TIRED.v = Math.min(100, TIRED.v + rate(act) * dt * TIME.scale / 3600); return tierIx() > a; }
 export function swing() { const a = tierIx(); TIRED.v = Math.min(100, TIRED.v + FAT.swing); return tierIx() > a; }
-export const slowK = () => tier().slow, workK = () => tier().work, moveK = () => tier().move, spreadK = () => tier().spread, vig = () => tier().vig;
+export const slowK = () => tier().slow, workK = () => tier().work, moveK = () => tier().move, stamK = () => tier().stam, spreadK = () => tier().spread, vig = () => tier().vig;
 // 跨進每一段時的提示
 export const TIER_MSG = ['', '你開始覺得累了，手上的動作慢了一點。', '你很累了：瞄不穩，腳步也變重。', '你精疲力竭，眼前發黑。該找地方休息了。', '你快撐不住了，連槍都舉不穩。'];
