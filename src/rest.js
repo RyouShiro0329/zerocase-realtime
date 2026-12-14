@@ -62,7 +62,12 @@ export function afterTick(dt, now = NOW.s) {
 // 短暫失神（主人 2026-12-14 選）：只在「撐不住了」（疲勞 100%）才有，每 60 秒一次，不用機率。
 // 像眨眼（主人 2026-12-14：不要整個直接黑掉）：眼皮先慢慢垂下來當預兆（warn 秒內垂到一半），接著閉上 dark 秒，再用 open 秒很快睜開；操作不中斷，只是看不到。疲勞降到 100% 以下就重新計時。
 export const FAINT = { every: 60, warn: 1.5, dark: 1, open: .35, t: 0 };
-// 回傳眼皮閉了多少（0＝睜開、1＝全閉；畫面在 main.js 用上下兩片眼皮畫）
+// 畫面：中間一個橢圓形的開口，像眼睛（主人 2026-12-14：改成橢圓形）。開口上下的半徑照閉了多少縮到 0，左右的半徑從 EYE.rx 縮到 EYE.rxMin（畫面寬的 %，兩邊的眼角才會收進畫面裡，看得出是橢圓）；
+// 邊緣從半徑的 EYE.edge 成開始變黑。EYE.ry 剛好大到全睜時四個角落也不會黑（單元測試會算）
+export const EYE = { rx: 120, rxMin: 40, ry: 77, edge: .78 };
+export const eyeRx = v => { const k = 1 - Math.max(0, Math.min(1, v)); return +(EYE.rxMin + (EYE.rx - EYE.rxMin) * k * k * k).toFixed(1); };   // 閉了 v 時，開口左右的半徑（畫面寬的 %）
+export const eyeRy = v => +(EYE.ry * (1 - Math.max(0, Math.min(1, v)))).toFixed(1);   // 閉了 v（0～1）時，開口上下的半徑（畫面高的 %）
+// 回傳眼皮閉了多少（0＝睜開、1＝全閉）
 export function faintTick(dt, on) {
   if (!on) { FAINT.t = 0; return 0; }
   FAINT.t += dt; const a = FAINT.every - FAINT.warn;

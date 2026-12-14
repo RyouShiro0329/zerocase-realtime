@@ -97,12 +97,12 @@ run('休息與營火', async t => {
   await until(p, () => __G.gt > 0, null, 1000);
   t.check(await p.evaluate(() => new Promise(r => { let n = 0; const f = () => { if (++n < 6) requestAnimationFrame(f); else r(__G.RT.FAINT.t === 0 && __G.faintV === 0); }; requestAnimationFrame(f); })), '精疲力竭（還沒到 100%）：不會失神');
   await p.evaluate(() => { __G.FT.TIRED.v = 100; __G.RT.FAINT.t = __G.RT.FAINT.every - .3; });
-  t.check(await until(p, () => __G.faintV >= 1 && +document.getElementById('dark').style.getPropertyValue('--v') >= 1, null, 30000), '撐不住了：60 秒到，眼皮全閉上（像眨眼，上下兩片眼皮）');
-  const lid = await p.evaluate(() => { const D = document.getElementById('dark'), R = D.getBoundingClientRect(), a = [...D.children].map(i => i.getBoundingClientRect()); return { 幾片: a.length, 上: a[0].height / R.height, 下: a[1].height / R.height, 上面那片在上: a[0].top <= R.top + 2, 下面那片在下: a[1].bottom >= R.bottom - 2 }; });
-  t.check(lid.幾片 === 2 && lid.上 >= .5 && lid.下 >= .5 && lid.上面那片在上 && lid.下面那片在下, '全閉時上下兩片眼皮各蓋住一半以上的畫面', lid);
+  t.check(await until(p, () => __G.faintV >= 1 && +document.getElementById('dark').style.getPropertyValue('--v') >= 1, null, 30000), '撐不住了：60 秒到，眼睛整個闔上（像眨眼）');
+  const lid = await p.evaluate(() => { const D = document.getElementById('dark'), c = getComputedStyle(D); return { 圖: c.backgroundImage.slice(0, 60), 開口上下半徑: D.style.getPropertyValue('--ry'), 顯示: c.display }; });
+  t.check(lid.圖.startsWith('radial-gradient') && parseFloat(lid.開口上下半徑) === 0 && lid.顯示 === 'block', '全閉時：橢圓形開口的上下半徑是 0（整個闔上）', lid);
   t.check(await p.evaluate(() => !__G.paused && !__G.P.sleep), '失神時操作不中斷');
-  const half = await p.evaluate(() => new Promise(r => { const t0 = performance.now(), f = () => { const v = __G.faintV; if (v > .05 && v < .95) { const D = document.getElementById('dark'), R = D.getBoundingClientRect(), a = [...D.children].map(i => i.getBoundingClientRect()); r({ v, 中間看得到: a[0].bottom < a[1].top - 4, 上: a[0].height / R.height }); } else if (performance.now() - t0 > 60000) r(null); else requestAnimationFrame(f); }; f(); }));
-  t.check(!!half && half.中間看得到, '睜開到一半時：上下眼皮中間看得到畫面（不是整片黑）', half);
+  const half = await p.evaluate(() => new Promise(r => { const t0 = performance.now(), f = () => { const v = __G.faintV; if (v > .05 && v < .95) { const D = document.getElementById('dark'), ry = parseFloat(D.style.getPropertyValue('--ry')); r({ v, 開口上下半徑: ry, 應該: __G.RT.eyeRy(+v.toFixed(2)) }); } else if (performance.now() - t0 > 60000) r(null); else requestAnimationFrame(f); }; f(); }));
+  t.check(!!half && half.開口上下半徑 > 3 && half.開口上下半徑 < 74 && Math.abs(half.開口上下半徑 - half.應該) < 8, '睜開到一半時：中間有橢圓形的開口看得到畫面（不是整片黑）', half);
   t.check(await until(p, () => __G.faintV === 0 && __G.RT.FAINT.t < 5, null, 60000), '黑大約 1 秒就恢復，重新計時', await p.evaluate(() => [__G.faintV, __G.RT.FAINT.t]));
   await p.evaluate(() => { __G.FT.TIRED.v = 10; });
 

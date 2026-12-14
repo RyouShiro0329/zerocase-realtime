@@ -142,8 +142,7 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #tdd .dg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px}#tdd .dg div{display:flex;flex-direction:column}#tdd .dg small{display:flex;justify-content:space-between;color:#a8a090;font-size:10px}
 #tdd .db{height:4px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden}#tdd .db i{display:block;height:100%}
 #tdd #ddRest{width:100%;height:36px;margin-top:8px}
-#dark{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden;--v:0}
-#dark i{position:absolute;left:-10%;width:120%;height:calc(var(--v)*58%);background:#000;box-shadow:0 0 calc(var(--v)*46px) calc(var(--v)*30px) #000;border-radius:0 0 50% 50%/0 0 18% 18%}#dark i:first-child{top:-2%}#dark i:last-child{bottom:-2%;border-radius:50% 50% 0 0/18% 18% 0 0}
+#dark{position:absolute;inset:0;pointer-events:none;z-index:5;display:none;--v:0;--rx:120%;--ry:77%;background:radial-gradient(ellipse var(--rx) var(--ry) at 50% 50%,rgba(0,0,0,0) 78%,#000 100%)}
 #slp{position:absolute;inset:0;background:#000;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
 #slp[hidden]{display:none}#slp b{font-size:20px;font-weight:500;letter-spacing:.1em;color:var(--gold)}#slp span{font-size:13px;line-height:1.8;color:#a8a090;white-space:pre-wrap}#slp button{width:160px;height:44px;margin-top:10px}
 #tdd p{margin:4px 0 0;color:#cfc8bc}#tdd p small{color:#a8a090}
@@ -272,7 +271,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="set" hidden><div class="bw">
   <div class="bh"><b>設定</b><button id="setX">關閉</button></div>
   <div id="setB"><div class="sr"><b>手電筒</b><div class="sg"><button id="mFl" class="on">開</button></div><small class="pco">電腦按 F 也可以開關</small></div><div class="sr"><b>雨</b><div class="sg"><button id="mRain" class="on">開</button></div></div><div class="sr"><b>畫質</b><div class="sg"><button id="mQ">高</button></div><small>畫面卡的時候會自動降低</small></div><div class="sr"><b>視野</b><div class="sg"><button id="zIn">拉近 ＋</button><button id="zOut">拉遠 －</button></div><small class="pco">電腦用滑鼠滾輪</small></div><div class="sr"><b>背景音樂</b><div class="sg"><button id="mBgm" class="on">開</button></div></div><div class="sr"><b>畫面</b><div class="sg"><button id="sFull">全螢幕</button></div></div></div></div></div>
- <div id="dark"><i></i><i></i></div>
+ <div id="dark"></div>
  <div id="slp" hidden><b id="slpT"></b><span id="slpS"></span><button id="slpX">起來</button></div>
  <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
  </div>

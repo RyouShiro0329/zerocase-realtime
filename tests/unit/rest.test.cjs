@@ -62,6 +62,12 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
   ok(dark > 1.8 && dark < 2.3, '180 秒內眼皮全閉兩次、每次約 1 秒（第三次剛好還沒開始）', dark);
   ok(warn > 3.3 && warn < 4.2, '閉上之前眼皮先慢慢垂下來（1.5 秒）、之後很快睜開（0.35 秒）', warn);
   { R.FAINT.t = 0; let last = 0, mono = true, peak = 0; for (let t = 0; t < 62; t += .05) { const v = R.faintTick(.05, true); if (v > 0 && peak < 1) { if (v < last - 1e-9) mono = false; peak = Math.max(peak, v); } last = v; } ok(mono && peak === 1, '眼皮是慢慢閉上的（不是一下全黑）'); R.FAINT.t = 0; }
+  // 眼睛的形狀：橢圓形的開口，全睜時四個角落也不會黑，越閉越扁，全閉是 0
+  { const E = R.EYE, corner = Math.hypot(50 / R.eyeRx(0), 50 / R.eyeRy(0)), top = v => 50 / R.eyeRy(v);
+    ok(corner <= E.edge, '全睜：畫面四個角落都在開口裡（不會黑）', corner);
+    ok(top(.5) > E.edge && 30 / R.eyeRx(.5) < E.edge && 50 / R.eyeRx(.5) >= 1 && Math.hypot(45 / R.eyeRx(.5), 35 / R.eyeRy(.5)) > 1, '閉到一半：上下已經變黑、中間一帶還看得到、左右兩端的眼角與四個角落全黑（橢圓形的眼睛，不是上下兩條黑邊）', [top(.5), 30 / R.eyeRx(.5), 50 / R.eyeRx(.5)]);
+    ok(R.eyeRx(0) === E.rx && R.eyeRx(1) === E.rxMin && R.eyeRx(.5) < R.eyeRx(.2), '越閉眼角越往中間收', [R.eyeRx(0), R.eyeRx(.5), R.eyeRx(1)]);
+    ok(R.eyeRy(1) === 0 && R.eyeRy(.25) > R.eyeRy(.5) && R.eyeRy(.5) > R.eyeRy(.75), '越閉開口越扁，全閉時開口是 0', [R.eyeRy(.25), R.eyeRy(.5), R.eyeRy(.75), R.eyeRy(1)]); }
   reset(); for (let t = 0; t < 59; t += .05) R.faintTick(.05, true); ok(R.faintTick(.05, false) === 0 && R.FAINT.t === 0, '疲勞降到 100% 以下：不黑，重新計時');
   reset(); let any = 0; for (let t = 0; t < 300; t += .05) any = Math.max(any, R.faintTick(.05, false)); ok(any === 0, '沒到撐不住了：永遠不會失神');
 

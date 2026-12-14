@@ -1167,7 +1167,7 @@ function frame(now) {
   post.uniforms.uT.value = now / 1000; post.uniforms.uRain.value = rainOn && !INDOOR ? 1 : 0; post.uniforms.uHurt.value = P.hurtT / .6 + (P.hp < 60 ? .35 + .15 * Math.sin(now / 250) : 0);
   { const v = FT.vig(); tiredV += (v - tiredV) * Math.min(1, (dt || .016) * 1.5); post.uniforms.uTired.value = tiredV * (.8 + .08 * Math.sin(now / 900)); }   // 疲勞（T-024）：非常累時畫面邊緣變暗，慢慢暗下來、微微起伏
   skyLight();
-  { wakeV = Math.max(0, wakeV - (dt || .016) / RT.REST.wakeFade); const v = Math.max(faintV, wakeV).toFixed(2); if (darkLast !== v) { darkLast = v; $('dark').style.setProperty('--v', v); } }   // 短暫失神、驚醒時慢慢亮起：上下兩片眼皮，像眨眼（主人 2026-12-14：不要整個直接黑掉）
+  { wakeV = Math.max(0, wakeV - (dt || .016) / RT.REST.wakeFade); const v = Math.max(faintV, wakeV).toFixed(2); if (darkLast !== v) { darkLast = v; const D = $('dark').style; D.setProperty('--v', v); D.setProperty('--ry', RT.eyeRy(+v) + '%'); D.setProperty('--rx', RT.eyeRx(+v) + '%'); D.display = +v > 0 ? 'block' : 'none'; } }   // 短暫失神、驚醒時慢慢亮起：中間一個橢圓形的開口，像眼睛闔上（主人 2026-12-14：不要整個直接黑掉、要橢圓形）
 
   if (!NORENDER && !P.sleep) renderer.render(postScene, postCam);
   uiT -= dt || .016; if (uiT <= 0) { uiT = .15; hud(); }
