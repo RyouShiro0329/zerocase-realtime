@@ -59,7 +59,7 @@ async function until(p, fn, arg, ms = 20000) { const t0 = Date.now(); while (Dat
 async function untilDo(f, ms = 20000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await nap(); } return false; }
 // 等遊戲時間走過 sec 秒（用來確認「這段時間內沒有發生某件事」；慢機器上遊戲時間走得比真實時間慢，所以不用真實秒數）
 const gameTime = async (p, sec, ms = 30000) => { const g0 = await p.evaluate(() => __G.gt); return until(p, a => __G.gt - a[0] >= a[1], [g0, sec], ms); };
-// 圓形按鈕（2026-12-10 方案 A）：五顆都在畫面內、彼此不重疊、不壓到右下角的滑動圈
+// 圓形按鈕（2026-12-10 方案 A）：每一顆都在畫面內、彼此不重疊、不壓到右下角的滑動圈
 const btnLayout = p => p.evaluate(() => { const W = innerWidth, H = innerHeight, bs = [...document.querySelectorAll('#btns button')].map(b => { const r = b.getBoundingClientRect(); return { id: b.id, x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2, in: r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= H }; });
   const ring = document.getElementById('aimRing').getBoundingClientRect(), rg = { x: ring.x + ring.width / 2, y: ring.y + ring.height / 2, r: ring.width / 2 }, bad = [];
   for (const b of bs) { if (!b.in) bad.push(b.id + ' 超出畫面'); if (ring.width && Math.hypot(b.x - rg.x, b.y - rg.y) < b.r + rg.r - 2) bad.push(b.id + ' 壓到滑動圈'); }
