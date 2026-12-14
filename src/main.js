@@ -874,7 +874,7 @@ function teamWipe() {
 let actTarget = null, actList = [], listUp = false;
 const ACT_R = 1;   // 互動距離（公尺）：門、搜索點、營火、床與沙發、地上的東西（pickui.js 的 PICK_R）都一樣（主人 2026-12-14：全部統一成 1 公尺）
 const chased = () => Z.some(e => !e.dead && e.state === 'chase');
-// 身邊不只一樣可以互動時，按互動鈕跳清單讓玩家選（主人 2026-12-14；床邊有床頭櫃、門邊有櫃子時很難對到要的那一個）。
+// 身邊不只一樣可以互動時，按互動鈕跳清單讓玩家選（主人 2026-12-14；床邊有床頭櫃、門邊有櫃子時不好對到要的那一個）。
 // 例外：有敵人在追的時候直接做最近的那一個（多半是關門），逃命時不用選；身上有急救包、旁邊有瀕死的隊友時直接救
 const actMenu = () => actList.length > 1 && actList[0].d >= 0 && !chased();
 $('bAct').onclick = async () => {
