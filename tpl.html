@@ -153,7 +153,7 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #setB{padding:6px 14px 12px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
 #setB .sr{display:grid;grid-template-columns:72px 1fr;gap:4px 10px;align-items:center;padding:7px 0;border-top:1px solid #2c2a25}#setB .sr:nth-child(-n+2){border-top:0}
 #setB .sr b{font-weight:500}#setB .sr small{grid-column:2;color:#8b8578;font-size:11px}
-#setB .pco{display:none}.pc #setB .pco{display:block}
+#setB .pco{display:none}.pc #setB .pco{display:block}.pc #setB #pcKeys{display:grid}
 #setC{padding:6px 14px 14px;overflow:auto;user-select:text;-webkit-user-select:text}#setC[hidden],#setB[hidden]{display:none}#setC h4{margin:12px 0 4px;font-size:14px;font-weight:700;color:var(--gold)}#setC p{margin:3px 0;font-size:12px;line-height:1.6;color:#b9b3a6;overflow-wrap:anywhere}#set .bh #setBack{margin-left:auto}#set .bh #setBack:not([hidden])+#setX{margin-left:8px}
 #setB .sg{display:flex;gap:6px}#setB .sg button{height:34px;min-width:64px;font-size:13px;padding:0 10px}
 .bw{width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:3px;box-shadow:0 24px 90px rgba(0,0,0,.72);overflow:hidden}
@@ -273,7 +273,8 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
 #load #gate2 .inp{background:#0c0d0b;border:1px solid #5a574e;border-radius:3px;color:var(--ink);font:inherit;padding:8px 10px;width:100%;height:auto;box-sizing:border-box;text-align:left;user-select:text;-webkit-user-select:text}
 #gate2 .cstat{display:grid;grid-template-columns:4.5em 1fr auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #2a2925}#gate2 .cstat small{grid-column:1/-1;color:var(--muted);font-size:11px;margin-top:-4px}#gate2 .cstat .pm{display:flex;align-items:center;gap:6px}#gate2 .cstat .pm button{width:36px;height:34px;padding:0;font-size:17.6px}
 #gate2 .rlw{display:flex;align-items:center;gap:10px}#gate2 .rlw .rl{flex:1}#gate2 .rlw em{font-style:normal;white-space:nowrap}
-#gate2 #gtoast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);padding:6px 14px;border:1px solid var(--line);border-radius:3px;background:rgba(6,6,5,.92);font-size:13px;white-space:nowrap}#gate2 #gtoast[hidden]{display:none}
+#load #gate2{position:relative}#gate2 .wait .hcat,#gate2 .wait .hmain button,#gate2 .wait .keys button,#gate2 .wait .seg button{pointer-events:none;opacity:.5}
+#gate2 #gtoast{z-index:2;position:absolute;left:50%;bottom:64px;transform:translateX(-50%);padding:6px 14px;border:1px solid var(--line);border-radius:3px;background:rgba(6,6,5,.92);font-size:13px;white-space:nowrap}#gate2 #gtoast[hidden]{display:none}
 @container zcload (max-height:480px){#gate2 .hhead h1{font-size:24px}#gate2 .hcat{padding:8px 10px;gap:3px}#gate2 .hcat b{font-size:17.6px}#gate2 .hcat small{font-size:11.2px;line-height:1.35}#gate2 .hmain>button{min-height:44px;font-size:13.4px}#gate2 .av{width:40px;height:40px}}
 #set.top{z-index:8}
 #load .pck{text-align:center;line-height:1.8;color:#7d776c}
@@ -333,10 +334,11 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
   <div class="pg" id="gate2" hidden><!-- 第二頁：照文字版的主頁（標題列、三種角色卡、底下一列），選了倖存者才到「要怎麼玩？」（主人 2026-12-15，T-015 外殼） -->
    <div id="ghome"><div class="hhead"><div class="ttl"><span class="k">ZeroCase · 2038</span><h1>零號病例</h1></div><div class="hinfo"><span class="shard">碎片 <span id="gShard">0</span></span><span class="note">遊玩 <span id="gRuns">0</span> 次　通關 <span id="gClears">0</span> 次</span><span class="note" id="gver">/*VER*/</span></div></div>
     <div class="hcats"><button class="hcat" data-cat="custom"><b>倖存者</b><small>自己決定名字、屬性、天賦、技能和帶什麼東西。</small></button><button class="hcat" data-cat="story" disabled><b>劇情角色</b><small>固定的職業與人物。在某些地方，會有只屬於他們的劇情和選項。</small><em>尚未開放</em></button><button class="hcat" data-cat="guest" disabled><b>訪客</b><small>故事外的獨立角色，有專屬的天賦與技能。</small><em>尚未開放</em></button></div>
-    <div class="hfoot"><span class="avrow"><span class="av" id="gAv">玩</span><span class="avbt"><button data-g="av" disabled>頭像</button></span></span><div class="hmain"><button id="mpHost" data-g="host">開房間<small>產生房號，大廳裡等隊友</small></button><button id="mpJoin" data-g="join">加入房間<small>輸入房號</small></button><button data-g="unlock" disabled>收藏與解鎖<small>尚未開放</small></button><button data-g="set">設定</button></div></div><div id="gtoast" hidden></div></div>
+    <div class="hfoot"><span class="avrow"><span class="av" id="gAv">玩</span><span class="avbt"><button data-g="av" disabled>頭像</button></span></span><div class="hmain"><button id="mpHost" data-g="host">開房間<small>用上次的角色，大廳裡可以改</small></button><button id="mpJoin" data-g="join">加入房間<small>輸入房號</small></button><button data-g="unlock" disabled>收藏與解鎖<small>尚未開放</small></button><button data-g="set">設定</button></div></div></div>
    <div id="gcreate" hidden></div>
    <div id="gjoin" hidden><div class="sh"><h2>加入房間</h2><button id="gback">返回</button></div>
     <div class="sbody"><p class="note ct">輸入房主畫面上的四位數房號</p><div class="code" id="mpCode">____</div><div class="keys" id="mpKeys"></div><div class="seg ct"><button data-key="del">刪除</button><button id="mpGo" disabled>加入</button></div><p class="note ct" id="mpMsg"></p></div></div>
+   <div id="gtoast" hidden></div>
    <div id="glob" hidden><div class="sh"><h2>房間</h2><span class="shard" id="mpRole"></span><button id="mpLeave">離開</button></div>
     <div class="sbody"><div class="two" id="mpBox"></div></div></div></div>
   <div class="ver">版本 /*VER*/</div><!-- 版本號：第一頁在右下角；第二頁照文字版放在標題列右上（#gver），這個在第二頁藏起來（主人 2026-12-15） -->

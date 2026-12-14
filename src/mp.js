@@ -240,6 +240,9 @@ const esc = s => String(s).replace(/[<>&"']/g, m => ({ '<': '&lt;', '>': '&gt;',
 // 文字版的難度、倒數、準備、多人存檔即時版沒有，不放；「修改角色」照文字版，改完名字會同步給其他人（rename）。
 // view(名稱)：main.js 給的換頁函式（'home'／'join'／'lob'）
 let view = () => { }, JOIN = '', toastT = 0;
+// 正在開房間、加入房間，或已經在房間裡還沒開始：這段時間不能再開房、加入，也不能去玩單人（PR #38 審查：連線中的一兩秒按了單人，會變成單人在玩、房間卻還開著）
+export const busy = () => !!(hostRoom.busy || joinRoom.busy || (MP.net && !MP.started));
+const wait = on => { for (const id of ['ghome', 'gjoin']) document.getElementById(id)?.classList.toggle('wait', on); };
 const editing = () => { const c = document.getElementById('gcreate'); return !!c && !c.hidden && !!MP.net; };   // 正在房間裡改角色：名單有變動也不要把畫面搶回房間頁
 const el = id => document.getElementById(id);
 let myName = () => '倖存者', editChar = () => { };
@@ -251,8 +254,8 @@ export function menu(setView, o) {
   el('mpKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button data-key="${n}">${n}</button>`).join('');
   el('gjoin').addEventListener('click', e => { const b = e.target.closest('[data-key]'); if (b) joinKey(b.dataset.key); });
   addEventListener('keydown', e => { if (!el('gjoin') || el('gjoin').hidden || el('gate2').hidden) return; if (/^\d$/.test(e.key)) joinKey(e.key); else if (e.key === 'Backspace') joinKey('del'); else if (e.key === 'Enter' && JOIN.length === 4) el('mpGo').click(); });
-  el('mpHost').onclick = () => hostRoom(myName());
-  el('mpJoin').onclick = () => { JOIN = ''; el('mpMsg').textContent = ''; drawJoin(); view('join'); };
+  el('mpHost').onclick = () => { if (!busy()) hostRoom(myName()); };
+  el('mpJoin').onclick = () => { if (busy()) return; JOIN = ''; el('mpMsg').textContent = ''; drawJoin(); view('join'); };
   el('mpGo').onclick = () => joinRoom(myName(), JOIN);
   el('mpLeave').onclick = () => leaveRoom();
 }
@@ -273,8 +276,10 @@ function lobby() {
 }
 // 在房間裡改完角色：名字同步給其他人，回到房間頁
 export function rename() { if (!MP.net || MP.started) return; MP.name = myName(); MP.net.presence({ name: MP.name }); el('mpBox').dataset.h = ''; view('lob'); lobby(); }
+// 在房間裡改名字時每打一個字就同步（房主可能在隊友按「完成」之前就按開始）
+export function nameSync() { if (!MP.net || MP.started) return; MP.name = myName(); MP.net.presence({ name: MP.name }); }
 export const roomLabel = () => MP.net ? `房間 ${MP.net.code}${MP.host ? '（房主）' : ''}` : '';
-async function leaveRoom() { const n = MP.net; if (!n || MP.started) return; MP.net = null; MP.on = false; MP.host = false; MP.client = false; el('load')?.classList.remove('lob'); el('mpBox').dataset.h = ''; view('home'); try { await n.close(); } catch (e) { console.error(e); } }
+async function leaveRoom() { const n = MP.net; if (!n || MP.started) return; MP.net = null; MP.on = false; MP.host = false; MP.client = false; MP.name = ''; el('load')?.classList.remove('lob'); el('mpBox').dataset.h = ''; view('home'); try { await n.close(); } catch (e) { console.error(e); } }
 function bindNet(net) {
   MP.net = net; MP.on = true; document.getElementById('load')?.classList.add('lob');
   net.on('msg', onMsg);
@@ -288,7 +293,7 @@ function bindNet(net) {
   });
 }
 async function hostRoom(name) {
-  if (MP.net || hostRoom.busy) return; hostRoom.busy = true; try { await hostRoom2(name); } finally { hostRoom.busy = false; }
+  if (busy()) return; hostRoom.busy = true; wait(true); try { await hostRoom2(name); } finally { hostRoom.busy = false; wait(false); }
 }
 async function hostRoom2(name) {
   toast('開房間中……');
@@ -301,7 +306,7 @@ async function hostRoom2(name) {
 }
 async function joinRoom(name, code) {
   if (code.length !== 4) { say('請輸入四位數字的房號。'); return; }
-  if (MP.net || joinRoom.busy) return; joinRoom.busy = true; try { await joinRoom2(name, code); } finally { joinRoom.busy = false; }
+  if (busy()) return; joinRoom.busy = true; wait(true); try { await joinRoom2(name, code); } finally { joinRoom.busy = false; wait(false); }
 }
 async function joinRoom2(name, code) {
   say('連線中……');

@@ -9,7 +9,9 @@ const head = require('child_process').execSync('git rev-parse --short=7 HEAD', {
 if (!ver) bad.push('背包標題列找不到版本編號（格式：v版本・Build 號・7 碼 commit）');
 else { if (ver[3] !== head) bad.push(`版本編號的 commit ${ver[3]} 跟目前 commit ${head} 不同`); if (ver[1] !== vj.v || +ver[2] !== vj.b) bad.push(`版本編號 v${ver[1]}・Build ${ver[2]} 跟 src/version.json（v${vj.v}・Build ${vj.b}）不同`); }
 // 設定裡的「製作與授權」：內容來自 docs/CREDITS.md，要有要求署名的作者
-for (const k of ['Kevin MacLeod', 'three.js', 'Quaternius', 'Ryan Conway']) if (!new RegExp(`<div id="setC"[^]*${k.replace('.', '\\.')}`).test(html)) bad.push(`「製作與授權」頁沒有 ${k}`);
+// 只看 #setC 這一塊的內容（裡面只有 h4、p，沒有別的 div）；不能一路比到檔案結尾，後面的程式本來就有 three.js 這個字（PR #38 審查）
+const setC = (html.match(/<div id="setC"[^>]*>([^]*?)<\/div>/) || [])[1] || '';
+for (const k of ['Kevin MacLeod', 'three.js', 'Quaternius', 'Ryan Conway']) if (!setC.includes(k)) bad.push(`「製作與授權」頁沒有 ${k}`);
 const floors = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/floors.json'), 'utf8'));
 for (const id of ['hotel_3f', 'hotel_2f', 'hotel_1f', 'district_street']) if (!floors[id]) bad.push(`地圖少了 ${id}`);
 // 道具圖示

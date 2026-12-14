@@ -30,7 +30,7 @@ const hpOf = () => Math.round(ST.BASE_HP * (1 + ST.STEP * CB.st.con));
 
 const ruler = (v, R) => { const pc = Math.min(100, Math.max(0, v / R * 100)); return `<span class="rl" style="--r:${R}"><i class="f" style="width:${pc}%"></i><i class="mk" style="left:${pc}%"></i></span>`; };
 let tab = 'who', mode = 'pre', hooks = {};
-// mode：'pre' 單人（按鈕寫「下一步」，按了開始遊戲）；'lobby' 從房間進來改角色（按鈕寫「完成」）。h.done(mode)、h.back(mode)、h.room() 回傳房間那一格要寫的字
+// mode：'pre' 單人（按鈕寫「下一步」，按了開始遊戲）；'lobby' 從房間進來改角色（按鈕寫「完成」）。h.done(mode)、h.back(mode)、h.named(mode)（名字改了）、h.room() 回傳房間那一格要寫的字
 export function bindCreate(h) {
   hooks = h; const root = $('gcreate');
   root.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -38,7 +38,7 @@ export function bindCreate(h) {
     else if (b.dataset.st) { if (bump(b.dataset.st, +b.dataset.d)) { save(); render(); } }
     else if (b.id === 'cBack') { save(); hooks.back?.(mode); }
     else if (b.id === 'go') { save(); hooks.done?.(mode); } });
-  root.addEventListener('input', e => { if (e.target.id === 'cname') { CB.name = e.target.value.slice(0, 10); save(); } });
+  root.addEventListener('input', e => { if (e.target.id === 'cname') { CB.name = e.target.value.slice(0, 10); save(); hooks.named?.(mode); } });
 }
 export function openCreate(m) { mode = m; tab = 'who'; render(); }
 function render() {
