@@ -32,3 +32,5 @@
 | `tools/font/subset.py` | 產生楷體子集 `assets/fonts/zc-kai.woff2`（遊戲用到的字） | — |
 | `tools/blender/gen.py` | 用 Blender＋MPFB（MakeHuman）產生人物模型的 JSON（9 種人物的設定在 `CFG`）；安裝步驟在同資料夾的 README.md | — |
 | `tools/build.cjs` | 建置 `dist/` | — |
+| `tools/trial/build.cjs` | 產生試玩版（RULES 第一節第 8 條）：建置到別的資料夾、把動作庫嵌進網頁、加上跟著畫面轉的試玩工具 | — |
+| `tools/trial/time.cjs` | 試玩工具設定範例：時間與疲勞（跳時間、加疲勞、去街區） | — |
