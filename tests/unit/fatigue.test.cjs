@@ -31,6 +31,10 @@ const assert = require('assert'), path = require('path'), fs = require('fs'), { 
   reset(); F.swing(); ok(near(F.TIRED.v, F.FAT.swing) && F.FAT.swing > 0, '近戰每揮一下加一點', F.TIRED.v);
   reset(); F.TIRED.v = 49.999; ok(F.tire(1, 'run') === true && F.tierIx() === 1, '跨進更累的一段時回報（畫面用來提示）', F.TIRED.v);
   ok(F.tire(1, '') === false, '同一段裡不重複提示');
+  reset(); F.TIRED.v = 49.95; ok(F.swing() === true && F.tierIx() === 1 && F.swing() === false, '近戰揮到跨段時也回報一次', F.TIRED.v);
+  ok(near(F.rate('run'), F.rate('') * 1.6), '跑步快 6 成', F.rate('run'));
+  reset(); F.advance(3 * 60); ok(F.hhmm() === '21:30', '幾點幾分：現實 3 分鐘後是 21:30', F.hhmm());
+  reset(); F.advance(8 * 60 + 10); ok(F.hhmm() === '00:05', '過午夜後從 00 開始', F.hhmm());
 
   // 分段懲罰
   const T = F.TIERS;

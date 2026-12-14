@@ -8,7 +8,7 @@ export const NOW = { s: 0 };   // 開場後過了幾秒（遊戲時間）
 export const advance = dt => { NOW.s += dt * TIME.scale; };
 export const clockOf = (s = NOW.s) => { const h = TIME.hour0 + s / 3600; return { day: TIME.day0 + Math.floor(h / 24), hour: h % 24 }; };
 export const hhmm = (s = NOW.s) => { const m = Math.floor(clockOf(s).hour * 60 + 1e-6); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-export const setHour = h => { NOW.s = (((h - TIME.hour0) % 24) + 24) % 24 * 3600; };   // 測試與試玩用（網址 ?hour=）
+export const setHour = h => { NOW.s = (((h - TIME.hour0) % 24) + 24) % 24 * 3600; };   // 測試與試玩工具用
 
 // 天色：只影響光線（主人選），黑暗相關的規則不跟著變
 // daylight：0＝夜晚、1＝白天，清晨 05～08 漸亮、黃昏 17～20 漸暗；warm：日出、日落前後偏橘（0～1）

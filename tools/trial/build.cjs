@@ -13,7 +13,10 @@
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '../..'), OUT = process.argv[2] && path.resolve(process.argv[2]), CFG = process.argv[3] && require(path.resolve(process.argv[3]));
 if (!OUT) { console.error('用法：node tools/trial/build.cjs <輸出資料夾> [試玩工具設定檔]'); process.exit(1); }
-if (OUT === path.join(ROOT, 'dist')) { console.error('輸出資料夾不能是 dist/'); process.exit(1); }
+// 建置會先把輸出資料夾整個刪掉：只准用倉庫外面的資料夾，而且只准是空的、還不存在的、或上一次的試玩版（裡面有 index.html）
+const inRepo = !path.relative(ROOT, OUT).startsWith('..') || !path.relative(OUT, ROOT).startsWith('..');
+if (inRepo) { console.error('輸出資料夾要在倉庫外面（建置會先把它整個刪掉）：' + OUT); process.exit(1); }
+if (fs.existsSync(OUT) && (!fs.statSync(OUT).isDirectory() || (fs.readdirSync(OUT).length && !fs.existsSync(path.join(OUT, 'index.html'))))) { console.error('輸出資料夾已經有別的東西，不是上一次的試玩版，不刪：' + OUT); process.exit(1); }
 execFileSync('node', [path.join(ROOT, 'tools/build.cjs')], { env: { ...process.env, ZC_DIST: OUT }, stdio: 'inherit' });
 const file = path.join(OUT, 'index.html'); let s = fs.readFileSync(file, 'utf8');
 const once = (re, what) => { const m = s.match(new RegExp(re.source, 'g')); if (!m || m.length !== 1) { console.error(`試玩版：找不到（或不只一處）${what}，tools/trial/build.cjs 要跟著改`); process.exit(1); } };

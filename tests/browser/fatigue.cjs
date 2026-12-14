@@ -1,0 +1,62 @@
+// 時間與疲勞（T-024 第一個 PR）：在遊戲裡實際量，確認倍率接對方向（單元測試 tests/unit/fatigue.test.cjs 只測換算）
+// 量「速度」的檢查都在同一次 evaluate 裡讀數值和遊戲時間，再除以經過的遊戲時間，慢機器上也成立
+const { run, until, gameTime, besideSpot, nearestSpot } = require('../helpers/game.cjs');
+run('時間與疲勞', async t => {
+  const p = await t.page(); await t.solo(p);
+  await until(p, () => __G.P.cyc <= 0 && __G.P.moveSpeed < .01 && __G.P.swapT <= 0, null, 20000);
+  const near = (v, want, tol) => Math.abs(v - want) <= want * tol;
+  // 在一段遊戲時間的頭尾各讀一次，回傳每遊戲秒的變化量
+  const rate = async (read, sec = .5) => { const a = await p.evaluate(read); await gameTime(p, sec, 60000); const b = await p.evaluate(read); return { per: (b[0] - a[0]) / (b[1] - a[1]), a, b }; };
+
+  // 時間
+  const F0 = await p.evaluate(() => ({ full: __G.FT.FAT.full, move: __G.FT.FAT.move, run: __G.FT.FAT.run, scale: __G.FT.TIME.scale }));
+  const clk = await rate(() => [__G.FT.NOW.s, __G.gt]);
+  t.check(near(clk.per, F0.scale, .02), '時間會走：遊戲裡 1 秒＝時鐘 30 秒', clk);
+  const base = 100 / F0.full / 3600 * F0.scale;   // 站著每遊戲秒累積的疲勞（%）
+  await p.evaluate(() => { __G.FT.TIRED.v = 10; });
+  const st = await rate(() => [__G.FT.TIRED.v, __G.gt]);
+  t.check(near(st.per, base, .05), '站著不動：疲勞照時間累積（醒 24 小時到 100%）', { 每秒: st.per, 應該: base });
+  t.check(await p.evaluate(() => document.getElementById('tbT').textContent) === '第 1 天・夜晚', '開場上方列是「第 1 天・夜晚」');
+  await p.evaluate(() => __G.FT.setHour(12));
+  t.check(await until(p, () => document.getElementById('tbT').textContent === '第 2 天・白天', null, 20000), '時間到中午：上方列跟著變成「第 2 天・白天」', await p.evaluate(() => document.getElementById('tbT').textContent));
+  await p.evaluate(() => document.getElementById('tSt').click());
+  t.check(await until(p, () => /時間：第 2 天 12:\d\d/.test(document.getElementById('tdd').textContent) && document.getElementById('tdd').textContent.includes('疲勞'), null, 10000), '「狀態 ▾」看得到幾點幾分與疲勞', await p.evaluate(() => document.getElementById('tdd').textContent.slice(0, 120)));
+  await p.evaluate(() => document.getElementById('tSt').click());
+
+  // 瞄準線寬度：越累越寬（同一刻換疲勞值讀寬度）
+  const sp = await p.evaluate(() => { const a = __G.aim; a.on = false; a.t = 0; const r = {}; for (const v of [0, 60, 80, 95, 100]) { __G.FT.TIRED.v = v; r[v] = __G.spread; } __G.FT.TIRED.v = 0; return r; });
+  t.check(sp[60] === sp[0] && near(sp[80] / sp[0], 1.25, .001) && near(sp[95] / sp[0], 1.5, .001) && near(sp[100] / sp[0], 2, .001), '越累瞄準線越寬：很累 1.25 倍、精疲力竭 1.5 倍、撐不住了 2 倍', sp);
+
+  // 瞄準線合起來的速度：越累越慢
+  const aimRate = async v => { await p.evaluate(v => { const a = __G.aim; __G.FT.TIRED.v = v; a.on = true; a.t = 0; a.rx = a.dx = 1; a.rz = a.dz = 0; a.tgt = null; }, v); const r = await rate(() => [__G.aim.t, __G.gt, __G.aim.on, __G.aimFull()], .4); await p.evaluate(() => { __G.aim.on = false; }); return r; };
+  const a0 = await aimRate(0), a1 = await aimRate(100);
+  t.check(a0.b[2] && a1.b[2] && a0.b[0] < a0.b[3] && near(a0.per, 1, .08) && near(a1.per, .5, .08), '越累瞄準線合得越慢：清醒每秒 1、撐不住了每秒 0.5', { 清醒: a0, 撐不住了: a1 });
+
+  // 搜索時間：精疲力竭兩倍
+  const dur = async v => { await p.evaluate(v => { __G.FT.TIRED.v = v; __G.P.srch = null; }, v); let ok = false, n = 0; while (!ok && n++ < 5) { await p.evaluate(() => document.getElementById('bAct').click()); ok = await until(p, () => !!__G.srch, null, 2500); } return p.evaluate(() => { const q = __G.srch, d = q ? q.dur : 0; __G.P.srch = null; return [d, q ? q.k : '']; }); };
+  await besideSpot(p, await nearestSpot(p, false)); await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索'), null, 15000);
+  const d0 = await dur(0), d1 = await dur(95);
+  t.check(d0[1] === 'spot' && d1[1] === 'spot' && d0[0] > 0 && near(d1[0] / d0[0], 2, .001), '精疲力竭時搜索要花兩倍時間', { 清醒: d0, 精疲力竭: d1 });
+
+  // 移動：撐不住了還是算「跑步」（速度被疲勞拖到 1.2 以下，不能因此被當成走路）
+  await p.evaluate(() => { __G.FT.TIRED.v = 0; __G.aim.on = false; __G.P.st = 100; __G.keys.ShiftLeft = true; __G.keys.KeyD = true; });
+  await until(p, () => __G.P.moveSpeed > 1.5, null, 15000); const v0 = await p.evaluate(() => __G.P.moveSpeed);
+  await p.evaluate(() => { __G.FT.TIRED.v = 100; __G.P.st = 100; });
+  await until(p, () => __G.P.moveSpeed < 1.5 && __G.P.moveSpeed > .5, null, 15000); const v1 = await p.evaluate(() => __G.P.moveSpeed);
+  t.check(near(v0, 1.75, .01) && near(v1 / v0, .65, .01), '撐不住了：跑步速度剩 65%', [v0, v1]);
+  await p.evaluate(() => { __G.P.st = 100; });
+  const drain = await rate(() => [__G.P.st, __G.gt, __G.P.moveSpeed], .5);
+  t.check(near(-drain.per, 14, .1), '撐不住了還在跑：體力照樣每秒扣 14，不會邊跑邊回', drain);
+  await p.evaluate(() => { __G.FT.TIRED.v = 10; __G.P.st = 100; });
+  const rn = await rate(() => [__G.FT.TIRED.v, __G.gt, __G.P.moveSpeed], .5);
+  t.check(rn.b[2] > 1.5 && near(rn.per, base * (1 + F0.run), .05), '跑步時疲勞累積快 6 成', { 每秒: rn.per, 應該: base * (1 + F0.run) });
+  await p.evaluate(() => { __G.keys.ShiftLeft = false; __G.keys.KeyD = false; });
+
+  // 跨段提示與狀態列
+  await until(p, () => __G.P.moveSpeed < .01, null, 10000);
+  await p.evaluate(() => { __G.FT.TIRED.v = 49.9999; });
+  t.check(await until(p, () => document.getElementById('msg').innerText.includes('你開始覺得累了'), null, 60000), '疲勞跨過 50%：訊息欄提示「你開始覺得累了」', await p.evaluate(() => [__G.FT.TIRED.v, document.getElementById('msg').innerText.slice(-80)]));
+  t.check(await until(p, () => document.getElementById('status').textContent.includes('疲倦'), null, 10000), '血條下那一行顯示「疲倦」');
+  await p.evaluate(() => { __G.FT.TIRED.v = 0; });
+  t.check(await until(p, () => !/疲倦|很累|精疲力竭|撐不住/.test(document.getElementById('status').textContent), null, 10000), '清醒時那一行不顯示疲勞');
+});

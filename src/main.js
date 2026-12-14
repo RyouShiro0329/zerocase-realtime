@@ -18,8 +18,6 @@ import { landFire, landGoo, initEnemies, spawnEnemy, updateEnemies, renderEnemie
 
 // 樓層：從廢棄旅館三樓開始，走樓梯往下，出了一樓大門就是街區
 const FLOORS = window.__FLOORS, START_FLOOR = 'hotel_3f', NORENDER = /[?&]norender=1/.test(location.search);
-// 試玩與測試用的網址參數（T-024）：?hour=10 從幾點開始、?tired=92 開場疲勞幾 %
-{ const q = new URLSearchParams(location.search); if (q.has('hour')) FT.setHour(+q.get('hour') || 0); if (q.has('tired')) FT.TIRED.v = Math.max(0, Math.min(100, +q.get('tired') || 0)); }
 // 同一張地圖的不同狀態：物件可以寫 stages（例如 ['first']），只在那些狀態出現；沒寫就每次都在。現在只有第一次造訪（first），回訪時再加
 const STAGE = 'first';
 for (const f of Object.values(FLOORS)) f.objects = f.objects.filter(o => !o.stages || o.stages.includes(STAGE));
@@ -926,7 +924,8 @@ function update(dt, now) {
     P.fx += (mx / l - P.fx) * Math.min(1, dt * 4); P.fz += (mz / l - P.fz) * Math.min(1, dt * 4);
     stepT -= dt * sp; if (stepT <= 0) { stepT = .55; makeNoise(P.x, P.z, .9); }
   }
-  if (sp < 1.2) P.st = Math.min(100, P.st + (P.painT > 0 ? 15 : 9) * (P.hurtLimb === 'torso' ? .5 : 1) * dt);
+  const sp0 = sp / FT.moveK();   // 還沒算疲勞的速度：判斷「是不是在跑」用這個，不然很累時跑步的速度掉到 1.2 以下，會被當成走路（邊跑邊回體力、疲勞也少算）
+  if (sp0 < 1.2) P.st = Math.min(100, P.st + (P.painT > 0 ? 15 : 9) * (P.hurtLimb === 'torso' ? .5 : 1) * dt);
   if (aim.on) { P.fx += (aim.dx - P.fx) * Math.min(1, dt * 16); P.fz += (aim.dz - P.fz) * Math.min(1, dt * 16); }
   const fl = Math.hypot(P.fx, P.fz) || 1; P.fx /= fl; P.fz /= fl;
   // 瞄準線寬度（T-019，主人 2026-12-12 定案）：在移動就勻速張回最寬；站著瞄準時勻速縮到最細（最多到合完，不會因為瞄得久就連續好幾槍爆頭）；
@@ -936,7 +935,7 @@ function update(dt, now) {
     else if (aim.on) aim.t = Math.min(cap, aim.t + dt / FT.slowK());   // 疲勞：合得慢（T-024）
     else if (aim.t < 0) aim.t = Math.min(0, aim.t + dt);
     else if (P.burst <= 0) aim.t = Math.max(0, aim.t - dt * cap / AIM.drop); } }
-  FT.advance(dt); if (!P.dead) tiredMsg(FT.tire(dt, sp > 1.2 ? 'run' : sp > .05 ? 'move' : ''));   // 時間與疲勞（T-024）；連線的隊友自己先往前算，房主的畫面訊息送來再對時
+  FT.advance(dt); if (!P.dead) tiredMsg(FT.tire(dt, sp0 > 1.2 ? 'run' : sp > .05 ? 'move' : ''));   // 時間與疲勞（T-024）；連線的隊友自己先往前算，房主的畫面訊息送來再對時
   P.moveSpeed = sp; P.bolt = Math.max(0, P.bolt - dt); P.punchCd = Math.max(0, P.punchCd - dt); P.punchT = Math.max(0, P.punchT - dt); P.hurtT = Math.max(0, P.hurtT - dt);
   // 武器：連發、拉槍機／泵動、換槍、後座回穩、裝填
   { const w = W0() || {};
