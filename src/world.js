@@ -341,7 +341,7 @@ function signTexture(text, color, bg = '#111') {
   g.shadowColor = color; g.shadowBlur = 18; g.fillStyle = color; g.fillText(text, 256, 58); g.shadowBlur = 0; g.fillStyle = '#fff'; g.globalAlpha = .55; g.fillText(text, 256, 58);
   return ctex(c, false);
 }
-function flameMat() {
+export function flameMat() {
   return new THREE.ShaderMaterial({
     uniforms: { uT: { value: 0 }, uS: { value: Math.random() * 10 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',

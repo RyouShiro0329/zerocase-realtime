@@ -137,7 +137,10 @@ export function meleeTargets(m, px, pz, fx, fz, list, see) {
 }
 
 // 道具類別（stats.js 的 ICLS_NAME）：新增道具時填這裡，效果自動套用（醫療吃智力）。材料、彈藥不屬於這四類
-export const ICLS = { ifak: 'medical', med: 'medical', bandage: 'medical', painkiller: 'medical', splint: 'medical', antibiotic: 'medical', gunkit: 'tool', laser: 'tool' };
+// 營火的材料（T-024 第二個 PR，主人 2026-12-14：自己生火；配方最多三樣，因為之後的合成只有三格）：木柴＋打火機，打火機不會用掉
+ITEMS.firewood = { id: 'firewood', name: '木柴', cat: 'material', w: 1, stack: 5, desc: '拆下來的椅腳、抽屜板、棧板條，乾的。身上有打火機時，在背包按「生火」就在腳邊生一堆營火，一份大約燒 4 小時；走到營火旁可以再添。火會照亮周圍，睡在火邊的地板比較好睡，但火光也會把遠處的東西引過來。', use: '生火', weaponId: null, ammoLabel: '', icon: '' };
+ITEMS.lighter = { id: 'lighter', name: '打火機', cat: 'tool', w: 1, stack: 1, desc: '拋棄式打火機，還有大半瓶瓦斯。生營火、重新點燃熄掉的營火都要用到，不會用掉。', use: '檢視', weaponId: null, ammoLabel: '', icon: '' };
+export const ICLS = { ifak: 'medical', med: 'medical', bandage: 'medical', painkiller: 'medical', splint: 'medical', antibiotic: 'medical', gunkit: 'tool', laser: 'tool', lighter: 'tool' };
 // 背包、詳細說明用的一行：類別、手動上膛、力量需求（沒達到時寫出需要多少、目前多少）
 export function clsLine(id) {
   const w = WPN[id] || MELEE[id], ic = ICLS[id]; if (!w) return ic ? ICLS_NAME[ic] : '';

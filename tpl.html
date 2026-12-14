@@ -141,6 +141,10 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #tdd[hidden]{display:none}#tdd .dh{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}#tdd .dh b{font-size:15px;font-weight:500;color:var(--gold);letter-spacing:.06em}#tdd .dh span{color:var(--muted)}
 #tdd .dg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px}#tdd .dg div{display:flex;flex-direction:column}#tdd .dg small{display:flex;justify-content:space-between;color:#a8a090;font-size:10px}
 #tdd .db{height:4px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden}#tdd .db i{display:block;height:100%}
+#tdd #ddRest{width:100%;height:36px;margin-top:8px}
+#dark{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:5}
+#slp{position:absolute;inset:0;background:#000;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
+#slp[hidden]{display:none}#slp b{font-size:20px;font-weight:500;letter-spacing:.1em;color:var(--gold)}#slp span{font-size:13px;line-height:1.8;color:#a8a090;white-space:pre-wrap}#slp button{width:160px;height:44px;margin-top:10px}
 #tdd p{margin:4px 0 0;color:#cfc8bc}#tdd p small{color:#a8a090}
 /* 設定（T-028）：手電筒、雨、畫質、視野、全螢幕 */
 #set{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}#set[hidden]{display:none}
@@ -243,7 +247,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="obj"><svg id="arrow" viewBox="0 0 16 16"><path d="M8 1 14 14 8 10 2 14Z" fill="#bff0c8"/></svg><span id="objt"></span></div>
  <div id="tb"><div class="tbl"><b id="tbP"></b><small id="tbS"></small></div><div class="tbm"><div class="tbc"><div id="tbSky"></div><small id="tbT"></small></div><div id="tbW"></div></div>
   <nav aria-label="遊戲工具"><button class="soon" data-soon="地圖">地圖</button><button class="soon" data-soon="任務">任務</button><button class="soon" data-soon="備忘錄">備忘錄</button><button id="tSt">狀態 ▾</button><button id="tEq">裝備</button><button id="mChr">角色</button><button id="tSet">設定</button></nav></div>
- <div id="tdd" hidden></div>
+ <div id="tdd" hidden><div id="tddB"></div><button id="ddRest">休息</button></div>
  <div id="aimRing">右手滑動瞄準</div>
  <div id="btns"><button id="bAct">互動</button><button id="bSwap">切換</button><button id="bRel">裝填</button><button id="bSneak">潛行</button><button id="bFl" class="on">手電</button><button id="bBag">背包</button></div>
  <div id="ammo"></div>
@@ -267,6 +271,8 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
  <div id="set" hidden><div class="bw">
   <div class="bh"><b>設定</b><button id="setX">關閉</button></div>
   <div id="setB"><div class="sr"><b>手電筒</b><div class="sg"><button id="mFl" class="on">開</button></div><small class="pco">電腦按 F 也可以開關</small></div><div class="sr"><b>雨</b><div class="sg"><button id="mRain" class="on">開</button></div></div><div class="sr"><b>畫質</b><div class="sg"><button id="mQ">高</button></div><small>畫面卡的時候會自動降低</small></div><div class="sr"><b>視野</b><div class="sg"><button id="zIn">拉近 ＋</button><button id="zOut">拉遠 －</button></div><small class="pco">電腦用滑鼠滾輪</small></div><div class="sr"><b>背景音樂</b><div class="sg"><button id="mBgm" class="on">開</button></div></div><div class="sr"><b>畫面</b><div class="sg"><button id="sFull">全螢幕</button></div></div></div></div></div>
+ <div id="dark"></div>
+ <div id="slp" hidden><b id="slpT"></b><span id="slpS"></span><button id="slpX">起來</button></div>
  <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
  </div>
  <div id="fade"></div>

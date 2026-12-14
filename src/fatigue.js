@@ -1,7 +1,7 @@
 // 時間與疲勞（T-024 第一個 PR，主人 2026-12-14 定案，細節見 docs/DESIGN.md「疲勞」）
 // 時間：現實 1 秒＝遊戲 30 秒，從第 1 天 20:00 開始走。連線時房主說了算（畫面訊息帶著 NOW.s），疲勞各算各的。
 // 疲勞：0～100%，醒著越久、做越多事越累，不受屬性影響；越累懲罰越重（分段），逼玩家一定要休息。
-// 這一版還不能休息（T-024 第二個 PR 才有睡覺），所以疲勞只會往上加。
+// 休息（睡覺把疲勞降回來）、短暫失神、營火在 rest.js（T-024 第二個 PR）。
 // 這個檔只放資料與換算，不碰畫面，單元測試直接 import。數值都是暫定，試玩再調。
 export const TIME = { scale: 30, day0: 1, hour0: 20 };
 export const NOW = { s: 0 };   // 開場後過了幾秒（遊戲時間）
@@ -37,6 +37,8 @@ export const rate = act => 100 / FAT.full * (1 + (act === 'run' ? FAT.run : act 
 // 過了 dt 秒（現實時間）；回傳有沒有跨進更累的一段（畫面用來提示）
 export function tire(dt, act) { const a = tierIx(); TIRED.v = Math.min(100, TIRED.v + rate(act) * dt * TIME.scale / 3600); return tierIx() > a; }
 export function swing() { const a = tierIx(); TIRED.v = Math.min(100, TIRED.v + FAT.swing); return tierIx() > a; }
-export const slowK = () => tier().slow, workK = () => tier().work, moveK = () => tier().move, stamK = () => tier().stam, spreadK = () => tier().spread, vig = () => tier().vig;
+// 疲勞以外、暫時疊上去的倍率（T-024 第二個 PR）：剛被驚醒的幾秒動作遲鈍、睡地板醒來痠痛（瞄準線變粗）；由 rest.js 的 afterTick 設定
+export const EXTRA = { slow: 1, move: 1, spread: 1 };
+export const slowK = () => tier().slow * EXTRA.slow, workK = () => tier().work, moveK = () => tier().move * EXTRA.move, stamK = () => tier().stam, spreadK = () => tier().spread * EXTRA.spread, vig = () => tier().vig;
 // 跨進每一段時的提示
 export const TIER_MSG = ['', '你開始覺得累了，手上的動作慢了一點。', '你很累了：瞄不穩，腳步也變重。', '你精疲力竭，眼前發黑。該找地方休息了。', '你快撐不住了，連槍都舉不穩。'];
