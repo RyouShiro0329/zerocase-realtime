@@ -1053,7 +1053,7 @@ function update(dt, now) {
   if (P.sleep) { if (RT.restTick(P.sleep)) wakeUp(false, '你睡飽了。'); }   // 睡覺：不累積疲勞，照睡了多久恢復（T-024 第二個 PR）
   else if (!P.dead) tiredMsg(FT.tire(dt, P.run ? 'run' : sp > .05 ? 'move' : ''));
   // 短暫失神：只在「撐不住了」，每 60 秒眼前黑一下（主人 2026-12-14 選）
-  faintV = RT.faintTick(dt, !P.dead && !P.sleep && FT.tierIx() === FT.TIERS.length - 1); if (faintV >= 1 && !fainted) log('你眼前一黑。', '#e06a5a'); fainted = faintV >= 1;   // 時間與疲勞（T-024）；連線的隊友自己先往前算，房主的畫面訊息送來再對時
+  faintV = RT.faintTick(dt, !P.dead && !P.sleep && FT.tierIx() === FT.TIERS.length - 1); if (faintV >= 1 && !fainted) log('你的眼皮撐不住，闔上了一下。', '#e06a5a'); fainted = faintV >= 1;   // 時間與疲勞（T-024）；連線的隊友自己先往前算，房主的畫面訊息送來再對時
   P.moveSpeed = sp; P.bolt = Math.max(0, P.bolt - dt); P.punchCd = Math.max(0, P.punchCd - dt); P.punchT = Math.max(0, P.punchT - dt); P.hurtT = Math.max(0, P.hurtT - dt);
   // 武器：連發、拉槍機／泵動、換槍、後座回穩、裝填
   { const w = W0() || {};
@@ -1167,7 +1167,7 @@ function frame(now) {
   post.uniforms.uT.value = now / 1000; post.uniforms.uRain.value = rainOn && !INDOOR ? 1 : 0; post.uniforms.uHurt.value = P.hurtT / .6 + (P.hp < 60 ? .35 + .15 * Math.sin(now / 250) : 0);
   { const v = FT.vig(); tiredV += (v - tiredV) * Math.min(1, (dt || .016) * 1.5); post.uniforms.uTired.value = tiredV * (.8 + .08 * Math.sin(now / 900)); }   // 疲勞（T-024）：非常累時畫面邊緣變暗，慢慢暗下來、微微起伏
   skyLight();
-  { wakeV = Math.max(0, wakeV - (dt || .016) / RT.REST.wakeFade); const v = Math.max(faintV, wakeV).toFixed(2); if (darkLast !== v) { darkLast = v; $('dark').style.opacity = v; } }   // 驚醒時畫面慢慢亮起、短暫失神
+  { wakeV = Math.max(0, wakeV - (dt || .016) / RT.REST.wakeFade); const v = Math.max(faintV, wakeV).toFixed(2); if (darkLast !== v) { darkLast = v; $('dark').style.setProperty('--v', v); } }   // 短暫失神、驚醒時慢慢亮起：上下兩片眼皮，像眨眼（主人 2026-12-14：不要整個直接黑掉）
 
   if (!NORENDER && !P.sleep) renderer.render(postScene, postCam);
   uiT -= dt || .016; if (uiT <= 0) { uiT = .15; hud(); }

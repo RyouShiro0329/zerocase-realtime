@@ -63,7 +63,7 @@ run('休息與營火', async t => {
   await until(p, () => !!__G.P.sleep, null, 10000);
   await p.evaluate(() => { const e = __G.spawnEnemy('infected', __G.P.x + 30, __G.P.z, { state: 'idle' }); e.x = __G.P.x + 3; e.z = __G.P.z; e.state = 'chase'; e.tgt = [__G.P.x, __G.P.z]; window.__e2 = e; });
   t.check(await until(p, () => !__G.P.sleep, null, 20000), '小睡：有東西靠近就驚醒');
-  const w2 = await p.evaluate(() => { const r = { grog: __G.RT.groggy(), slow: __G.FT.slowK(), tier: __G.FT.tier().slow, v: __G.FT.TIRED.v, dark: +document.getElementById('dark').style.opacity }; window.__e2.dead = true; window.__e2.hp = -1; return r; });
+  const w2 = await p.evaluate(() => { const r = { grog: __G.RT.groggy(), slow: __G.FT.slowK(), tier: __G.FT.tier().slow, v: __G.FT.TIRED.v, dark: +document.getElementById('dark').style.getPropertyValue('--v') }; window.__e2.dead = true; window.__e2.hp = -1; return r; });
   t.check(w2.grog && near(w2.slow / w2.tier, 1.5, .001) && w2.v > 80, '被驚醒：動作遲鈍幾秒，疲勞只恢復一點點', w2);
   t.check((await msg()).includes('驚醒'), '訊息欄提示被驚醒', await msg());
   await until(p, () => !__G.RT.groggy(), null, 60000);
@@ -97,8 +97,12 @@ run('休息與營火', async t => {
   await until(p, () => __G.gt > 0, null, 1000);
   t.check(await p.evaluate(() => new Promise(r => { let n = 0; const f = () => { if (++n < 6) requestAnimationFrame(f); else r(__G.RT.FAINT.t === 0 && __G.faintV === 0); }; requestAnimationFrame(f); })), '精疲力竭（還沒到 100%）：不會失神');
   await p.evaluate(() => { __G.FT.TIRED.v = 100; __G.RT.FAINT.t = __G.RT.FAINT.every - .3; });
-  t.check(await until(p, () => __G.faintV >= 1 && +document.getElementById('dark').style.opacity >= 1, null, 30000), '撐不住了：60 秒到，眼前全黑');
+  t.check(await until(p, () => __G.faintV >= 1 && +document.getElementById('dark').style.getPropertyValue('--v') >= 1, null, 30000), '撐不住了：60 秒到，眼皮全閉上（像眨眼，上下兩片眼皮）');
+  const lid = await p.evaluate(() => { const D = document.getElementById('dark'), R = D.getBoundingClientRect(), a = [...D.children].map(i => i.getBoundingClientRect()); return { 幾片: a.length, 上: a[0].height / R.height, 下: a[1].height / R.height, 上面那片在上: a[0].top <= R.top + 2, 下面那片在下: a[1].bottom >= R.bottom - 2 }; });
+  t.check(lid.幾片 === 2 && lid.上 >= .5 && lid.下 >= .5 && lid.上面那片在上 && lid.下面那片在下, '全閉時上下兩片眼皮各蓋住一半以上的畫面', lid);
   t.check(await p.evaluate(() => !__G.paused && !__G.P.sleep), '失神時操作不中斷');
+  const half = await p.evaluate(() => new Promise(r => { const t0 = performance.now(), f = () => { const v = __G.faintV; if (v > .05 && v < .95) { const D = document.getElementById('dark'), R = D.getBoundingClientRect(), a = [...D.children].map(i => i.getBoundingClientRect()); r({ v, 中間看得到: a[0].bottom < a[1].top - 4, 上: a[0].height / R.height }); } else if (performance.now() - t0 > 60000) r(null); else requestAnimationFrame(f); }; f(); }));
+  t.check(!!half && half.中間看得到, '睜開到一半時：上下眼皮中間看得到畫面（不是整片黑）', half);
   t.check(await until(p, () => __G.faintV === 0 && __G.RT.FAINT.t < 5, null, 60000), '黑大約 1 秒就恢復，重新計時', await p.evaluate(() => [__G.faintV, __G.RT.FAINT.t]));
   await p.evaluate(() => { __G.FT.TIRED.v = 10; });
 

@@ -28,7 +28,8 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
   ok(R.blocked(P0(), []) === '' && R.blocked(P0(), [E({ state: 'idle' }), E({ state: 'wander', moveSpeed: .5 })]) === '', '附近的敵人沒有察覺到你：可以睡');
   ok(R.blocked({ ...P0(), bleed: 1 }, []).includes('流血'), '流血中不能睡', R.blocked({ ...P0(), bleed: 1 }, []));
   ok(R.blocked(P0(), [E({ state: 'chase' })]) !== '' && R.blocked(P0(), [E({ state: 'investigate' })]) !== '', '有敵人在追你、或正過來查看：不能睡');
-  ok(R.blocked(P0(), [E({ state: 'chase', dead: true })]) === '' && R.blocked(P0(), [E({ state: 'chase', x: R.REST.aware + 1 })]) === '', '死掉的、離得夠遠的不算');
+  ok(R.blocked(P0(), [E({ state: 'chase', dead: true })]) === '' && R.blocked(P0(), [E({ state: 'investigate', x: R.REST.aware + 1 })]) === '', '死掉的、離得夠遠才過來查看的不算');
+  ok(R.blocked(P0(), [E({ state: 'chase', x: 500 })]) !== '', '在追的不管多遠都算（整張地圖）：不能睡');
   ok(R.blocked({ ...P0(), dead: true }, []) !== '' && R.blocked({ ...P0(), grabT: 1 }, []) !== '' && R.blocked({ ...P0(), burnT: 1 }, []) !== '', '倒下、被抱住、著火時不能睡');
 
   // 小睡是淺眠：有東西走近就醒；站著不動的不算
@@ -58,8 +59,9 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
   reset(); ok(R.FAINT.every === 60, '每 60 秒一次', R.FAINT.every);
   let dark = 0, first = -1, warn = 0; for (let t = 0; t < 180; t += .05) { const v = R.faintTick(.05, true); if (v >= 1) { dark += .05; if (first < 0) first = t; } else if (v > 0) warn += .05; }
   ok(near(first, 60, .11), '第一次全黑在 60 秒', first);
-  ok(dark > 1.8 && dark < 2.3, '180 秒內全黑兩次、每次約 1 秒（第三次剛好還沒開始）', dark);
-  ok(warn > 2.7 && warn < 4.7, '全黑之前先暗一下當預兆', warn);
+  ok(dark > 1.8 && dark < 2.3, '180 秒內眼皮全閉兩次、每次約 1 秒（第三次剛好還沒開始）', dark);
+  ok(warn > 3.3 && warn < 4.2, '閉上之前眼皮先慢慢垂下來（1.5 秒）、之後很快睜開（0.35 秒）', warn);
+  { R.FAINT.t = 0; let last = 0, mono = true, peak = 0; for (let t = 0; t < 62; t += .05) { const v = R.faintTick(.05, true); if (v > 0 && peak < 1) { if (v < last - 1e-9) mono = false; peak = Math.max(peak, v); } last = v; } ok(mono && peak === 1, '眼皮是慢慢閉上的（不是一下全黑）'); R.FAINT.t = 0; }
   reset(); for (let t = 0; t < 59; t += .05) R.faintTick(.05, true); ok(R.faintTick(.05, false) === 0 && R.FAINT.t === 0, '疲勞降到 100% 以下：不黑，重新計時');
   reset(); let any = 0; for (let t = 0; t < 300; t += .05) any = Math.max(any, R.faintTick(.05, false)); ok(any === 0, '沒到撐不住了：永遠不會失神');
 

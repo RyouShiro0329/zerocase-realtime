@@ -7,7 +7,7 @@ import { NOW, EXTRA, TIRED, daylight } from './fatigue.js';
 // nap、deep：h＝睡幾小時（遊戲時間）、rec＝在床上睡滿恢復多少 % 疲勞
 // place：睡的地方的恢復倍率；fireFloor：睡在燒著的營火旁邊的地板
 // ff：快轉倍率（48 倍：小睡 4 小時約等 10 秒、深睡 8 小時約 20 秒）；step：快轉時每一步模擬幾秒；budget：每張畫面最多花幾毫秒模擬（手機慢就睡久一點，不會卡死）
-// reach：離床、沙發多近算睡在上面；aware：這個距離內有察覺到你的敵人就不能睡；napWake：小睡時敵人靠近到這個距離就醒；bangWake：深睡時這個距離內有撞門、破門聲就醒
+// reach：離床、沙發多近算睡在上面；aware：這個距離內有正過來查看的敵人就不能睡（在追的不看距離）；napWake：小睡時敵人靠近到這個距離就醒；bangWake：深睡時這個距離內有撞門、破門聲就醒
 // grog：被驚醒後動作遲鈍幾秒（現實時間）；soreH：睡地板醒來痠痛幾小時（遊戲時間），至少要睡 soreMin 小時才會痠痛；wakeFade：驚醒時畫面幾秒內慢慢亮起
 export const REST = {
   nap: { name: '小睡片刻', h: 4, rec: 35 }, deep: { name: '深層睡眠', h: 8, rec: 100 },
@@ -37,8 +37,8 @@ export function blocked(P, enemies) {
   if (aware(P, enemies)) return '附近有東西察覺到你了，現在睡不得。';
   return '';
 }
-// 附近有沒有察覺到你的敵人：追擊中、或正在過來查看
-export const aware = (P, enemies) => enemies.some(e => !e.dead && (e.state === 'chase' || e.state === 'investigate') && Math.hypot(e.x - P.x, e.z - P.z) <= REST.aware);
+// 有沒有察覺到你的敵人：這一層有任何一隻在追（不管多遠、追的是誰：牠終究會追過來，主人 2026-12-14），或 aware 公尺內有正在過來查看的
+export const aware = (P, enemies) => enemies.some(e => !e.dead && (e.state === 'chase' || (e.state === 'investigate' && Math.hypot(e.x - P.x, e.z - P.z) <= REST.aware)));
 // 小睡（淺眠）：有東西走近、或已經在追你，就醒；站著不動的不算（不然隔壁房間站著一隻就永遠睡不著）
 export const napWake = (P, enemies) => enemies.some(e => !e.dead && Math.hypot(e.x - P.x, e.z - P.z) <= REST.napWake && (e.state === 'chase' || (e.moveSpeed || 0) > .05));
 // 深睡（睡得沉）：撞門、破門、砸玻璃的聲音在一段距離內才醒（被打到另外算，一定醒）
@@ -60,14 +60,14 @@ export function afterTick(dt, now = NOW.s) {
 }
 
 // 短暫失神（主人 2026-12-14 選）：只在「撐不住了」（疲勞 100%）才有，每 60 秒一次，不用機率。
-// 先暗一下當預兆（warn 秒內暗到一半），接著全黑 dark 秒；操作不中斷，只是看不到。疲勞降到 100% 以下就重新計時。
-export const FAINT = { every: 60, warn: 1.5, dark: 1, t: 0 };
-// 回傳畫面要多黑（0～1）
+// 像眨眼（主人 2026-12-14：不要整個直接黑掉）：眼皮先慢慢垂下來當預兆（warn 秒內垂到一半），接著閉上 dark 秒，再用 open 秒很快睜開；操作不中斷，只是看不到。疲勞降到 100% 以下就重新計時。
+export const FAINT = { every: 60, warn: 1.5, dark: 1, open: .35, t: 0 };
+// 回傳眼皮閉了多少（0＝睜開、1＝全閉；畫面在 main.js 用上下兩片眼皮畫）
 export function faintTick(dt, on) {
   if (!on) { FAINT.t = 0; return 0; }
   FAINT.t += dt; const a = FAINT.every - FAINT.warn;
-  if (FAINT.t >= FAINT.every + FAINT.dark) { FAINT.t = 0; return 0; }
-  return FAINT.t >= FAINT.every ? 1 : FAINT.t > a ? .5 * (FAINT.t - a) / FAINT.warn : 0;
+  const end = FAINT.every + FAINT.dark; if (FAINT.t >= end + FAINT.open) { FAINT.t = 0; return 0; }
+  return FAINT.t >= end ? 1 - (FAINT.t - end) / FAINT.open : FAINT.t >= FAINT.every ? 1 : FAINT.t > a ? .5 * (FAINT.t - a) / FAINT.warn : 0;
 }
 
 // 營火（主人 2026-12-14 選「自己生火」；配方最多三樣，因為之後的合成只有三格）：木柴＋打火機，打火機不會用掉

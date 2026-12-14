@@ -18,13 +18,13 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
   ok(RS.canStart(me(), R(), 'A'), '隊友瀕死、同一層、1 公尺：可以救');
   ok(!RS.canStart(me(), R({ dead: false }), 'A'), '隊友沒有瀕死：不能救');
   ok(!RS.canStart(me(), R({ f: 'B' }), 'A'), '不同樓層：不能救');
-  ok(!RS.canStart(me(), R({ x: 1.3 }), 'A') && RS.canStart(me(), R({ x: 1.2 }), 'A'), '超過 1.2 公尺不能救、剛好 1.2 可以');
+  ok(!RS.canStart(me(), R({ x: 1.1 }), 'A') && RS.canStart(me(), R({ x: 1 }), 'A') && RS.REV.r === 1, '超過 1 公尺不能救、剛好 1 公尺可以（主人 2026-12-14：互動距離統一成 1 公尺，原本 1.2）');
   ok(!RS.canStart(me({ dead: true }), R(), 'A') && !RS.canStart(me({ grabT: 1 }), R(), 'A') && !RS.canStart(me({ downT: .5 }), R(), 'A'), '自己瀕死、被抓住、被擊倒：不能救');
   ok(!RS.canStart(me(), null, 'A'), '隊友已經離開：不能救');
 
   ok(!RS.broken(me(), R(), 'A', false), '蹲著不動：繼續救');
   ok(RS.broken(me(), R(), 'A', true), '自己一動：中斷');
-  ok(!RS.broken(me(), R({ x: 1.45 }), 'A', false) && RS.broken(me(), R({ x: 1.55 }), 'A', false), '對方爬一點點（1.5 公尺內）不中斷，再遠就中斷');
+  ok(!RS.broken(me(), R({ x: 1.25 }), 'A', false) && RS.broken(me(), R({ x: 1.35 }), 'A', false), '對方爬一點點（1.3 公尺內）不中斷，再遠就中斷');
   ok(RS.broken(me(), R({ dead: false }), 'A', false), '對方被別人救起來了：中斷');
   ok(RS.broken(me({ grabT: 1 }), R(), 'A', false) && RS.broken(me({ dead: true }), R(), 'A', false), '被抓住、自己倒下：中斷');
 
