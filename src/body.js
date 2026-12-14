@@ -224,7 +224,7 @@ export function updateBody(u, dt) {
   // 1. 全身動作（動作庫）。速度先平順化，同時「走→跑」「跑→走」的標準不同：體力見底時速度會在跑和走之間快速跳動，不這樣做動作會一直從頭播放
   rig.sp += (raw - rig.sp) * Math.min(1, dt * 10); const sp = raw > .05 ? Math.max(rig.sp, .06) : rig.sp;
   // 玩家與隊友帶著「是不是在跑」（u.run，T-024：很累時跑步速度不到 1.3，光看速度會播成走路）。跟速度一樣先平順化、進出的標準不同：
-  // 體力見底還按著跑時 u.run 會一張畫面有、一張沒有，平均起來不到一半，動作停在走路、不會一直從頭播放；其他人照速度
+  // 連線的隊友每秒只送 15 次、中間可能漏一兩次，平順化以後動作不會跟著跳；其他人（敵人）照速度
   if (u.run != null) { rig.runF = (rig.runF || 0) + ((u.run ? 1 : 0) - (rig.runF || 0)) * Math.min(1, dt * 10); rig.run = rig.run ? rig.runF > .7 : rig.runF > .9; } else rig.run = rig.run ? sp > 1.3 : sp > 1.5;
   const low = u.sneak || (T === 'feral' && !rig.run), moving = sp > .05;
   const key = u.healT > 0 ? 'use' : !armed && u.punchT > 0 ? 'punch' : (T === 'experiment' && u.windup > 0) || (T === 'arsonist' && u.lockT > 0) ? 'smash' : !u.isZ && !armed && u.windup > 0 ? 'punch' : u.stag > 0 ? 'hit'

@@ -11,12 +11,14 @@
 // 發布前要用直拿手機的畫面（390×844、觸控）截圖，親眼確認按鈕方向跟遊戲一致、按得到。
 // 設定檔（.cjs）：module.exports = { info: '回傳一行狀態文字的 JS 運算式（可省略）', buttons: [{ label: '按鈕上的字', run: '按下時執行的 JS' }] }；兩者都用得到 G（window.__G）
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const ROOT = path.resolve(__dirname, '../..'), OUT = process.argv[2] && path.resolve(process.argv[2]), CFG = process.argv[3] && require(path.resolve(process.argv[3]));
+const MARK = '.zc-trial', ROOT = path.resolve(__dirname, '../..'), OUT = process.argv[2] && path.resolve(process.argv[2]), CFG = process.argv[3] && require(path.resolve(process.argv[3]));
 if (!OUT) { console.error('用法：node tools/trial/build.cjs <輸出資料夾> [試玩工具設定檔]'); process.exit(1); }
-// 建置會先把輸出資料夾整個刪掉：只准用倉庫外面的資料夾，而且只准是空的、還不存在的、或上一次的試玩版（裡面有 index.html）
-const inRepo = !path.relative(ROOT, OUT).startsWith('..') || !path.relative(OUT, ROOT).startsWith('..');
+// 建置會先把輸出資料夾整個刪掉：只准用倉庫外面的資料夾，而且只准是空的、還不存在的、或上一次的試玩版（裡面有這支工具留下的記號檔 .zc-trial）
+// 比路徑前先把符號連結解開（資料夾還不存在時，解開它已經存在的那一段上層）
+const real = p => { let cur = p; const rest = []; while (!fs.existsSync(cur)) { const up = path.dirname(cur); if (up === cur) break; rest.unshift(path.basename(cur)); cur = up; } return path.join(fs.realpathSync(cur), ...rest); };
+const RR = real(ROOT), RO = real(OUT), inRepo = !path.relative(RR, RO).startsWith('..') || !path.relative(RO, RR).startsWith('..');
 if (inRepo) { console.error('輸出資料夾要在倉庫外面（建置會先把它整個刪掉）：' + OUT); process.exit(1); }
-if (fs.existsSync(OUT) && (!fs.statSync(OUT).isDirectory() || (fs.readdirSync(OUT).length && !fs.existsSync(path.join(OUT, 'index.html'))))) { console.error('輸出資料夾已經有別的東西，不是上一次的試玩版，不刪：' + OUT); process.exit(1); }
+if (fs.existsSync(OUT) && (!fs.statSync(OUT).isDirectory() || (fs.readdirSync(OUT).length && !fs.existsSync(path.join(OUT, MARK))))) { console.error('輸出資料夾已經有別的東西，不是上一次的試玩版，不刪：' + OUT); process.exit(1); }
 execFileSync('node', [path.join(ROOT, 'tools/build.cjs')], { env: { ...process.env, ZC_DIST: OUT }, stdio: 'inherit' });
 const file = path.join(OUT, 'index.html'); let s = fs.readFileSync(file, 'utf8');
 const once = (re, what) => { const m = s.match(new RegExp(re.source, 'g')); if (!m || m.length !== 1) { console.error(`試玩版：找不到（或不只一處）${what}，tools/trial/build.cjs 要跟著改`); process.exit(1); } };
@@ -48,5 +50,5 @@ if(INFO)setInterval(function(){if(window.__G)I.textContent=INFO(window.__G);},50
   once(/<\/body>/, '</body>');
   s = s.replace('</body>', () => `<script>${js.replace(/<\/script/g, '<\\/script')}</script></body>`);
 }
-fs.writeFileSync(file, s);
+fs.writeFileSync(file, s); fs.writeFileSync(path.join(OUT, MARK), '這個資料夾是 tools/trial/build.cjs 產生的試玩版，下次產生時會整個刪掉重做。\n');
 console.log(`試玩版：${file}（${s.length / 1024 | 0} KB）${CFG ? `，試玩工具 ${CFG.buttons.length} 顆` : '，沒有試玩工具'}。發布前用直拿手機的畫面截圖確認。`);

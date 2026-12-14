@@ -32,6 +32,18 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
     await h.evaluate(() => document.getElementById('mFl').click());
     const on1 = await until(c, () => [...__G.MP.R.values()].some(R => R.fl), null, 20000);
     t.check(on0 && off && on1, '手電筒開關同步給對方：開著、房主關掉、再打開，隊友那邊都跟著變', { 隊友看房主: await fl(c), 房主看隊友: await fl(h) }); }
+  // 時間以房主為準、「是不是在跑」同步給對方（T-024）
+  { await h.evaluate(() => { __G.FT.NOW.s += 7200; });
+    const synced = await until(c, () => __G.FT.clockOf().hour >= 21.9 && __G.FT.clockOf().hour < 23, null, 20000);
+    t.check(synced, '時間以房主為準：房主的時間往後 2 小時，隊友那邊跟著對時', [await h.evaluate(() => __G.FT.NOW.s), await c.evaluate(() => __G.FT.NOW.s)]);
+    await h.evaluate(() => { __G.FT.NOW.s -= 7200; }); await until(c, () => __G.FT.clockOf().hour < 21, null, 20000);
+    // 隊友暈眩時跑步（速度 0.875，光看速度會以為在走路）：房主那邊收到的是「在跑」
+    const p0 = await c.evaluate(() => { const P = __G.P, r = [P.x, P.z]; P.dazeT = 600; P.st = 100; __G.keys.ShiftLeft = true; __G.keys.KeyD = true; return r; });
+    const seen = await until(h, () => { const R = [...__G.MP.R.values()][0]; return !!R && R.run === true && R.moveSpeed < 1.3; }, null, 20000);
+    const sent = await c.evaluate(() => [__G.P.run, __G.P.moveSpeed]);
+    await c.evaluate(p0 => { const P = __G.P; __G.keys.ShiftLeft = false; __G.keys.KeyD = false; P.dazeT = 0; P.st = 100; P.winded = false; __G.tp(p0[0], p0[1]); }, p0);
+    const stop = await until(h, () => { const R = [...__G.MP.R.values()][0]; return !!R && R.run === false && R.moveSpeed < .05; }, null, 20000);
+    t.check(seen && stop, '「是不是在跑」同步給對方：隊友暈眩中跑步（速度不到 1.3），房主那邊看到的是在跑；放開就不是', { 隊友自己: sent, 房主看隊友: await h.evaluate(() => { const R = [...__G.MP.R.values()][0]; return R && [R.run, R.moveSpeed]; }) }); }
 
   // 敵人由房主計算，會去打隊友
   const cp = await c.evaluate(() => [__G.P.x, __G.P.z]);

@@ -53,11 +53,21 @@ run('時間與疲勞', async t => {
   await p.evaluate(() => { __G.FT.TIRED.v = 10; __G.P.st = 100; });
   const rn = await rate(() => [__G.FT.TIRED.v, __G.gt, __G.P.moveSpeed], .5);
   t.check(rn.b[2] > 1.5 && near(rn.per, base * (1 + F0.run), .05), '跑步時疲勞累積快 6 成', { 每秒: rn.per, 應該: base * (1 + F0.run) });
+  // 暈眩時速度減半（跑步只有 0.875，比平常走路還慢）：還是算跑步，體力照扣、不回，疲勞照跑步算，人物播跑步動作（這三樣都看 P.run，不看速度）
+  await p.evaluate(() => { __G.FT.TIRED.v = 10; __G.P.st = 100; __G.P.dazeT = 600; });
+  await until(p, () => __G.P.run && __G.P.moveSpeed < 1, null, 15000);
+  const dz = await rate(() => [__G.P.st, __G.gt, __G.P.moveSpeed], .4), dzT = await rate(() => [__G.FT.TIRED.v, __G.gt], .4);
+  t.check(dz.b[2] < 1 && near(-dz.per, 14, .1) && near(dzT.per, base * (1 + F0.run), .05), '暈眩時跑步（速度減半）：體力照樣每秒扣 14、疲勞照跑步算', { 體力: dz, 疲勞每秒: dzT.per });
+  t.check(await until(p, () => __G.P.run === true && __G.P.moveSpeed < 1 && __G.runAnim === true, null, 15000), '暈眩時跑步：人物播的還是跑步動作（看「是不是在跑」，不看速度）', await p.evaluate(() => [__G.P.run, __G.runAnim, __G.P.moveSpeed]));
+  await p.evaluate(() => { __G.P.dazeT = 0; });
   // 跑到沒體力還按著不放：改成走路，而且體力要回得上來（原本卡在 5）；回到 30 才能再跑
-  await p.evaluate(() => { __G.FT.TIRED.v = 0; __G.P.st = 7; });
+  // __resume：喘不過氣解除以後第一次又跑起來那一刻的體力（喘不過氣的那一張畫面 P.run 還是 true，不能算）
+  await p.evaluate(() => { window.__resume = null; let was = false; const f = () => { const P = __G.P; if (P.winded) was = true; if (was && !P.winded && P.run && window.__resume == null) window.__resume = P.st; window.__resume == null && requestAnimationFrame(f); }; f(); __G.FT.TIRED.v = 0; __G.P.st = 7; });
   t.check(await until(p, () => __G.P.winded === true && __G.P.run === false && __G.P.moveSpeed > .5 && __G.P.moveSpeed < 1.2, null, 20000), '跑到沒體力還按著不放：改成走路', await p.evaluate(() => [__G.P.st, __G.P.winded, __G.P.run, __G.P.moveSpeed]));
+  t.check(await p.evaluate(() => document.getElementById('msg').innerText.includes('你喘不過氣，跑不動了')), '訊息欄提示「你喘不過氣，跑不動了」', await p.evaluate(() => document.getElementById('msg').innerText.slice(-80)));
   t.check(await until(p, () => __G.P.st > 15 && __G.P.winded === true && __G.P.run === false, null, 60000), '按著不放走路時體力會慢慢恢復', await p.evaluate(() => [__G.P.st, __G.P.winded, __G.P.run]));
-  t.check(await until(p, () => __G.P.run === true && __G.P.winded === false && __G.P.st >= 25, null, 90000), '體力回到 30 以後還按著，才又跑得起來', await p.evaluate(() => [__G.P.st, __G.P.winded, __G.P.run]));
+  await until(p, () => window.__resume != null, null, 90000); const rs = await p.evaluate(() => window.__resume);
+  t.check(rs != null && rs >= 29 && rs <= 31.5, '體力回到 30 才又跑得起來（不會提早）', { 重新跑起來那一刻的體力: rs });
   // 走路才會被疲勞拖慢
   await p.evaluate(() => { __G.keys.ShiftLeft = false; __G.FT.TIRED.v = 0; __G.P.st = 100; });
   await until(p, () => !__G.P.run && __G.P.moveSpeed > .9, null, 15000); const w0 = await p.evaluate(() => __G.P.moveSpeed);
@@ -66,6 +76,10 @@ run('時間與疲勞', async t => {
   await p.evaluate(() => { __G.FT.TIRED.v = 0; __G.keys.ShiftLeft = false; __G.keys.KeyD = false; });
   t.check(await until(p, () => __G.P.run === false && __G.runAnim === false, null, 15000), '放開以後換回走路、站著的動作');
 
+  // 倒下（連線的瀕死、觀戰）時不累積疲勞，時間照走
+  { await p.evaluate(() => { __G.FT.TIRED.v = 49.99; __G.P.dead = true; }); const a = await p.evaluate(() => [__G.FT.TIRED.v, __G.FT.NOW.s]); await gameTime(p, 2, 60000);
+    const b = await p.evaluate(() => { const r = [__G.FT.TIRED.v, __G.FT.NOW.s, document.getElementById('msg').innerText.includes('你開始覺得累了')]; __G.P.dead = false; __G.FT.TIRED.v = 0; return r; });
+    t.check(b[0] === a[0] && b[1] - a[1] > 50 && !b[2], '倒下時不累積疲勞、不跳提示，時間照走', { 前: a, 後: b }); }
   // 跨段提示與狀態列
   await until(p, () => __G.P.moveSpeed < .01, null, 10000);
   await p.evaluate(() => { __G.FT.TIRED.v = 49.9999; });

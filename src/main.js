@@ -925,7 +925,7 @@ function update(dt, now) {
     P.fx += (mx / l - P.fx) * Math.min(1, dt * 4); P.fz += (mz / l - P.fz) * Math.min(1, dt * 4);
     stepT -= dt * sp; if (stepT <= 0) { stepT = .55; makeNoise(P.x, P.z, .9); }
   }
-  if (sp < 1.2) P.st = Math.min(100, P.st + (P.painT > 0 ? 15 : 9) * (P.hurtLimb === 'torso' ? .5 : 1) * dt);
+  if (!P.run) P.st = Math.min(100, P.st + (P.painT > 0 ? 15 : 9) * (P.hurtLimb === 'torso' ? .5 : 1) * dt);
   if (aim.on) { P.fx += (aim.dx - P.fx) * Math.min(1, dt * 16); P.fz += (aim.dz - P.fz) * Math.min(1, dt * 16); }
   const fl = Math.hypot(P.fx, P.fz) || 1; P.fx /= fl; P.fz /= fl;
   // 瞄準線寬度（T-019，主人 2026-12-12 定案）：在移動就勻速張回最寬；站著瞄準時勻速縮到最細（最多到合完，不會因為瞄得久就連續好幾槍爆頭）；
@@ -935,8 +935,8 @@ function update(dt, now) {
     else if (aim.on) aim.t = Math.min(cap, aim.t + dt / FT.slowK());   // 疲勞：合得慢（T-024）
     else if (aim.t < 0) aim.t = Math.min(0, aim.t + dt);
     else if (P.burst <= 0) aim.t = Math.max(0, aim.t - dt * cap / AIM.drop); } }
-  FT.advance(dt); if (!P.dead) if (P.winded && P.st >= WINDED) P.winded = false;
-  tiredMsg(FT.tire(dt, sp > 1.2 ? 'run' : sp > .05 ? 'move' : ''));   // 時間與疲勞（T-024）；連線的隊友自己先往前算，房主的畫面訊息送來再對時
+  FT.advance(dt); if (P.winded && P.st >= WINDED) P.winded = false;
+  if (!P.dead) tiredMsg(FT.tire(dt, P.run ? 'run' : sp > .05 ? 'move' : ''));   // 時間與疲勞（T-024）；連線的隊友自己先往前算，房主的畫面訊息送來再對時
   P.moveSpeed = sp; P.bolt = Math.max(0, P.bolt - dt); P.punchCd = Math.max(0, P.punchCd - dt); P.punchT = Math.max(0, P.punchT - dt); P.hurtT = Math.max(0, P.hurtT - dt);
   // 武器：連發、拉槍機／泵動、換槍、後座回穩、裝填
   { const w = W0() || {};
