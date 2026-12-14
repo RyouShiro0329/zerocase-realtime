@@ -628,7 +628,8 @@ run('單人基本操作', async t => {
     // 按了開房間、還在連線的時候馬上按倖存者：不能進建立倖存者（否則會變成單人在玩、房間卻開著；PR #38 審查）
     const race = await q.evaluate(() => { document.getElementById('mpHost').click(); const b = __G.mpBusy(); document.querySelector('#ghome [data-cat="custom"]').click(); document.getElementById('mpJoin').click(); return { 連線中: b, 沒進建角: document.getElementById('gcreate').hidden, 沒進加入: document.getElementById('gjoin').hidden }; });
     await q.waitForSelector('#mpBox .mpc b', { timeout: 15000 });
-    t.check(race.連線中 && race.沒進建角 && race.沒進加入 && await q.evaluate(() => __G.mpBusy() && document.getElementById('gcreate').hidden), '開房間連線中、以及人在房間裡的時候：不能去建立倖存者玩單人，也不能再按加入房間', race);
+    const inRoom = await q.evaluate(() => { document.querySelector('#ghome [data-cat="custom"]').click(); document.getElementById('mpJoin').click(); document.getElementById('mpHost').click(); return { 在房間: __G.mpBusy() && !!__G.MP.net, 沒進建角: document.getElementById('gcreate').hidden, 沒進加入: document.getElementById('gjoin').hidden, 還在房間頁: !document.getElementById('glob').hidden }; });
+    t.check(race.連線中 && race.沒進建角 && race.沒進加入 && inRoom.在房間 && inRoom.沒進建角 && inRoom.沒進加入 && inRoom.還在房間頁, '開房間連線中、以及人在房間裡的時候：按倖存者、加入房間、開房間都沒有反應', [race, inRoom]);
     const lob = await q.evaluate(() => ({ v: !document.getElementById('glob').hidden, role: document.getElementById('mpRole').textContent, code: /^\d{4}$/.test(document.querySelector('#mpBox .mpc b').textContent), rows: [...document.querySelectorAll('#mpBox .mpp b')].map(b => b.textContent), start: document.getElementById('mpStart').textContent, none: !/難度|倒數|準備/.test(document.getElementById('glob').textContent) }));
     t.check(lob.v && lob.role === '你是房主' && lob.code && lob.rows.join() === '測試員（你）' && lob.start === '開始（1 人）' && lob.none, '房間頁：四位房號、名單有自己（建立倖存者時取的名字）、房主有「開始（1 人）」，沒有難度、倒數、準備', lob);
     await q.click('#mpEdit'); const ed = await q.evaluate(() => ({ v: !document.getElementById('gcreate').hidden, room: document.querySelector('#gcreate .shard').textContent, done: document.getElementById('go').textContent }));
@@ -640,6 +641,14 @@ run('單人基本操作', async t => {
     await q.click('#mpLeave'); const left = await until(q, () => !document.getElementById('ghome').hidden && !__G.MP.net && !__G.MP.on && __G.MP.name === '' && !__G.mpBusy(), null, 10000);
     await q.click('#mpHost'); const again2 = await q.waitForSelector('#glob:not([hidden]) #mpStart', { timeout: 15000 }).then(() => true, () => false);
     t.check(left && again2, '房間頁「離開」：回到主頁、連線收掉；可以再開一次房間', [left, again2]);
+    // 連線一直沒有回應（資料庫連不上）：連線中主頁先鎖住、提示一直留著、設定還能按；時間到就解除、顯示連不上，單人照樣能玩（PR #38 第二次審查）
+    await q.click('#mpLeave'); await until(q, () => !document.getElementById('ghome').hidden && !__G.mpBusy(), null, 10000);
+    const hang = await q.evaluate(() => new Promise(res => { const T = __G.mpTest, o = T.open; T.open = () => new Promise(() => { }); T.tmo = 1500; document.getElementById('mpHost').click();
+      const tip = document.getElementById('gtoast'), set = document.querySelector('#ghome [data-g="set"]'), r = { 連線中: __G.mpBusy(), 鎖住: document.getElementById('ghome').classList.contains('wait'), 提示: tip.textContent, 設定能按: getComputedStyle(set).pointerEvents !== 'none' };
+      setTimeout(() => { r.一秒後提示還在 = !tip.hidden; }, 1000);
+      const t0 = performance.now(), f = () => (!__G.mpBusy() || performance.now() - t0 > 20000) ? (T.open = o, T.tmo = 15000, res(Object.assign(r, { 解除了: !__G.mpBusy(), 不鎖了: !document.getElementById('ghome').classList.contains('wait'), 後來的提示: tip.hidden ? '' : tip.textContent, 沒有連線: !__G.MP.net }))) : setTimeout(f, 50); f(); }));
+    await q.click('#ghome [data-cat="custom"]'); const canSolo = await q.evaluate(() => !document.getElementById('gcreate').hidden);
+    t.check(hang.連線中 && hang.鎖住 && hang.提示 === '開房間中……' && hang.一秒後提示還在 && hang.設定能按 && hang.解除了 && hang.不鎖了 && hang.沒有連線 && /連不上/.test(hang.後來的提示) && canSolo, '連線一直沒回應：連線中提示留著、設定還能按；時間到解除鎖定並顯示連不上，之後可以進建立倖存者玩單人', [hang, canSolo]);
     await c.close(); }
   // 瀏覽器擋住儲存功能（localStorage 一讀就出錯）：第二頁照樣出來、沒有程式錯誤，遊玩次數顯示 0（PR #38 審查）
   { const c = await t.newContext(), q = await c.newPage(), errs = []; q.on('pageerror', e => errs.push(e.message));

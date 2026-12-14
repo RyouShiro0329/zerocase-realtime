@@ -38,7 +38,8 @@ export function bindCreate(h) {
     else if (b.dataset.st) { if (bump(b.dataset.st, +b.dataset.d)) { save(); render(); } }
     else if (b.id === 'cBack') { save(); hooks.back?.(mode); }
     else if (b.id === 'go') { save(); hooks.done?.(mode); } });
-  root.addEventListener('input', e => { if (e.target.id === 'cname') { CB.name = e.target.value.slice(0, 10); save(); hooks.named?.(mode); } });
+  root.addEventListener('input', e => { if (e.target.id === 'cname') { CB.name = e.target.value.slice(0, 10); save(); if (!e.isComposing) hooks.named?.(mode); } });   // 注音還在組字時先不同步，免得別人的名單閃過注音符號
+  root.addEventListener('compositionend', e => { if (e.target.id === 'cname') { CB.name = e.target.value.slice(0, 10); save(); hooks.named?.(mode); } });
 }
 export function openCreate(m) { mode = m; tab = 'who'; render(); }
 function render() {

@@ -273,7 +273,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
 #load #gate2 .inp{background:#0c0d0b;border:1px solid #5a574e;border-radius:3px;color:var(--ink);font:inherit;padding:8px 10px;width:100%;height:auto;box-sizing:border-box;text-align:left;user-select:text;-webkit-user-select:text}
 #gate2 .cstat{display:grid;grid-template-columns:4.5em 1fr auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #2a2925}#gate2 .cstat small{grid-column:1/-1;color:var(--muted);font-size:11px;margin-top:-4px}#gate2 .cstat .pm{display:flex;align-items:center;gap:6px}#gate2 .cstat .pm button{width:36px;height:34px;padding:0;font-size:17.6px}
 #gate2 .rlw{display:flex;align-items:center;gap:10px}#gate2 .rlw .rl{flex:1}#gate2 .rlw em{font-style:normal;white-space:nowrap}
-#load #gate2{position:relative}#gate2 .wait .hcat,#gate2 .wait .hmain button,#gate2 .wait .keys button,#gate2 .wait .seg button{pointer-events:none;opacity:.5}
+#load #gate2{position:relative}#gate2 .wait .hcat,#gate2 .wait .hmain button:not([data-g="set"]),#gate2 .wait .keys button,#gate2 .wait .seg button{pointer-events:none;opacity:.5}
 #gate2 #gtoast{z-index:2;position:absolute;left:50%;bottom:64px;transform:translateX(-50%);padding:6px 14px;border:1px solid var(--line);border-radius:3px;background:rgba(6,6,5,.92);font-size:13px;white-space:nowrap}#gate2 #gtoast[hidden]{display:none}
 @container zcload (max-height:480px){#gate2 .hhead h1{font-size:24px}#gate2 .hcat{padding:8px 10px;gap:3px}#gate2 .hcat b{font-size:17.6px}#gate2 .hcat small{font-size:11.2px;line-height:1.35}#gate2 .hmain>button{min-height:44px;font-size:13.4px}#gate2 .av{width:40px;height:40px}}
 #set.top{z-index:8}

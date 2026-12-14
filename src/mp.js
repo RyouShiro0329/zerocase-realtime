@@ -246,7 +246,12 @@ const wait = on => { for (const id of ['ghome', 'gjoin']) document.getElementByI
 const editing = () => { const c = document.getElementById('gcreate'); return !!c && !c.hidden && !!MP.net; };   // 正在房間裡改角色：名單有變動也不要把畫面搶回房間頁
 const el = id => document.getElementById(id);
 let myName = () => '倖存者', editChar = () => { };
-function toast(t) { const e = el('gtoast'); if (!e) return; e.textContent = t; e.hidden = !t; clearTimeout(toastT); if (t) toastT = setTimeout(() => { e.hidden = true; }, 4000); }
+function toast(t, keep) { const e = el('gtoast'); if (!e) return; e.textContent = t; e.hidden = !t; clearTimeout(toastT); if (t && !keep) toastT = setTimeout(() => { e.hidden = true; }, 4000); }   // keep：一直留著（連線中），到下一次 toast 才換掉
+// 開房、加入最多等 15 秒（PR #38 第二次審查：資料庫連不上時連線不會成功也不會失敗，主頁會一直鎖著）。時間到就當成連不上；晚到的連線自己關掉
+const T = { tmo: 15000, open: openNet };   // 測試可以換掉（window.__G.mpTest）
+export const mpTest = T;
+const openT = o => new Promise((res, rej) => { let late = false; const t = setTimeout(() => { late = true; rej(new Error('timeout')); }, T.tmo);
+  Promise.resolve().then(() => T.open(o)).then(n => { if (late) { try { Promise.resolve(n.close()).catch(() => { }); } catch (e) { } return; } clearTimeout(t); res(n); }, e => { if (late) return; clearTimeout(t); rej(e); }); });
 function drawJoin() { el('mpCode').textContent = (JOIN + '____').slice(0, 4); el('mpGo').disabled = JOIN.length !== 4; }
 function joinKey(k) { if (k === 'del') JOIN = JOIN.slice(0, -1); else if (JOIN.length < 4) JOIN += k; el('mpMsg').textContent = ''; drawJoin(); }
 export function menu(setView, o) {
@@ -296,10 +301,10 @@ async function hostRoom(name) {
   if (busy()) return; hostRoom.busy = true; wait(true); try { await hostRoom2(name); } finally { hostRoom.busy = false; wait(false); }
 }
 async function hostRoom2(name) {
-  toast('開房間中……');
+  toast('開房間中……', true);
   for (let k = 0; k < 6; k++) {
     const code = String(1000 + Math.random() * 9000 | 0);
-    try { const net = await openNet({ code, host: true, name, test: testNet }); MP.host = true; MP.name = name; bindNet(net); toast(''); lobby(); return; }
+    try { const net = await openT({ code, host: true, name, test: testNet }); MP.host = true; MP.name = name; bindNet(net); toast(''); lobby(); return; }
     catch (e) { if (e.message !== 'busy') { console.error(e); say('連不上房間功能。這個網頁可能不允許連線，請用網站版開啟。'); return; } }
   }
   say('暫時找不到空房間，請再試一次。');
@@ -310,7 +315,7 @@ async function joinRoom(name, code) {
 }
 async function joinRoom2(name, code) {
   say('連線中……');
-  try { const net = await openNet({ code, host: false, name, test: testNet }); MP.client = true; MP.name = name; bindNet(net); lobby(); }
+  try { const net = await openT({ code, host: false, name, test: testNet }); MP.client = true; MP.name = name; bindNet(net); lobby(); }
   catch (e) { console.error(e); say(e.message === 'nohost' ? '找不到這個房間，請確認房號。' : '連不上房間功能。這個網頁可能不允許連線，請用網站版開啟。'); }
 }
 function startHost() {
