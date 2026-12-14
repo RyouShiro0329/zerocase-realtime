@@ -9,9 +9,9 @@ run('旅館第一次造訪的流程', async t => {
     const ok = await p.evaluate(n => { const s = __G.spots.find(s => s.name === n); if (!s) return false; const x = s.x + .5, z = s.y + .5; for (const [dx, dz] of [[.7, 0], [-.7, 0], [0, .7], [0, -.7]]) if (!__G.solid(Math.floor(x + dx), Math.floor(z + dz))) { __G.tp(x + dx, z + dz); return true; } return false; }, name);
     if (!ok) return '找不到位置';
     // 等互動鈕的目標真的是這個調查點才按（慢的機器上按鈕可能還停在上一個目標；2026-12-11 GitHub 上因此按錯）
-    const want = verb + '：' + name, label = () => p.evaluate(() => document.getElementById('bAct').dataset.l || '');
-    if (!await until(p, w => document.getElementById('bAct').dataset.l === w, want, 8000)) return `按錯目標：要按「${want}」，按鈕實際是「${await label()}」`;
-    await p.evaluate(() => document.getElementById('bAct').click());
+    const want = verb + '：' + name, label = () => p.evaluate(() => __T.txt());
+    if (!await until(p, w => __T.is(w), want, 8000)) return `按錯目標：要按「${want}」，按鈕實際是「${await label()}」`;
+    await p.evaluate(() => __T.act());
     if (!await until(p, () => !document.getElementById('card').hidden, null, 30000)) return `卡片沒出現：要按「${want}」，按鈕實際是「${await label()}」`;
     const title = await p.textContent('#ch'), txt = await p.textContent('#cb'); await p.click('#cx');
     return title === name ? txt : `卡片不是這個目標：要「${name}」，實際是「${title}」：${txt}`;
@@ -30,41 +30,41 @@ run('旅館第一次造訪的流程', async t => {
   const t2 = await act('電梯門', '再看一次'); t.check(/鐵撬卡在門縫/.test(t2) && !/你找到/.test(t2), '電梯門可以再看一次，不會再拿到東西', t2);
   // 逃生梯：下去 2 樓
   await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.tp(2.2, 8.7); });
-  await until(p, () => document.getElementById('bAct').textContent.includes('2 樓'), null, 8000);
-  await p.evaluate(() => document.getElementById('bAct').click());
+  await until(p, () => __T.inc('2 樓'), null, 8000);
+  await p.evaluate(() => __T.act());
   await until(p, () => __G.floor === 'hotel_2f' && !__G.switching, null, 60000);
   // T-030（主人 2026-12-14）：從哪座樓梯下去，就能從那座走回來
-  const goStairs = async (x, z, word, floor) => { await p.evaluate(([x, z]) => __G.tp(x, z), [x, z]); const ok = await until(p, w => document.getElementById('bAct').textContent.includes(w) && !__G.switching, word, 20000);
-    if (ok) await p.evaluate(() => document.getElementById('bAct').click()); await until(p, f => __G.floor === f && !__G.switching, floor, 60000); return p.evaluate(() => __G.floor); };
+  const goStairs = async (x, z, word, floor) => { await p.evaluate(([x, z]) => __G.tp(x, z), [x, z]); const ok = await until(p, w => __T.inc(w) && !__G.switching, word, 20000);
+    if (ok) await p.evaluate(() => __T.act()); await until(p, f => __G.floor === f && !__G.switching, floor, 60000); return p.evaluate(() => __G.floor); };
   const lg = await p.evaluate(() => document.body.innerText);
   const back3 = await goStairs(2.2, 8.7, '往上：3 樓', 'hotel_3f');
-  const back3ok = back3 === 'hotel_3f' && await p.evaluate(() => { __G.tp(2.2, 8.7); return true; }) && await until(p, () => document.getElementById('bAct').textContent.includes('往下：2 樓'), null, 20000);
+  const back3ok = back3 === 'hotel_3f' && await p.evaluate(() => { __G.tp(2.2, 8.7); return true; }) && await until(p, () => __T.inc('往下：2 樓'), null, 20000);
   t.check(!/沒有門把/.test(lg) && back3ok, '西側逃生梯下到 2 樓後可以走回 3 樓，回到 3 樓還能再下去（不再提示門回不去）', { back3, 文字: lg.slice(-120) });
   await goStairs(2.2, 8.7, '往下：2 樓', 'hotel_2f');
-  await p.evaluate(() => __G.tp(4.0, 8.7)); await until(p, () => document.getElementById('bAct').textContent.includes('查看樓梯'), null, 20000);
-  await p.evaluate(() => document.getElementById('bAct').click());
+  await p.evaluate(() => __G.tp(4.0, 8.7)); await until(p, () => __T.inc('查看樓梯'), null, 20000);
+  await p.evaluate(() => __T.act());
   t.check(await until(p, () => /鮮紅色/.test(document.body.innerText) && __G.floor === 'hotel_2f', null, 20000), '2 樓逃生梯往下照樣被菌絲堵住（只能查看）');
   await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } });
   const t3 = await act('204 衣櫃'); t.check(/你找到.*×12/.test(t3), '204 拿到 12 發 9mm', t3);
   const t4 = await act('握著槍的男人'); t.check(/貝瑞塔/.test(t4), '健身房拿到貝瑞塔', t4);
   t.check(await p.evaluate(() => __G.INV.mags.pistol) === 7, '彈匣剩 7 發', await p.evaluate(() => __G.INV.mags.pistol));
-  await p.evaluate(() => __G.tp(27.2, 8.7)); await until(p, () => document.getElementById('bAct').textContent.includes('1 樓'), null, 8000);
-  await p.evaluate(() => document.getElementById('bAct').click());
+  await p.evaluate(() => __G.tp(27.2, 8.7)); await until(p, () => __T.inc('1 樓'), null, 8000);
+  await p.evaluate(() => __T.act());
   await until(p, () => __G.floor === 'hotel_1f' && !__G.switching, null, 60000); await p.evaluate(() => { const c = document.getElementById('card'); if (!c.hidden) document.getElementById('cx').click(); });
   t.check(await p.evaluate(() => __G.floor) === 'hotel_1f', '主樓梯下到 1 樓');
   t.check(await p.evaluate(() => __G.Z.filter(e => !e.dead).length) === 7, '1 樓有 7 隻感染者');
   await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.tp(13.5, 9.5); });
   // 讀卡鐵門
-  await p.evaluate(() => __G.tp(14.5, 7.6)); await until(p, () => document.getElementById('bAct').textContent.includes('查看'), null, 8000);
-  t.check((await p.textContent('#bAct')).includes('查看'), '讀卡鐵門可以查看', await p.textContent('#bAct'));
+  await p.evaluate(() => __G.tp(14.5, 7.4)); await until(p, () => __T.inc('查看'), null, 8000);
+  t.check((await p.evaluate(() => __T.txt())).includes('查看'), '讀卡鐵門可以查看', await p.evaluate(() => __T.txt()));
   // 出口
   await p.evaluate(() => __G.tp(1.6, 22.5)); await until(p, () => __G.floor === 'district_street' || !document.getElementById('card').hidden, null, 30000);
   t.check(await p.evaluate(() => __G.floor) === 'district_street', '走出西側門就到街區', await p.evaluate(() => __G.floor));
   // T-030：出去後還能回旅館，回來不會馬上又被送出去
   await until(p, () => !__G.switching, null, 30000);
   await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.tp(8.5, 29.4); });
-  const canBack = await until(p, () => document.getElementById('bAct').textContent.includes('進去：旅館'), null, 20000);
-  if (canBack) await p.evaluate(() => document.getElementById('bAct').click());
+  const canBack = await until(p, () => __T.inc('進去：旅館'), null, 20000);
+  if (canBack) await p.evaluate(() => __T.act());
   await until(p, () => __G.floor === 'hotel_1f' && !__G.switching, null, 60000);
   await gameTime(p, 1.5);
   const bk = await p.evaluate(() => ({ 樓層: __G.floor, 換樓層中: __G.switching, 文字: /回到旅館的大廳/.test(document.body.innerText) }));

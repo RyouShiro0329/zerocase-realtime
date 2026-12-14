@@ -33,8 +33,8 @@ run('時間與疲勞', async t => {
   t.check(a0.b[2] && a1.b[2] && a0.b[0] < a0.b[3] && near(a0.per, 1, .08) && near(a1.per, .5, .08), '越累瞄準線合得越慢：清醒每秒 1、撐不住了每秒 0.5', { 清醒: a0, 撐不住了: a1 });
 
   // 搜索時間：精疲力竭兩倍
-  const dur = async v => { await p.evaluate(v => { __G.FT.TIRED.v = v; __G.P.srch = null; }, v); let ok = false, n = 0; while (!ok && n++ < 5) { await p.evaluate(() => document.getElementById('bAct').click()); ok = await until(p, () => !!__G.srch, null, 2500); } return p.evaluate(() => { const q = __G.srch, d = q ? q.dur : 0; __G.P.srch = null; return [d, q ? q.k : '']; }); };
-  await besideSpot(p, await nearestSpot(p, false)); await until(p, () => document.getElementById('bAct').textContent.startsWith('搜索'), null, 15000);
+  const dur = async v => { await p.evaluate(v => { __G.FT.TIRED.v = v; __G.P.srch = null; }, v); let ok = false, n = 0; while (!ok && n++ < 5) { await p.evaluate(() => __T.act()); ok = await until(p, () => !!__G.srch, null, 2500); } return p.evaluate(() => { const q = __G.srch, d = q ? q.dur : 0; __G.P.srch = null; return [d, q ? q.k : '']; }); };
+  await besideSpot(p, await nearestSpot(p, false)); await until(p, () => __T.has('搜索'), null, 15000);
   const d0 = await dur(0), d1 = await dur(95);
   t.check(d0[1] === 'spot' && d1[1] === 'spot' && d0[0] > 0 && near(d1[0] / d0[0], 2, .001), '精疲力竭時搜索要花兩倍時間', { 清醒: d0, 精疲力竭: d1 });
 

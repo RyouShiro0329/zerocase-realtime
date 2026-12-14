@@ -134,7 +134,7 @@ function radio(e) {
 function think(e, d, dx, dz) {
   const P = G.P, t = e.t;
   let R = t.sight * (e.state === 'idle' ? .8 : e.state === 'chase' ? 1.4 : 1);
-  if (G.pLit()) R *= 1.5; if (G.flOn() && (-dx * P.fx - dz * P.fz) / d > .7) R = Math.max(R, 13); if (P.sneak) R *= .6;
+  if (G.pLit()) R *= 1.5; if (G.flOn() && (-dx * P.fx - dz * P.fz) / d > .7) R = Math.max(R, 13); if (P.sneak || P.sleep) R *= .6;   // 躺著睡覺的人跟潛行一樣不顯眼（T-024）
   const inCone = (dx * e.fx + dz * e.fz) / d > -.2 || d < 1.2;
   const vis = d < R && inCone && G.los(e.x, e.z, P.x, P.z);
   if (vis) {

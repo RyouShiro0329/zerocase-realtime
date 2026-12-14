@@ -43,7 +43,7 @@ export const ddOpen = () => !$('tdd').hidden;
 export function openDD() { $('tdd').hidden = false; ddLast = ''; $('tSt').classList.add('on'); renderDD(); }
 export function closeDD() { if (!ddOpen()) return; $('tdd').hidden = true; $('tSt').classList.remove('on'); }
 let ddLast = '';
-function renderDD() { if (!ddOpen()) return; const h = hooks.status?.() || ''; if (h !== ddLast) { ddLast = h; $('tdd').innerHTML = h; } }
+function renderDD() { if (!ddOpen()) return; const h = hooks.status?.() || ''; if (h !== ddLast) { ddLast = h; $('tddB').innerHTML = h; } }
 export const setOpen = () => !$('set').hidden;
 export function openSet() { $('set').hidden = false; hooks.onOpen?.(); }
 export function closeSet() { if (!setOpen()) return; $('set').hidden = true; hooks.onClose?.(); }
