@@ -141,6 +141,43 @@ run('休息與營火', async t => {
   await p.evaluate(() => { __G.invAdd('lighter', 1); __T.act(); });
   t.check(await until(p, () => __G.camps[0].on === true, null, 10000) && await p.evaluate(() => __G.INV.items.filter(i => i.id === 'firewood').length === 0), '有打火機和木柴：重新點燃，用掉最後一份木柴');
 
+  // —— 互動清單（主人 2026-12-14）：距離統一 1 公尺、要看得到；身邊不只一樣時跳清單；被追時直接做最近的 ——
+  await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.FT.TIRED.v = 10; });
+  // 找一個同時靠近床和搜索點的位置
+  const both = await p.evaluate(async () => { const fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (const s of __G.spots) { if (s.done) continue; for (let dz = -.9; dz <= .9; dz += .15) for (let dx = -.9; dx <= .9; dx += .15) { const x = s.x + .5 + dx, z = s.y + .5 + dz; if (Math.hypot(dx, dz) > .9 || __G.solid(Math.floor(x), Math.floor(z)) || !__G.los(x, z, s.x + .5, s.y + .5)) continue; __G.tp(x, z); if (__G.restPlace().place === 'floor') continue; await fr(); const L = __G.actList; if (L.some(l => l.startsWith('搜索')) && L.some(l => l.startsWith('休息'))) return L; } } return null; });
+  t.check(!!both && both.length >= 2, '（找得到同時靠近床和搜索點的位置）', both);
+  t.check(await until(p, () => __G.actMenu && /^互動：身邊 \d 樣$/.test(document.getElementById('bAct').dataset.l || ''), null, 15000), '身邊不只一樣：互動鈕寫「互動：身邊 N 樣」', await p.evaluate(() => document.getElementById('bAct').dataset.l));
+  const li = await p.evaluate(async () => { const g0 = __G.gt; document.getElementById('bAct').click(); const o = { 標題: document.getElementById('ch').textContent, 選項: [...document.querySelectorAll('#cb button')].map(b => b.textContent), 清單: __G.actList, 停下: __G.paused };
+    await new Promise(r => { let n = 0; const f = () => (++n < 8 ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); }); o.時間照走 = __G.gt > g0; return o; });
+  t.check(li.標題 === '互動' && li.選項.length === li.清單.length && li.清單.every((l, i) => li.選項[i] === l) && li.選項.some(l => l.startsWith('休息')) && li.選項.some(l => l.startsWith('搜索')), '按互動鈕跳出清單：身邊的每一樣都列出來，最近的排第一', li);
+  t.check(li.停下 && li.時間照走, '清單打開時角色停下、時間照走（跟背包一樣）', li);
+  await p.evaluate(() => [...document.querySelectorAll('#cb button')].find(b => b.textContent.startsWith('休息')).click());
+  t.check(await p.evaluate(() => !document.getElementById('card').hidden && document.getElementById('ch').textContent === '休息'), '在清單點「休息」：跳出休息卡片（點哪一樣做哪一樣）');
+  await p.evaluate(() => document.getElementById('cx').click());
+  await p.evaluate(() => { document.getElementById('bAct').click(); document.getElementById('cx').click(); });
+  t.check(await p.evaluate(() => document.getElementById('card').hidden && !__G.paused && !__G.srch && !__G.P.sleep), '清單按「關閉」：什麼都不做');
+  // 被追的時候不跳清單，直接做最近的那一樣
+  const ch = await p.evaluate(async () => { const e = __G.spawnEnemy('infected', __G.P.x + 40, __G.P.z, { state: 'idle' }); e.state = 'chase'; e.tgt = [e.x, e.z]; e.think = 99; e.stag = 99; window.__e3 = e;
+    await new Promise(r => { let n = 0; const f = () => (++n < 3 ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });
+    const first = __G.actList[0], menu = __G.actMenu; document.getElementById('bAct').click(); const o = { menu, first, 卡片: document.getElementById('card').hidden ? '' : document.getElementById('ch').textContent, 搜索中: !!__G.srch };
+    if (!document.getElementById('card').hidden) document.getElementById('cx').click(); __G.P.srch = null; e.dead = true; e.hp = -1; return o; });
+  t.check(!ch.menu && ch.卡片 !== '互動' && (ch.first.startsWith('搜索') ? ch.搜索中 : ch.卡片 === '休息'), '有敵人在追的時候：不跳清單，直接做最近的那一樣', ch);
+  // 1 公尺、要看得到：隔著牆的東西不能互動
+  const wall = await p.evaluate(async () => { const fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), F = window.__FLOORS[__G.floor], free = (x, z) => !__G.solid(Math.floor(x), Math.floor(z));
+    __G.dropRaw('bandage', 1, 0, __G.P.x, __G.P.z); const g = __G.gi[__G.gi.length - 1], dist = () => Math.hypot(__G.P.x - g.x, __G.P.z - g.z);
+    // 薄牆兩側、相距不到 1 公尺的兩個點：把繃帶放一邊、人站另一邊，照實際站到的位置確認真的看不到才算數
+    let 隔牆 = null, bx, bz, cx, cz; for (let z = 2; z < F.rows - 2 && !隔牆; z += .25) for (let x = 2; x < F.cols - 2 && !隔牆; x += .25) { if (!free(x, z)) continue; for (const [dx, dz] of [[.9, 0], [0, .9], [.65, .65], [.65, -.65]]) { bx = x + dx; bz = z + dz; cx = bx + dx * .4; cz = bz + dz * .4;
+      if (!(free(bx, bz) && !__G.los(x, z, bx, bz) && !__G.los(bx, bz, x, z) && free(cx, cz) && __G.los(cx, cz, bx, bz))) continue; g.x = bx; g.z = bz; __G.tp(x, z); await fr();
+      if (dist() < .98 && !__G.los(__G.P.x, __G.P.z, g.x, g.z)) { 隔牆 = { 距離: dist(), 清單: __G.actList.filter(l => l.startsWith('撿起')), 身邊: __G.nearGi().length }; break; } } }
+    if (!隔牆) return null;
+    __G.tp(cx, cz); await fr(); const 同側 = { 距離: dist(), 看得到: __G.los(__G.P.x, __G.P.z, g.x, g.z), 清單: __G.actList.filter(l => l.startsWith('撿起')) };
+    let fx = cx, fz = cz; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = bx + dx * 1.15, z = bz + dz * 1.15; if (free(x, z) && __G.los(x, z, bx, bz)) { fx = x; fz = z; break; } }
+    __G.tp(fx, fz); await fr(); const 太遠 = { 距離: dist(), 清單: __G.actList.filter(l => l.startsWith('撿起')) }; return { 隔牆, 同側, 太遠 }; });
+  t.check(!!wall && wall.隔牆.距離 < 1 && wall.隔牆.清單.length === 0 && wall.隔牆.身邊 === 0, '隔著牆、不到 1 公尺的東西：不能互動、不在拾取清單裡', wall);
+  t.check(!!wall && wall.同側.清單.length === 1, '同一側、看得到、1 公尺內：可以互動', wall && wall.同側);
+  t.check(!!wall && (wall.太遠.距離 < 1 || wall.太遠.清單.length === 0), '看得到但超過 1 公尺：不能互動', wall && wall.太遠);
+
   // —— 白天的街區算亮處，室內不跟著變 ——
   const dark = () => p.evaluate(() => { const F = window.__FLOORS[__G.floor]; let n = 0; for (let z = 0; z < F.rows; z += 2) for (let x = 0; x < F.cols; x += 2) if (!__G.solid(x, z) && !__G.tileLit(x + .5, z + .5)) n++; return n; });
   await p.evaluate(() => __G.FT.setHour(12)); const inDay = await dark();
@@ -160,6 +197,7 @@ run('休息與營火', async t => {
   await until(c, () => __G.MP.started && !__G.switching, null, 30000); await until(h, () => __G.MP.started && !__G.switching, null, 30000); await settle([h, c]);
   for (const q of [h, c]) await q.evaluate(() => { __G.P.hp = __G.P.mhp = 5000; for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.FT.TIRED.v = 90; });
   await until(h, () => __G.MP.R.size === 1, null, 20000);
+  const want = await Promise.all([h, c].map(q => q.evaluate(() => 90 - __G.RT.recover('nap', __G.restPlace().place, false))));   // 兩個人站的位置不一樣，可能一個睡床、一個睡地板
   await c.evaluate(() => __G.startRest('nap'));
   t.check(await until(h, () => [...__G.MP.R.values()][0].sleep === true, null, 20000), '隊友躺下：房主那邊看得到');
   t.check(await h.evaluate(() => !__G.ffOn) && await until(c, () => document.getElementById('slpS').textContent.includes('等隊友也躺下（1/2 人）'), null, 15000), '只有一個人躺下：不快轉，黑畫面上寫著在等隊友', await c.evaluate(() => document.getElementById('slpS').textContent));
@@ -169,7 +207,7 @@ run('休息與營火', async t => {
   t.check(await until(h, () => !__G.P.sleep, null, 120000) && await until(c, () => !__G.P.sleep, null, 120000), '兩個人都睡滿醒來');
   const e2 = await Promise.all([h, c].map(q => q.evaluate(() => ({ s: __G.FT.NOW.s, v: __G.FT.TIRED.v, paused: __G.paused }))));
   t.check(near(e2[0].s - t0, 4 * 3600, 900) && Math.abs(e2[0].s - e2[1].s) < 600, '時間過了 4 小時，兩邊的時鐘一致', { 房主過了幾小時: (e2[0].s - t0) / 3600, 兩邊差幾秒: e2[0].s - e2[1].s });
-  t.check(near(e2[0].v, 55, 2) && e2[1].v < 62 && e2[1].v > 50 && !e2[0].paused && !e2[1].paused, '兩個人的疲勞都恢復了（90% → 約 55%）', e2);
+  t.check(near(e2[0].v, want[0], 2) && near(e2[1].v, want[1], 3) && !e2[0].paused && !e2[1].paused, '兩個人的疲勞都照自己睡的地方恢復了（床 90% → 55%、地板 90% → 69%）', { 應該: want, 實際: e2 });
   t.check(await until(h, () => !__G.ffOn && [...__G.MP.R.values()][0].sleep === false, null, 20000), '醒來以後不再快轉');
   // 隊友生火：房主記著，兩邊都看得到
   await c.evaluate(() => { __G.INV.items.length = 0; __G.invAdd('firewood', 2); __G.invAdd('lighter', 1); __G.useItem('firewood'); });

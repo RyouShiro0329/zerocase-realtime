@@ -55,7 +55,7 @@ run('旅館第一次造訪的流程', async t => {
   t.check(await p.evaluate(() => __G.Z.filter(e => !e.dead).length) === 7, '1 樓有 7 隻感染者');
   await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.tp(13.5, 9.5); });
   // 讀卡鐵門
-  await p.evaluate(() => __G.tp(14.5, 7.6)); await until(p, () => __T.inc('查看'), null, 8000);
+  await p.evaluate(() => __G.tp(14.5, 7.4)); await until(p, () => __T.inc('查看'), null, 8000);
   t.check((await p.evaluate(() => __T.txt())).includes('查看'), '讀卡鐵門可以查看', await p.evaluate(() => __T.txt()));
   // 出口
   await p.evaluate(() => __G.tp(1.6, 22.5)); await until(p, () => __G.floor === 'district_street' || !document.getElementById('card').hidden, null, 30000);

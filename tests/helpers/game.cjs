@@ -26,12 +26,12 @@ async function run(name, fn) {
       // THROTTLE=4：把瀏覽器速度降到 1/4，在本機模擬 GitHub 比較慢的測試機
       if (process.env.THROTTLE) { const cdp = await c.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.THROTTLE }); }
       // 互動清單（主人 2026-12-14）：身邊不只一樣可以互動時，互動鈕會跳清單。測試用 __T 讀「身邊有哪些可以互動」、按互動鈕並在清單裡點要的那一樣：
-      //   has／inc／is：身邊有沒有開頭是、包含、等於這段字的目標（有的話記住，下一次 act 就點它）；txt：記住的那一樣（沒有就是最近的）；act(開頭)：按互動鈕，跳清單就點那一樣（沒指定就點最近的）
+      //   has／inc／is：身邊有沒有開頭是、包含、等於這段字的目標（有的話記住，之後的 act 都點它，直到下一次 has／inc／is）；txt：記住的那一樣（沒有就是最近的）；act(開頭)：按互動鈕，跳清單就點那一樣（沒指定就點最近的）
       await p.addInitScript(() => { window.__T = { want: null,
-        hit(f) { const ok = __G.actList.some(f); if (ok) this.want = f; return ok; },
+        hit(f) { const b = document.getElementById('bAct'), ok = __G.actList.some(f) && !b.disabled && (b.dataset.l || '') === __G.actLabel; if (ok) this.want = f; return ok; },   // 互動鈕的字每 0.15 秒才更新一次：等按鈕也跟上了才算（不然按下去按鈕還是停用的）
         has(s) { return this.hit(l => l.startsWith(s)); }, inc(s) { return this.hit(l => l.includes(s)); }, is(s) { return this.hit(l => l === s); },
         txt() { const L = __G.actList; return (this.want && L.find(this.want)) || L[0] || ''; },
-        act(pre) { const m = pre ? (l => l.startsWith(pre)) : this.want; this.want = null; const b = document.getElementById('bAct'); b.click();
+        act(pre) { const m = pre ? (l => l.startsWith(pre)) : this.want; const b = document.getElementById('bAct'); b.click();
           if (!document.getElementById('card').hidden && document.getElementById('ch').textContent === '互動') { const bs = [...document.querySelectorAll('#cb button')]; ((m && bs.find(x => m(x.textContent))) || bs[0]).click(); } return b; } }; });
       await p.goto(srv.url + 'index.html' + (q ? '?' + q : ''), { timeout: 120000 }); await p.waitForSelector('#enterNoFs:not([disabled])', { timeout: 90000 }); await p.click('#enterNoFs'); await p.waitForSelector('#mpHost', { timeout: 10000 }); return p;   // 開頭畫面第一頁 → 第二頁選單
     },
