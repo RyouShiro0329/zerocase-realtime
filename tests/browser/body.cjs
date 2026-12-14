@@ -24,11 +24,11 @@ run('人物模型', async t => {
   await p.evaluate(() => { const e = __G.Z.find(e => !e.dead); e.think = 0; e.state = 'chase'; e.tgt = __G.P; });
   const reach = await p.waitForFunction(() => { const e = __G.Z.find(e => !e.dead), r = e?.mesh.userData.rig; if (!r || e.state !== 'chase') return false; const V = r.b.hand_l.position.constructor, h = r.b.hand_l.getWorldPosition(new V()), c = r.b.pelvis.getWorldPosition(new V()); const f = (h.x - c.x) * e.fx + (h.z - c.z) * e.fz; return h.y > c.y + .1 && f > .15; }, null, { timeout: 6000 }).then(() => true, () => false);
   t.check(reach, '感染者追人時雙手往前伸');
-  // 體力見底時繼續按著跑：遊戲的速度會在跑和走之間快速跳動，動作不能跟著一直從頭播放（主人 2026-12-11 回報「跑步動畫卡住」）
+  // 體力見底時繼續按著跑：動作不能一直從頭播放（主人 2026-12-11 回報「跑步動畫卡住」）。2026-12-14 起跑到沒體力會改成走路、體力慢慢回（原本卡在 5），回到 30 才能再跑，所以這裡的體力條件從「15 以下」改成「30 以下」
   await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.P.st = 6; window.__sw = 0; let last = null; const f = () => { const c = __G.P.mesh.userData.rig.cur; if (c !== last) { window.__sw++; last = c; } window.__swStop || requestAnimationFrame(f); }; f(); });
   let tired = null; await p.keyboard.down('ShiftLeft'); for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) { await p.keyboard.down(k); await gameTime(p, 1.5); tired = await p.evaluate(() => ({ sw: window.__sw, clip: __G.P.mesh.userData.rig.cur.getClip().name, t: __G.P.mesh.userData.rig.cur.time, st: Math.round(__G.P.st), ms: __G.P.moveSpeed })); await p.keyboard.up(k); if (tired.ms > .5) break; await p.evaluate(() => { window.__sw = 0; __G.P.st = 6; }); }
   await p.keyboard.up('ShiftLeft'); await p.evaluate(() => { window.__swStop = 1; });
-  t.check(tired.ms > .5 && tired.st < 15 && tired.sw <= 8 && tired.clip === 'Walk_Loop', '體力見底時按著跑：動作停在走路、沒有一直重播', tired);
+  t.check(tired.ms > .5 && tired.st < 30 && tired.sw <= 8 && tired.clip === 'Walk_Loop', '體力見底時按著跑：動作停在走路、沒有一直重播', tired);
   // 11 種敵人都有新身體；打倒後播倒地動作，整個人不再往後轉
   await p.evaluate(() => { const P = __G.P, T = ['infected', 'feral', 'experiment', 'harvester', 'incubator', 'knife', 'pistol', 'shotgun', 'owlchief', 'arsonist', 'oldhunter']; window.__es = T.map((ty, i) => { const e = __G.spawnEnemy(ty, P.x + 1 + i * .1, P.z + 1); e.state = 'idle'; e.think = 1e9; return e; }); });
   await until(p, () => __es.every(e => e.mesh.userData.rig && (!e.mesh.userData.gun || e.mesh.userData.rig.gunMesh)), null, 20000);   // 等模型都讀完、拿槍的都拿到槍

@@ -21,7 +21,7 @@ export const warm = h => { const d = daylight(h); return 4 * d * (1 - d); };
 export const FAT = { full: 24, move: .3, run: .6, swing: .1 };
 // 分段：from＝疲勞到多少 % 進入這一段
 // slow：瞄準線合起來、換彈、換槍、排除卡彈的時間倍率；work：搜索、用醫療用品、保養、急救隊友的時間倍率；
-// move：移動速度倍率；stam：跑步消耗體力的倍率（很累還是能跑，只是體力掉得很快；主人 2026-12-14 選）；spread：瞄準線寬度倍率（子彈更散）；vig：畫面邊緣變暗（0～1）
+// move：走路速度倍率（跑步速度不受疲勞影響）；stam：跑步消耗體力的倍率（再累都能跑、速度一樣，只是體力掉得很快；主人 2026-12-14 選）；spread：瞄準線寬度倍率（子彈更散）；vig：畫面邊緣變暗（0～1）
 export const TIERS = [
   { from: 0, name: '清醒', slow: 1, work: 1, move: 1, stam: 1, spread: 1, vig: 0 },
   { from: 50, name: '疲倦', slow: 1.15, work: 1.25, move: 1, stam: 1, spread: 1, vig: 0 },

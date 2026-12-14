@@ -912,10 +912,11 @@ function update(dt, now) {
   const busy = P.healT > 0 || P.dead || P.downT > 0 || P.grabT > 0 || P.rootT > 0;
   let sp = 0; P.run = false;   // P.run：這一刻是不是在跑（人物動作、連線的隊友看這個，不看速度：很累時跑步的速度比平常走路快不了多少）
   if (mag > .12 && !busy) {
-    const run = mag > .92 && !aim.on && !P.sneak && P.st > 5 && P.hurtLimb !== 'leg';
+    const run = mag > .92 && !aim.on && !P.sneak && P.st > 5 && !P.winded && P.hurtLimb !== 'leg';
     sp = P.sneak ? .55 : aim.on ? .5 : run ? 1.75 : .95 * Math.min(1, mag / .8);
-    sp *= (P.hurtLimb === 'leg' ? .7 : 1) * (P.dazeT > 0 ? .5 : 1) * (inGoo() ? .7 : 1) * FT.moveK();
-    P.run = run; if (run) P.st = Math.max(0, P.st - 14 * FT.stamK() * dt);   // 疲勞：越累跑步越耗體力（T-024）
+    sp *= (P.hurtLimb === 'leg' ? .7 : 1) * (P.dazeT > 0 ? .5 : 1) * (inGoo() ? .7 : 1) * (run ? 1 : FT.moveK());   // 疲勞只拖慢走路；跑步速度不變，差別在體力掉得快（主人 2026-12-14）
+    P.run = run; if (run) { P.st = Math.max(0, P.st - 14 * FT.stamK() * dt);   // 疲勞：越累跑步越耗體力（T-024）
+      if (P.st <= 5) { P.winded = true; log('你喘不過氣，跑不動了。', '#e0a46a'); } }   // 跑到沒體力：改成走路，體力回到 WINDED 才能再跑。原本按著不放會在跑和走之間一張一張跳，體力卡在 5 回不上來（主人 2026-12-14 回報）
     const l = Math.hypot(mx, mz); moveUnit(P, mx / l * sp * dt, mz / l * sp * dt);
     if (!aim.on) { P.fx += (mx / l - P.fx) * Math.min(1, dt * 12); P.fz += (mz / l - P.fz) * Math.min(1, dt * 12); }
     stepT -= dt * sp; if (stepT <= 0) { stepT = .55; play('step', run ? .6 : P.sneak ? .2 : .4); makeNoise(P.x, P.z, run ? 5 : P.sneak ? .9 : 2.2); }
@@ -924,8 +925,7 @@ function update(dt, now) {
     P.fx += (mx / l - P.fx) * Math.min(1, dt * 4); P.fz += (mz / l - P.fz) * Math.min(1, dt * 4);
     stepT -= dt * sp; if (stepT <= 0) { stepT = .55; makeNoise(P.x, P.z, .9); }
   }
-  const sp0 = sp / FT.moveK();   // 還沒算疲勞的速度：判斷「要不要回體力、疲勞照不照跑步算」用這個，不然很累時跑步的速度掉到 1.2 以下，會被當成走路（邊跑邊回體力、疲勞也少算）
-  if (sp0 < 1.2) P.st = Math.min(100, P.st + (P.painT > 0 ? 15 : 9) * (P.hurtLimb === 'torso' ? .5 : 1) * dt);
+  if (sp < 1.2) P.st = Math.min(100, P.st + (P.painT > 0 ? 15 : 9) * (P.hurtLimb === 'torso' ? .5 : 1) * dt);
   if (aim.on) { P.fx += (aim.dx - P.fx) * Math.min(1, dt * 16); P.fz += (aim.dz - P.fz) * Math.min(1, dt * 16); }
   const fl = Math.hypot(P.fx, P.fz) || 1; P.fx /= fl; P.fz /= fl;
   // 瞄準線寬度（T-019，主人 2026-12-12 定案）：在移動就勻速張回最寬；站著瞄準時勻速縮到最細（最多到合完，不會因為瞄得久就連續好幾槍爆頭）；
@@ -935,7 +935,8 @@ function update(dt, now) {
     else if (aim.on) aim.t = Math.min(cap, aim.t + dt / FT.slowK());   // 疲勞：合得慢（T-024）
     else if (aim.t < 0) aim.t = Math.min(0, aim.t + dt);
     else if (P.burst <= 0) aim.t = Math.max(0, aim.t - dt * cap / AIM.drop); } }
-  FT.advance(dt); if (!P.dead) tiredMsg(FT.tire(dt, sp0 > 1.2 ? 'run' : sp > .05 ? 'move' : ''));   // 時間與疲勞（T-024）；連線的隊友自己先往前算，房主的畫面訊息送來再對時
+  FT.advance(dt); if (!P.dead) if (P.winded && P.st >= WINDED) P.winded = false;
+  tiredMsg(FT.tire(dt, sp > 1.2 ? 'run' : sp > .05 ? 'move' : ''));   // 時間與疲勞（T-024）；連線的隊友自己先往前算，房主的畫面訊息送來再對時
   P.moveSpeed = sp; P.bolt = Math.max(0, P.bolt - dt); P.punchCd = Math.max(0, P.punchCd - dt); P.punchT = Math.max(0, P.punchT - dt); P.hurtT = Math.max(0, P.hurtT - dt);
   // 武器：連發、拉槍機／泵動、換槍、後座回穩、裝填
   { const w = W0() || {};
@@ -972,6 +973,7 @@ function update(dt, now) {
   // —— 勝利 ——
   if (!won && !F.indoor && !P.dead && Math.hypot(P.x - (EXIT.x - .5), P.z - (EXIT.y - .5)) < 1.4) { won = true; card('抵達十字路口', '你穿過燒焦的公車，躲進對面的巷子。身後的街上，雨還在下。\n\n（即時原型到這裡結束。）', '再玩一次').then(() => location.reload()); }
 }
+const WINDED = 30;   // 跑到沒體力以後，體力回到多少才能再跑（暫定）
 function tiredMsg(up) { if (up) log(FT.TIER_MSG[FT.tierIx()], '#e0a46a'); }
 function hurt(dm, text) { if (P.dead) return; P.hp = Math.max(0, P.hp - dm); P.hurtT = .6; P.healT = 0; P.srch = null; if (P.rev) { P.rev = null; log('急救被打斷了。', '#e0a46a'); } log(text + `（-${dm}）`, '#e06a5a'); if (Math.random() < .5) { extraDecals.push({ k: 'blood', x: P.x, y: P.z, s: Math.random() * 1e9 }); rebakeAround(P.x, P.z); }
   if (P.hp <= 0) { P.dead = true; P.rev = null; if (MP.started) { P.grabT = 0; P.grabBy = null; P.downT = 0; P.rootT = 0; P.burnT = 0; P.relT = 0; P.fixT = 0; P.burst = 0; aim.on = false; dropAllOnDeath(); downCard = true; card('你倒下了', '你還有一口氣，但站不起來了。背包裡的東西掉在身邊，隊友可以撿走。\n\n隊友蹲在你旁邊用單兵急救包，就能把你救起來。在那之前你只能慢慢爬，感染者不會再理你。', '繼續').then(() => { downCard = false; }); return; } card('麥琪倒下了', '雨水沖淡了地上的血。\n\n街上的東西慢慢圍了過來。', '重新開始').then(() => location.reload()); } }
