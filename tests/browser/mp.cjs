@@ -19,7 +19,7 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   await until(h, r => [...__G.MP.net.links.values()].some(l => r ? l.relay : l.direct), relay, 30000);
   const link = await h.evaluate(() => [...__G.MP.net.links.values()].map(l => l.direct ? 'direct' : l.relay ? 'relay' : '?'));
   t.check(link.length === 1 && link[0] === (relay ? 'relay' : 'direct'), relay ? '走轉送' : '點對點直連成功', link);
-  t.check((await c.textContent('#mpBox')).includes('等房主按開始'), '隊友在大廳等房主');
+  t.check((await c.textContent('#mpRole')).includes('等待房主開始'), '隊友在大廳等房主');
   await h.click('#mpStart'); await until(c, () => __G.MP.started && !__G.switching, null, 20000); await until(h, () => __G.MP.started && !__G.switching, null, 20000);
   t.check(await c.evaluate(() => __G.MP.started) && await c.evaluate(() => __G.floor) === await h.evaluate(() => __G.floor), '房主開始後隊友進到同一層');
   console.log(`  （等畫面穩定：${(await settle([h, c])).map(v => (v / 1000).toFixed(1) + ' 秒').join('、')}）`);

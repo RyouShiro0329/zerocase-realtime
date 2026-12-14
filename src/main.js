@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, PLAYED, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows, meleeTargets, PART, SLOT, fits, partIn, modsOf } from './gear.js';
+import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, hasSnd, setSfx, sfxState, PLAYED, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows, meleeTargets, PART, SLOT, fits, partIn, modsOf } from './gear.js';
 import * as ST from './stats.js';
 import * as JM from './jam.js';
 import * as SN from './sense.js';
@@ -9,11 +9,12 @@ import * as XV from './xp.js';
 import * as FT from './fatigue.js';
 import * as RT from './rest.js';
 import { bindChar, openChar, closeChar, charOpen, renderChar } from './charui.js';
-import { bindTop, renderTop, setOpen, closeSet, ddOpen, closeDD } from './topbar.js';
+import { bindTop, renderTop, setOpen, openSet, closeSet, ddOpen, closeDD } from './topbar.js';
 import { bindEquip, openEquip, closeEquip, equipOpen, renderEquipPage } from './equipui.js';
 import { musicStart, musicTick, setMusic, musicState, MUSIC } from './music.js';
 import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, flameMat, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf } from './world.js';
-import { MP, initMP, asP, curRemote, relay, tick as mpTick, renderRemotes, clientUpdate, myShot, out as mpOut, hostFloor, menu as mpMenu, hostOut } from './mp.js';
+import { MP, initMP, asP, curRemote, relay, tick as mpTick, renderRemotes, clientUpdate, myShot, out as mpOut, hostFloor, menu as mpMenu, rename as mpRename, nameSync as mpNameSync, busy as mpBusy, mpTest, roomLabel as mpRoomLabel, hostOut } from './mp.js';
+import * as BD from './build.js';
 import { BODY, attachBody, updateBody } from './body.js';
 import { landFire, landGoo, initEnemies, spawnEnemy, updateEnemies, renderEnemies, hearNoise, provoke, inGoo, EDEF, hazards, clearHazards, doorAhead } from './enemies.js';
 
@@ -545,7 +546,7 @@ bindBag({
 bindChar({
   onOpen() { paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
   onClose() { paused = false; bagUp = false; last = performance.now(); hud(); },
-  name: () => MP.name || '你', face: () => $('face').src, vit: () => ({ hp: P.hp, mhp: P.mhp, st: P.st, fat: FT.TIRED.v, fatName: FT.tierIx() ? FT.tier().name : '' }),
+  name: () => MP.name || BD.charName(), face: () => $('face').src, vit: () => ({ hp: P.hp, mhp: P.mhp, st: P.st, fat: FT.TIRED.v, fatName: FT.tierIx() ? FT.tier().name : '' }),
   raised(k) { applyAttrs(); xpHud(); log(`${ST.ATTR_NAME[k]}提升到 ${ST.CHAR.attr[k]}。`, '#9fc79a'); },
 });
 $('mChr').onclick = () => { audio(); closeDD(); if (!$('card').hidden || bagOpen() || pickOpen() || setOpen() || equipOpen()) return; charOpen() ? closeChar() : openChar(); };
@@ -557,6 +558,7 @@ bindTop({
   status: statusDD,
   equip: () => { if (P.dead || !$('card').hidden || bagOpen() || pickOpen() || charOpen() || setOpen()) return; equipOpen() ? closeEquip() : openEquip(); },
   soon: n => log(`${n}還沒做好，之後才會開放。`, '#a8a090'),
+  inGame: () => started, quitLabel: () => MP.on ? '離開房間' : '回到選單',
   canOpen: () => !(!$('card').hidden || bagOpen() || pickOpen() || charOpen() || equipOpen()),
   onOpen() { paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
   onClose() { bagUp = false; if (P.dead || switching) return; paused = false; last = performance.now(); hud(); },
@@ -573,6 +575,9 @@ function statusDD() {
     + `<p><small>${ST.ATTRS.map(k => ST.ATTR_NAME[k] + ' ' + ST.pt(k)).join('　')}</small></p>`;
 }
 $('sFull').onclick = () => enterFull();
+// 音效開關、回到選單（照文字版的設定；主人 2026-12-15）。回到選單＝重新載入網頁：這一局的進度消失，連線時等於離開房間
+$('mSfx').onclick = () => { setSfx(!sfxState()); $('mSfx').classList.toggle('on', sfxState()); $('mSfx').textContent = sfxState() ? '開' : '關'; };
+$('sQuit').onclick = () => location.reload();
 $('mBgm').onclick = () => { setMusic(!MUSIC.on); $('mBgm').classList.toggle('on', MUSIC.on); $('mBgm').textContent = MUSIC.on ? '開' : '關'; };
 // 裝備頁（T-028）：跟背包一樣角色停下、時間照樣流逝；背包上方的「裝備」和裝備頁的「背包」互相切換
 bindEquip({
@@ -887,7 +892,7 @@ $('bAct').onclick = async () => {
 };
 async function doAct(a) {
   if (a.k === 'rev') return startRev(a.R);
-  if (a.k === 'door' && a.d.o.locked) { play('click', .7); makeNoise(P.x, P.z, 1.2); log(a.d.o.lockText || `${a.d.o.name || '門'}鎖著。`, '#c8b898'); }
+  if (a.k === 'door' && a.d.o.locked) { play('door_locked', .9);   /* 鎖門聲：主人提供的 D_GACHA.WAV（2026-12-15） */ makeNoise(P.x, P.z, 1.2); log(a.d.o.lockText || `${a.d.o.name || '門'}鎖著。`, '#c8b898'); }
   else if (a.k === 'door') { const d = a.d; if (d.open && Math.hypot(P.x - d.x - .5, P.z - d.y - .5) < .45) return; d.open = !d.open; applyDoors();
     if (MP.client) { const i = DOORS.indexOf(d); MP.doorHold.set(i, performance.now() + 900); mpOut(['door', i, d.open ? 1 : 0]); } play(d.open ? 'door_open' : 'door_close', .9); log(d.open ? `你推開了${d.o.name || '門'}。` : `你把${d.o.name || '門'}關上。`); makeNoise(P.x, P.z, 2.5); }
   else if (a.k === 'spot') { if (P.srch || P.healT > 0) return; P.srch = { k: 'spot', s: a.s, f: F.id, i: SPOTS.indexOf(a.s), t: 0, dur: ST.searchT(SEARCH_T) * FT.workK() }; play('rummage', .8); makeNoise(P.x, P.z, 2); }
@@ -1308,11 +1313,22 @@ function banners(dt) {
 // 開頭畫面：第一頁「進入遊戲」開全螢幕、鎖橫向（瀏覽器不允許時改用畫面旋轉）→ 第二頁選單（單人、開房間、加入房間）
 function enterFull() { const el = document.documentElement;
   try { Promise.resolve(el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen?.()).then(() => screen.orientation?.lock?.('landscape')).catch(() => { }).finally(() => setTimeout(orient, 250)); } catch (e) { } }
-function toMenu(full) { audio(); if (full) enterFull(); $('gate1').hidden = true; $('gate2').hidden = false; $('pcKeys').hidden = !mouse.on; }
+// 第二頁照文字版（主人 2026-12-15，T-015 外殼）：主頁（標題列、三種角色卡、底下一列）→ 選倖存者 →「要怎麼玩？」（單人、開房間、加入房間）
+// 遊玩次數存在這台裝置（每開一局加 1）；碎片、通關還沒有系統，先顯示 0；劇情角色、訪客尚未開放
+const RUNS_KEY = 'zc-rt-runs', runs = () => { try { return Math.max(0, parseInt(localStorage.getItem(RUNS_KEY), 10) || 0); } catch (e) { return 0; } };   // 瀏覽器擋住儲存時當成 0
+function toMenu(full) { audio(); if (full) enterFull(); $('gate1').hidden = true; $('gate2').hidden = false; $('load').classList.add('g2'); $('gRuns').textContent = runs(); gView('home'); }
+let setHome = null;
+function gView(v) { $('ghome').hidden = v !== 'home'; $('gjoin').hidden = v !== 'join'; $('glob').hidden = v !== 'lob'; $('gcreate').hidden = v !== 'create'; }
 $('enter').onclick = () => toMenu(true); $('enterNoFs').onclick = () => toMenu(false);
-$('go').onclick = () => startGame(); mpMenu($('mpMenu'), () => startGame());
-function startGame() { audio(); musicStart(); started = true; last = performance.now(); $('load').remove(); }
+$('gback').onclick = () => gView('home');
+// 倖存者 → 建立倖存者（名字、屬性）→「下一步」直接單人開始（主人 2026-12-15：「要怎麼玩」頁拿掉；連線走主頁底下的開房間、加入房間）
+$('ghome').querySelector('[data-cat="custom"]').onclick = () => { if (mpBusy()) return; BD.openCreate('pre'); gView('create'); };
+BD.bindCreate({ room: mpRoomLabel, back: m => { if (m === 'lobby') mpRename(); else gView('home'); }, named: m => { if (m === 'lobby') mpNameSync(); }, done: m => { if (m === 'lobby') mpRename(); else if (!mpBusy()) startGame(); } });
+mpMenu(gView, { name: BD.charName, edit: () => { BD.openCreate('lobby'); gView('create'); } });
+// 設定頁原本在遊戲介面那一層（在開頭畫面底下）：從主頁打開時先搬到開頭畫面上面，開始遊戲時搬回去
+$('ghome').querySelector('[data-g="set"]').onclick = () => { setHome = setHome || [$('set').parentNode, $('set').nextSibling]; $('load').after($('set')); $('set').classList.add('top'); openSet(); };
+function startGame() { BD.apply(); applyAttrs(); try { localStorage.setItem(RUNS_KEY, String(runs() + 1)); } catch (e) { } closeSet(); if (setHome) { setHome[0].insertBefore($('set'), setHome[1]); $('set').classList.remove('top'); setHome = null; } audio(); musicStart(); started = true; last = performance.now(); $('load').remove(); }
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { get actList() { return actList.map(a => a.label); }, get actMenu() { return actMenu(); }, get actLabel() { return actLabel(); }, dropRaw, RT, restMenu, startRest, wakeUp, restPlace, campBuild, campFeed, get camps() { return camps(); }, get ffOn() { return ffOn(); }, get faintV() { return faintV; }, tileLit, FT, get runAnim() { return !!P.mesh?.userData.rig?.run; }, PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { BD, hasSnd, sfxState, mpBusy, mpTest, get actList() { return actList.map(a => a.label); }, get actMenu() { return actMenu(); }, get actLabel() { return actLabel(); }, dropRaw, RT, restMenu, startRest, wakeUp, restPlace, campBuild, campFeed, get camps() { return camps(); }, get ffOn() { return ffOn(); }, get faintV() { return faintV; }, tileLit, FT, get runAnim() { return !!P.mesh?.userData.rig?.run; }, PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };

@@ -2,7 +2,7 @@
 // 204 的子彈、健身房的貝瑞塔剩 7 發、主樓梯下 1 樓、讀卡鐵門看得到、西側門走到街區、從街區走回旅館（T-030）
 const { run, until, gameTime } = require('../helpers/game.cjs');
 run('旅館第一次造訪的流程', async t => {
-  const p = await t.page(); await p.click('#go'); await until(p, () => !document.getElementById('load') && __G.gt > .3, null, 60000);
+  const p = await t.page(); await p.click('#ghome [data-cat="custom"]'); await p.click('#go'); await until(p, () => !document.getElementById('load') && __G.gt > .3, null, 60000);
   // 目前開局背包是滿的（HANDOFF D-011）；這裡清成空手，才測得到「在旅館裡找武器」
   await p.evaluate(() => { const I = __G.INV; I.items.length = 0; I.firearm = null; I.melee = 'fists'; I.hand = 'melee'; for (const k in I.mags) I.mags[k] = 0; __G.P.hp = __G.P.mhp = 99999; });
   const act = async (name, verb = '搜索') => {
@@ -57,6 +57,9 @@ run('旅館第一次造訪的流程', async t => {
   // 讀卡鐵門
   await p.evaluate(() => __G.tp(14.5, 7.4)); await until(p, () => __T.inc('查看'), null, 8000);
   t.check((await p.evaluate(() => __T.txt())).includes('查看'), '讀卡鐵門可以查看', await p.evaluate(() => __T.txt()));
+  // 查看鎖著的門：播鎖門聲（主人 2026-12-15 提供的音檔 D_GACHA.WAV），並出現門鎖著的訊息
+  { const r = await p.evaluate(() => new Promise(res => { __G.PLAYED.length = 0; __T.act('查看'); const t0 = performance.now(), f = () => (__G.PLAYED.includes('door_locked') && __G.hasSnd('door_locked') || performance.now() - t0 > 8000) ? res({ 播了: __G.PLAYED.join(), 訊息: document.getElementById('msg').textContent, 有這段聲音: __G.hasSnd('door_locked') }) : requestAnimationFrame(f); f(); }));
+    t.check(r.播了.split(',').includes('door_locked') && !r.播了.split(',').includes('click') && r.訊息.length > 0 && r.有這段聲音, '查看鎖著的門：播鎖門聲（不是一般的按鍵聲），音檔有載入，並顯示門鎖著的訊息', r); }
   // 出口
   await p.evaluate(() => __G.tp(1.6, 22.5)); await until(p, () => __G.floor === 'district_street' || !document.getElementById('card').hidden, null, 30000);
   t.check(await p.evaluate(() => __G.floor) === 'district_street', '走出西側門就到街區', await p.evaluate(() => __G.floor));
