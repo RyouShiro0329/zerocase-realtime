@@ -123,6 +123,13 @@ run('休息與營火', async t => {
   t.check(await until(p, () => __T.has('添柴：營火'), null, 15000), '走到營火旁：互動鈕變成「添柴」', await p.evaluate(() => __T.txt()));
   await p.evaluate(() => __T.act());
   t.check(await until(p, () => Math.abs(__G.RT.hoursLeft(__G.camps[0]) - 8) < .3, null, 10000) && await p.evaluate(() => __G.INV.items.filter(i => i.id === 'firewood').reduce((a, i) => a + i.n, 0)) === 1, '添柴：再燒 4 小時，用掉一份木柴', await p.evaluate(() => __G.RT.hoursLeft(__G.camps[0])));
+  // 清單開著時營火那一列的剩餘時數會變：點下去照樣添柴，不會被當成「情況變了」（PR #37 第二次審查）
+  const feed2 = await p.evaluate(async () => { const fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), c = __G.camps[0]; __G.invAdd('firewood', 1); __G.dropRaw('bandage', 1, 0, c.x + .3, c.z + .3); __G.tp(c.x + .35, c.z + .35);
+    for (let i = 0; i < 60 && !(__G.actMenu && !document.getElementById('bAct').disabled && document.getElementById('bAct').dataset.l.startsWith('互動：')); i++) { await fr(); await new Promise(r => setTimeout(r, 100)); }
+    const h0 = __G.RT.hoursLeft(c); document.getElementById('bAct').click(); const opts = [...document.querySelectorAll('#cb button')], b = opts.find(x => x.textContent.startsWith('添柴')), was = b ? b.textContent : '';
+    __G.FT.NOW.s += 1800; await fr(); const now = __G.actList.find(l => l.startsWith('添柴')) || ''; if (b) b.click();
+    const r = { 清單: opts.map(x => x.textContent), 列上的字: was, 現在的字: now, 之前: h0, 之後: __G.RT.hoursLeft(c), 訊息: document.getElementById('msg').innerText.slice(-40) }; for (const g of [...__G.gi]) if (g.id === 'bandage') { g.x += 30; } return r; });
+  t.check(feed2.列上的字 !== '' && feed2.列上的字 !== feed2.現在的字 && feed2.之後 > feed2.之前 + 2.5, '清單開著時營火的剩餘時數變了：點「添柴」照樣添得上', feed2);
   // 睡在營火旁的地板：×0.8
   if (await p.evaluate(() => __G.restPlace().place) !== 'floor') await p.evaluate(() => { const c = __G.camps[0]; __G.tp(c.x, c.z); });
   await p.evaluate(() => { __G.restMenu(); }); await until(p, () => !document.getElementById('card').hidden, null, 10000);

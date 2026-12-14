@@ -34,6 +34,7 @@ export function blocked(P, enemies) {
   if (P.dead) return '你現在站不起來，更別說好好休息。';
   if (P.grabT > 0 || P.downT > 0 || P.rootT > 0 || P.burnT > 0) return '現在不是休息的時候。';
   if (P.bleed) return '你還在流血。先包紮，不然睡下去就醒不來了。';
+  if (enemies.some(e => !e.dead && e.state === 'chase')) return '這一層有東西正在追人，遲早會找過來，現在睡不得。';   // 在追的不看距離、不看追的是誰（主人 2026-12-14）
   if (aware(P, enemies)) return '附近有東西察覺到你了，現在睡不得。';
   return '';
 }

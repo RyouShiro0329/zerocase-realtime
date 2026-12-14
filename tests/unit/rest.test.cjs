@@ -29,7 +29,7 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
   ok(R.blocked({ ...P0(), bleed: 1 }, []).includes('流血'), '流血中不能睡', R.blocked({ ...P0(), bleed: 1 }, []));
   ok(R.blocked(P0(), [E({ state: 'chase' })]) !== '' && R.blocked(P0(), [E({ state: 'investigate' })]) !== '', '有敵人在追你、或正過來查看：不能睡');
   ok(R.blocked(P0(), [E({ state: 'chase', dead: true })]) === '' && R.blocked(P0(), [E({ state: 'investigate', x: R.REST.aware + 1 })]) === '', '死掉的、離得夠遠才過來查看的不算');
-  ok(R.blocked(P0(), [E({ state: 'chase', x: 500 })]) !== '', '在追的不管多遠都算（整張地圖）：不能睡');
+  ok(R.blocked(P0(), [E({ state: 'chase', x: 500 })]).includes('正在追人') && R.blocked(P0(), [E({ state: 'investigate' })]).includes('察覺'), '在追的不管多遠都算（整張地圖）：不能睡，提示寫的是「正在追人」；過來查看的寫「察覺到你」', [R.blocked(P0(), [E({ state: 'chase', x: 500 })]), R.blocked(P0(), [E({ state: 'investigate' })])]);
   ok(R.blocked({ ...P0(), dead: true }, []) !== '' && R.blocked({ ...P0(), grabT: 1 }, []) !== '' && R.blocked({ ...P0(), burnT: 1 }, []) !== '', '倒下、被抱住、著火時不能睡');
 
   // 小睡是淺眠：有東西走近就醒；站著不動的不算

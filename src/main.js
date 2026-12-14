@@ -881,8 +881,9 @@ const actLabel = () => !actTarget ? '' : actMenu() ? `互動：身邊 ${actList.
 $('bAct').onclick = async () => {
   audio(); if (!actTarget || paused || P.dead) return;
   if (!actMenu()) return doAct(actTarget);
-  const L = actList.slice(); // 點了馬上做（不等下一輪）。清單開著時時間照走：點的那一樣如果已經變了（門被別人開關過、東西被撿走），就不做，免得做出相反的事
-  choice('互動', '', L.map((a, i) => [i, a.label]), '關閉', true, k => { if (k == null || P.dead) return; const a = actList.find(x => x.label === L[+k].label); if (a) doAct(a); else log('那邊的情況變了，再按一次。', '#c8b898'); });
+  const L = actList.slice(); // 點了馬上做（不等下一輪）。清單開著時時間照走：點的那一樣如果已經變了（門被別人開關過、東西被撿走），就不做，免得做出相反的事。
+  // 用東西本身認（ref），不靠文字：兩台都叫「烘衣機」不會點到另一台；營火那一列的剩餘時數會跳，不算變了（PR #37 第二次審查）
+  choice('互動', '', L.map((a, i) => [i, a.label]), '關閉', true, k => { if (k == null || P.dead) return; const t = L[+k], a = actList.find(x => x.k === t.k && x.ref === t.ref && (t.k === 'camp' || x.label === t.label)); if (a) doAct(a); else log('那邊的情況變了，再按一次。', '#c8b898'); });
 };
 async function doAct(a) {
   if (a.k === 'rev') return startRev(a.R);
@@ -1080,7 +1081,7 @@ function update(dt, now) {
   // —— 互動對象 ——（主人 2026-12-14：距離統一 1 公尺（ACT_R），而且要看得到，不能隔著牆；身邊不只一樣時按互動鈕跳清單，見 actMenu）
   actTarget = null; actList = [];
   if (!P.dead) {   // 瀕死時沒有互動對象
-    const see = (x, z) => los(P.x, P.z, x, z), put = (dist, a) => { a.dist = dist; actList.push(a); };
+    const see = (x, z) => los(P.x, P.z, x, z), put = (dist, a) => { a.dist = dist; a.ref = a.d || a.s || a.c || a.R || a.g || a.k; actList.push(a); };   // ref：這一樣到底是哪一個東西（清單點選時用它認，不靠文字：同名的東西、會變的文字都不會點到別的）
     for (const d of DOORS) { if (d.broken) continue; const dd = Math.hypot(P.x - d.x - .5, P.z - d.y - .5); if (dd < ACT_R && (dd < .5 || see(P.x + (d.x + .5 - P.x) * (dd - .45) / dd, P.z + (d.y + .5 - P.z) * (dd - .45) / dd))) put(dd, { k: 'door',   // 關著的門本身擋視線：只看到門板前面那一段
       d, label: d.o.locked ? `查看${d.o.name}` : d.open ? `關上${d.o.name}` : `打開${d.o.name}` }); }
     for (const s of SPOTS) { if (s.done && !s.text) continue; const dd = Math.hypot(P.x - s.x - .5, P.z - s.y - .5); if (dd < ACT_R && see(s.x + .5, s.y + .5)) put(dd, s.done ? { k: 'reread', s, label: `再看一次：${s.name}` } : { k: 'spot', s, label: `搜索：${s.name}` }); }
