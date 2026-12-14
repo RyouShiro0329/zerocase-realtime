@@ -163,6 +163,20 @@ run('休息與營火', async t => {
     const first = __G.actList[0], menu = __G.actMenu; document.getElementById('bAct').click(); const o = { menu, first, 卡片: document.getElementById('card').hidden ? '' : document.getElementById('ch').textContent, 搜索中: !!__G.srch };
     if (!document.getElementById('card').hidden) document.getElementById('cx').click(); __G.P.srch = null; e.dead = true; e.hp = -1; return o; });
   t.check(!ch.menu && ch.卡片 !== '互動' && (ch.first.startsWith('搜索') ? ch.搜索中 : ch.卡片 === '休息'), '有敵人在追的時候：不跳清單，直接做最近的那一樣', ch);
+  // 身邊只有一樣：互動鈕上直接寫那一樣（不是「身邊 N 樣」），按下去直接做（PR #37 審查：這一項要看按鈕上真的顯示的字）
+  const one = await p.evaluate(async () => { const fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (const s of __G.spots) { if (s.done) continue; for (const [dx, dz] of [[.7, 0], [-.7, 0], [0, .7], [0, -.7], [.6, .6], [-.6, -.6]]) { const x = s.x + .5 + dx, z = s.y + .5 + dz; if (__G.solid(Math.floor(x), Math.floor(z))) continue; __G.tp(x, z); await fr(); if (__G.actList.length === 1 && __G.actList[0] === '搜索：' + s.name) return { x, z, name: s.name, sx: s.x + .5, sz: s.y + .5 }; } } return null; });
+  t.check(!!one && await until(p, n => { const b = document.getElementById('bAct'); return !b.disabled && b.dataset.l === '搜索：' + n && b.textContent.startsWith('搜索：' + n) && !b.textContent.includes('身邊'); }, one && one.name, 15000), '身邊只有一樣：互動鈕上直接寫「搜索：○○」', { one, 按鈕: await p.evaluate(() => document.getElementById('bAct').textContent) });
+  const direct = await p.evaluate(() => { document.getElementById('bAct').click(); const r = { 卡片: !document.getElementById('card').hidden, 搜索中: !!__G.srch }; __G.P.srch = null; return r; });
+  t.check(!direct.卡片 && direct.搜索中, '身邊只有一樣：按下去直接搜索，不跳清單', direct);
+  // 搜索點也是 1 公尺：看得到但超過 1 公尺就不能互動
+  const far1 = one && await p.evaluate(async o => { const fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (let a = 0; a < 6.28; a += .2) { const x = o.sx + Math.cos(a) * 1.12, z = o.sz + Math.sin(a) * 1.12; if (__G.solid(Math.floor(x), Math.floor(z)) || !__G.los(x, z, o.sx, o.sz)) continue; __G.tp(x, z); await fr(); const d = Math.hypot(__G.P.x - o.sx, __G.P.z - o.sz); if (d > 1.02 && d < 1.5 && __G.los(__G.P.x, __G.P.z, o.sx, o.sz)) return { 距離: d, 清單: __G.actList }; } return null; }, one);
+  t.check(!!far1 && !far1.清單.includes('搜索：' + one.name), '搜索點：看得到但超過 1 公尺（不到 1.5）就不能互動', far1);
+  // 搜索點也要看得到：隔著牆、1 公尺內的搜索點不能互動（這張地圖找不到這種位置時只記錄，不判定）
+  const sw = await p.evaluate(async () => { const fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (const s of __G.spots) { if (s.done) continue; const sx = s.x + .5, sz = s.y + .5; for (let dz = -.9; dz <= .9; dz += .1) for (let dx = -.9; dx <= .9; dx += .1) { const x = sx + dx, z = sz + dz; if (Math.hypot(dx, dz) > .95 || __G.solid(Math.floor(x), Math.floor(z)) || __G.los(x, z, sx, sz)) continue; __G.tp(x, z); await fr(); if (Math.hypot(__G.P.x - sx, __G.P.z - sz) < .98 && !__G.los(__G.P.x, __G.P.z, sx, sz)) return { 搜索點: s.name, 距離: Math.hypot(__G.P.x - sx, __G.P.z - sz), 清單: __G.actList }; } } return null; });
+  if (sw) t.check(!sw.清單.includes('搜索：' + sw.搜索點), '搜索點：隔著牆、1 公尺內也不能互動', sw); else console.log('  （這一層找不到「隔著牆、1 公尺內的搜索點」的站位，這一項沒有判定）');
   // 門：身邊只有門時按互動鈕直接開關（清單裡的門也一樣開得了）
   const dr = await p.evaluate(async () => { const fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     for (const d of __G.doors) { if (d.o.locked || d.broken) continue; for (const [dx, dz] of [[.7, 0], [-.7, 0], [0, .7], [0, -.7]]) { const x = d.x + .5 + dx, z = d.y + .5 + dz; if (__G.solid(Math.floor(x), Math.floor(z))) continue; __G.tp(x, z); await fr(); await new Promise(r => setTimeout(r, 400)); await fr();
@@ -189,8 +203,12 @@ run('休息與營火', async t => {
   const dark = () => p.evaluate(() => { const F = window.__FLOORS[__G.floor]; let n = 0; for (let z = 0; z < F.rows; z += 2) for (let x = 0; x < F.cols; x += 2) if (!__G.solid(x, z) && !__G.tileLit(x + .5, z + .5)) n++; return n; });
   await p.evaluate(() => __G.FT.setHour(12)); const inDay = await dark();
   t.check(inDay > 0, '室內：中午還是有暗處（停電中，不跟著天色變）', inDay);
+  // 互動清單開著時換樓層（連線時房主帶隊會遇到）：清單要關掉，不留著上一層的選項（PR #37 審查）
+  const reopen = await p.evaluate(async () => { const fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (const s of __G.spots) { for (let dz = -.9; dz <= .9; dz += .15) for (let dx = -.9; dx <= .9; dx += .15) { const x = s.x + .5 + dx, z = s.y + .5 + dz; if (Math.hypot(dx, dz) > .9 || __G.solid(Math.floor(x), Math.floor(z))) continue; __G.tp(x, z); await fr(); if (__G.actMenu) { await new Promise(r => setTimeout(r, 400)); await fr(); if (!__G.actMenu || document.getElementById('bAct').disabled) continue; document.getElementById('bAct').click(); return document.getElementById('ch').textContent === '互動' && !document.getElementById('card').hidden; } } } return false; });
   await p.evaluate(() => { const sp = window.__FLOORS.district_street.objects.find(o => o.kind === 'spawn'); __G.enterFloor('district_street', sp.x - .5, sp.y - .5, ''); });
   await until(p, () => __G.floor === 'district_street' && !__G.switching, null, 120000);
+  t.check(reopen && await p.evaluate(() => document.getElementById('card').hidden && !__G.paused), '互動清單開著時換樓層：清單關掉，到了新的一層可以操作', { 換樓層前清單開著: reopen, 卡片: await p.evaluate(() => [document.getElementById('card').hidden, document.getElementById('ch').textContent, __G.paused]) });
   await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.FT.setHour(12); }); const outDay = await dark();
   await p.evaluate(() => __G.FT.setHour(0)); const outNight = await dark();
   t.check(outDay === 0 && outNight > 0, '街區：中午整片算亮處，半夜有暗處', { 中午暗格: outDay, 半夜暗格: outNight });

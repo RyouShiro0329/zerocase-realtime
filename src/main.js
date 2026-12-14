@@ -881,7 +881,8 @@ const actLabel = () => !actTarget ? '' : actMenu() ? `互動：身邊 ${actList.
 $('bAct').onclick = async () => {
   audio(); if (!actTarget || paused || P.dead) return;
   if (!actMenu()) return doAct(actTarget);
-  const L = actList.slice(); choice('互動', '', L.map((a, i) => [i, a.label]), '關閉', true, k => { if (k != null && !P.dead) doAct(L[+k]); });   // 點了馬上做（不等下一輪）
+  const L = actList.slice(); // 點了馬上做（不等下一輪）。清單開著時時間照走：點的那一樣如果已經變了（門被別人開關過、東西被撿走），就不做，免得做出相反的事
+  choice('互動', '', L.map((a, i) => [i, a.label]), '關閉', true, k => { if (k == null || P.dead) return; const a = actList.find(x => x.label === L[+k].label); if (a) doAct(a); else log('那邊的情況變了，再按一次。', '#c8b898'); });
 };
 async function doAct(a) {
   if (a.k === 'rev') return startRev(a.R);
@@ -914,8 +915,9 @@ function restPlace() {
 }
 // 有選項的卡片（跟 card 共用同一個外框）：回傳選了哪一個，按取消回傳 null
 // live：跟背包、拾取清單一樣，打開時角色停下、時間照走（單人也不暫停）；第一個選項在電腦上按 E 就選（連按兩下 E＝直接做最近的那一樣）
+let choiceDone = null;   // 有選項的卡片開著時，從外面關掉它用（換樓層）
 function choice(title, body, opts, cancel = '取消', live = false, onPick) { paused = true; listUp = live; return new Promise(r => { $('ch').textContent = title; $('cb').innerHTML = (body ? body.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join('') : '') + opts.map(([k, t], i) => `<button data-k="${k}"${live && !i ? ' data-first' : ''}>${esc(t)}</button>`).join(''); $('cx').textContent = cancel; $('card').hidden = false;
-  const done = k => { $('card').hidden = true; paused = false; listUp = false; last = performance.now(); onPick?.(k); r(k); }; $('cx').onclick = () => done(null); $('cb').querySelectorAll('button').forEach(b => { b.onclick = () => done(b.dataset.k); }); }); }
+  const done = k => { choiceDone = null; $('card').hidden = true; paused = false; listUp = false; last = performance.now(); onPick?.(k); r(k); }; choiceDone = done; $('cx').onclick = () => done(null); $('cb').querySelectorAll('button').forEach(b => { b.onclick = () => done(b.dataset.k); }); }); }
 const restWhy = () => P.healT > 0 || P.srch || P.rev || P.fixT > 0 ? '先把手上的事做完。' : RT.blocked(P, Z);
 async function restMenu() {
   if (!started || P.sleep || switching || !$('card').hidden || bagOpen() || pickOpen() || charOpen() || equipOpen() || setOpen()) return;
@@ -1086,7 +1088,7 @@ function update(dt, now) {
     for (const c of camps()) { const dd = Math.hypot(P.x - c.x, P.z - c.z); if (dd < ACT_R && see(c.x, c.z)) put(dd, { k: 'camp', c, label: RT.burning(c) ? `添柴：營火（還能燒 ${RT.hoursLeft(c).toFixed(1)} 小時）` : '點火：熄掉的營火' }); }
     { const pl = restPlace(); if (pl.place !== 'floor') put(pl.d, { k: 'rest', label: `休息：${pl.name}` }); }   // 床、沙發（T-024 第二個 PR）
     // 瀕死的隊友（T-022）：身上有急救包時最優先，而且不進清單，直接救（救人不能多一步）；沒有急救包時照距離，才撿得到他掉的東西
-    for (const R of MP.R.values()) { if (!R.dead || R.out || R.f !== F.id) continue; const d0 = Math.hypot(P.x - R.x, P.z - R.z); if (d0 <= RS.REV.r) put(invCount(RS.REV.item) ? -.5 : d0, { k: 'rev', R, label: `急救：${R.name}` }); }
+    for (const R of MP.R.values()) { if (!R.dead || R.out || R.f !== F.id) continue; const d0 = Math.hypot(P.x - R.x, P.z - R.z); if (d0 <= RS.REV.r && see(R.x, R.z)) put(invCount(RS.REV.item) ? -.5 : d0, { k: 'rev', R, label: `急救：${R.name}` }); }
     // 樓梯是一整塊區域，照原本離中心的距離算（人要走進那一塊才算，所以不用再看視線）
     for (const s of STAIRS) { const dd = Math.hypot(P.x - s.x, P.z - s.z); if (dd < (s_isFloor(s) || s.block ? s.r + .3 : .8)) put(dd, { k: 'stairs', s, label: s.block ? '查看樓梯' : s_isFloor(s) ? s.name : s.v === 'ladder' ? '爬防火梯' : '下地鐵' }); }
     actList.sort((a, b) => a.dist - b.dist); actTarget = actList[0] || null;
@@ -1275,6 +1277,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function enterFloor(id, ax, az, text, fromNet) {
   if (switching || (MP.client && !fromNet)) return;
   if (P.sleep) wakeUp(false, '隊伍要移動了，你被叫了起來。');
+  if (choiceDone) choiceDone(null);   // 互動清單、休息卡片開著時換樓層（連線時房主帶隊）：關掉，免得留著上一層的選項（PR #37 審查）
   if (MP.host && MP.started) for (const R of MP.R.values()) if (R.dead && !R.out && R.f === F.id) { R.out = true; log(`${R.name}倒在原地，沒能被帶走。`, '#e06a5a'); }   // 換樓層時還瀕死的隊友就算死亡（主人 2026-12-13，免得沒人有急救包又換不了樓層而卡死）
   hostFloor(id, ax, az, text); switching = true; paused = true; stick.L = stick.R = null; aim.on = false; aim.tgt = null; P.burst = 0; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none');
   play('stairs', .8); $('fade').classList.add('on'); await wait(380);
