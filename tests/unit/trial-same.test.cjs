@@ -1,4 +1,4 @@
-// 試玩版對得上 commit（RULES 第一節第 8 條，健康檢查 2026-12-15）：tools/trial/same.cjs 的 dirty、changed，
+// 試玩版對得上 commit（RULES 第一節第 4 條、第六節第 1 步）：tools/trial/same.cjs 的 dirty、changed，
 // 以及 tools/trial/build.cjs 真的在建置前擋下還沒 commit 的遊戲修改。用暫存資料夾裡的小倉庫測，不動這個倉庫。
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { execFileSync, spawnSync } = require('child_process');
 const { GAME, dirty, changed } = require('../../tools/trial/same.cjs');
@@ -17,7 +17,7 @@ try {
   git('add', '-A'); git('commit', '-qm', 'game');
   ok(dirty(dir).length === 0 && changed(dir, base).join() === 'src/a.js', 'commit 之後：資料夾是乾淨的，但跟試玩版那個 commit 比還是不一樣');
   put('src/a.js', '1'); git('commit', '-qam', 'back'); put('src/version.json', '{"v":1}'); git('commit', '-qam', 'ver');
-  ok(changed(dir, base).length === 0, '只有版本號不一樣：不算（升版是主人說可以推之後才做的）', changed(dir, base).join());
+  ok(changed(dir, base).length === 0, '只有版本號不一樣：不算（升版是收尾時才做的）', changed(dir, base).join());
   put('assets/new.png', 'p'); put('data/new.json', '{}');
   ok(dirty(dir).sort().join() === 'assets/,data/' && changed(dir, base).join() === 'assets/new.png,data/new.json', '還沒加進 git 的新檔案也算', dirty(dir).join() + ' / ' + changed(dir, base).join());
   git('add', '-A'); git('commit', '-qm', 'new'); let base2 = git('rev-parse', 'HEAD');
