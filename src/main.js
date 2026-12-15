@@ -624,10 +624,10 @@ bindEquip({
 $('bagEq').onclick = () => { closeBag(true); openEquip(); };
 // 介面按鈕聲（T-028 加的，2026-12-14 起用戰術版的 click）：上方列、設定、背包、裝備、角色、卡片這些介面按鈕；遊戲裡的圓形動作鈕不放
 addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#btns') && !b.classList.contains('slot') && b.id !== 'mFl') play('click', .6); }, true);   // 介面按鈕聲：戰術版的短「喀」一聲（主人 2026-12-14：文字版那個兩下的按鈕聲換掉）
-// 起始裝備（主人 2026-12-10 晚指示，測連線期間）：背包塞滿六把槍、五種子彈、五種補血用品（剛好 20 格；T-022 起止痛藥換成單兵急救包），彈匣全滿，手上拿 Model 70；近戰是拳頭
-// 正式版開局要不要回到「空手、在旅館裡找」之後再決定（HANDOFF D-011）
-const START_KIT = [['win_model70', 1], ['remington870', 1], ['fal', 1], ['mp5', 1], ['pistol', 1], ['sw_model500', 1], ['ammo308', 999], ['shell', 999], ['ammo762', 999], ['ammo9', 999], ['ammo500', 999], ['med', 5], ['bandage', 5], ['ifak', 1], ['splint', 2], ['antibiotic', 3]];   // T-022：止痛藥換成單兵急救包（背包剛好 20 格放不下第 21 種）
-function giveStartKit() { for (const [id, n] of START_KIT) invAdd(id, n); for (const k in WPN) { INV.mags[k] = WPN[k].cap; setGunSt(k); } INV.firearm = 'win_model70'; INV.hand = 'gun'; setTimeout(setGunLook); }
+// 起始裝備：主人 2026-12-15 改成只有 FN FAL 和它的 7.62×51mm 子彈（原本測連線期間背包塞滿六把槍、五種子彈、五種補血用品，T-031 加了食物後撿不到東西）。
+// 子彈數量沿用原本的 999；彈匣全滿，拿在手上；近戰是拳頭。正式版開局要不要回到「空手、在旅館裡找」之後再決定（HANDOFF D-011）
+const START_KIT = [['fal', 1], ['ammo762', 999]];
+function giveStartKit() { for (const [id, n] of START_KIT) invAdd(id, n); for (const k in WPN) { INV.mags[k] = WPN[k].cap; setGunSt(k); } INV.firearm = 'fal'; INV.hand = 'gun'; setTimeout(setGunLook); }
 // 試玩版用（tools/hotel/gen.cjs）：startKit＝開局只給指定的東西（槍的彈匣裝滿、拿在手上），startEmpty＝開局空手
 { const sf = FLOORS[START_FLOOR];
   if (sf.startKit) { for (const [id, n] of sf.startKit) { invAdd(id, n); if (WPN[id]) { INV.mags[id] = WPN[id].cap; setGunSt(id); INV.firearm = id; INV.hand = 'gun'; } } setTimeout(setGunLook); }
