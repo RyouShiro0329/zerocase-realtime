@@ -10,6 +10,7 @@
 //   位置在左上角任務文字下面，不蓋住左搖桿與右邊的圓形按鈕。
 // 發布前要用直拿手機的畫面（390×844、觸控）截圖，親眼確認按鈕方向跟遊戲一致、按得到。
 // 設定檔（.cjs）：module.exports = { info: '回傳一行狀態文字的 JS 運算式（可省略）', buttons: [{ label: '按鈕上的字', run: '按下時執行的 JS' }] }；兩者都用得到 G（window.__G）
+//   pre：在遊戲程式之前執行的 JS（可省略；例如帳號的假後端，T-033）
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const MARK = '.zc-trial', ROOT = path.resolve(__dirname, '../..'), OUT = process.argv[2] && path.resolve(process.argv[2]), CFG = process.argv[3] && require(path.resolve(process.argv[3]));
 if (!OUT) { console.error('用法：node tools/trial/build.cjs <輸出資料夾> [試玩工具設定檔]'); process.exit(1); }
@@ -34,6 +35,7 @@ s = s.replace('</head>', () => `<script>window.__ANIMBUF=function(){var b=atob("
 fs.rmSync(path.join(OUT, GLB)); fs.rmSync(path.join(OUT, '.nojekyll'), { force: true });
 
 // 試玩工具
+if (CFG && CFG.pre) s = s.replace('</head>', () => `<script>${CFG.pre.replace(/<\/script/g, '<\\/script')}</script></head>`);
 if (CFG) {
   const btn = 'padding:6px 8px;background:#222;color:#eee;border:1px solid #777;border-radius:3px;font:12px sans-serif';
   const html = `<button data-i="tog" style="${btn}">試玩工具 ▸</button><span id="trialI" style="display:none;color:#ffd76a;text-shadow:0 0 3px #000;max-width:200px"></span>`

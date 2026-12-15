@@ -15,14 +15,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---- 開房後端一：Firebase ---- */
 let FB = null;
-async function fbBackend(code) {
+// 載入 Firebase（app＋資料庫），開房與帳號（acct.js，T-033）共用同一個 app
+export async function fbCore() {
   if (!FB) {
     const imp = u => import(/* 外部模組 */ u);
     const [a, d] = await Promise.all([imp(FBV + 'firebase-app.js'), imp(FBV + 'firebase-database.js')]);
     const app = a.getApps().length ? a.getApp() : a.initializeApp(FB_CFG);
-    FB = Object.assign({ db: d.getDatabase(app) }, d);
+    FB = Object.assign({ app, db: d.getDatabase(app) }, d);
   }
-  const F = FB, db = F.db, base = 'rooms/zc-' + code, me = 'f' + rid();
+  return FB;
+}
+async function fbBackend(code) {
+  const F = await fbCore(), db = F.db, base = 'rooms/zc-' + code, me = 'f' + rid();
   const pRef = F.ref(db, base + '/peers/' + me), eRef = F.ref(db, base + '/ev'), offs = [];
   let peersCb = null, evCb = null, first = null, last = null;
   const firstP = new Promise(r => first = r);

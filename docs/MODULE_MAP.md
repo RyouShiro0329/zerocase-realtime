@@ -23,7 +23,9 @@
 | `src/jam.js` | 槍械狀態與卡彈（T-020）：卡彈機率（狀態、大彈匣、過熱）、故障種類（小故障、大故障）、每發磨損與熱度、檢查／排除／保養的時間（智力）、撿到的槍的狀態 | `JAM`、`MALF`、`kinds`、`condP`、`magP`、`heatP`、`majorShare`、`chance`、`roll`、`wearOf`、`heatOf`、`inspectT`、`clearT`、`knowsAtOnce`、`serviceT`、`serviceLoss`、`condWord`、`condColor`、`found` |
 | `src/body.js` | 人物模型：讀 Blender（MakeHuman）產生的模型（`assets/models/mh-*.json`）、換衣服的色、疊上配件與感染者的外觀，綁在動作庫的骨架上播放動作（含倒地）；程式產生的槍、雙手抓槍（反向運動）、感染者的姿態。備用：`?body=proc` 程式產生的身體、`?body=box` 方塊人 | `BODY`、`attachBody`、`updateBody`、`builder`、`addExtras`、`MIX_BONES`、`buildOnSkeleton`、`GUNS`、`gunGeo`、`HOLD`、`makeHold`、`loadMesh`、`variantGeo`、`loadAnims`、`showBoxes`、`rotWorld`、`armIK`、`play` |
 | `src/mp.js` | 多人同步：大廳、隊友角色、房主送畫面（每秒 15 次）、隊友送狀態、事件轉送、搜刮物品訊息、進度條 | `menu`、`lobby`、`hostRoom`、`joinRoom`、`startHost`、`startClient`、`tick`、`snapshot`、`applySnap`、`myState`、`onMsg`、`hostEv`、`clientEv`、`asP`、`pickTgt`、`remote`、`renderRemotes`、`progBar`、`clientUpdate`、`hostOut`、`myShot`、`hostFloor` |
-| `src/net.js` | 連線傳輸：Firebase 開房（與文字版相同的房間格式）、WebRTC 直連、Firebase 轉送、BroadcastChannel 測試後端 | `openNet`、`fbBackend`、`bcBackend` |
+| `src/net.js` | 連線傳輸：Firebase 開房（與文字版相同的房間格式）、WebRTC 直連、Firebase 轉送、BroadcastChannel 測試後端；載入 Firebase（開房與帳號共用） | `openNet`、`fbCore`、`fbBackend`、`bcBackend` |
+| `src/acct.js` | 帳號（T-033，照文字版）：幽靈帳號與綁定 Google、雲端存檔 `rtsaves/<編號>` 的上傳與比對、兩邊不一樣時怎麼做、Firebase 登入後端（測試與試玩用 `window.__ACCTFAKE` 假後端） | `ACCT`、`SYNCK`、`local`、`fp`、`hasProgress`、`decide`、`apply`、`summary`、`realBackend`、`init`、`pull`、`push`、`tick`、`login`、`logout`、`choose`、`syncNow` |
+| `src/acctui.js` | 帳號的畫面（T-033）：開頭第一頁那一小塊、第二頁「設定 → 帳號」頁、設定裡的「帳號」鈕（遊戲中不出現） | `bindAcct`、`renderAcct`、`openAcctPage`、`renderGate`、`renderPage` |
 | `src/gamedata.json` | 道具與敵人資料（從戰術版抽出） | — |
 | `tpl.html` | 網頁外殼：HUD、按鈕、背包、卡片、大廳的 HTML 與 CSS | — |
 | `data/floors.json` | 地圖：街區（從戰術版抽出）＋旅館六層（由 `tools/hotel/gen.cjs` 產生） | — |
@@ -31,7 +33,7 @@
 | `tools/hotel/spec.cjs` | 旅館細節：門（鎖、描述）、窗、開口、家具、敵人、搜索文字 | — |
 | `tools/hotel/gen.cjs` | 把 plan＋spec 產生成 floors.json 的旅館樓層 | — |
 | `tools/hotel/render-plan.cjs` | 畫平面圖 PNG（給主人看格局） | — |
-| `src/build.js` | 建立倖存者（第二頁）：角色資料（名字、屬性配點，存在裝置上）、配點規則、建立倖存者頁的畫面 | `normalize` `used` `bump` `apply` `charName` `bindCreate` `openCreate` |
+| `src/build.js` | 建立倖存者（第二頁）：角色資料（名字、屬性配點，存在裝置上）、配點規則、建立倖存者頁的畫面 | `normalize` `used` `bump` `apply` `charName` `reload` `bindCreate` `openCreate` |
 | `src/version.json` | 版本號的唯一來源（`v`、`b`、`t`），建置時由 `tools/build.cjs` 寫進網頁 | — |
 | `tools/release.cjs` | 升版：`node tools/release.cjs patch\|minor\|major` 改 `src/version.json` | — |
 | `tools/font/subset.py` | 產生楷體子集 `assets/fonts/zc-kai.woff2`（遊戲用到的字） | — |
