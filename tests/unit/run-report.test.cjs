@@ -37,6 +37,8 @@ r = run(`step a true; same_head abc1234 def5678`, false);
 ok(r.rc === 1 && /^FAIL 測試中途 commit 變了（開始 abc1234，結束 def5678）/m.test(r.report) && /^合計：通過 1、失敗 1、/m.test(r.report), '開始和結束時的 commit 不一樣：記成失敗，寫明前後是哪兩個', r.report);
 r = run(`step a true; same_head abc1234 abc1234; same_head "" ""`, false);
 ok(r.rc === 0 && !/^FAIL /m.test(r.report), 'commit 沒變（或不在 git 倉庫裡）：不影響結果', r.report);
+r = run(`same_head abc1234 ""`, false); const r2 = run(`same_head "" abc1234`, false);
+ok(r.rc === 1 && /開始 abc1234，結束 沒有/.test(r.report) && r2.rc === 1 && /開始 沒有，結束 abc1234/.test(r2.report), '只有一邊讀得到 commit：也記成失敗', r.report + r2.report);
 // run.sh 真的有用到這些：效能記錄走 step_info；fast 模式「不跑瀏覽器測試」那一行是直接寫進報告，不經過 step（所以在 GitHub 上不會被算成失敗）
 const RUN = path.resolve(__dirname, '../run.sh');
 const sh = fs.readFileSync(RUN, 'utf8');
