@@ -26,6 +26,7 @@ BROWSER='
 3 step      rest       tests/browser/rest.cjs
 3 step      save       tests/browser/save.cjs
 3 step      acct       tests/browser/acct.cjs
+3 step      food       tests/browser/food.cjs
 2 step_info perf       tests/browser/perf.cjs
 '
 # perf 只記錄畫面張數，報告標 INFO（僅供參考）

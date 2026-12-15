@@ -145,6 +145,21 @@ export function meleeTargets(m, px, pz, fx, fz, list, see) {
 // 營火的材料（T-024 第二個 PR，主人 2026-12-14：自己生火；配方最多三樣，因為之後的合成只有三格）：木柴＋打火機，打火機不會用掉
 ITEMS.firewood = { id: 'firewood', name: '木柴', cat: 'material', w: 1, stack: 5, desc: '拆下來的椅腳、抽屜板、棧板條，乾的。身上有打火機時，在背包按「生火」就在腳邊生一堆營火，一份大約燒 4 小時；走到營火旁可以再添。火會照亮周圍，睡在火邊的地板比較好睡，但火光也會把遠處的東西引過來。', use: '生火', weaponId: null, ammoLabel: '', icon: '' };
 ITEMS.lighter = { id: 'lighter', name: '打火機', cat: 'tool', w: 1, stack: 1, desc: '拋棄式打火機，還有大半瓶瓦斯。生營火、重新點燃熄掉的營火都要用到，不會用掉。', use: '檢視', weaponId: null, ammoLabel: '', icon: '' };
+// 食物與水（T-031，主人 2026-12-15 定案；效果數值在 food.js 的 FOOD，圖示之後補）
+const FOODI = (id, name, stack, desc, use) => { ITEMS[id] = { id, name, cat: 'food', w: 1, stack, desc, use, weaponId: null, ammoLabel: '', icon: '' }; };
+FOODI('water', '礦泉水', 3, '600 毫升瓶裝水。口渴 +25，喝完留下空瓶。', '喝');
+FOODI('water15', '大瓶礦泉水', 1, '1.5 公升瓶裝水，有點重。口渴 +60，喝完留下大空瓶。', '喝');
+FOODI('tap', '沒消毒的自來水', 3, '在洗手台裝的 600 毫升自來水，聞得到一點鐵鏽味，沒有消毒過。口渴 +25，但喝下去感染 +4。之後可以用營火煮沸。', '喝');
+FOODI('tap15', '沒消毒的自來水（大瓶）', 1, '在洗手台裝的 1.5 公升自來水，沒有消毒過。口渴 +60，但喝下去感染 +4。', '喝');
+FOODI('cola', '可樂', 4, '一罐 330 毫升，停電以後就是常溫的。口渴 +13、飢餓 +4。', '喝');
+FOODI('coffee', '罐裝咖啡', 4, '微糖罐裝咖啡。口渴 +10。', '喝');
+FOODI('bar', '能量棒', 6, '巧克力口味的能量棒，甜得發膩。飢餓 +6。', '吃');
+FOODI('nuts', '綜合堅果', 4, '迷你吧的小包綜合堅果。飢餓 +8。', '吃');
+FOODI('cookie', '蘇打餅乾', 3, '一包蘇打餅乾，很乾。飢餓 +10、口渴 −4。', '吃');
+FOODI('noodle', '泡麵', 3, '杯裝泡麵，沒有熱水只能乾吃。飢餓 +11、口渴 −8。', '吃');
+FOODI('chips', '洋芋片', 2, '大包洋芋片，鹹的，打開的聲音很響。飢餓 +12、口渴 −4。', '吃');
+ITEMS.bottle = { id: 'bottle', name: '空瓶', cat: 'material', w: 1, stack: 5, desc: '600 毫升的空寶特瓶。站在洗手台旁邊可以裝自來水。', use: '檢視', weaponId: null, ammoLabel: '', icon: '' };
+ITEMS.bottle15 = { id: 'bottle15', name: '大空瓶', cat: 'material', w: 1, stack: 2, desc: '1.5 公升的空寶特瓶。站在洗手台旁邊可以裝自來水。', use: '檢視', weaponId: null, ammoLabel: '', icon: '' };
 export const ICLS = { ifak: 'medical', med: 'medical', bandage: 'medical', painkiller: 'medical', splint: 'medical', antibiotic: 'medical', gunkit: 'tool', laser: 'tool', lighter: 'tool' };
 // 背包、詳細說明用的一行：類別、手動上膛、力量需求（沒達到時寫出需要多少、目前多少）
 export function clsLine(id) {
@@ -159,7 +174,7 @@ export function clsLine(id) {
 // mods＝改裝（{ 欄位: 零件 }，T-020 第二個 PR）
 // 槍械狀態（T-020）：cond＝狀態 [目前, 最大]（%）、heat＝熱度（0～1）、jam＝卡住的故障 { k: 種類, known: 檢查過了沒 }；跟 mags 一樣以槍的代號為鍵（一種槍只帶一把）
 export const INV = { cols: 5, rows: 4, items: [], firearm: null, melee: 'fists', hand: 'melee', mags: {}, cond: {}, heat: {}, jam: {}, mods: {} };
-const ORDER = ['firearm', 'melee-weapon', 'healing', 'treatment', 'tool', 'ammunition', 'material'];
+const ORDER = ['firearm', 'melee-weapon', 'healing', 'treatment', 'food', 'tool', 'ammunition', 'material'];
 export function layout(list) {
   const occ = Array.from({ length: INV.rows }, () => new Array(INV.cols).fill(null)), pos = [];
   const sorted = list.map((it, i) => ({ it, i })).sort((a, b) => ORDER.indexOf(ITEMS[a.it.id].cat) - ORDER.indexOf(ITEMS[b.it.id].cat) || a.i - b.i);
