@@ -256,6 +256,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
 #gate2 .hfoot{flex:none;display:flex;align-items:stretch;gap:10px}
 #gate2 .avrow{display:flex;align-items:center;gap:8px;margin:0;flex:none}
 #gate2 .av{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;font-weight:700;font-size:20px;line-height:1;color:#111;background:#c8ad70;flex:none;box-shadow:0 0 0 1px #000}
+#gate2 .av.pic{background:#111!important;overflow:hidden}#gate2 .av.pic img{width:100%;height:100%;object-fit:cover;display:block}#face.pic{object-position:50% 50%}
 #gate2 .avbt{display:flex;flex-direction:column;gap:4px;width:64px}#gate2 .avbt button{padding:0;min-height:24px;font-size:12.5px;width:100%;white-space:nowrap}
 #gate2 .hmain{flex:1;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #gate2 .hmain>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:52px;padding:5px 8px;font-size:14.4px;line-height:1.25}
@@ -277,6 +278,11 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
 #gate2 .cfoot{flex:none;display:flex;align-items:center;gap:10px;border-top:1px solid rgba(85,82,72,.6);padding-top:6px;margin-top:6px;font-size:12px;color:var(--muted)}#gate2 .cfoot b{color:var(--ink)}#gate2 .cfoot button{margin-left:auto;padding:8px 20px;min-height:40px;font-size:15.2px}
 #load #gate2 .inp{background:#0c0d0b;border:1px solid #5a574e;border-radius:3px;color:var(--ink);font:inherit;padding:8px 10px;width:100%;height:auto;box-sizing:border-box;text-align:left;user-select:text;-webkit-user-select:text}
 #gate2 .cstat{display:grid;grid-template-columns:4.5em 1fr auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #2a2925}#gate2 .cstat small{grid-column:1/-1;color:var(--muted);font-size:11px;margin-top:-4px}#gate2 .cstat .pm{display:flex;align-items:center;gap:6px}#gate2 .cstat .pm button{width:36px;height:34px;padding:0;font-size:17.6px}
+#gate2 .ldleft{position:sticky;top:0;z-index:2;background:#0d0d0b;padding:6px 0;border-bottom:1px solid #3a372f;font-size:13px;color:var(--muted)}#gate2 .ldleft b{color:var(--gold);font-size:1.05em}#gate2 .ldleft small{font-size:11px}
+#gate2 .cat{font-size:10px;letter-spacing:2px;color:var(--muted);margin:6px 0 3px}
+#gate2 .strow{display:grid;grid-template-columns:minmax(8em,auto) 1fr auto;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid #2a2925}#gate2 .strow b{font-size:16px}#gate2 .strow small{color:var(--muted);font-size:11.8px}
+#gate2 .strow .cost{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid #6b5e3e;border-radius:3px;color:var(--gold);font-size:11px;line-height:1.6;vertical-align:middle}
+#gate2 .strow .pm{display:flex;align-items:center;gap:6px}#gate2 .strow .pm button{width:36px;height:34px;padding:0;font-size:17.6px}#gate2 .strow .pm span{min-width:1.2em;text-align:center}
 #gate2 .rlw{display:flex;align-items:center;gap:10px}#gate2 .rlw .rl{flex:1}#gate2 .rlw em{font-style:normal;white-space:nowrap}
 #load #gate2{position:relative}#gate2 .wait .hcat,#gate2 .wait .hmain button:not([data-g="set"]),#gate2 .wait .keys button,#gate2 .wait .seg button{pointer-events:none;opacity:.5}
 #gate2 #gtoast{z-index:2;position:absolute;left:50%;bottom:64px;transform:translateX(-50%);padding:6px 14px;border:1px solid var(--line);border-radius:3px;background:rgba(6,6,5,.92);font-size:13px;white-space:nowrap}#gate2 #gtoast[hidden]{display:none}
@@ -339,7 +345,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
   <div class="pg" id="gate2" hidden><!-- 第二頁：照文字版的主頁（標題列、三種角色卡、底下一列），選了倖存者才到「要怎麼玩？」（主人 2026-12-15，T-015 外殼） -->
    <div id="ghome"><div class="hhead"><div class="ttl"><span class="k">ZeroCase · 2038</span><h1>零號病例</h1></div><div class="hinfo"><span class="shard">碎片 <span id="gShard">0</span></span><span class="note">遊玩 <span id="gRuns">0</span> 次　通關 <span id="gClears">0</span> 次</span><span class="note" id="gver">/*VER*/</span></div></div>
     <div class="hcats"><button class="hcat" data-cat="custom"><b>倖存者</b><small>自己決定名字、屬性、天賦、技能和帶什麼東西。</small></button><button class="hcat" data-cat="story" disabled><b>劇情角色</b><small>固定的職業與人物。在某些地方，會有只屬於他們的劇情和選項。</small><em>尚未開放</em></button><button class="hcat" data-cat="guest" disabled><b>訪客</b><small>故事外的獨立角色，有專屬的天賦與技能。</small><em>尚未開放</em></button></div>
-    <div class="hfoot"><span class="avrow"><span class="av" id="gAv">玩</span><span class="avbt"><button data-g="av" disabled>頭像</button></span></span><div class="hmain"><button id="mpHost" data-g="host">開房間<small>用上次的角色，大廳裡可以改</small></button><button id="mpJoin" data-g="join">加入房間<small>輸入房號</small></button><button data-g="unlock" disabled>收藏與解鎖<small>尚未開放</small></button><button data-g="set">設定</button></div></div></div>
+    <div class="hfoot"><span class="avrow"><span class="av" id="gAv">玩</span><span class="avbt" id="gAvBt"><button data-g="av">頭像</button></span><input type="file" id="gAvFile" accept="image/*" hidden></span><div class="hmain"><button id="mpHost" data-g="host">開房間<small>用上次的角色，大廳裡可以改</small></button><button id="mpJoin" data-g="join">加入房間<small>輸入房號</small></button><button data-g="unlock" disabled>收藏與解鎖<small>尚未開放</small></button><button data-g="set">設定</button></div></div></div>
    <div id="gcreate" hidden></div>
    <div id="gacctp" hidden><div class="sh"><h2>帳號</h2><button id="gaBack">返回</button></div><div class="sbody" id="gaBody"></div></div><!-- 帳號頁（T-033）：設定 → 帳號 -->
    <div id="gsave" hidden><div class="sh"><h2>存檔</h2><button id="gsBack">返回</button></div><div class="sbody" id="gsBody"></div></div><!-- 有存檔時，點倖存者或開房間先問要不要繼續（T-024 第三個 PR，主人 2026-12-15 選） -->
