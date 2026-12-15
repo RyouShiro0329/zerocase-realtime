@@ -551,6 +551,7 @@ function startCook(k) {
 }
 function cookDone() {
   const k = P.cookK, c = FD.COOK[k], r = FD.cookCheck(k, invCount); if (!r.ok) return log(`${r.why}，沒有煮成。`, '#e0a46a');
+  if (!camps().some(f => RT.burning(f) && Math.hypot(f.x - P.x, f.z - P.z) <= ACT_R + .3)) return log('火在你煮好之前熄了，東西沒有煮成，也沒有用掉。', '#e0a46a');   // 煮到一半火熄了（審查）
   if (k === 'boil') { const raw = Object.keys(FD.CLEAN).find(id => invCount(id) > 0); invTake(raw, 1); if (!invAdd(FD.CLEAN[raw], 1)) dropRaw(FD.CLEAN[raw], 1, 0); log(`水滾了一陣子，你把它放涼。${ITEMS[raw].name}變成乾淨的${ITEMS[FD.CLEAN[raw]].name}。`, '#9fc79a'); }
   else { const w = FD.COOK_WATER.find(id => invCount(id) > 0); invTake(c.item, 1); invTake(w, 1); if (!invAdd(FD.BOTTLE_OF[w], 1)) dropRaw(FD.BOTTLE_OF[w], 1, 0); const d = FD.gain(0, c.hun); log(`你把${ITEMS[c.item].name}煮熟，趁熱吃掉了。${FD.sumLine(d)}（用掉一瓶水）`, '#9fc79a'); }
   if (bagOpen()) renderBag();
@@ -1058,13 +1059,13 @@ function campFeed(c) {
 let LOADED = null, CONT = null, ffWas = false;   // LOADED：最近一份存檔（沒來的隊友要從這裡帶過去）；CONT：這一局是讀檔開始的
 const r2s = v => Math.round(v * 100) / 100;
 const myName = () => MP.started ? MP.name : CONT ? CONT.team[CONT.host].name : BD.charName();
-function packChar() { return { attr: { ...ST.CHAR.attr }, xp: { xp: XV.XP.xp, spent: XV.XP.spent }, hp: Math.round(P.hp), infect: P.infect || 0, hurtLimb: P.hurtLimb || 0, painT: Math.max(0, P.painT || 0), fat: FT.TIRED.v, thi: FD.HT.thi, hun: FD.HT.hun, soreS: RT.AFTER.soreS, inv: SV.packInv(INV) }; }
+function packChar() { return { attr: { ...ST.CHAR.attr }, xp: { xp: XV.XP.xp, spent: XV.XP.spent }, hp: Math.round(P.hp), infect: P.infect || 0, hurtLimb: P.hurtLimb || 0, painT: Math.max(0, P.painT || 0), fat: FT.TIRED.v, thi: FD.HT.thi, hun: FD.HT.hun, dThi: FD.HT.dThi, dHun: FD.HT.dHun, soreS: RT.AFTER.soreS, inv: SV.packInv(INV) }; }
 function loadChar(c) {
   for (const k of ST.ATTRS) ST.CHAR.attr[k] = Math.max(0, Math.floor(+c.attr[k]) || 0);
   XV.XP.xp = Math.max(0, c.xp.xp); XV.XP.spent = Math.max(0, c.xp.spent); applyAttrs();
   SV.unpackInv(INV, c.inv, id => !!ITEMS[id]); if (bagOpen()) renderBag();
   P.hp = clamp(Math.round(c.hp), 1, P.mhp); P.infect = clamp(+c.infect || 0, 0, 100); P.hurtLimb = c.hurtLimb || 0; P.painT = Math.max(0, +c.painT || 0); P.bleed = 0; P.st = 100;
-  FT.TIRED.v = clamp(+c.fat || 0, 0, 100); FD.reset(typeof c.thi === 'number' ? clamp(c.thi, 0, 100) : FD.NEEDS.start, typeof c.hun === 'number' ? clamp(c.hun, 0, 100) : FD.NEEDS.start); needS = FT.NOW.s;   // 舊存檔沒有飢渴：當成開場的值
+  FT.TIRED.v = clamp(+c.fat || 0, 0, 100); FD.reset(typeof c.thi === 'number' ? clamp(c.thi, 0, 100) : FD.NEEDS.start, typeof c.hun === 'number' ? clamp(c.hun, 0, 100) : FD.NEEDS.start); FD.HT.dThi = FD.HT.thi <= 0 ? Math.max(0, +c.dThi || 0) : 0; FD.HT.dHun = FD.HT.hun <= 0 ? Math.max(0, +c.dHun || 0) : 0; needS = FT.NOW.s;   // 舊存檔沒有飢渴：當成開場的值；見底的計時也讀回來（審查）
   RT.AFTER.soreS = typeof c.soreS === 'number' ? c.soreS : -1; RT.AFTER.grogT = 0;
   xpHud(); setGunLook();
 }
@@ -1251,7 +1252,7 @@ function needMsg(list) { for (const m of list) if (m) log(m, '#e0a46a'); }
 // 脫水、餓壞了扣生命（T-031）：睡著時會被弄醒；扣到 0 跟被打倒一樣
 function starve(dm, why) {
   if (P.dead) return; if (P.sleep) wakeUp(true, why.includes('thi') ? '你渴醒了。' : '你餓醒了。');
-  P.hp = Math.max(0, P.hp - dm); log(`${FD.HP_MSG[why[0]]}（-${dm}）`, '#e06a5a'); if (P.hp <= 0) downed();
+  P.hp = Math.max(0, P.hp - dm); log(`${FD.HP_MSG[why[0]]}（-${dm}）`, '#e06a5a'); if (P.hp <= 0) { P.healT = 0; P.srch = null; downed(); }   // 跟 hurt 一樣先中斷手上的事（喝水、煮東西；審查）
 }
 function hurt(dm, text) { if (P.dead) return; if (P.sleep) wakeUp(true, '你被痛醒了。'); P.hp = Math.max(0, P.hp - dm); P.hurtT = .6; P.healT = 0; P.srch = null; if (P.rev) { P.rev = null; log('急救被打斷了。', '#e0a46a'); } log(text + `（-${dm}）`, '#e06a5a'); if (Math.random() < .5) { extraDecals.push({ k: 'blood', x: P.x, y: P.z, s: Math.random() * 1e9 }); rebakeAround(P.x, P.z); }
   if (P.hp <= 0) downed(); }

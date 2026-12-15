@@ -67,7 +67,9 @@ run('飢餓與口渴', async t => {
 
   // 存檔：兩條數值跟著存
   await p.evaluate(() => { __G.FD.reset(33, 44); __G.saveGame(); });
-  t.check(await p.evaluate(() => { const s = __G.SV.read(), c = s.team[s.host].ch; return Math.abs(c.thi - 33) < .5 && Math.abs(c.hun - 44) < .5; }), '存檔裡有口渴、飢餓', await p.evaluate(() => { const s = __G.SV.read(); return s && s.team[s.host].ch; }));
+  t.check(await p.evaluate(() => { const s = __G.SV.read(), c = s.team[s.host].ch; return Math.abs(c.thi - 33) < .5 && Math.abs(c.hun - 44) < .5; }), '存檔裡有口渴、飢餓')
+  await p.evaluate(() => { __G.FD.reset(0, 80); __G.FD.HT.dThi = 1800; __G.saveGame(); });
+  t.check(await p.evaluate(() => { const s = __G.SV.read(), c = s.team[s.host].ch; return c.thi === 0 && c.dThi >= 1800 && c.dThi < 3600; }), '口渴見底時存檔：連見底多久也存起來（讀檔後扣生命不會延後）', await p.evaluate(() => { const s = __G.SV.read(); return s && s.team[s.host].ch.dThi; }), await p.evaluate(() => { const s = __G.SV.read(); return s && s.team[s.host].ch; }));
   await p.evaluate(() => { __G.FD.reset(80, 80); __G.P.hp = __G.P.mhp = 99999; __G.SV.remove(); });
 
   // 第二個 PR：可樂留下空罐；罐頭沒有開罐器或刀打不開，用刀比較慢
@@ -90,6 +92,12 @@ run('飢餓與口渴', async t => {
   await until(p, () => __T.has('煮東西'), null, 20000);
   t.check(await cook('pasta') && await until(p, () => __G.P.healT <= 0 && !__G.INV.items.some(i => i.id === 'pasta'), null, 120000), '煮義大利麵：麵用掉', await p.evaluate(() => __G.INV.items));
   t.check(await p.evaluate(() => __G.FD.HT.hun <= 70 && __G.FD.HT.hun > 68) && await sum(p, 'water') === 0 && await sum(p, 'bottle') === 1 && await sum(p, 'pot') === 1, '飢餓 +30（40＋30，扣掉等待時消耗的）、用掉一瓶水留下空瓶，鍋子還在', await p.evaluate(() => [__G.FD.HT, __G.INV.items]));
+  // 煮到一半火熄了：沒有煮成，東西也沒有用掉（審查）
+  await p.evaluate(() => { __G.invAdd('tap', 1); });
+  await until(p, () => __T.has('煮東西'), null, 20000);
+  t.check(await cook('boil') && await until(p, () => __G.P.healT > 0, null, 20000), '開始煮水');
+  await p.evaluate(() => { for (const c of __G.camps) c.until = 0; });
+  t.check(await until(p, () => __G.P.healT <= 0, null, 120000) && await sum(p, 'tap') === 1 && await p.evaluate(() => document.getElementById('msg').innerText.includes('火在你煮好之前熄了')), '煮到一半火熄了：沒有煮成，生水還在', await p.evaluate(() => __G.INV.items));
   await p.evaluate(() => { __G.INV.items.length = 0; });
 
   // 旅館：起點 312 的迷你吧有一瓶礦泉水
