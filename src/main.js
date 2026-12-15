@@ -537,10 +537,9 @@ const HEAL = {
   antibiotic: { t: 1, lbl: '服用', need: () => P.infect > 0, run() { P.infect = Math.max(0, P.infect - ST.medAmt(30)); return '你吞下抗生素。'; }, snd: 'pill', no: '目前沒有感染。' },
 };
 // 食物與水（T-031）：在背包按「喝」「吃」，停下來幾秒（不能移動，被打就中斷、東西不會用掉）；效果在 food.js 的 FOOD
-// 罐頭（第二個 PR）：要有開罐器或刀；用刀開比較慢
-const opener = () => invCount(FD.OPEN.opener) > 0 ? 'opener' : FD.OPEN.knives.find(k => invCount(k) > 0) || '';
-for (const [id, f] of Object.entries(FD.FOOD)) HEAL[id] = { get t() { return f.open && opener() !== 'opener' ? FD.OPEN.knifeT : f.t; }, lbl: f.verb, need: () => !FD.wasted(f) && (!f.open || !!opener()), no: () => f.open && !opener() ? '你身上沒有開罐器，也沒有刀，打不開罐頭。' : f.thi > 0 && !(f.hun > 0) ? '你不渴。' : '你吃不下了。', run: () => eat(id), snd: 'rummage',
-  msg: t => f.open ? `你${opener() === 'opener' ? '用開罐器' : '用刀撬開'}罐頭，停下來吃……（${t} 秒，不能移動）` : `你停下來${f.verb}${ITEMS[id].name}……（${t} 秒，不能移動）` };
+// 食物與水：罐頭有拉環，不需要工具（主人 2026-12-15：開罐器拿掉）
+for (const [id, f] of Object.entries(FD.FOOD)) HEAL[id] = { t: f.t, lbl: f.verb, need: () => !FD.wasted(f), no: () => f.thi > 0 && !(f.hun > 0) ? '你不渴。' : '你吃不下了。', run: () => eat(id), snd: 'rummage',
+  msg: t => `你停下來${f.verb}${ITEMS[id].name}……（${t} 秒，不能移動）` };
 // 營火煮食（第二個 PR）：營火旁、身上有鍋子或空罐，跳清單選要煮什麼；煮的時候要蹲著不動（跟吃東西一樣，被打就中斷、東西不會用掉）
 function cookMenu() {
   if (P.healT > 0 || P.srch) return;

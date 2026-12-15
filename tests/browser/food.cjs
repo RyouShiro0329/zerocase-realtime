@@ -72,15 +72,14 @@ run('飢餓與口渴', async t => {
   t.check(await p.evaluate(() => { const s = __G.SV.read(), c = s.team[s.host].ch; return c.thi === 0 && c.dThi >= 1800 && c.dThi < 3600; }), '口渴見底時存檔：連見底多久也存起來（讀檔後扣生命不會延後）', await p.evaluate(() => { const s = __G.SV.read(); return s && s.team[s.host].ch.dThi; }), await p.evaluate(() => { const s = __G.SV.read(); return s && s.team[s.host].ch; }));
   await p.evaluate(() => { __G.FD.reset(80, 80); __G.P.hp = __G.P.mhp = 99999; __G.SV.remove(); });
 
-  // 第二個 PR：可樂留下空罐；罐頭沒有開罐器或刀打不開，用刀比較慢
+  // 第二個 PR：可樂留下空罐；罐頭有拉環，不需要工具（主人 2026-12-15 拿掉開罐器，原本這裡檢查沒工具打不開、用刀比開罐器慢）
   await p.evaluate(() => { __G.INV.items.length = 0; __G.FD.reset(50, 50); __G.invAdd('cola', 1); __G.useItem('cola'); });
   t.check(await until(p, () => __G.P.healT <= 0 && __G.INV.items.some(i => i.id === 'tin'), null, 60000), '喝完可樂留下空罐', await p.evaluate(() => __G.INV.items));
   await p.evaluate(() => { __G.INV.items.length = 0; __G.invAdd('can_stew', 2); __G.useItem('can_stew'); });
-  t.check(await until(p, () => document.getElementById('msg').innerText.includes('打不開罐頭'), null, 10000) && await sum(p, 'can_stew') === 2, '沒有開罐器也沒有刀：打不開罐頭');
+  const bare = await p.evaluate(() => ({ t: __G.P.healMax, eating: __G.P.healT > 0, msg: document.getElementById('msg').innerText}));
+  t.check(bare.eating && bare.t > 0 && !bare.msg.includes('打不開') && await until(p, () => __G.P.healT <= 0 && __G.INV.items.filter(i => i.id === 'can_stew').reduce((a, i) => a + i.n, 0) === 1, null, 90000), '背包裡只有罐頭、沒有任何工具：直接吃得掉', bare);
   const knife = await p.evaluate(() => { __G.invAdd('fieldKnife', 1); __G.useItem('can_stew'); return __G.P.healMax; });
-  await until(p, () => __G.P.healT <= 0, null, 90000);
-  const opn = await p.evaluate(() => { __G.invAdd('opener', 1); __G.useItem('can_stew'); return __G.P.healMax; });
-  t.check(await until(p, () => __G.P.healT <= 0 && !__G.INV.items.some(i => i.id === 'can_stew'), null, 90000) && knife > opn && opn > 0, '用刀開罐頭比開罐器慢，兩罐都吃掉了', { 刀: knife, 開罐器: opn });
+  t.check(await until(p, () => __G.P.healT <= 0 && !__G.INV.items.some(i => i.id === 'can_stew'), null, 90000) && knife === bare.t, '身上有刀也一樣快（不再分用什麼開），兩罐都吃掉了', { 沒工具: bare.t, 有刀: knife });
   t.check(await p.evaluate(() => __G.FD.HT.hun <= 74 && __G.FD.HT.hun > 72) && await sum(p, 'tin') === 2, '兩罐燉肉：飢餓 +20（50＋可樂 4＋20，扣掉等待時消耗的），留下兩個空罐', await p.evaluate(() => [__G.FD.HT, __G.INV.items]));
   // 營火煮食：鍋子煮沸生水、煮義大利麵（用掉一瓶水，空瓶回來）
   await p.evaluate(() => { __G.INV.items.length = 0; __G.FD.reset(50, 40); for (const [id, n] of [['pot', 1], ['tap', 1], ['pasta', 1], ['firewood', 1], ['lighter', 1]]) __G.invAdd(id, n); __G.useItem('firewood'); });

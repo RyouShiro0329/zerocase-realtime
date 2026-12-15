@@ -60,8 +60,8 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
   ok(D.FOOD.water.leaves === 'bottle' && D.FOOD.water15.leaves === 'bottle15' && D.SINK.fill.bottle === 'tap' && D.SINK.fill.bottle15 === 'tap15', '喝完留下空瓶，空瓶在洗手台裝成生水');
   ok(Object.values(D.FOOD).every(f => f.t > 0 && (f.verb === '喝' || f.verb === '吃') && ((f.thi || 0) > 0 || (f.hun || 0) > 0)), '每樣食物都要停下來幾秒，而且至少補一樣');
   // 第二個 PR：罐頭、煮食
-  ok(D.FOOD.can_stew.open && D.FOOD.can_beans.open && D.FOOD.can_stew.hun === 10 && D.FOOD.can_stew.leaves === 'tin' && D.FOOD.cola.leaves === 'tin', '罐頭要開、飢餓 +10、吃完留下空罐；可樂也留下空罐');
-  ok(D.OPEN.opener === 'opener' && D.OPEN.knives.includes('fieldKnife') && D.OPEN.knifeT > D.FOOD.can_stew.t, '開罐器或野戰軍刀，用刀比較慢');
+  ok(D.FOOD.can_stew.hun === 10 && D.FOOD.can_beans.hun === 10 && D.FOOD.can_stew.leaves === 'tin' && D.FOOD.cola.leaves === 'tin', '罐頭飢餓 +10、吃完留下空罐；可樂也留下空罐');
+  ok(!D.FOOD.can_stew.open && !D.FOOD.can_beans.open && D.OPEN === undefined && D.FOOD.can_stew.t === D.FOOD.can_beans.t, '罐頭有拉環：不需要開罐器或刀（主人 2026-12-15 拿掉開罐器），兩種罐頭吃的時間一樣');
   { const inv = o => id => o[id] || 0;
     ok(!D.cookCheck('boil', inv({ tap: 1 })).ok && D.cookCheck('boil', inv({ tap: 1 })).why === '要有鍋子或空罐', '沒有容器不能煮水');
     ok(!D.cookCheck('boil', inv({ pot: 1, water: 1 })).ok, '沒有生水就不用煮沸');

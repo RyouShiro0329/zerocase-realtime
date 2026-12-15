@@ -12,7 +12,7 @@ export const STAT_PTS = 8, STAT_MAX = 5, KEY = 'zc-rt-build';
 export const LOADOUT_PTS = 10, LOADOUT_MAX = 3;
 const mel = (id, more) => `${MELEE[id].cls === 'heavyMelee' ? '重型' : '輕型'}近戰武器，傷害 ${MELEE[id].dmg[0]}～${MELEE[id].dmg[1]}${MELEE[id].str ? `，力量需求 ${MELEE[id].str}` : ''}。${more || ''}`;
 export const LOADOUT = {
-  water: { c: 1 }, bar: { c: 1 }, coffee: { c: 1 }, can_stew: { c: 1 }, opener: { c: 1 }, lighter: { c: 1 }, firewood: { c: 1 },
+  water: { c: 1 }, bar: { c: 1 }, coffee: { c: 1 }, can_stew: { c: 1 }, lighter: { c: 1 }, firewood: { c: 1 },
   bandage: { c: 1, d: '止血，生命回復一點點。' }, painkiller: { c: 1, d: '服用後 90 秒內體力恢復比較快。' },
   crowbar: { c: 2, d: mel('crowbar') },   // 野戰軍刀、冠軍指虎是角色專武，不能帶、也不放進搜索池（主人 2026-12-15）
   med: { c: 2, d: '恢復大約 45 點生命（智力越高回復越多）。' }, splint: { c: 2, d: '固定手腳的重傷。' }, gunkit: { c: 2 }, pot: { c: 2 },
