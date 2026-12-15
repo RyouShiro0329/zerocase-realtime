@@ -53,7 +53,8 @@ want() {   # $1 組別、$2 名稱：這次要不要跑
 mkdir -p test-results
 REPORT=test-results/report.txt; : > "$REPORT"
 FAIL=0
-. tests/helpers/step.sh   # step、step_info、tally
+. tests/helpers/step.sh   # step、step_info、same_head、tally
+HEAD0="$(git rev-parse --short=7 HEAD 2>/dev/null)"   # 結束時再看一次，中途變了這一輪作廢
 step build node tools/build.cjs
 for t in tests/unit/*.test.cjs; do step "unit-$(basename "$t" .test.cjs)" node "$t"; done
 if [ "$MODE" = fast ]; then
@@ -69,6 +70,7 @@ else
   [ "$RAN" -gt 0 ] || { echo "FAIL 瀏覽器測試一支都沒跑到（模式：$MODE）" >> "$REPORT"; FAIL=1; }
   [ "$MODE" = group ] && echo "（這是第 $GROUP 組；其他組的瀏覽器測試在別台測試機同時跑，各有各的報告）" >> "$REPORT"
 fi
+same_head "$HEAD0" "$(git rev-parse --short=7 HEAD 2>/dev/null)"
 tally >> "$REPORT"
 echo; echo "== 總結"; cat "$REPORT"
 exit $FAIL

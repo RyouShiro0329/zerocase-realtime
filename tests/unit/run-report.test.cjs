@@ -32,9 +32,17 @@ ok(r.rc === 1 && /^FAIL p$/m.test(r.report), '只記錄數字的項目，程式�
 r = run(`step a true; step b false; ${SKIPPER.replace('step a', 'step c')}; step_info p true`, false);
 ok(/^合計：通過 1、失敗 1、略過 1、僅供參考 1$/m.test(r.report), '總結最後一行分開列出通過、失敗、略過、僅供參考各幾項', r.report);
 
+// 測試跑到一半 commit 變了：這一輪作廢（2026-12-15，PR #41 的教訓）
+r = run(`step a true; same_head abc1234 def5678`, false);
+ok(r.rc === 1 && /^FAIL 測試中途 commit 變了（開始 abc1234，結束 def5678）/m.test(r.report) && /^合計：通過 1、失敗 1、/m.test(r.report), '開始和結束時的 commit 不一樣：記成失敗，寫明前後是哪兩個', r.report);
+r = run(`step a true; same_head abc1234 abc1234; same_head "" ""`, false);
+ok(r.rc === 0 && !/^FAIL /m.test(r.report), 'commit 沒變（或不在 git 倉庫裡）：不影響結果', r.report);
+r = run(`same_head abc1234 ""`, false); const r2 = run(`same_head "" abc1234`, false);
+ok(r.rc === 1 && /開始 abc1234，結束 沒有/.test(r.report) && r2.rc === 1 && /開始 沒有，結束 abc1234/.test(r2.report), '只有一邊讀得到 commit：也記成失敗', r.report + r2.report);
 // run.sh 真的有用到這些：效能記錄走 step_info；fast 模式「不跑瀏覽器測試」那一行是直接寫進報告，不經過 step（所以在 GitHub 上不會被算成失敗）
 const RUN = path.resolve(__dirname, '../run.sh');
 const sh = fs.readFileSync(RUN, 'utf8');
+ok(/^HEAD0="\$\(git rev-parse --short=7 HEAD 2>\/dev\/null\)"/m.test(sh) && /^same_head "\$HEAD0" "\$\(git rev-parse --short=7 HEAD 2>\/dev\/null\)"\ntally >> "\$REPORT"$/m.test(sh) && sh.indexOf('HEAD0=') < sh.indexOf('step build '), 'run.sh：建置前記下 commit，總結前再比一次');
 // 瀏覽器測試表（T-034）：組別　記錄方式　名稱　指令
 const table = sh.slice(sh.indexOf("BROWSER='") + 9, sh.indexOf("\n'\n", sh.indexOf("BROWSER='"))).split('\n').filter(l => l.trim()).map(l => { const [g, kind, name, ...cmd] = l.trim().split(/\s+/); return { g, kind, name, file: cmd[0], cmd: cmd.join(' ') }; });
 ok(table.length >= 13 && table.every(t => /^\d+$/.test(t.g) && /^step(_info)?$/.test(t.kind) && /^tests\/browser\/[\w-]+\.cjs$/.test(t.file)), 'run.sh：瀏覽器測試表每一行都是「組別 記錄方式 名稱 指令」', JSON.stringify(table));
