@@ -31,5 +31,12 @@ same_head() {
   [ "$1" = "$2" ] && return 0
   echo "FAIL 測試中途 commit 變了（開始 ${1:-沒有}，結束 ${2:-沒有}）：這一輪作廢，commit 完再重跑" >> "$REPORT"; FAIL=1
 }
+# dirty_note 幾個檔案：有還沒 commit 的修改（數字大於 0）就在報告記一行「注意」。不算失敗（開發中本來就會這樣跑），
+#   但這一輪測的是資料夾裡的內容、不是 commit 裡的：漏 commit 一個檔案時本機會通過，推上去 GitHub 才失敗（健康檢查 2026-12-15）。
+#   開 PR 前的那一輪報告裡不該有這一行。
+dirty_note() {
+  [ "${1:-0}" -gt 0 ] 2>/dev/null || return 0
+  echo "注意 有 $1 個檔案的修改還沒 commit：這一輪測的是資料夾裡的內容，不是 commit 裡的。開 PR 前的那一輪要先 commit 再跑" >> "$REPORT"
+}
 # 總結最後一行：各種結果各有幾項
 tally() { echo "合計：通過 $(grep -c '^PASS ' "$REPORT")、失敗 $(grep -c '^FAIL ' "$REPORT")、略過 $(grep -c '^SKIP ' "$REPORT")、僅供參考 $(grep -c '^INFO ' "$REPORT")"; }

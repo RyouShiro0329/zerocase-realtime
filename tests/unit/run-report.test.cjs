@@ -39,6 +39,11 @@ r = run(`step a true; same_head abc1234 abc1234; same_head "" ""`, false);
 ok(r.rc === 0 && !/^FAIL /m.test(r.report), 'commit 沒變（或不在 git 倉庫裡）：不影響結果', r.report);
 r = run(`same_head abc1234 ""`, false); const r2 = run(`same_head "" abc1234`, false);
 ok(r.rc === 1 && /開始 abc1234，結束 沒有/.test(r.report) && r2.rc === 1 && /開始 沒有，結束 abc1234/.test(r2.report), '只有一邊讀得到 commit：也記成失敗', r.report + r2.report);
+// 有還沒 commit 的修改：報告記一行「注意」，不算失敗（健康檢查 2026-12-15）
+r = run(`step a true; dirty_note 3`, false);
+ok(r.rc === 0 && /^注意 有 3 個檔案的修改還沒 commit/m.test(r.report) && /^合計：通過 1、失敗 0、略過 0、僅供參考 0$/m.test(r.report), '有還沒 commit 的修改：報告記一行「注意」，不算失敗、不算進合計', r.report);
+r = run(`step a true; dirty_note 0; dirty_note ""; dirty_note`, false);
+ok(r.rc === 0 && !/^注意 /m.test(r.report), '沒有還沒 commit 的修改（或不在 git 倉庫裡）：不記這一行', r.report);
 // run.sh 真的有用到這些：效能記錄走 step_info；fast 模式「不跑瀏覽器測試」那一行是直接寫進報告，不經過 step（所以在 GitHub 上不會被算成失敗）
 const RUN = path.resolve(__dirname, '../run.sh');
 const sh = fs.readFileSync(RUN, 'utf8');
@@ -48,6 +53,7 @@ const table = sh.slice(sh.indexOf("BROWSER='") + 9, sh.indexOf("\n'\n", sh.index
 ok(table.length >= 13 && table.every(t => /^\d+$/.test(t.g) && /^step(_info)?$/.test(t.kind) && /^tests\/browser\/[\w-]+\.cjs$/.test(t.file)), 'run.sh：瀏覽器測試表每一行都是「組別 記錄方式 名稱 指令」', JSON.stringify(table));
 const perf = table.filter(t => t.name === 'perf');
 ok(perf.length === 1 && perf[0].kind === 'step_info' && table.every(t => t.name === 'perf' || t.kind === 'step'), 'run.sh：效能記錄用 step_info，其他都用 step');
+ok(/^dirty_note "\$\(git status --porcelain 2>\/dev\/null \| wc -l \| tr -d ' '\)"/m.test(sh) && sh.indexOf('dirty_note "') < sh.indexOf('step build '), 'run.sh：建置前看一次有沒有還沒 commit 的修改');
 ok(/^\s*echo "SKIP 瀏覽器測試（fast 模式不跑）" >> "\$REPORT"/m.test(sh), 'run.sh：fast 模式略過瀏覽器測試那一行不經過 step');
 ok(new Set(table.map(t => t.name)).size === table.length && new Set(table.map(t => t.cmd)).size === table.length, 'run.sh：表裡的名稱、指令都不重複');
 const files = fs.readdirSync(path.resolve(__dirname, '../browser')).filter(f => f.endsWith('.cjs')).map(f => 'tests/browser/' + f).sort();
