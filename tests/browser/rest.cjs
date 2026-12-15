@@ -46,6 +46,9 @@ run('休息與營火', async t => {
   await p.evaluate(() => { __G.FT.TIRED.v = 90; __G.FT.setHour(22); __G.restMenu(); });
   await until(p, () => !!document.querySelector('#cb button[data-k=nap]'), null, 10000);
   const s0 = await p.evaluate(() => { const s = __G.FT.NOW.s; document.querySelector('#cb button[data-k=nap]').click(); return s; });
+  // 躺下時先慢慢闔上眼（主人 2026-12-15）：闔眼時還沒變黑、還沒快轉，眼睛的遮罩在動
+  const cl = await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r({ closing: !!__G.P.sleep?.closing, slp: document.getElementById('slp').hidden, ff: __G.ffOn, v: +getComputedStyle(document.getElementById('dark')).getPropertyValue('--v') || 0, shown: document.getElementById('dark').style.display })))));
+  t.check(cl.closing && cl.slp && !cl.ff && cl.shown === 'block' && cl.v > 0 && cl.v < 1, '躺下：先慢慢闔上眼（還沒變黑、還沒快轉）', cl);
   t.check(await until(p, () => !!__G.P.sleep && !document.getElementById('slp').hidden && __G.paused, null, 10000), '選小睡：躺下、畫面變黑');
   // 快轉：一張畫面裡跑的遊戲時間比平常一張畫面的上限（0.05 秒）多
   const ff = await p.evaluate(() => new Promise(r => { const g0 = __G.gt, on = __G.ffOn; let n = 0; const f = () => { if (++n < 6) requestAnimationFrame(f); else r({ on, per: (__G.gt - g0) / 6 }); }; requestAnimationFrame(f); }));

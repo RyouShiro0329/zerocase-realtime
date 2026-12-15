@@ -73,6 +73,10 @@ export function dreamLine(kind, d, wall) {
 // 雨聲：睡著時每 rainEvery 遊戲秒提一次（室內打在窗上，戶外打在身上）
 export const rainLine = indoor => indoor ? '雨一直打在窗上。' : '雨水打在身上，冷得發抖。';
 
+// 躺下時慢慢闔上眼（主人 2026-12-15）：用失神同一個橢圓形的眼睛，CLOSE.t 秒（現實時間）闔上，中間眼皮輕輕抬一下；闔上之後才變黑畫面、開始快轉
+export const CLOSE = { t: 2.4 };
+const SHUT = [[0, 0], [.45, .62], [.58, .5], [1, 1]];
+
 // 短暫失神（主人 2026-12-14 選）：只在「撐不住了」（疲勞 100%）才有，每 60 秒一次，不用機率。
 // 畫面照主人給的參考影片（第一人稱睜眼、閉眼）：眼睛是寬寬的杏仁形開口、邊緣柔和，半閉時畫面是糊的。
 // 快睡著：眼皮垂下來、撐開、又垂下來，最後撐不住闔上（warn 秒），闔著 dark 秒，再用 open 秒睜開；操作不中斷，只是看不到。疲勞降到 100% 以下就重新計時。
@@ -82,7 +86,7 @@ export const FAINT = { every: 60, warn: 3, dark: 1, open: .6, t: 0 };
 const DROOP = [[0, 0], [.28, .5], [.42, .15], [.68, .8], [.8, .45], [1, 1]];
 const STARTLE = [[0, 1], [.18, .72], [.32, 1], [.6, .3], [.72, .82], [1, 0]];
 const curve = (ks, p) => { p = Math.max(0, Math.min(1, p)); for (let i = 1; i < ks.length; i++) if (p <= ks[i][0]) { const [a, va] = ks[i - 1], [b, vb] = ks[i], t = (p - a) / (b - a); return va + (vb - va) * t * t * (3 - 2 * t); } return ks[ks.length - 1][1]; };
-export const droopCurve = p => curve(DROOP, p), wakeCurve = p => curve(STARTLE, p);
+export const droopCurve = p => curve(DROOP, p), wakeCurve = p => curve(STARTLE, p), closeCurve = p => curve(SHUT, p);
 // 眼睛的形狀：橢圓形的開口。v＝閉了多少。上下的半徑（畫面高的 %）照睜開多少變大；左右的半徑（畫面寬的 %）平常是 EYE.rx（眼角剛好在畫面兩邊外面一點），
 // 快全睜時兩個半徑都再放大，全睜時整個畫面都在開口裡。邊緣從半徑的 EYE.edge 成開始變暗（柔和的邊）
 export const EYE = { rx: 62, ry: 85, edge: .45, wide: .7 };

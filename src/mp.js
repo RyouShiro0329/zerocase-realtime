@@ -96,10 +96,10 @@ export function tick(dt) {
 function myState() {
   const P = H.P, a = H.aim;
   return { k: 'st', f: H.floor(), x: r2(P.x), z: r2(P.z), fx: r2(P.fx), fz: r2(P.fz), ms: r2(P.moveSpeed), rn: P.run ? 1 : 0, a: a.on ? 1 : 0, at: a.on && a.tgt ? a.tgt.id : 0, aT: r2(a.t), hp: Math.round(P.hp), mh: P.mhp, d: P.dead ? 1 : 0, o: P.out ? 1 : 0,
-    dn: r2(P.downT), gb: r2(P.grabT), gbi: P.grabBy ? P.grabBy.id : 0, rt: r2(P.rootT), bl: P.bleed ? 1 : 0, inf: r2(P.infect), hl: P.hurtLimb || 0, sn: P.sneak ? 1 : 0, fl: H.flOn() ? 1 : 0, bu: r2(P.burnT), dz2: r2(P.dazeT), hT: r2(P.healT), sr: r2(H.srch()), sl: P.sleep ? 1 : 0 };   // sl：躺下休息了（T-024：全隊都躺下房主才快轉）
+    dn: r2(P.downT), gb: r2(P.grabT), gbi: P.grabBy ? P.grabBy.id : 0, rt: r2(P.rootT), bl: P.bleed ? 1 : 0, inf: r2(P.infect), hl: P.hurtLimb || 0, sn: P.sneak ? 1 : 0, fl: H.flOn() ? 1 : 0, bu: r2(P.burnT), dz2: r2(P.dazeT), hT: r2(P.healT), sr: r2(H.srch()), sl: P.sleep && !P.sleep.closing ? 1 : 0 };   // sl：躺下休息了（T-024：全隊都躺下房主才快轉）
 }
 function snapshot() {
-  const P = H.P, a = H.aim, ps = [{ i: MP.net.me, n: MP.name, f: H.floor(), x: r2(P.x), z: r2(P.z), fx: r2(P.fx), fz: r2(P.fz), ms: r2(P.moveSpeed), rn: P.run ? 1 : 0, a: a.on ? 1 : 0, hp: Math.round(P.hp), mh: P.mhp, d: P.dead ? 1 : 0, dn: r2(P.downT), sn: P.sneak ? 1 : 0, sr: r2(H.srch()), fl: H.flOn() ? 1 : 0, sl: P.sleep ? 1 : 0 }];   // fl：手電筒開著（T-021：隊友照到的敵人也算在亮處）
+  const P = H.P, a = H.aim, ps = [{ i: MP.net.me, n: MP.name, f: H.floor(), x: r2(P.x), z: r2(P.z), fx: r2(P.fx), fz: r2(P.fz), ms: r2(P.moveSpeed), rn: P.run ? 1 : 0, a: a.on ? 1 : 0, hp: Math.round(P.hp), mh: P.mhp, d: P.dead ? 1 : 0, dn: r2(P.downT), sn: P.sneak ? 1 : 0, sr: r2(H.srch()), fl: H.flOn() ? 1 : 0, sl: P.sleep && !P.sleep.closing ? 1 : 0 }];   // fl：手電筒開著（T-021：隊友照到的敵人也算在亮處）
   for (const R of MP.R.values()) ps.push({ i: R.id, n: R.name, f: R.f, x: r2(R.x), z: R.z, fx: R.fx, fz: R.fz, ms: R.moveSpeed, rn: R.run ? 1 : 0, a: R.aimT > 0 ? 1 : 0, hp: R.hp, mh: R.mhp, d: R.dead ? 1 : 0, o: R.out ? 1 : 0, dn: R.downT, sn: R.sneak ? 1 : 0, sr: R.sr || 0, fl: R.fl ? 1 : 0, sl: R.sleep ? 1 : 0 });
   const pl = players().concat(H.P.dead ? [H.P] : []);
   const near = (x, z) => pl.some(u => Math.hypot(u.x - x, u.z - z) < 24);

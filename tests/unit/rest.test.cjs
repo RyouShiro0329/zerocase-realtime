@@ -88,6 +88,9 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
   ok(R.nearFire([c], 2, 0, R.CAMP.warm) && !R.nearFire([c], 5, 0, R.CAMP.warm), '離營火 3 公尺內才算睡在火邊');
   F.NOW.s = 99 * 3600; ok(!R.nearFire([c], 1, 0, R.CAMP.warm), '熄掉的營火不算');
   ok(R.lureR(0, false) === R.CAMP.lure && near(R.lureR(12, false), R.CAMP.lure * R.CAMP.lureDay) && R.lureR(12, true) === R.CAMP.lure, '火光引怪的範圍：晚上、室內照原本，白天在戶外打折', [R.lureR(0, false), R.lureR(12, false), R.lureR(12, true)]);
+  // 躺下時慢慢闔上眼：從睜開到全閉，中間輕輕抬一下
+  ok(R.closeCurve(0) === 0 && R.closeCurve(1) === 1 && R.CLOSE.t >= 2, '闔眼：從睜開到全閉，至少 2 秒');
+  ok(R.closeCurve(.58) < R.closeCurve(.45) && R.closeCurve(.8) > R.closeCurve(.58), '闔眼中間眼皮輕輕抬一下再闔上', [R.closeCurve(.45), R.closeCurve(.58), R.closeCurve(.8)]);
   // 半夢半醒聽到的動靜（T-024 第三個 PR）
   ok(R.dreamLine('bang', 3, false) === '就在附近有東西在撞門。', '撞門：就在附近', R.dreamLine('bang', 3, false));
   ok(R.dreamLine('zstep', 8, true) === '隔著牆，不遠處傳來拖著腳步的聲音。', '隔著牆、不遠處的腳步聲', R.dreamLine('zstep', 8, true));

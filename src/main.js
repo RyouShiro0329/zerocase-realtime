@@ -912,9 +912,11 @@ async function doAct(a) {
 };
 
 /* =============== 休息與營火（T-024 第二個 PR；規則與數值在 rest.js） =============== */
+let closeP = 1, closeV = 0;   // 躺下時闔眼的進度（1＝闔好了或沒在闔）
 let ffMute = false, faintV = 0, fainted = false, wakeV = 0, wakeP = 1, wakeHard = false, darkLast = '';   // wakeP：睜眼的進度（1＝已經睜開）；wakeHard：是不是被驚醒
 // 快轉的條件：單人＝自己在睡；連線＝還站著的人全都躺下了（由房主快轉，隊友的時間跟著房主跳）
-function ffOn() { if (MP.client) return false; if (!MP.started) return !!P.sleep; const a = [P, ...MP.R.values()].filter(u => !u.dead && !u.out); return a.length > 0 && a.every(u => u.sleep); }
+const asleep = u => !!u.sleep && !u.sleep.closing;   // 還在闔眼的不算睡著（不快轉、不算進全隊都躺下）
+function ffOn() { if (MP.client) return false; if (!MP.started) return asleep(P); const a = [P, ...MP.R.values()].filter(u => !u.dead && !u.out); return a.length > 0 && a.every(asleep); }
 // 這一層的床、沙發（地圖物件的座標從 1 開始，佔 w×h 格）
 const RESTC = {};
 const restSpots = () => RESTC[F.id] || (RESTC[F.id] = F.objects.filter(o => o.kind === 'bed' || o.kind === 'sofa').map(o => ({ place: o.kind, name: o.name || RT.REST.placeName[o.kind], x0: o.x - 1, z0: o.y - 1, x1: o.x - 1 + (o.w || 1), z1: o.y - 1 + (o.h || 1) })));
@@ -946,11 +948,12 @@ function startRest(kind, pl = restPlace(), fire = pl.place === 'floor' && RT.nea
   P.sleep = RT.begin(kind, pl.place, fire); paused = true; stick.L = stick.R = null; aim.on = false; aim.tgt = null; P.burst = 0; P.relT = 0; P.fixT = 0; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none');
   if (MP.client) mpOut(['chr', SV.devId(), packChar()]);   // 隊友：躺下那一刻的角色送給房主，全隊都躺下時一起存
   DRM.length = 0; rainS = FT.NOW.s; $('slpH').innerHTML = '';
-  wakeV = 0; wakeP = 1; $('slp').hidden = false; slpHud(); log(pl.place === 'floor' ? '你靠著背包躺下，閉上眼睛。' : `你在${pl.name}上躺下，閉上眼睛。`);
+  P.sleep.closing = true; closeP = 0;   // 先慢慢闔上眼，闔上了才變黑畫面（主人 2026-12-15）
+  wakeV = 0; wakeP = 1; slpHud(); log(pl.place === 'floor' ? '你靠著背包躺下，閉上眼睛。' : `你在${pl.name}上躺下，閉上眼睛。`);
 }
 // startled：被驚醒（畫面慢慢亮起、有幾秒動作遲鈍）；自己睡飽或自己起來就沒有
 function wakeUp(startled, msg) {
-  const S = P.sleep; if (!S) return; P.sleep = null; $('slp').hidden = true; if ($('card').hidden && !bagUp) paused = false; last = performance.now();
+  const S = P.sleep; if (!S) return; P.sleep = null; $('slp').hidden = true; closeP = 1; closeV = 0; if ($('card').hidden && !bagUp) paused = false; last = performance.now();
   const r = RT.wake(S, startled), hh = Math.floor(r.hours + 1e-6), mm = Math.floor((r.hours - hh) * 60 + 1e-6); wakeP = 0; wakeHard = !!startled; wakeV = 1;
   log(`${msg}睡了 ${hh} 小時 ${mm} 分，疲勞 ${Math.round(r.from)}% → ${Math.round(r.to)}%。`, startled ? '#e0a46a' : '#9fc79a');
   if (r.sore) log('地板太硬，你全身痠痛。（瞄準線暫時變粗）', '#e0a46a');
@@ -1247,15 +1250,16 @@ function frame(now) {
   for (let i = fx3.length - 1; i >= 0; i--) { const f = fx3[i]; f.t += dt || .016; f.o.material.opacity = 1 - f.t / f.d; if (f.t > f.d) { scene.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); fx3.splice(i, 1); } }
   aimLine(); senseDraw(dt);
   // 繪製（測試用 ?norender=1：連線測試只檢查邏輯和連線，不畫 3D 畫面，避免好幾頁同時用軟體算圖把測試機的 CPU 吃光）
-  if (!NORENDER && !P.sleep) { renderer.setRenderTarget(rt); renderer.render(scene, cam); }   // 睡覺時畫面是黑的，不畫 3D，把時間留給快轉
+  if (!NORENDER && !asleep(P)) { renderer.setRenderTarget(rt); renderer.render(scene, cam); }   // 睡著時畫面是黑的，不畫 3D，把時間留給快轉（還在闔眼時照畫）
   const calls = renderer.info.render.calls; renderer.setRenderTarget(null); window.__calls = calls;
   post.uniforms.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
   post.uniforms.uT.value = now / 1000; post.uniforms.uRain.value = rainOn && !INDOOR ? 1 : 0; post.uniforms.uHurt.value = P.hurtT / .6 + (P.hp < 60 ? .35 + .15 * Math.sin(now / 250) : 0);
   { const v = FT.vig(); tiredV += (v - tiredV) * Math.min(1, (dt || .016) * 1.5); post.uniforms.uTired.value = tiredV * (.8 + .08 * Math.sin(now / 900)); }   // 疲勞（T-024）：非常累時畫面邊緣變暗，慢慢暗下來、微微起伏
   skyLight();
-  { if (wakeP < 1) { wakeP = Math.min(1, wakeP + (dt || .016) / (wakeHard ? RT.REST.wakeFade : RT.REST.wakeSoft)); wakeV = wakeHard ? RT.wakeCurve(wakeP) : 1 - wakeP * wakeP * (3 - 2 * wakeP); } else wakeV = 0; const v = Math.max(faintV, wakeV).toFixed(2); if (darkLast !== v) { darkLast = v; const D = $('dark').style; D.setProperty('--v', v); D.setProperty('--ry', RT.eyeRy(+v) + '%'); D.setProperty('--rx', RT.eyeRx(+v) + '%'); D.display = +v > 0 ? 'block' : 'none'; } }   // 短暫失神、驚醒時慢慢亮起：中間一個橢圓形的開口，像眼睛（主人 2026-12-14：不要整個直接黑掉、要橢圓形，照參考影片：快睡著是撐不住闔上，驚醒是睜開一條縫又闔上、再慢慢睜開）
+  if (P.sleep?.closing) { closeP = Math.min(1, closeP + (dt || .016) / RT.CLOSE.t); closeV = RT.closeCurve(closeP); if (closeP >= 1) { P.sleep.closing = false; closeV = 0; $('slp').hidden = false; slpHud(); } }
+  { if (wakeP < 1) { wakeP = Math.min(1, wakeP + (dt || .016) / (wakeHard ? RT.REST.wakeFade : RT.REST.wakeSoft)); wakeV = wakeHard ? RT.wakeCurve(wakeP) : 1 - wakeP * wakeP * (3 - 2 * wakeP); } else wakeV = 0; const v = Math.max(faintV, wakeV, closeV).toFixed(2); if (darkLast !== v) { darkLast = v; const D = $('dark').style; D.setProperty('--v', v); D.setProperty('--ry', RT.eyeRy(+v) + '%'); D.setProperty('--rx', RT.eyeRx(+v) + '%'); D.display = +v > 0 ? 'block' : 'none'; } }   // 短暫失神、驚醒時慢慢亮起：中間一個橢圓形的開口，像眼睛（主人 2026-12-14：不要整個直接黑掉、要橢圓形，照參考影片：快睡著是撐不住闔上，驚醒是睜開一條縫又闔上、再慢慢睜開）
 
-  if (!NORENDER && !P.sleep) renderer.render(postScene, postCam);
+  if (!NORENDER && !asleep(P)) renderer.render(postScene, postCam);
   uiT -= dt || .016; if (uiT <= 0) { uiT = .15; hud(); }
   frames++; if (now - fpsT > 1000) { fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; if (started && HQ && !qChecked && (qN = (qN || 0) + 1) >= 4) { qChecked = true; if (fps < 28) { setQ(false); log('畫面有點卡，已自動降低畫質。（可以在「設定」切回）', '#e0a46a'); } } }
   if (!started && pending === 0 && !ready) { ready = true; $('enter').disabled = $('enterNoFs').disabled = false; $('enter').textContent = '進入遊戲'; }
