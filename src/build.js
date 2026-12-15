@@ -20,6 +20,7 @@ function load() { let b = null; try { b = JSON.parse(localStorage.getItem(KEY));
   if (!b.name) try { b.name = (localStorage.getItem('zc-rt-name') || '').trim().slice(0, 10); } catch (e) { }   // 舊版存在裝置上的連線名字
   return b; }
 export const CB = load();
+export function reload() { const b = load(); CB.name = b.name; CB.st = b.st; }   // 帳號換成雲端的角色之後（T-033）重新讀一次
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(CB)); } catch (e) { } };
 export const charName = () => CB.name.trim() || '倖存者';
 // 加減一點：成功回傳 true
