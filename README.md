@@ -12,7 +12,7 @@ npm install                 # three.js、esbuild、playwright
 node tools/build.cjs        # 產生 dist/index.html 與 dist/assets/
 bash tests/run.sh fast      # 快速檢查（約 10 秒）
 bash tests/run.sh only solo # 再加上指定的幾支瀏覽器測試（名稱看 tests/run.sh 開頭那張表）
-bash tests/run.sh           # 完整測試（全部瀏覽器測試，約 30 分鐘；GitHub 上分 4 組同時跑，約 10 分鐘）
+bash tests/run.sh           # 完整測試（全部瀏覽器測試，GitHub 測試機上一支接一支約 33 分鐘；GitHub 上分 4 組同時跑，最慢的一組約 10 分鐘，另加安裝約 1 分鐘）
 ```
 
 規則與現況：`AGENTS.md` → `docs/RULES.md` → `docs/HANDOFF.md`。

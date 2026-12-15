@@ -4,7 +4,7 @@
 #   bash tests/run.sh only 名稱…      再加上指定的幾支瀏覽器測試（名稱是下面那張表的第三欄，例如 only solo mp-relay）；
 #                                     本機開 PR 前用這個，沒跑的那幾支在報告裡記 SKIP（docs/RULES.md 第五節）
 #   bash tests/run.sh group 組別      再加上那一組的瀏覽器測試；GitHub 上分組同時跑（.github/workflows/test.yml）
-#   bash tests/run.sh                 完整：全部瀏覽器測試一支接一支跑（GitHub 測試機上約 30 分鐘）
+#   bash tests/run.sh                 完整：全部瀏覽器測試一支接一支跑（GitHub 測試機上約 33 分鐘）
 # 結果寫在 test-results/report.txt；任何一項失敗，結束碼就不是 0
 # 在 GitHub 上（CI=true）被略過的項目算失敗；效能記錄標 INFO，不算通過也不算失敗
 cd "$(dirname "$0")/.." || exit 1
@@ -13,8 +13,9 @@ cd "$(dirname "$0")/.." || exit 1
 # 新增瀏覽器測試時在這裡加一行，放進目前最快跑完的那一組；tests/unit/run-report.test.cjs 會檢查
 # tests/browser/ 的每一支都在表裡、表裡的組別跟 GitHub 測試設定的組別一致（漏掉就等於沒人跑）。
 # 分組依據（2026-12-15 PR #42、#43 兩輪 GitHub 測試機的秒數，取慢的那一次）：solo 595、food 291、rot-touch 290、perf 143、rest 127、hotel 123、
-# pc 101、save 84、fatigue 55、body 52、mp-relay 41、mp-direct 40、mp-4p 34、acct 20。第 1 組 595、第 2 組 433、第 3 組 502、第 4 組 465。
-# 同一支測試在不同測試機上可以差到 1.5 倍，所以每一組留了餘裕；solo 單獨一支就佔一組（HANDOFF T-036）。
+# pc 101、save 84、fatigue 55、body 52、mp-relay 41、mp-direct 40、mp-4p 34、acct 20。第 1 組 595、第 2 組 433、第 3 組 502、第 4 組 466。
+# 同一支測試在不同測試機上可以差到 1.5 倍：第 2～4 組照這個倍數算還在 12 分鐘內；第 1 組只有 solo 一支，慢的機器上會超過（約 15 分鐘），
+# 要拆開 solo 才解決（HANDOFF T-036）。「12 分鐘」算的是 bash tests/run.sh group 那一步，不含安裝（docs/RULES.md 第五節）。
 BROWSER='
 1 step      solo       tests/browser/solo.cjs
 2 step      rot-touch  tests/browser/rot-touch.cjs
