@@ -79,6 +79,28 @@ const assert = require('assert'), path = require('path'), { pathToFileURL } = re
 
   // 再登入同一個帳號：這台裝置是幽靈帳號時玩過（兩邊都有進度）→ 問
   await A.login(); ok(A.ACCT.ask, '再綁定、兩邊不一樣：問玩家');
-  await tick();
+  await A.choose('local'); await tick();
+
+  // PR #40 審查：上一份還沒傳完（真的 Firebase 沒網路時 set 會一直等、不會失敗）就不送下一份
+  let hang = null, hangN = 0; const set0 = be.set; be.set = () => { hangN++; return new Promise(r => { hang = r; }); };
+  const quick = pr => Promise.race([pr, new Promise(r => setTimeout(r, 50))]);   // 上傳卡住時測試不要跟著卡住
+  mem['zc-rt-runs'] = '40'; A.tick(); await tick(); mem['zc-rt-runs'] = '41'; await quick(A.tick()); await quick(A.tick());
+  ok(hangN === 1 && A.ACCT.pushing, '上一份還在上傳：不再排下一份', hangN);
+  ok(await quick(A.syncNow()) === false && A.ACCT.msg.includes('還在上傳'), '還在上傳時按「現在同步」：告訴玩家', A.ACCT.msg);
+  hang(777); await tick(); await tick();
+  ok(!A.ACCT.pushing && A.ACCT.st.at === 777, '傳完了：記下雲端回傳的時間（真的 Firebase 是伺服器時間，不用這台的時鐘）', A.ACCT.st.at);
+  be.set = set0; await A.tick(); ok(cloud['rtsaves/u1'].k['zc-rt-runs'] === '41', '傳完之後還有新的變動：接著上傳');
+
+  // PR #40 審查：不在第一頁、主頁時（例如存檔頁）雲端比較新：不直接換，改成問，並通知畫面帶玩家去帳號頁
+  let asked = 0, rest = false; await A.logout(); A.ACCT.ready = false;
+  await A.init({ started: () => false, canApply: () => rest, asked: () => asked++, applied: () => applied++, refresh: () => { } }, be);
+  await A.login(); if (A.ACCT.ask) await A.choose('local');
+  cloud['rtsaves/u1'] = { k: { 'zc-rt-runs': '50' }, t: A.ACCT.st.at + 1000 }; const ap = applied;
+  await A.recheck(); ok(A.ACCT.ask && asked === 1 && applied === ap && mem['zc-rt-runs'] === '41', '停在存檔頁時雲端比較新：不換，改成問', { asked, runs: mem['zc-rt-runs'] });
+  await A.choose('cloud'); ok(mem['zc-rt-runs'] === '50' && !A.ACCT.ask, '玩家選「用雲端的」才換');
+  // PR #40 審查：切回遊戲分頁時重新比一次（兩台都開著，另一台玩過）：停在主頁就直接換
+  rest = true; cloud['rtsaves/u1'] = { k: { 'zc-rt-runs': '60' }, t: A.ACCT.st.at + 1000 };
+  await A.recheck(); ok(mem['zc-rt-runs'] === '60' && !A.ACCT.ask, '切回分頁、停在主頁、另一台玩過：直接換成雲端的');
+  A.ACCT.ask = { cloud: {}, loc: {} }; const g0 = sets; mem['zc-rt-runs'] = '61'; await A.recheck(); ok(sets === g0 && mem['zc-rt-runs'] === '61', '正在問玩家時切回分頁：不重新比、不上傳'); A.ACCT.ask = null;
   console.log(`✓ acct：${n} 項通過`); process.exit(0);
 })().catch(e => { console.error('✗ acct：' + e.message); process.exit(1); });

@@ -54,9 +54,21 @@ run('帳號', async t => {
   await p.click('#gacct [data-ac="local"]');
   t.check(await until(p, () => __ACCTFAKE.cloud().k['zc-rt-runs'] === '9' && !__G.AC.ACCT.ask, null, 5000), '選「用這台裝置的」：雲端變成這台的');
 
+  // PR #40 審查：停在建立倖存者頁時（手上拿著舊的角色）另一台改了雲端，切回分頁重新比對：不直接換，帶到帳號頁問
+  await p.click('#enterNoFs'); await p.waitForSelector('#mpHost'); await p.click('#ghome [data-cat="custom"]');
+  t.check(await until(p, () => !document.getElementById('gcreate').hidden, null, 5000), '進到建立倖存者頁');
+  await p.evaluate(() => { __ACCTFAKE.other(); document.dispatchEvent(new Event('visibilitychange')); });
+  t.check(await until(p, () => !document.getElementById('gacctp').hidden && document.getElementById('gaBody').innerText.includes('用雲端的'), null, 10000), '切回分頁、另一台改過：帶到帳號頁問要用哪一份，不直接換');
+  t.check(await p.evaluate(() => localStorage.getItem('zc-rt-runs') === '9'), '選之前這台的進度不變');
+  await p.click('#gaBody [data-ac="cloud"]');
+  t.check(await until(p, () => localStorage.getItem('zc-rt-runs') === '12' && document.getElementById('gRuns').textContent === '12', null, 5000), '選「用雲端的」：換成雲端的，主頁的遊玩次數跟著變');
+  // 停在主頁時切回分頁、另一台改過：直接換
+  await p.click('#gaBack'); await p.evaluate(() => { __ACCTFAKE.other(); document.dispatchEvent(new Event('visibilitychange')); });
+  t.check(await until(p, () => localStorage.getItem('zc-rt-runs') === '15' && document.getElementById('gRuns').textContent === '15' && !document.getElementById('ghome').hidden, null, 10000), '停在主頁、切回分頁、另一台改過：直接換成雲端的');
+  await gate1(); await until(p, () => __G.AC.ACCT.pulled, null, 10000);
   // 登出：進度留在這台
   await p.click('#gacct [data-ac="out"]');
-  t.check(await until(p, () => document.getElementById('gacct').innerText.includes('幽靈帳號') && localStorage.getItem('zc-rt-runs') === '9', null, 5000), '登出：變回幽靈帳號，進度留在這台裝置');
+  t.check(await until(p, () => document.getElementById('gacct').innerText.includes('幽靈帳號') && localStorage.getItem('zc-rt-runs') === '15', null, 5000), '登出：變回幽靈帳號，進度留在這台裝置');
   // 登入視窗被關掉
   await p.evaluate(() => { __ACCTFAKE.failLogin = true; }); await p.click('#gacct [data-ac="go"]');
   t.check(await until(p, () => document.getElementById('gacct').innerText.includes('登入視窗被關掉了'), null, 5000), '登入視窗被關掉：寫原因，還是幽靈帳號');

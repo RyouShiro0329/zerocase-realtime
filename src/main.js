@@ -1409,8 +1409,8 @@ function enterFull() { const el = document.documentElement;
 // 遊玩次數存在這台裝置（每開一局加 1）；碎片、通關還沒有系統，先顯示 0；劇情角色、訪客尚未開放
 const RUNS_KEY = 'zc-rt-runs', runs = () => { try { return Math.max(0, parseInt(localStorage.getItem(RUNS_KEY), 10) || 0); } catch (e) { return 0; } };   // 瀏覽器擋住儲存時當成 0
 function toMenu(full) { audio(); if (full) enterFull(); $('gate1').hidden = true; $('gate2').hidden = false; $('load').classList.add('g2'); $('gRuns').textContent = runs(); gView('home'); }
-let setHome = null;
-function gView(v) { $('ghome').hidden = v !== 'home'; $('gjoin').hidden = v !== 'join'; $('glob').hidden = v !== 'lob'; $('gcreate').hidden = v !== 'create'; $('gsave').hidden = v !== 'save'; $('gacctp').hidden = v !== 'acct'; }
+let setHome = null, GV = 'home';   // GV：第二頁現在在哪一頁
+function gView(v) { GV = v; $('ghome').hidden = v !== 'home'; $('gjoin').hidden = v !== 'join'; $('glob').hidden = v !== 'lob'; $('gcreate').hidden = v !== 'create'; $('gsave').hidden = v !== 'save'; $('gacctp').hidden = v !== 'acct'; }
 // 有存檔時先問（T-024 第三個 PR，主人選「點卡片時先問」）：繼續 → go(存檔)；新的一局要再確認一次，確認後馬上刪掉存檔 → go(null)。沒有存檔直接 go(null)
 function askSave(host, go) {
   const S = SV.read(); CONT = null; CLAIMED.clear(); if (!S) return go(null);
@@ -1437,7 +1437,10 @@ $('ghome').querySelector('[data-g="set"]').onclick = () => { setHome = setHome |
 const saveLine = str => { let S = null; try { S = JSON.parse(str); } catch (e) { } return SV.valid(S) ? SV.summary(S, FLOORS[S.f]?.name || '旅館', { day: FT.clockOf(S.t).day, hhmm: FT.hhmm(S.t) }) : ''; };
 bindAcct({ saveLine, inGame: () => started, back: () => gView('home') });
 $('sAcct').onclick = () => { closeSet(); gView('acct'); openAcctPage(); };
-const acctGo = () => AC.init({ started: () => started, applied: () => { BD.reload(); $('gRuns').textContent = runs(); }, refresh: renderAcct }, null, fbCore);
+// 只有停在第一頁、主頁、帳號頁才直接換成雲端的；在存檔頁、建立倖存者時改成問，並帶玩家到帳號頁（手上那份存檔、角色可能是舊的；PR #40 審查）
+const atRest = () => !started && (!$('gate1').hidden || GV === 'home' || GV === 'acct');
+const acctAsk = () => { if (!started && $('gate1').hidden && (GV === 'save' || GV === 'create')) { CONT = null; gView('acct'); openAcctPage(); } };
+const acctGo = () => AC.init({ started: () => started, canApply: atRest, asked: acctAsk, applied: () => { BD.reload(); $('gRuns').textContent = runs(); }, refresh: renderAcct }, null, fbCore);
 if (document.readyState === 'loading') addEventListener('DOMContentLoaded', acctGo); else acctGo();   // 等網頁讀完（試玩版、測試的假後端在後面才裝上）
 // me：連線讀檔時房主送來的、這台裝置上次的角色（凍結中的那一筆）
 function startGame(me) {
