@@ -563,6 +563,7 @@ export function computeLit() {
 
 /* ---------------- 切換樓層 ---------------- */
 const CACHE = {};
+export const cacheOf = id => CACHE[id] || null;   // 存檔用（T-024 第三個 PR）：某一層的門、建築（看過了沒）
 export function setFloor(f) {
   let c = CACHE[f.id];
   if (!c) {

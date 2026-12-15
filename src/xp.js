@@ -30,7 +30,7 @@ export const levelOf = xp => { let L = 0; while (need(L + 1) <= xp + 1e-9) L++; 
 // 屬性目前 v 點，再加 1 點要花幾點
 export const cost = v => Math.floor(Math.max(0, v) / 5) + 1;
 
-// 目前角色的經驗（存檔 T-024 做好之前，重新整理就歸零）。spent＝已經花掉的點數
+// 目前角色的經驗（跟著存檔，T-024 第三個 PR；沒有存檔時重新整理就歸零）。spent＝已經花掉的點數
 export const XP = { xp: 0, spent: 0 };
 export const level = () => levelOf(XP.xp);
 export const points = () => level() - XP.spent;

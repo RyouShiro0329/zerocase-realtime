@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 用法：bash tests/run.sh [fast]
 #   fast：建置＋單元測試（約 10 秒）
-#   不加：再加上瀏覽器測試（單人、電腦操作、旅館、假橫向觸控、兩人直連、兩人轉送、四人、人物模型、時間與疲勞、休息與營火、效能記錄；約 5～8 分鐘）
+#   不加：再加上瀏覽器測試（單人、電腦操作、旅館、假橫向觸控、兩人直連、兩人轉送、四人、人物模型、時間與疲勞、休息與營火、存檔與讀檔、效能記錄；約 5～8 分鐘）
 # 結果寫在 test-results/report.txt；任何一項失敗，結束碼就不是 0
 # 在 GitHub 上（CI=true）被略過的項目算失敗；效能記錄標 INFO，不算通過也不算失敗
 cd "$(dirname "$0")/.." || exit 1
@@ -22,6 +22,7 @@ if [ "$1" != "fast" ]; then
   step browser-body node tests/browser/body.cjs
   step browser-fatigue node tests/browser/fatigue.cjs
   step browser-rest node tests/browser/rest.cjs
+  step browser-save node tests/browser/save.cjs
   step_info browser-perf node tests/browser/perf.cjs   # 只記錄畫面張數，報告標 INFO（僅供參考）
 else
   echo "SKIP 瀏覽器測試（fast 模式不跑）" >> "$REPORT"
