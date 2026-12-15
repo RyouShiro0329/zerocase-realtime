@@ -35,10 +35,12 @@ export const tier = (v = TIRED.v) => TIERS[tierIx(v)];
 // 每遊戲小時累積多少 %：act＝'' 站著、'move' 走路、'run' 跑步
 export const rate = act => 100 / FAT.full * (1 + (act === 'run' ? FAT.run : act === 'move' ? FAT.move : 0));
 // 過了 dt 秒（現實時間）；回傳有沒有跨進更累的一段（畫面用來提示）
-export function tire(dt, act) { const a = tierIx(); TIRED.v = Math.min(100, TIRED.v + rate(act) * dt * TIME.scale / 3600); return tierIx() > a; }
+export function tire(dt, act) { const a = tierIx(); TIRED.v = Math.min(100, TIRED.v + rate(act) * NEED.tire * dt * TIME.scale / 3600); return tierIx() > a; }
 export function swing() { const a = tierIx(); TIRED.v = Math.min(100, TIRED.v + FAT.swing); return tierIx() > a; }
 // 疲勞以外、暫時疊上去的倍率（T-024 第二個 PR）：剛被驚醒的幾秒動作遲鈍、睡地板醒來痠痛（瞄準線變粗）；由 rest.js 的 afterTick 設定
 export const EXTRA = { slow: 1, move: 1, spread: 1 };
-export const slowK = () => tier().slow * EXTRA.slow, workK = () => tier().work, moveK = () => tier().move * EXTRA.move, stamK = () => tier().stam, spreadK = () => tier().spread * EXTRA.spread, vig = () => tier().vig;
+// 飢餓與口渴（T-031）的懲罰倍率，由 food.js 的 apply 寫入；tire：很渴或很餓時疲勞累積快 ×1.5
+export const NEED = { slow: 1, work: 1, move: 1, spread: 1, tire: 1 };
+export const slowK = () => tier().slow * EXTRA.slow * NEED.slow, workK = () => tier().work * NEED.work, moveK = () => tier().move * EXTRA.move * NEED.move, stamK = () => tier().stam, spreadK = () => tier().spread * EXTRA.spread * NEED.spread, vig = () => tier().vig;
 // 跨進每一段時的提示
 export const TIER_MSG = ['', '你開始覺得累了，手上的動作慢了一點。', '你很累了：瞄不穩，腳步也變重。', '你精疲力竭，眼前發黑。該找地方休息了。', '你快撐不住了，連槍都舉不穩。'];
