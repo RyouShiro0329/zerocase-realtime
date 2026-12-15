@@ -10,7 +10,7 @@ import { openNet } from './net.js';
 import { devId } from './save.js';
 import { markerGeo, markerList, lobVis, landFire, landGoo, addFire, addTrap, nadeAdd, trapRemove, spawnEnemy, dropEnemy, skillDef, breakDoor, updateHazardsOnly } from './enemies.js';
 
-export const MP = { dev: new Map(), on: false, host: false, client: false, net: null, name: '', R: new Map(), cur: null, started: false, bq: [], q: new Map(), sendT: 0, syncT: 0, doorHold: new Map(), lastSnap: 0, order: [] };
+export const MP = { dev: new Map(), startMsg: new Map(), on: false, host: false, client: false, net: null, name: '', R: new Map(), cur: null, started: false, bq: [], q: new Map(), sendT: 0, syncT: 0, doorHold: new Map(), lastSnap: 0, order: [] };
 let H = null;
 export function initMP(h) { H = h; }
 const MAXP = 4, RATE = 1 / 15;
@@ -179,8 +179,8 @@ function hostEv(from, ev) {
   else if (t === 'hz' && ev[1] === 'trapRm') { trapRemove(...ev[2]); for (const o of MP.R.values()) if (o.id !== from) toP(o, ev); }
   else if (t === 'loot' || t === 'gpick' || t === 'gdrop') { const r = H.hostLoot(ev); if (r && R) toP(R, r); }
   else if (t === 'xpE') { if (ev[1] === 'jam' || ev[1] === 'service') H.xpGive(ev[1]); }   // 隊友自己做完會給經驗的事（T-023，只有排除卡彈、保養；殺敵、搜索、急救由房主自己判定）：房主照同一層的人數平分
-  else if (t === 'camp' || t === 'campF') H.hostCamp(ev);
-  else if (t === 'chr') H.teamChar(R, ev[1], ev[2]);   // 隊友躺下那一刻的角色（T-024 第三個 PR）：全隊都躺下時房主一起存   // 隊友生火、添柴（T-024）：營火由房主記著，跟地上物品一起同步給大家
+  else if (t === 'camp' || t === 'campF') H.hostCamp(ev);   // 隊友生火、添柴（T-024）：營火由房主記著，跟地上物品一起同步給大家
+  else if (t === 'chr') H.teamChar(R, ev[1], ev[2]);   // 隊友躺下那一刻的角色（T-024 第三個 PR）：全隊都躺下時房主一起存
   else if (t === 'rev') H.hostRevive(from, ev[1]);   // 隊友救好了某人（T-022）：房主判定，結果回給動手的人
   else if (t === 'free') { const e = H.Z.find(e => e.id === ev[1]); if (e && !e.dead) { e.stag = .9; H.moveUnit(e, ev[2], ev[3]); } }
 }
@@ -223,10 +223,16 @@ export function myShot(snd, trs, mz) {
 export function hostFloor(id, ax, az, text) { if (MP.host && MP.started) MP.bq.push(['floor', id, ax, az, text]); }
 
 /* ---------- 開始遊戲 ---------- */
-function sendStart(id) {
+// 送「開始」給一位隊友。讀檔要先知道他的裝置編號（hello 帶來的）才能把上次的角色交給他，所以還沒收到 hello 時先等（PR #39 審查：房主先開始、隊友晚到或重連時，
+// link 比 hello 先到，原本會直接用新角色開始）；最多等 WAIT_HELLO 毫秒，還是沒有就照新角色開始。同一位隊友已經送過的，重送同一份（不再認領一次）
+const WAIT_HELLO = 5000;
+function sendStart(id, force) {
+  if (!MP.net) return; const sent = MP.startMsg.get(id); if (sent) { MP.net.send(id, sent); return; }
+  if (!MP.dev.has(id) && !force) { setTimeout(() => { if (MP.net && MP.started && !MP.startMsg.has(id) && MP.net.roster.some(x => x.id === id)) sendStart(id, true); }, WAIT_HELLO); return; }
   const P = H.P; MP.order = [MP.net.me, ...MP.net.roster.filter(x => !x.host).map(x => x.id)];
-  const dev = MP.dev.get(id), me = H.claimFor(id, dev), R = MP.R.get(id); if (R && dev) { R.dev = dev; if (me) R.ch = me.ch; }   // 讀檔：這位隊友上次的角色與位置
-  MP.net.send(id, { k: 'start', f: H.floor(), x: P.x, z: P.z, order: MP.order, me: me && me.f === H.floor() ? me : me ? { ch: me.ch } : null });
+  const dev = MP.dev.get(id), me = H.claimFor(id, dev), R = remote(id, (MP.net.roster.find(x => x.id === id) || {}).name); if (dev) { R.dev = dev; if (me) R.ch = me.ch; }   // 讀檔：這位隊友上次的角色與位置
+  const msg = { k: 'start', f: H.floor(), x: P.x, z: P.z, order: MP.order, me: me && me.f === H.floor() ? me : me ? { ch: me.ch } : null };
+  MP.startMsg.set(id, msg); MP.net.send(id, msg);
 }
 function startClient(o) {
   if (MP.started) return; MP.started = true; MP.order = o.order || [];

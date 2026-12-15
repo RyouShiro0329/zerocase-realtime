@@ -550,7 +550,7 @@ bindBag({
 bindChar({
   onOpen() { paused = true; bagUp = true; stick.L = stick.R = null; aim.on = false; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none'); },
   onClose() { paused = false; bagUp = false; last = performance.now(); hud(); },
-  name: () => MP.name || BD.charName(), face: () => $('face').src, vit: () => ({ hp: P.hp, mhp: P.mhp, st: P.st, fat: FT.TIRED.v, fatName: FT.tierIx() ? FT.tier().name : '' }),
+  name: () => MP.name || myName(),   // 單人讀檔：用存檔裡的名字（PR #39 審查） face: () => $('face').src, vit: () => ({ hp: P.hp, mhp: P.mhp, st: P.st, fat: FT.TIRED.v, fatName: FT.tierIx() ? FT.tier().name : '' }),
   raised(k) { applyAttrs(); xpHud(); log(`${ST.ATTR_NAME[k]}提升到 ${ST.CHAR.attr[k]}。`, '#9fc79a'); },
 });
 $('mChr').onclick = () => { audio(); closeDD(); if (!$('card').hidden || bagOpen() || pickOpen() || setOpen() || equipOpen()) return; charOpen() ? closeChar() : openChar(); };
@@ -1055,7 +1055,9 @@ function saveGame() {
 function teamChar(R, dev, ch) { if (!R || typeof dev !== 'string' || !SV.validChar(ch)) return; R.dev = dev; R.ch = ch; if (ffOn()) { saveGame.quiet = true; try { saveGame(); } finally { saveGame.quiet = false; } } }
 // 連線讀檔：隊友的裝置編號有凍結中的角色就交給他（同一個角色只給一個人；同一個人重連拿到同一筆）
 const CLAIMED = new Map();
-function claimFor(id, dev) { if (!CONT || !dev) return null; if (CLAIMED.get(dev) === id) return CONT.team[dev]; const e = SV.claim(CONT, dev, new Set(CLAIMED.keys())); if (!e) return null; CLAIMED.set(dev, id); return e; }
+// 斷線重連會換一個連線編號：原本認領的那個人已經不在了，就讓同一台裝置重新認領；拿最新一次存檔裡的那一筆（PR #39 審查）
+function claimFor(id, dev) { if (!LOADED || !dev) return null; const was = CLAIMED.get(dev); if (was && was !== id && MP.R.has(was)) return null;
+  const e = SV.claim(LOADED, dev, new Set()); if (!e) return null; CLAIMED.set(dev, id); return e; }
 // 讀檔：丟掉開場那一層，照存檔把世界與角色放回去
 function loadWorld(S) {
   clearHazards();

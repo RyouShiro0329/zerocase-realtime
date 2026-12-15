@@ -87,10 +87,17 @@ run('存檔與讀檔', async t => {
   await h.click('#mpHost'); await until(h, () => !document.getElementById('gsave').hidden, null, 10000); await h.click('#gsCont'); await h.waitForSelector('#mpBox .mpc b', { timeout: 15000 });
   const code = await h.textContent('#mpBox .mpc b');
   await c.click('#mpJoin'); for (const d of code) await c.click(`#mpKeys [data-key="${d}"]`); await c.click('#mpGo');
-  await until(h, () => !!__G.MP.net && __G.MP.net.links.size >= 1, null, 30000); await until(h, () => __G.MP.dev.size >= 1, null, 20000);
+  await until(h, () => !!__G.MP.net && __G.MP.net.links.size >= 1, null, 30000);   // 不等裝置編號送到就按開始（PR #39 審查：原本測試等它送到，繞過了時序問題）
   await until(c, () => !document.getElementById('glob').hidden, null, 30000);
   t.check(await c.evaluate(() => __G.SV.devId()) === cdev, '同一個分頁重開：裝置編號不變（測試用 sessionStorage）');
   await start(h, [c]);
   const back = await c.evaluate(() => ({ b: __G.INV.items.filter(i => i.id === 'bandage').reduce((a, i) => a + i.n, 0), xp: __G.XV.XP.xp, msg: document.getElementById('msg').innerText }));
   t.check(back.b === 4 && back.xp === 120 && back.msg.includes('接回了上次的角色'), '隊友加入：接回上次的角色（背包、經驗）', back);
+
+  // 斷線重連（房主已經開始了才加入，連線編號也換了）：一樣接回自己的角色（PR #39 審查）
+  await c.reload(); await c.waitForSelector('#enterNoFs:not([disabled])', { timeout: 90000 }); await c.click('#enterNoFs'); await c.waitForSelector('#mpHost');
+  await c.click('#mpJoin'); for (const d of code) await c.click(`#mpKeys [data-key="${d}"]`); await c.click('#mpGo');
+  t.check(await until(c, () => __G.MP.started && !__G.switching, null, 60000), '隊友重連：房主已經在玩，加入後直接開始');
+  const again = await c.evaluate(() => ({ b: __G.INV.items.filter(i => i.id === 'bandage').reduce((a, i) => a + i.n, 0), xp: __G.XV.XP.xp, msg: document.getElementById('msg').innerText }));
+  t.check(again.b === 4 && again.xp === 120 && again.msg.includes('接回了上次的角色'), '隊友重連（晚到、換了連線編號）：一樣接回上次的角色', again);
 });

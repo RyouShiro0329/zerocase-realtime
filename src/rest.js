@@ -63,7 +63,7 @@ export function afterTick(dt, now = NOW.s) {
 // 半夢半醒聽到的動靜（主人 2026-12-15 選，T-024 第三個 PR）：睡覺的黑畫面上，用淡淡的字寫出快轉時真的發生、而且聽得到的聲音（聽不聽得到照 sense.js，跟平常一樣）。
 // 只寫聲音，不寫看到的東西；遠近照距離，隔著牆的另外說。同一句話 DREAM.same 秒（現實時間）內不重複，畫面上最多 DREAM.max 句，每句留 DREAM.life 秒。
 export const DREAM = { near: 5, mid: 10, same: 3, max: 3, life: 6, rainEvery: 3 * 3600 };
-const DREAM_SND = [[/^(bang)$/, '有東西在撞門'], [/^(crack)$/, '木頭裂開的聲音'], [/^(glass)$/, '玻璃碎了一地'], [/^(zstep)$/, '拖著腳步的聲音'], [/^(step)$/, '有人走動的腳步聲'],
+const DREAM_SND = [[/^(bang)$/, '有東西在撞門'], [/^(crack)$/, '木頭裂開的聲音'], [/^(glass)$/, '玻璃碎裂的聲音'], [/^(zstep)$/, '拖著腳步的聲音'], [/^(step)$/, '人的腳步聲'],
   [/^(groan)$/, '低低的呻吟'], [/^(door_open)$/, '門被推開的聲音'], [/^(door_close)$/, '門關上的聲音'], [/_fire$/, '槍響'], [/^(boom)$/, '一聲爆炸'], [/^(claw|bite|exp_atk)$/, '扭打的聲音']];
 // 回傳要寫在黑畫面上的那一句；這種聲音不寫就回傳 null。d：離你多遠（公尺換算前的格數），wall：中間隔著牆
 export function dreamLine(kind, d, wall) {
