@@ -24,5 +24,12 @@ step_info() {
   elif [ $rc = 0 ]; then echo "INFO $name（僅供參考，只記錄數字、不判定）" >> "$REPORT"
   else echo "FAIL $name" >> "$REPORT"; FAIL=1; fi
 }
+# same_head 開始時的commit 結束時的commit：兩個不一樣（測試跑到一半有人 commit）就記 FAIL，這一輪作廢。
+#   成品裡的版本號最後 7 碼是建置當下的 commit，中途 commit 會讓「版本號＝目前 commit」那類檢查對不上，
+#   其他結果測到的也不是最後那一份（2026-12-15 PR #41 的教訓）。兩個都是空的（不在 git 倉庫裡）不算。
+same_head() {
+  [ "$1" = "$2" ] && return 0
+  echo "FAIL 測試中途 commit 變了（開始 ${1:-沒有}，結束 ${2:-沒有}）：這一輪作廢，commit 完再重跑" >> "$REPORT"; FAIL=1
+}
 # 總結最後一行：各種結果各有幾項
 tally() { echo "合計：通過 $(grep -c '^PASS ' "$REPORT")、失敗 $(grep -c '^FAIL ' "$REPORT")、略過 $(grep -c '^SKIP ' "$REPORT")、僅供參考 $(grep -c '^INFO ' "$REPORT")"; }
