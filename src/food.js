@@ -83,7 +83,32 @@ export const FOOD = {
   cookie: { hun: 10, thi: -4, t: 5, verb: '吃' },
   noodle: { hun: 11, thi: -8, t: 6, verb: '吃' },
   chips: { hun: 12, thi: -4, t: 5, verb: '吃' },
+  // 罐頭（T-031 第二個 PR）：冷吃就可以，但要用開罐器或刀打開（open：開罐器的秒數；刀要 knifeT 秒）；吃完留下空罐
+  can_stew: { hun: 10, t: 4, open: true, leaves: 'tin', verb: '吃' },
+  can_beans: { hun: 10, t: 4, open: true, leaves: 'tin', verb: '吃' },
 };
+FOOD.cola.leaves = 'tin';   // 可樂罐也能當煮水的容器（主人 2026-12-15）
+// 開罐頭：開罐器（不會用掉）或野戰軍刀（比較慢）
+export const OPEN = { opener: 'opener', knives: ['fieldKnife'], knifeT: 10 };
+// 營火煮食（T-031 第二個 PR，主人選 A＋B）：營火旁、身上有容器才能煮。鍋子不會用掉；空罐只能煮水，而且比較慢
+// boil：把一瓶生水煮沸變成乾淨的水；pasta、rice：一定要煮才能吃，用掉一瓶水（生水也行，煮過就乾淨了），飢餓 +30
+export const COOK = {
+  boil: { name: '把生水煮沸', t: 10, pots: ['pot', 'tin'] },
+  pasta: { name: '煮義大利麵', t: 15, hun: 30, item: 'pasta', pots: ['pot'] },
+  rice: { name: '煮白米飯', t: 20, hun: 30, item: 'rice', pots: ['pot'] },
+};
+export const TIN_SLOW = 1.5;                                   // 用空罐煮水要多花的倍數
+export const CLEAN = { tap: 'water', tap15: 'water15' };       // 煮沸：生水 → 乾淨的水（瓶子大小不變）
+export const COOK_WATER = ['tap', 'water', 'tap15', 'water15']; // 煮麵煮飯用掉哪一瓶水（先用生水）
+export const BOTTLE_OF = { water: 'bottle', tap: 'bottle', water15: 'bottle15', tap15: 'bottle15' };
+// 這一道能不能煮：has(id) 回傳背包裡有幾個。回傳 { ok, pot, why, t }
+export function cookCheck(k, has) {
+  const c = COOK[k], pot = c.pots.find(id => has(id) > 0);
+  if (!pot) return { ok: false, why: c.pots.length > 1 ? '要有鍋子或空罐' : '要有鍋子' };
+  if (k === 'boil') { if (!Object.keys(CLEAN).some(id => has(id) > 0)) return { ok: false, why: '身上沒有沒消毒的水' }; }
+  else { if (!(has(c.item) > 0)) return { ok: false, why: '身上沒有' + (k === 'pasta' ? '義大利麵' : '白米') }; if (!COOK_WATER.some(id => has(id) > 0)) return { ok: false, why: '要一瓶水' }; }
+  return { ok: true, pot, t: c.t * (pot === 'tin' ? TIN_SLOW : 1) };
+}
 // 洗手台（主人 2026-12-15）：直接喝一次；有空瓶時可以裝成沒消毒的自來水帶走
 export const SINK = { thi: 10, inf: 4, t: 3, fill: { bottle: 'tap', bottle15: 'tap15' } };
 // 吃喝的結算文字（照文字版「口渴 +25　飢餓 +4」的格式）

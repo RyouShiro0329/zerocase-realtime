@@ -70,6 +70,28 @@ run('飢餓與口渴', async t => {
   t.check(await p.evaluate(() => { const s = __G.SV.read(), c = s.team[s.host].ch; return Math.abs(c.thi - 33) < .5 && Math.abs(c.hun - 44) < .5; }), '存檔裡有口渴、飢餓', await p.evaluate(() => { const s = __G.SV.read(); return s && s.team[s.host].ch; }));
   await p.evaluate(() => { __G.FD.reset(80, 80); __G.P.hp = __G.P.mhp = 99999; __G.SV.remove(); });
 
+  // 第二個 PR：可樂留下空罐；罐頭沒有開罐器或刀打不開，用刀比較慢
+  await p.evaluate(() => { __G.INV.items.length = 0; __G.FD.reset(50, 50); __G.invAdd('cola', 1); __G.useItem('cola'); });
+  t.check(await until(p, () => __G.P.healT <= 0 && __G.INV.items.some(i => i.id === 'tin'), null, 60000), '喝完可樂留下空罐', await p.evaluate(() => __G.INV.items));
+  await p.evaluate(() => { __G.INV.items.length = 0; __G.invAdd('can_stew', 2); __G.useItem('can_stew'); });
+  t.check(await until(p, () => document.getElementById('msg').innerText.includes('打不開罐頭'), null, 10000) && await sum(p, 'can_stew') === 2, '沒有開罐器也沒有刀：打不開罐頭');
+  const knife = await p.evaluate(() => { __G.invAdd('fieldKnife', 1); __G.useItem('can_stew'); return __G.P.healMax; });
+  await until(p, () => __G.P.healT <= 0, null, 90000);
+  const opn = await p.evaluate(() => { __G.invAdd('opener', 1); __G.useItem('can_stew'); return __G.P.healMax; });
+  t.check(await until(p, () => __G.P.healT <= 0 && !__G.INV.items.some(i => i.id === 'can_stew'), null, 90000) && knife > opn && opn > 0, '用刀開罐頭比開罐器慢，兩罐都吃掉了', { 刀: knife, 開罐器: opn });
+  t.check(await p.evaluate(() => __G.FD.HT.hun <= 74 && __G.FD.HT.hun > 72) && await sum(p, 'tin') === 2, '兩罐燉肉：飢餓 +20（50＋可樂 4＋20，扣掉等待時消耗的），留下兩個空罐', await p.evaluate(() => [__G.FD.HT, __G.INV.items]));
+  // 營火煮食：鍋子煮沸生水、煮義大利麵（用掉一瓶水，空瓶回來）
+  await p.evaluate(() => { __G.INV.items.length = 0; __G.FD.reset(50, 40); for (const [id, n] of [['pot', 1], ['tap', 1], ['pasta', 1], ['firewood', 1], ['lighter', 1]]) __G.invAdd(id, n); __G.useItem('firewood'); });
+  t.check(await until(p, () => __G.camps.length > 0 && __G.P.healT <= 0, null, 90000), '生好營火', await p.evaluate(() => __G.camps.length));
+  t.check(await until(p, () => __T.has('煮東西'), null, 20000), '營火旁、身上有鍋子：互動有「煮東西」', await p.evaluate(() => __G.actList));
+  const cook = async k => { await p.evaluate(() => { __T.has('煮東西'); __T.act('煮東西'); }); const on = await until(p, () => document.getElementById('ch').textContent === '煮東西' && !document.getElementById('card').hidden, null, 20000);
+    await p.evaluate(k => document.querySelector(`#cb button[data-k="${k}"]`).click(), k); return on; };
+  t.check(await cook('boil') && await until(p, () => __G.P.healT <= 0 && __G.INV.items.some(i => i.id === 'water'), null, 120000) && await sum(p, 'tap') === 0, '把生水煮沸：變成乾淨的礦泉水', await p.evaluate(() => __G.INV.items));
+  await until(p, () => __T.has('煮東西'), null, 20000);
+  t.check(await cook('pasta') && await until(p, () => __G.P.healT <= 0 && !__G.INV.items.some(i => i.id === 'pasta'), null, 120000), '煮義大利麵：麵用掉', await p.evaluate(() => __G.INV.items));
+  t.check(await p.evaluate(() => __G.FD.HT.hun <= 70 && __G.FD.HT.hun > 68) && await sum(p, 'water') === 0 && await sum(p, 'bottle') === 1 && await sum(p, 'pot') === 1, '飢餓 +30（40＋30，扣掉等待時消耗的）、用掉一瓶水留下空瓶，鍋子還在', await p.evaluate(() => [__G.FD.HT, __G.INV.items]));
+  await p.evaluate(() => { __G.INV.items.length = 0; });
+
   // 旅館：起點 312 的迷你吧有一瓶礦泉水
   const fi = await p.evaluate(() => __G.spots.findIndex(s => s.name === '312 迷你吧'));
   t.check(fi >= 0 && await p.evaluate(i => __G.spots[i].rewards.some(r => r.kind === 'water'), fi), '起點 312 的迷你吧放了礦泉水');

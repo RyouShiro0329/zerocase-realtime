@@ -534,7 +534,27 @@ const HEAL = {
   antibiotic: { t: 1, lbl: '服用', need: () => P.infect > 0, run() { P.infect = Math.max(0, P.infect - ST.medAmt(30)); return '你吞下抗生素。'; }, snd: 'pill', no: '目前沒有感染。' },
 };
 // 食物與水（T-031）：在背包按「喝」「吃」，停下來幾秒（不能移動，被打就中斷、東西不會用掉）；效果在 food.js 的 FOOD
-for (const [id, f] of Object.entries(FD.FOOD)) HEAL[id] = { t: f.t, lbl: f.verb, need: () => !FD.wasted(f), no: f.thi > 0 && !(f.hun > 0) ? '你不渴。' : '你吃不下了。', run: () => eat(id), snd: 'rummage', msg: t => `你停下來${f.verb}${ITEMS[id].name}……（${t} 秒，不能移動）` };
+// 罐頭（第二個 PR）：要有開罐器或刀；用刀開比較慢
+const opener = () => invCount(FD.OPEN.opener) > 0 ? 'opener' : FD.OPEN.knives.find(k => invCount(k) > 0) || '';
+for (const [id, f] of Object.entries(FD.FOOD)) HEAL[id] = { get t() { return f.open && opener() !== 'opener' ? FD.OPEN.knifeT : f.t; }, lbl: f.verb, need: () => !FD.wasted(f) && (!f.open || !!opener()), no: () => f.open && !opener() ? '你身上沒有開罐器，也沒有刀，打不開罐頭。' : f.thi > 0 && !(f.hun > 0) ? '你不渴。' : '你吃不下了。', run: () => eat(id), snd: 'rummage',
+  msg: t => f.open ? `你${opener() === 'opener' ? '用開罐器' : '用刀撬開'}罐頭，停下來吃……（${t} 秒，不能移動）` : `你停下來${f.verb}${ITEMS[id].name}……（${t} 秒，不能移動）` };
+// 營火煮食（第二個 PR）：營火旁、身上有鍋子或空罐，跳清單選要煮什麼；煮的時候要蹲著不動（跟吃東西一樣，被打就中斷、東西不會用掉）
+function cookMenu() {
+  if (P.healT > 0 || P.srch) return;
+  const opts = Object.keys(FD.COOK).map(k => { const r = FD.cookCheck(k, invCount); return [k, `${FD.COOK[k].name}${r.ok ? `（${r.t} 秒）` : `（${r.why}）`}`]; });
+  choice('煮東西', '在燒著的營火旁煮。火光會把看得到的東西引過來。', opts, '取消', true, k => { if (k) startCook(k); });
+}
+function startCook(k) {
+  if (P.healT > 0 || P.srch || P.dead) return; const r = FD.cookCheck(k, invCount); if (!r.ok) return log(r.why + '，煮不了。', '#e0a46a');
+  if (!camps().some(c => RT.burning(c) && Math.hypot(c.x - P.x, c.z - P.z) <= ACT_R + .3)) return log('火已經熄了。', '#e0a46a');
+  closeBag(); P.healT = P.healMax = r.t; P.healId = 'cook'; P.cookK = k; play('rummage', .6); log(`你蹲在火邊${FD.COOK[k].name}……（${r.t} 秒，不能移動）`);
+}
+function cookDone() {
+  const k = P.cookK, c = FD.COOK[k], r = FD.cookCheck(k, invCount); if (!r.ok) return log(`${r.why}，沒有煮成。`, '#e0a46a');
+  if (k === 'boil') { const raw = Object.keys(FD.CLEAN).find(id => invCount(id) > 0); invTake(raw, 1); if (!invAdd(FD.CLEAN[raw], 1)) dropRaw(FD.CLEAN[raw], 1, 0); log(`水滾了一陣子，你把它放涼。${ITEMS[raw].name}變成乾淨的${ITEMS[FD.CLEAN[raw]].name}。`, '#9fc79a'); }
+  else { const w = FD.COOK_WATER.find(id => invCount(id) > 0); invTake(c.item, 1); invTake(w, 1); if (!invAdd(FD.BOTTLE_OF[w], 1)) dropRaw(FD.BOTTLE_OF[w], 1, 0); const d = FD.gain(0, c.hun); log(`你把${ITEMS[c.item].name}煮熟，趁熱吃掉了。${FD.sumLine(d)}（用掉一瓶水）`, '#9fc79a'); }
+  if (bagOpen()) renderBag();
+}
 function eat(id) {
   const f = FD.FOOD[id], d = FD.gain(f.thi || 0, f.hun || 0); if (f.inf) P.infect = Math.min(100, (P.infect || 0) + f.inf);
   if (f.leaves && !invAdd(f.leaves, 1)) dropRaw(f.leaves, 1, 0);   // 背包滿了：空瓶放在腳邊
@@ -917,6 +937,7 @@ async function doAct(a) {
   else if (a.k === 'reread') { if (P.srch || P.healT > 0) return; await card(a.s.name, a.s.text); }
   else if (a.k === 'rest') restMenu();
   else if (a.k === 'sink') sinkDrink();
+  else if (a.k === 'cook') cookMenu();
   else if (a.k === 'fill') sinkFill();
   else if (a.k === 'camp') campFeed(a.c);
   else if (a.k === 'gi') openPick();   // 拾取清單（T-029）：列出身邊的東西，點哪一樣撿哪一樣
@@ -1189,7 +1210,7 @@ function update(dt, now) {
       if (w.reload === 'mag') { if (P.relT >= rt) { const n = invTake(w.ammo, Math.min(w.cap - magOf(), invCount(w.ammo))); INV.mags[INV.firearm] += n; P.relT = 0; } }
       else if (P.relT >= rt) { P.relT = .001; if (magOf() < w.cap && invCount(w.ammo)) { invTake(w.ammo, 1); INV.mags[INV.firearm]++; play(w.rlEach, .75); } if (magOf() >= w.cap || !invCount(w.ammo)) { P.relT = 0; if (w.rlEnd) play(w.rlEnd, .7); else if (w.cyc) play(w.cyc, .7); } } } }
   if (P.bleed && !P.dead) { P.bleedT -= dt; if (P.bleedT <= 0) { P.bleedT = 1.5; P.hp = Math.max(1, P.hp - 1); if (Math.random() < .25) { extraDecals.push({ k: 'blood', x: P.x, y: P.z, s: Math.random() * 1e9 }); rebakeAround(P.x, P.z); } } }
-  if (P.healT > 0) { P.healT -= dt; $('prog').style.display = 'block'; $('prog').firstChild.style.width = (1 - P.healT / P.healMax) * 100 + '%'; if (P.healT <= 0) { const id = P.healId; if (id === 'mod') modDone(); else if (id === 'sink') { const d = FD.gain(FD.SINK.thi, 0); P.infect = Math.min(100, (P.infect || 0) + FD.SINK.inf); log(`你喝了幾口自來水，有一股鐵鏽味。${FD.sumLine(d, FD.SINK.inf)}`, '#9fc79a'); } else if (id === 'gunkit' && !invCount(P.svcGun)) log('那把槍已經不在背包裡，保養中斷了（保養組沒有用掉）。', '#e0a46a'); else if (invTake(id, 1)) { log(HEAL[id].run(), '#9fc79a'); if (id === 'gunkit') xpGive('service'); } $('prog').style.display = 'none'; } }
+  if (P.healT > 0) { P.healT -= dt; $('prog').style.display = 'block'; $('prog').firstChild.style.width = (1 - P.healT / P.healMax) * 100 + '%'; if (P.healT <= 0) { const id = P.healId; if (id === 'mod') modDone(); else if (id === 'cook') cookDone(); else if (id === 'sink') { const d = FD.gain(FD.SINK.thi, 0); P.infect = Math.min(100, (P.infect || 0) + FD.SINK.inf); log(`你喝了幾口自來水，有一股鐵鏽味。${FD.sumLine(d, FD.SINK.inf)}`, '#9fc79a'); } else if (id === 'gunkit' && !invCount(P.svcGun)) log('那把槍已經不在背包裡，保養中斷了（保養組沒有用掉）。', '#e0a46a'); else if (invTake(id, 1)) { log(HEAL[id].run(), '#9fc79a'); if (id === 'gunkit') xpGive('service'); } $('prog').style.display = 'none'; } }
   else if (P.srch) { $('prog').style.display = 'block'; $('prog').firstChild.style.width = Math.min(1, P.srch.t / P.srch.dur) * 100 + '%'; }
   else if (P.rev) { $('prog').style.display = 'block'; $('prog').firstChild.style.width = Math.min(1, P.rev.t / P.rev.dur) * 100 + '%'; }
   else if (P.fixT > 0) { $('prog').style.display = 'block'; $('prog').firstChild.style.width = (1 - P.fixT / P.fixMax) * 100 + '%'; }
@@ -1208,7 +1229,8 @@ function update(dt, now) {
       d, label: d.o.locked ? `查看${d.o.name}` : d.open ? `關上${d.o.name}` : `打開${d.o.name}` }); }
     for (const s of SPOTS) { if (s.done && !s.text) continue; const dd = Math.hypot(P.x - s.x - .5, P.z - s.y - .5); if (dd < ACT_R && see(s.x + .5, s.y + .5)) put(dd, s.done ? { k: 'reread', s, label: `再看一次：${s.name}` } : { k: 'spot', s, label: `搜索：${s.name}` }); }
     { const gs = nearGi(); if (gs.length) { const g = gs[0]; put(Math.hypot(P.x - g.x, P.z - g.z), { k: 'gi', g, label: `撿起：${ITEMS[g.id].name}${g.n > 1 ? ' ×' + g.n : ''}${gs.length > 1 ? `（身邊 ${gs.length} 樣）` : ''}` }); } }   // 地上的東西併成一列，點了進拾取清單
-    for (const c of camps()) { const dd = Math.hypot(P.x - c.x, P.z - c.z); if (dd < ACT_R && see(c.x, c.z)) put(dd, { k: 'camp', c, label: RT.burning(c) ? `添柴：營火（還能燒 ${RT.hoursLeft(c).toFixed(1)} 小時）` : '點火：熄掉的營火' }); }
+    for (const c of camps()) { const dd = Math.hypot(P.x - c.x, P.z - c.z); if (dd < ACT_R && see(c.x, c.z)) put(dd, { k: 'camp', c, label: RT.burning(c) ? `添柴：營火（還能燒 ${RT.hoursLeft(c).toFixed(1)} 小時）` : '點火：熄掉的營火' });
+      if (RT.burning(c) && (invCount('pot') || invCount('tin'))) put(dd + .001, { k: 'cook', c, label: '煮東西：營火' }); }   // 營火煮食（T-031 第二個 PR）
     { const pl = restPlace(); if (pl.place !== 'floor') put(pl.d, { k: 'rest', label: `休息：${pl.name}` }); }   // 床、沙發（T-024 第二個 PR）
     { const sk = sinkNear(); if (sk) { put(sk.d + .001, { k: 'sink', s: sk.o, label: `喝水：${sk.name}` }); if (invCount('bottle') || invCount('bottle15')) put(sk.d + .002, { k: 'fill', s: sk.o, label: `裝水：${sk.name}` }); } }   // 洗手台（T-031）
     // 瀕死的隊友（T-022）：身上有急救包時最優先，而且不進清單，直接救（救人不能多一步）；沒有急救包時照距離，才撿得到他掉的東西
@@ -1489,4 +1511,4 @@ function startGame(me) {
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { FD, sinkNear, get dream() { return DRM.map(d => d.t); }, SV, saveGame, get loaded() { return LOADED; }, get cont() { return !!CONT; }, BD, hasSnd, sfxState, mpBusy, mpTest, get actList() { return actList.map(a => a.label); }, get actMenu() { return actMenu(); }, get actLabel() { return actLabel(); }, dropRaw, RT, restMenu, startRest, wakeUp, restPlace, campBuild, campFeed, get camps() { return camps(); }, get ffOn() { return ffOn(); }, get faintV() { return faintV; }, tileLit, FT, get runAnim() { return !!P.mesh?.userData.rig?.run; }, PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { FD, sinkNear, cookMenu, startCook, get dream() { return DRM.map(d => d.t); }, SV, saveGame, get loaded() { return LOADED; }, get cont() { return !!CONT; }, BD, hasSnd, sfxState, mpBusy, mpTest, get actList() { return actList.map(a => a.label); }, get actMenu() { return actMenu(); }, get actLabel() { return actLabel(); }, dropRaw, RT, restMenu, startRest, wakeUp, restPlace, campBuild, campFeed, get camps() { return camps(); }, get ffOn() { return ffOn(); }, get faintV() { return faintV; }, tileLit, FT, get runAnim() { return !!P.mesh?.userData.rig?.run; }, PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
