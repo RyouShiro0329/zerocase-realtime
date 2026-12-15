@@ -146,7 +146,7 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #tdd #ddRest{width:100%;height:36px;margin-top:8px}
 #dark{position:absolute;inset:0;pointer-events:none;z-index:5;display:none;--v:0;--rx:312%;--ry:285%;background:radial-gradient(ellipse var(--rx) var(--ry) at 50% 50%,rgba(0,0,0,0) 45%,rgba(0,0,0,.8) 72%,#000 100%);-webkit-backdrop-filter:blur(calc(var(--v)*7px)) brightness(calc(1 - var(--v)*.45));backdrop-filter:blur(calc(var(--v)*7px)) brightness(calc(1 - var(--v)*.45))}
 #slp{position:absolute;inset:0;background:#000;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
-#slp[hidden]{display:none}#slp b{font-size:20px;font-weight:500;letter-spacing:.1em;color:var(--gold)}#slp span{font-size:13px;line-height:1.8;color:#a8a090;white-space:pre-wrap}#slp button{width:160px;height:44px;margin-top:10px}
+#slp[hidden]{display:none}#slpH{min-height:4.6em;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;line-height:1.5;color:#c8bfae;font-style:italic}#slpH p{margin:0;transition:opacity .4s}#slp b{font-size:20px;font-weight:500;letter-spacing:.1em;color:var(--gold)}#slp span{font-size:13px;line-height:1.8;color:#a8a090;white-space:pre-wrap}#slp button{width:160px;height:44px;margin-top:10px}
 #tdd p{margin:4px 0 0;color:#cfc8bc}#tdd p small{color:#a8a090}
 /* 設定（T-028）：手電筒、雨、畫質、視野、全螢幕 */
 #set{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}#set[hidden]{display:none}
@@ -325,7 +325,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
   <div class="bh"><b id="setT">設定</b><button id="setBack" hidden>← 回設定</button><button id="setX">關閉</button></div>
   <div id="setB"><div class="sr"><b>手電筒</b><div class="sg"><button id="mFl" class="on">開</button></div><small class="pco">電腦按 F 也可以開關</small></div><div class="sr"><b>雨</b><div class="sg"><button id="mRain" class="on">開</button></div></div><div class="sr"><b>畫質</b><div class="sg"><button id="mQ">高</button></div><small>畫面卡的時候會自動降低</small></div><div class="sr"><b>視野</b><div class="sg"><button id="zIn">拉近 ＋</button><button id="zOut">拉遠 －</button></div><small class="pco">電腦用滑鼠滾輪</small></div><div class="sr"><b>音效</b><div class="sg"><button id="mSfx" class="on">開</button></div></div><div class="sr"><b>背景音樂</b><div class="sg"><button id="mBgm" class="on">開</button></div></div><div class="sr"><b>畫面</b><div class="sg"><button id="sFull">全螢幕</button></div></div><div class="sr"><b>其他</b><div class="sg"><button id="sCred">製作與授權</button><button id="sQuit" hidden>回到選單</button></div><small id="sQuitN" hidden>回到選單之後，這一局的進度會消失。</small></div><div class="sr pco" id="pcKeys"><b>按鍵</b><small style="grid-column:2">WASD 移動・Shift 跑步・右鍵瞄準・左鍵開槍・E 互動・Q 切換武器（1 槍、2 近戰）・R 裝填・Tab 背包・P 角色・C 潛行・F 手電筒・滾輪縮放</small></div></div><div id="setC" hidden>/*CREDITS*/</div></div></div>
  <div id="dark"></div>
- <div id="slp" hidden><b id="slpT"></b><span id="slpS"></span><button id="slpX">起來</button></div>
+ <div id="slp" hidden><b id="slpT"></b><span id="slpS"></span><div id="slpH"></div><button id="slpX">起來</button></div><!-- slpH：半夢半醒聽到的動靜（T-024 第三個 PR） -->
  <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
  </div>
  <div id="fade"></div>

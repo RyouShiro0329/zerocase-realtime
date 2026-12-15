@@ -208,7 +208,7 @@ initEnemies({ updateBody, get scene() { return ACT; }, get P() { return MP.cur |
   hurt: (d, t) => { const r = curRemote(); if (r) { r.hp = Math.max(0, r.hp - d); relay(['hurt', d, t], r); return; } hurt(d, t); },
   log: (t, c) => { const r = curRemote(); if (r) relay(['log', t, c], r); else log(t, c); },
   play: (k, v, x, z, o) => { const r = curRemote(); if (x === undefined && r) { relay(['snd', k, v, null, null, o || 0], r); return; } if (x !== undefined) hear(x, z, o?.range || 18, k); if (ffMute && !RT.isBang(k)) return; const h = play(k, v, x, z, o); if (MP.host && x !== undefined && !(o && o.local)) relay(['snd', k, v, r2(x), r2(z), o || 0]); return h; },
-  groan: (v, x, z) => { if (ffMute) return; groan(v, x, z); hear(x, z, 16); if (MP.host) relay(['gr', v, r2(x), r2(z)]); },
+  groan: (v, x, z) => { if (ffMute) { hear(x, z, 16, 'groan'); return; } groan(v, x, z); hear(x, z, 16, 'groan'); if (MP.host) relay(['gr', v, r2(x), r2(z)]); },
   tracer: (...a) => { tracer(...a); if (MP.host) relay(['tr', ...a.map(v => typeof v === 'number' ? r2(v) : v)]); },
   makeNoise: (...a) => makeNoise(...a), damage: (e, dm, dx, dz, head, o) => MP.client ? undefined : damage(e, dm, dx, dz, head, { ...o, env: 1 }),   // 火焰、手榴彈打到敵人：env＝不是玩家打的，倒下不給經驗（主人 2026-12-13 PR #31 審查後選定）
   visibleAt: (x, z) => window.__forceVis || visibleAt(x, z), seenAt: (x, z) => seen[Math.floor(z * FV) * FW + Math.floor(x * FV)] === 1, pLit: () => { const u = curRemote() || P; return tileLit(u.x, u.z); }, flOn: () => { const r = curRemote(); return (r ? r.fl : flOn) && !dayLit(); },
@@ -945,6 +945,7 @@ function startRest(kind, pl = restPlace(), fire = pl.place === 'floor' && RT.nea
   if (P.sleep || P.dead) return;
   P.sleep = RT.begin(kind, pl.place, fire); paused = true; stick.L = stick.R = null; aim.on = false; aim.tgt = null; P.burst = 0; P.relT = 0; P.fixT = 0; document.querySelectorAll('.stick').forEach(e => e.style.display = 'none');
   if (MP.client) mpOut(['chr', SV.devId(), packChar()]);   // 隊友：躺下那一刻的角色送給房主，全隊都躺下時一起存
+  DRM.length = 0; rainS = FT.NOW.s; $('slpH').innerHTML = '';
   wakeV = 0; wakeP = 1; $('slp').hidden = false; slpHud(); log(pl.place === 'floor' ? '你靠著背包躺下，閉上眼睛。' : `你在${pl.name}上躺下，閉上眼睛。`);
 }
 // startled：被驚醒（畫面慢慢亮起、有幾秒動作遲鈍）；自己睡飽或自己起來就沒有
@@ -956,9 +957,16 @@ function wakeUp(startled, msg) {
 }
 $('slpX').onclick = () => wakeUp(false, '你撐著坐起來。');
 $('ddRest').onclick = () => { audio(); restMenu(); };
+// 半夢半醒聽到的動靜（主人 2026-12-15 選）：黑畫面上最多 3 句，舊的慢慢淡掉
+const DRM = []; let rainS = 0;
+function dream(t) { if (!t || !P.sleep) return; const now = performance.now(); if (DRM.some(d => d.t === t && now - d.at < RT.DREAM.same * 1000)) return;
+  DRM.push({ t, at: now }); while (DRM.length > RT.DREAM.max) DRM.shift(); drawDream(); }
+function drawDream() { const now = performance.now(); for (let i = DRM.length - 1; i >= 0; i--) if (now - DRM[i].at > RT.DREAM.life * 1000) DRM.splice(i, 1);
+  $('slpH').innerHTML = DRM.map(d => `<p style="opacity:${(1 - .75 * (now - d.at) / (RT.DREAM.life * 1000)).toFixed(2)}">${esc(d.t)}</p>`).join(''); }
 // 睡覺時的黑畫面上那兩行字
 function slpHud() {
   if (!P.sleep) return; const S = P.sleep, left = Math.max(0, S.end - FT.NOW.s) / 3600, fast = MP.client ? MP.ff : ffOn();
+  if (rainOn && FT.NOW.s - rainS >= RT.DREAM.rainEvery) { if (rainS) dream(RT.rainLine(INDOOR)); rainS = FT.NOW.s; } drawDream();
   $('slpT').textContent = `第 ${FT.clockOf().day} 天 ${FT.hhmm()}`;
   let t = `${RT.REST[S.kind].name}，還要睡 ${left.toFixed(1)} 小時。疲勞 ${Math.floor(FT.TIRED.v)}%`;
   if (MP.started && !fast) { const a = [P, ...MP.R.values()].filter(u => !u.dead && !u.out); t += `\n等隊友也躺下（${a.filter(u => u.sleep).length}/${a.length} 人），在那之前時間照常走。`; }
@@ -1283,10 +1291,12 @@ const cues = [];
 function hear(x, z, R, kind) {
   if (P.sleep && RT.bangWake(P, kind, x, z)) wakeUp(true, '撞門的聲音把你吵醒了。');   // 深睡也會被撞門、破門聲吵醒（T-024）
   if (P.dead || !started) return; const d = Math.hypot(x - P.x, z - P.z); if (d < .05 || !SN.hearOn(d, R, los(P.x, P.z, x, z))) return;
+  hearAsleep(kind, x, z);   // 睡著時：聽到的寫在黑畫面上
   const raw = Math.atan2(z - P.z, x - P.x), h = SN.arcHalf();
   const old = cues.find(c => Math.abs(Math.atan2(Math.sin(raw - c.raw), Math.cos(raw - c.raw))) < h); if (old) { old.t = 0; return; }   // 同一個方向又有聲音：延長，不重新歪
   cues.push({ raw, a: SN.cueAngle(P.x, P.z, x, z), t: 0 }); if (cues.length > 8) cues.shift();
 }
+function hearAsleep(kind, x, z) { if (P.sleep) dream(RT.dreamLine(kind, Math.hypot(x - P.x, z - P.z), !los(P.x, P.z, x, z))); }
 function senseDraw(dt) {
   const on = started && !P.dead;
   arrows.list = on ? Z.filter(e => !e.dead && Math.hypot(e.x - P.x, e.z - P.z) <= SN.arrowRange(true, true) && SN.arrowOn(e, P, los(P.x, P.z, e.x, e.z), litAt(e.x, e.z))) : [];
@@ -1420,4 +1430,4 @@ function startGame(me) {
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { SV, saveGame, get loaded() { return LOADED; }, get cont() { return !!CONT; }, BD, hasSnd, sfxState, mpBusy, mpTest, get actList() { return actList.map(a => a.label); }, get actMenu() { return actMenu(); }, get actLabel() { return actLabel(); }, dropRaw, RT, restMenu, startRest, wakeUp, restPlace, campBuild, campFeed, get camps() { return camps(); }, get ffOn() { return ffOn(); }, get faintV() { return faintV; }, tileLit, FT, get runAnim() { return !!P.mesh?.userData.rig?.run; }, PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { get dream() { return DRM.map(d => d.t); }, SV, saveGame, get loaded() { return LOADED; }, get cont() { return !!CONT; }, BD, hasSnd, sfxState, mpBusy, mpTest, get actList() { return actList.map(a => a.label); }, get actMenu() { return actMenu(); }, get actLabel() { return actLabel(); }, dropRaw, RT, restMenu, startRest, wakeUp, restPlace, campBuild, campFeed, get camps() { return camps(); }, get ffOn() { return ffOn(); }, get faintV() { return faintV; }, tileLit, FT, get runAnim() { return !!P.mesh?.userData.rig?.run; }, PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
