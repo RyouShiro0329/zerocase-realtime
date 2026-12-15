@@ -2,7 +2,6 @@
 module.exports = {
   info: "'第 ' + G.FT.clockOf().day + ' 天 ' + G.FT.hhmm() + '｜口渴 ' + G.FD.HT.thi.toFixed(1) + '（' + G.FD.thiName() + '）｜飢餓 ' + G.FD.HT.hun.toFixed(1) + '（' + G.FD.hunName() + '）｜生命 ' + G.P.hp + '｜感染 ' + Math.round(G.P.infect || 0) + '%'",
   buttons: [
-    { label: '清出背包空間（只留手上的槍、子彈、近戰）', run: "var w = G.WPN && G.WPN[G.INV.firearm], keep = G.INV.items.filter(function (i) { return i.id === G.INV.firearm || i.id === G.INV.melee || (w && i.id === w.ammo); }); G.INV.items.length = 0; keep.forEach(function (i) { G.INV.items.push(i); });" },
     { label: '口渴 25（很渴）', run: 'G.FD.reset(25, G.FD.HT.hun);' },
     { label: '口渴 5（快脫水）', run: 'G.FD.reset(5, G.FD.HT.hun);' },
     { label: '口渴 0（脫水，快扣血）', run: 'G.FD.reset(0, G.FD.HT.hun); G.FD.HT.dThi = 3300;' },
