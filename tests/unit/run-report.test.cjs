@@ -33,7 +33,27 @@ r = run(`step a true; step b false; ${SKIPPER.replace('step a', 'step c')}; step
 ok(/^合計：通過 1、失敗 1、略過 1、僅供參考 1$/m.test(r.report), '總結最後一行分開列出通過、失敗、略過、僅供參考各幾項', r.report);
 
 // run.sh 真的有用到這些：效能記錄走 step_info；fast 模式「不跑瀏覽器測試」那一行是直接寫進報告，不經過 step（所以在 GitHub 上不會被算成失敗）
-const sh = fs.readFileSync(path.resolve(__dirname, '../run.sh'), 'utf8');
-ok(/^\s*step_info browser-perf /m.test(sh) && !/^\s*step browser-perf /m.test(sh), 'run.sh：效能記錄用 step_info');
+const RUN = path.resolve(__dirname, '../run.sh');
+const sh = fs.readFileSync(RUN, 'utf8');
+// 瀏覽器測試表（T-034）：組別　記錄方式　名稱　指令
+const table = sh.slice(sh.indexOf("BROWSER='") + 9, sh.indexOf("\n'\n", sh.indexOf("BROWSER='"))).split('\n').filter(l => l.trim()).map(l => { const [g, kind, name, ...cmd] = l.trim().split(/\s+/); return { g, kind, name, file: cmd[0], cmd: cmd.join(' ') }; });
+ok(table.length >= 13 && table.every(t => /^\d+$/.test(t.g) && /^step(_info)?$/.test(t.kind) && /^tests\/browser\/[\w-]+\.cjs$/.test(t.file)), 'run.sh：瀏覽器測試表每一行都是「組別 記錄方式 名稱 指令」', JSON.stringify(table));
+const perf = table.filter(t => t.name === 'perf');
+ok(perf.length === 1 && perf[0].kind === 'step_info' && table.every(t => t.name === 'perf' || t.kind === 'step'), 'run.sh：效能記錄用 step_info，其他都用 step');
 ok(/^\s*echo "SKIP 瀏覽器測試（fast 模式不跑）" >> "\$REPORT"/m.test(sh), 'run.sh：fast 模式略過瀏覽器測試那一行不經過 step');
+ok(new Set(table.map(t => t.name)).size === table.length && new Set(table.map(t => t.cmd)).size === table.length, 'run.sh：表裡的名稱、指令都不重複');
+const files = fs.readdirSync(path.resolve(__dirname, '../browser')).filter(f => f.endsWith('.cjs')).map(f => 'tests/browser/' + f).sort();
+ok(JSON.stringify([...new Set(table.map(t => t.file))].sort()) === JSON.stringify(files), 'tests/browser/ 的每一支都在 run.sh 的表裡（漏掉就沒人跑）', files.join(' '));
+ok(table.some(t => t.cmd === 'tests/browser/mp.cjs') && table.some(t => t.cmd === 'tests/browser/mp.cjs relay'), '兩人連線：直連、轉送各跑一次');
+// GitHub 測試設定的組別，要跟表裡的組別一模一樣（少一組，那一組的測試就沒人跑）
+const yml = fs.readFileSync(path.resolve(__dirname, '../../.github/workflows/test.yml'), 'utf8');
+const m = yml.match(/^\s*group: \[([\d, ]+)\]\s*$/m);
+const groups = [...new Set(table.map(t => t.g))].sort();
+ok(m && JSON.stringify(m[1].split(',').map(x => x.trim()).sort()) === JSON.stringify(groups), 'GitHub 測試設定的組別跟 run.sh 的表一致', (m && m[1]) + ' / ' + groups);
+ok(/^\s*- run: bash tests\/run\.sh group \$\{\{ matrix\.group \}\}\s*$/m.test(yml) && /fail-fast: false/.test(yml), 'GitHub 上每一組跑 bash tests/run.sh group 組別，一組失敗不中斷其他組');
+ok(/name: 總結\s+needs: test\s+if: always\(\)/.test(yml) && yml.includes('[ "${{ needs.test.result }}" = "success" ]'), '「總結」等所有組跑完，全部成功才通過');
+// 參數寫錯要報錯，不能當成通過。ZC_ARGS_ONLY：只檢查參數就結束，不會真的跑測試
+const bad = a => spawnSync('bash', [RUN, ...a], { encoding: 'utf8', env: { ...process.env, ZC_ARGS_ONLY: '1' }, timeout: 20000 }).status;
+ok(bad(['group', '9']) === 2 && bad(['group']) === 2 && bad(['only']) === 2 && bad(['only', 'solo', 'nope']) === 2 && bad(['fsat']) === 2, 'run.sh：沒有的組別、沒有的名稱、打錯的模式都會報錯（結束碼 2）');
+ok(bad([]) === 0 && bad(['fast']) === 0 && groups.every(g => bad(['group', g]) === 0) && bad(['only', ...table.map(t => t.name)]) === 0, 'run.sh：正確的寫法（完整、fast、每一組、only 加每一個名稱）都收');
 console.log(`✓ 測試報告規則：${n} 項通過`);

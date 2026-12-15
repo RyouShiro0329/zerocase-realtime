@@ -1,32 +1,69 @@
 #!/usr/bin/env bash
-# 用法：bash tests/run.sh [fast]
-#   fast：建置＋單元測試（約 10 秒）
-#   不加：再加上瀏覽器測試（單人、電腦操作、旅館、假橫向觸控、兩人直連、兩人轉送、四人、人物模型、時間與疲勞、休息與營火、存檔與讀檔、帳號、效能記錄；約 5～8 分鐘）
+# 用法：
+#   bash tests/run.sh fast            建置＋單元測試（約 10 秒）
+#   bash tests/run.sh only 名稱…      再加上指定的幾支瀏覽器測試（名稱是下面那張表的第三欄，例如 only solo mp-relay）；
+#                                     本機開 PR 前用這個，沒跑的那幾支在報告裡記 SKIP（docs/RULES.md 第五節）
+#   bash tests/run.sh group 組別      再加上那一組的瀏覽器測試；GitHub 上分組同時跑（.github/workflows/test.yml）
+#   bash tests/run.sh                 完整：全部瀏覽器測試一支接一支跑（GitHub 測試機上約 20 分鐘）
 # 結果寫在 test-results/report.txt；任何一項失敗，結束碼就不是 0
 # 在 GitHub 上（CI=true）被略過的項目算失敗；效能記錄標 INFO，不算通過也不算失敗
 cd "$(dirname "$0")/.." || exit 1
+
+# 瀏覽器測試表：組別　記錄方式　名稱　指令（報告裡的名稱是「browser-名稱」）。
+# 新增瀏覽器測試時在這裡加一行，放進目前最快跑完的那一組；tests/unit/run-report.test.cjs 會檢查
+# tests/browser/ 的每一支都在表裡、表裡的組別跟 GitHub 測試設定的組別一致（漏掉就等於沒人跑）。
+# 分組依據（2026-12-15 GitHub 測試機的秒數）：第 1 組 417、第 2 組 434、第 3 組 388。
+BROWSER='
+1 step      solo       tests/browser/solo.cjs
+2 step      pc         tests/browser/pc.cjs
+2 step      hotel      tests/browser/hotel.cjs
+2 step      rot-touch  tests/browser/rot-touch.cjs
+3 step      mp-direct  tests/browser/mp.cjs
+3 step      mp-relay   tests/browser/mp.cjs relay
+3 step      mp-4p      tests/browser/mp-4p.cjs
+3 step      body       tests/browser/body.cjs
+3 step      fatigue    tests/browser/fatigue.cjs
+3 step      rest       tests/browser/rest.cjs
+3 step      save       tests/browser/save.cjs
+3 step      acct       tests/browser/acct.cjs
+2 step_info perf       tests/browser/perf.cjs
+'
+# perf 只記錄畫面張數，報告標 INFO（僅供參考）
+
+MODE="${1:-all}"; shift
+names() { echo "$BROWSER" | awk 'NF{print $3}'; }
+case "$MODE" in
+  all|fast) ;;
+  group) GROUP="$1"; echo "$BROWSER" | awk -v g="$GROUP" 'NF && $1==g{f=1} END{exit !f}' || { echo "沒有這一組：「$GROUP」（有的組別：$(echo "$BROWSER" | awk 'NF{print $1}' | sort -u | xargs)）"; exit 2; } ;;
+  only) ONLY=" $* "; [ $# -gt 0 ] || { echo "only 後面要寫名稱：$(names | xargs)"; exit 2; }
+    for n in "$@"; do names | grep -qx -- "$n" || { echo "沒有這一支：「$n」（有的名稱：$(names | xargs)）"; exit 2; }; done ;;
+  *) echo "看不懂「$MODE」。用法見 tests/run.sh 開頭"; exit 2 ;;
+esac
+[ -n "$ZC_ARGS_ONLY" ] && exit 0   # 只檢查參數、不跑測試（tests/unit/run-report.test.cjs 用；它自己就是被這支腳本叫起來的，不能再往下跑）
+want() {   # $1 組別、$2 名稱：這次要不要跑
+  case "$MODE" in
+    all) return 0 ;;
+    group) [ "$1" = "$GROUP" ] ;;
+    only) case "$ONLY" in *" $2 "*) return 0 ;; esac; return 1 ;;
+    *) return 1 ;;
+  esac
+}
+
 mkdir -p test-results
 REPORT=test-results/report.txt; : > "$REPORT"
 FAIL=0
 . tests/helpers/step.sh   # step、step_info、tally
 step build node tools/build.cjs
 for t in tests/unit/*.test.cjs; do step "unit-$(basename "$t" .test.cjs)" node "$t"; done
-if [ "$1" != "fast" ]; then
-  step browser-solo node tests/browser/solo.cjs
-  step browser-pc node tests/browser/pc.cjs
-  step browser-hotel node tests/browser/hotel.cjs
-  step browser-rot-touch node tests/browser/rot-touch.cjs
-  step browser-mp-direct node tests/browser/mp.cjs
-  step browser-mp-relay node tests/browser/mp.cjs relay
-  step browser-mp-4p node tests/browser/mp-4p.cjs
-  step browser-body node tests/browser/body.cjs
-  step browser-fatigue node tests/browser/fatigue.cjs
-  step browser-rest node tests/browser/rest.cjs
-  step browser-save node tests/browser/save.cjs
-  step browser-acct node tests/browser/acct.cjs
-  step_info browser-perf node tests/browser/perf.cjs   # 只記錄畫面張數，報告標 INFO（僅供參考）
-else
+if [ "$MODE" = fast ]; then
   echo "SKIP 瀏覽器測試（fast 模式不跑）" >> "$REPORT"
+else
+  while read -r g kind name cmd <&3; do
+    [ -n "$g" ] || continue
+    if want "$g" "$name"; then $kind "browser-$name" node $cmd
+    elif [ "$MODE" = only ]; then echo "SKIP browser-$name（這次沒跑：只跑指定的幾支）" >> "$REPORT"; fi
+  done 3<<< "$BROWSER"
+  [ "$MODE" = group ] && echo "（這是第 $GROUP 組；其他組的瀏覽器測試在別台測試機同時跑，各有各的報告）" >> "$REPORT"
 fi
 tally >> "$REPORT"
 echo; echo "== 總結"; cat "$REPORT"

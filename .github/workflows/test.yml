@@ -1,4 +1,5 @@
 # 完整測試：開 PR、PR 有新 commit 時自動跑（推分支不另外跑，避免同一份程式跑兩次）。合併以「總結」為準。
+# 瀏覽器測試分成幾組、各用一台測試機同時跑（2026-12-15 T-034：一支接一支要 21 分鐘，分 3 組約 8 分鐘）。
 name: 完整測試
 on:
   pull_request:
@@ -10,9 +11,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    name: 測試
+    # 瀏覽器測試分組同時跑（T-034）：組別要跟 tests/run.sh 那張表一致，tests/unit/run-report.test.cjs 會檢查。
+    # 每一組都會先建置、跑單元測試（約 10 秒）。
+    name: 測試（第 ${{ matrix.group }} 組）
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,13 +28,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: bash tests/run.sh
+      - run: bash tests/run.sh group ${{ matrix.group }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-${{ matrix.group }}
           path: test-results/
   summary:
+    # 合併的必要檢查綁的是這個名稱，不要改。任何一組失敗、被取消或沒跑，這裡就失敗。
     name: 總結
     needs: test
     if: always()
