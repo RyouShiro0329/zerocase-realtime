@@ -51,9 +51,13 @@ const m = yml.match(/^\s*group: \[([\d, ]+)\]\s*$/m);
 const groups = [...new Set(table.map(t => t.g))].sort();
 ok(m && JSON.stringify(m[1].split(',').map(x => x.trim()).sort()) === JSON.stringify(groups), 'GitHub 測試設定的組別跟 run.sh 的表一致', (m && m[1]) + ' / ' + groups);
 ok(/^\s*- run: bash tests\/run\.sh group \$\{\{ matrix\.group \}\}\s*$/m.test(yml) && /fail-fast: false/.test(yml), 'GitHub 上每一組跑 bash tests/run.sh group 組別，一組失敗不中斷其他組');
+ok(!/continue-on-error/.test(yml), 'GitHub 測試設定沒有「失敗也繼續」（continue-on-error；有的話某一組失敗「總結」還是會通過）');
 ok(/name: 總結\s+needs: test\s+if: always\(\)/.test(yml) && yml.includes('[ "${{ needs.test.result }}" = "success" ]'), '「總結」等所有組跑完，全部成功才通過');
 // 參數寫錯要報錯，不能當成通過。ZC_ARGS_ONLY：只檢查參數就結束，不會真的跑測試
 const bad = a => spawnSync('bash', [RUN, ...a], { encoding: 'utf8', env: { ...process.env, ZC_ARGS_ONLY: '1' }, timeout: 20000 }).status;
 ok(bad(['group', '9']) === 2 && bad(['group']) === 2 && bad(['only']) === 2 && bad(['only', 'solo', 'nope']) === 2 && bad(['fsat']) === 2, 'run.sh：沒有的組別、沒有的名稱、打錯的模式都會報錯（結束碼 2）');
+ok(bad(['group', '01']) === 2 && bad(['group', '1.0']) === 2 && bad(['only', 's.lo']) === 2 && bad(['only', '.*']) === 2, 'run.sh：組別、名稱要一字不差（01、1.0、s.lo 這種不收）');
+ok(bad(['group', '1', '2']) === 2 && bad(['fast', 'solo']) === 2 && bad(['all', 'solo']) === 2 && bad(['solo']) === 2, 'run.sh：多寫的參數會報錯，不會悄悄丟掉');
+ok(/\[ "\$RAN" -gt 0 \] \|\| \{ echo "FAIL [^"]*" >> "\$REPORT"; FAIL=1; \}/.test(sh) && /if want "\$g" "\$name"; then RAN=\$\(\(RAN\+1\)\); \$kind /.test(sh), 'run.sh：該跑瀏覽器測試的模式一支都沒跑到，算失敗');
 ok(bad([]) === 0 && bad(['fast']) === 0 && groups.every(g => bad(['group', g]) === 0) && bad(['only', ...table.map(t => t.name)]) === 0, 'run.sh：正確的寫法（完整、fast、每一組、only 加每一個名稱）都收');
 console.log(`✓ 測試報告規則：${n} 項通過`);

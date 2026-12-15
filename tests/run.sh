@@ -33,13 +33,14 @@ BROWSER='
 MODE="${1:-all}"; shift
 names() { echo "$BROWSER" | awk 'NF{print $3}'; }
 case "$MODE" in
-  all|fast) ;;
-  group) GROUP="$1"; echo "$BROWSER" | awk -v g="$GROUP" 'NF && $1==g{f=1} END{exit !f}' || { echo "沒有這一組：「$GROUP」（有的組別：$(echo "$BROWSER" | awk 'NF{print $1}' | sort -u | xargs)）"; exit 2; } ;;
+  all|fast) [ $# -eq 0 ] || { echo "「$MODE」後面不能再寫東西（多了：$*）。只跑幾支用 only 名稱…"; exit 2; } ;;
+  group) GROUP="$1"; [ $# -le 1 ] || { echo "group 後面只能寫一個組別（多了：${*:2}）"; exit 2; }
+    echo "$BROWSER" | awk 'NF{print $1}' | grep -qxF -- "$GROUP" || { echo "沒有這一組：「$GROUP」（有的組別：$(echo "$BROWSER" | awk 'NF{print $1}' | sort -u | xargs)）"; exit 2; } ;;
   only) ONLY=" $* "; [ $# -gt 0 ] || { echo "only 後面要寫名稱：$(names | xargs)"; exit 2; }
-    for n in "$@"; do names | grep -qx -- "$n" || { echo "沒有這一支：「$n」（有的名稱：$(names | xargs)）"; exit 2; }; done ;;
+    for n in "$@"; do names | grep -qxF -- "$n" || { echo "沒有這一支：「$n」（有的名稱：$(names | xargs)）"; exit 2; }; done ;;
   *) echo "看不懂「$MODE」。用法見 tests/run.sh 開頭"; exit 2 ;;
 esac
-[ -n "$ZC_ARGS_ONLY" ] && exit 0   # 只檢查參數、不跑測試（tests/unit/run-report.test.cjs 用；它自己就是被這支腳本叫起來的，不能再往下跑）
+[ -n "$ZC_ARGS_ONLY" ] && { echo "參數沒問題（ZC_ARGS_ONLY：只檢查參數，沒有跑測試）"; exit 0; }   # 只檢查參數、不跑測試（tests/unit/run-report.test.cjs 用；它自己就是被這支腳本叫起來的，不能再往下跑）
 want() {   # $1 組別、$2 名稱：這次要不要跑
   case "$MODE" in
     all) return 0 ;;
@@ -58,11 +59,14 @@ for t in tests/unit/*.test.cjs; do step "unit-$(basename "$t" .test.cjs)" node "
 if [ "$MODE" = fast ]; then
   echo "SKIP 瀏覽器測試（fast 模式不跑）" >> "$REPORT"
 else
+  RAN=0
   while read -r g kind name cmd <&3; do
     [ -n "$g" ] || continue
-    if want "$g" "$name"; then $kind "browser-$name" node $cmd
+    if want "$g" "$name"; then RAN=$((RAN+1)); $kind "browser-$name" node $cmd
     elif [ "$MODE" = only ]; then echo "SKIP browser-$name（這次沒跑：只跑指定的幾支）" >> "$REPORT"; fi
   done 3<<< "$BROWSER"
+  # 這幾種模式一定要跑到瀏覽器測試；一支都沒跑到就是腳本壞了，不能當成通過
+  [ "$RAN" -gt 0 ] || { echo "FAIL 瀏覽器測試一支都沒跑到（模式：$MODE）" >> "$REPORT"; FAIL=1; }
   [ "$MODE" = group ] && echo "（這是第 $GROUP 組；其他組的瀏覽器測試在別台測試機同時跑，各有各的報告）" >> "$REPORT"
 fi
 tally >> "$REPORT"
