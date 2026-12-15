@@ -9,7 +9,6 @@
 // 試玩工具一定放在 #root 裡面：主人直拿手機時，遊戲畫面（#root）會整個轉 90 度；
 //   放在 #root 外面（例如 position:fixed 貼著 body）按鈕就不會跟著轉，還會蓋住搖桿（2026-12-14 主人指出）。
 //   位置在左上角任務文字下面，不蓋住左搖桿與右邊的圓形按鈕。
-// 發布前要用直拿手機的畫面（390×844、觸控）截圖，親眼確認按鈕方向跟遊戲一致、按得到。
 // 設定檔（.cjs）：module.exports = { info: '回傳一行狀態文字的 JS 運算式（可省略）', buttons: [{ label: '按鈕上的字', run: '按下時執行的 JS' }] }；兩者都用得到 G（window.__G）
 //   pre：在遊戲程式之前執行的 JS（可省略；例如帳號的假後端，T-033）
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
@@ -59,4 +58,4 @@ if(INFO)setInterval(function(){if(window.__G)I.textContent=INFO(window.__G);},50
   s = s.replace('</body>', () => `<script>${js.replace(/<\/script/g, '<\\/script')}</script></body>`);
 }
 fs.writeFileSync(file, s); fs.writeFileSync(path.join(OUT, MARK), '這個資料夾是 tools/trial/build.cjs 產生的試玩版，下次產生時會整個刪掉重做。\n');
-console.log(`試玩版：${file}（${s.length / 1024 | 0} KB）${CFG ? `，試玩工具 ${CFG.buttons.length} 顆` : '，沒有試玩工具'}。發布前用直拿手機的畫面截圖確認。\n試玩版對應的 commit：${HEAD}（回報主人時寫上；收尾時跑 node tools/trial/same.cjs ${HEAD}）`);
+console.log(`試玩版：${file}（${s.length / 1024 | 0} KB）${CFG ? `，試玩工具 ${CFG.buttons.length} 顆` : '，沒有試玩工具'}。\n試玩版對應的 commit：${HEAD}（回報主人時寫上；收尾時跑 node tools/trial/same.cjs ${HEAD}）`);
