@@ -46,11 +46,17 @@ run('休息與營火', async t => {
   await p.evaluate(() => { __G.FT.TIRED.v = 90; __G.FT.setHour(22); __G.restMenu(); });
   await until(p, () => !!document.querySelector('#cb button[data-k=nap]'), null, 10000);
   const s0 = await p.evaluate(() => { const s = __G.FT.NOW.s; document.querySelector('#cb button[data-k=nap]').click(); return s; });
+  // 躺下時先慢慢闔上眼（主人 2026-12-15）：闔眼時還沒變黑、還沒快轉，眼睛的遮罩在動
+  const cl = await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r({ closing: !!__G.P.sleep?.closing, slp: document.getElementById('slp').hidden, ff: __G.ffOn, v: +getComputedStyle(document.getElementById('dark')).getPropertyValue('--v') || 0, shown: document.getElementById('dark').style.display })))));
+  t.check(cl.closing && cl.slp && !cl.ff && cl.shown === 'block' && cl.v > 0 && cl.v < 1, '躺下：先慢慢闔上眼（還沒變黑、還沒快轉）', cl);
   t.check(await until(p, () => !!__G.P.sleep && !document.getElementById('slp').hidden && __G.paused, null, 10000), '選小睡：躺下、畫面變黑');
   // 快轉：一張畫面裡跑的遊戲時間比平常一張畫面的上限（0.05 秒）多
   const ff = await p.evaluate(() => new Promise(r => { const g0 = __G.gt, on = __G.ffOn; let n = 0; const f = () => { if (++n < 6) requestAnimationFrame(f); else r({ on, per: (__G.gt - g0) / 6 }); }; requestAnimationFrame(f); }));
   t.check(ff.on && ff.per > .08, '睡覺時時間快轉（每張畫面走的遊戲時間比平常多）', ff);
   t.check(await p.evaluate(() => /小睡片刻/.test(document.getElementById('slpS').textContent) && /第 \d+ 天 \d\d:\d\d/.test(document.getElementById('slpT').textContent)), '黑畫面上看得到現在幾點、還要睡多久', await p.evaluate(() => document.getElementById('slp').innerText));
+  // 半夢半醒聽到的動靜（T-024 第三個 PR）：聽得到的聲音寫在黑畫面上；聽不到的不寫
+  const dm = await p.evaluate(() => { const P = __G.P; __G.hear(P.x + 7, P.z, 18, 'zstep'); __G.hear(P.x + 7, P.z, 18, 'zstep'); __G.hear(P.x + 200, P.z, 18, 'groan'); return { list: __G.dream, txt: document.getElementById('slpH').innerText }; });
+  t.check(dm.list.length === 1 && /不遠處傳來拖著腳步的聲音。$/.test(dm.list[0]) && dm.txt.includes('拖著腳步'), '睡著時聽到的動靜寫在黑畫面上（同一句不重複、太遠聽不到的不寫）', dm);
   t.check(await sleepOut(), '睡滿自己醒來');
   const w1 = await p.evaluate(() => ({ s: __G.FT.NOW.s, v: __G.FT.TIRED.v, paused: __G.paused, hidden: document.getElementById('slp').hidden, grog: __G.RT.groggy() }));
   t.check(near(w1.s - s0, 4 * 3600, 600) && near(w1.v, 55, 1.5), '小睡：時間過了 4 小時，疲勞 90% → 55%', { 過了幾小時: (w1.s - s0) / 3600, 疲勞: w1.v });

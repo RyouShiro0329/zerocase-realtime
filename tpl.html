@@ -146,7 +146,7 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #tdd #ddRest{width:100%;height:36px;margin-top:8px}
 #dark{position:absolute;inset:0;pointer-events:none;z-index:5;display:none;--v:0;--rx:312%;--ry:285%;background:radial-gradient(ellipse var(--rx) var(--ry) at 50% 50%,rgba(0,0,0,0) 45%,rgba(0,0,0,.8) 72%,#000 100%);-webkit-backdrop-filter:blur(calc(var(--v)*7px)) brightness(calc(1 - var(--v)*.45));backdrop-filter:blur(calc(var(--v)*7px)) brightness(calc(1 - var(--v)*.45))}
 #slp{position:absolute;inset:0;background:#000;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
-#slp[hidden]{display:none}#slp b{font-size:20px;font-weight:500;letter-spacing:.1em;color:var(--gold)}#slp span{font-size:13px;line-height:1.8;color:#a8a090;white-space:pre-wrap}#slp button{width:160px;height:44px;margin-top:10px}
+#slp[hidden]{display:none}#slpH{min-height:4.6em;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;line-height:1.5;color:#c8bfae;font-style:italic}#slpH p{margin:0;transition:opacity .4s}#slp b{font-size:20px;font-weight:500;letter-spacing:.1em;color:var(--gold)}#slp span{font-size:13px;line-height:1.8;color:#a8a090;white-space:pre-wrap}#slp button{width:160px;height:44px;margin-top:10px}
 #tdd p{margin:4px 0 0;color:#cfc8bc}#tdd p small{color:#a8a090}
 /* 設定（T-028）：手電筒、雨、畫質、視野、全螢幕 */
 #set{position:absolute;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:6;padding:10px}#set[hidden]{display:none}
@@ -268,6 +268,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
 #gate2 .plist{display:flex;flex-direction:column;gap:6px}
 #gate2 .prow{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:3px;background:rgba(15,16,14,.9)}#gate2 .prow b{flex:1;min-width:0;font-weight:700}#gate2 .prow small{font-size:11px;color:var(--muted)}#gate2 .prow .ok{color:var(--ok)}
 #gate2 .prow .av{width:30px;height:30px;font-size:14px}
+#gate2 .srow{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:3px;background:rgba(15,16,14,.9)}#gate2 .srow>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}#gate2 .srow b{font-weight:700;color:var(--gold);letter-spacing:.1em}#gate2 .srow small{font-size:11.5px;color:var(--muted)}#gate2 .srow button{padding:6px 16px;min-height:38px;font-size:13.6px;flex:none}
 #gate2 .ctabs{display:flex;gap:5px;flex:none;margin-bottom:6px;flex-wrap:wrap}#gate2 .ctabs button{padding:6px 12px;min-height:34px;font-size:13.8px}#gate2 .ctabs .on,#gate2 .seg .on{border-color:var(--gold);color:var(--gold)}
 #gate2 .cfoot{flex:none;display:flex;align-items:center;gap:10px;border-top:1px solid rgba(85,82,72,.6);padding-top:6px;margin-top:6px;font-size:12px;color:var(--muted)}#gate2 .cfoot b{color:var(--ink)}#gate2 .cfoot button{margin-left:auto;padding:8px 20px;min-height:40px;font-size:15.2px}
 #load #gate2 .inp{background:#0c0d0b;border:1px solid #5a574e;border-radius:3px;color:var(--ink);font:inherit;padding:8px 10px;width:100%;height:auto;box-sizing:border-box;text-align:left;user-select:text;-webkit-user-select:text}
@@ -324,7 +325,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
   <div class="bh"><b id="setT">設定</b><button id="setBack" hidden>← 回設定</button><button id="setX">關閉</button></div>
   <div id="setB"><div class="sr"><b>手電筒</b><div class="sg"><button id="mFl" class="on">開</button></div><small class="pco">電腦按 F 也可以開關</small></div><div class="sr"><b>雨</b><div class="sg"><button id="mRain" class="on">開</button></div></div><div class="sr"><b>畫質</b><div class="sg"><button id="mQ">高</button></div><small>畫面卡的時候會自動降低</small></div><div class="sr"><b>視野</b><div class="sg"><button id="zIn">拉近 ＋</button><button id="zOut">拉遠 －</button></div><small class="pco">電腦用滑鼠滾輪</small></div><div class="sr"><b>音效</b><div class="sg"><button id="mSfx" class="on">開</button></div></div><div class="sr"><b>背景音樂</b><div class="sg"><button id="mBgm" class="on">開</button></div></div><div class="sr"><b>畫面</b><div class="sg"><button id="sFull">全螢幕</button></div></div><div class="sr"><b>其他</b><div class="sg"><button id="sCred">製作與授權</button><button id="sQuit" hidden>回到選單</button></div><small id="sQuitN" hidden>回到選單之後，這一局的進度會消失。</small></div><div class="sr pco" id="pcKeys"><b>按鍵</b><small style="grid-column:2">WASD 移動・Shift 跑步・右鍵瞄準・左鍵開槍・E 互動・Q 切換武器（1 槍、2 近戰）・R 裝填・Tab 背包・P 角色・C 潛行・F 手電筒・滾輪縮放</small></div></div><div id="setC" hidden>/*CREDITS*/</div></div></div>
  <div id="dark"></div>
- <div id="slp" hidden><b id="slpT"></b><span id="slpS"></span><button id="slpX">起來</button></div>
+ <div id="slp" hidden><b id="slpT"></b><span id="slpS"></span><div id="slpH"></div><button id="slpX">起來</button></div><!-- slpH：半夢半醒聽到的動靜（T-024 第三個 PR） -->
  <div id="card" hidden><div><h3 id="ch"></h3><div id="cb"></div><button id="cx">繼續</button></div></div>
  </div>
  <div id="fade"></div>
@@ -336,6 +337,7 @@ img,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
     <div class="hcats"><button class="hcat" data-cat="custom"><b>倖存者</b><small>自己決定名字、屬性、天賦、技能和帶什麼東西。</small></button><button class="hcat" data-cat="story" disabled><b>劇情角色</b><small>固定的職業與人物。在某些地方，會有只屬於他們的劇情和選項。</small><em>尚未開放</em></button><button class="hcat" data-cat="guest" disabled><b>訪客</b><small>故事外的獨立角色，有專屬的天賦與技能。</small><em>尚未開放</em></button></div>
     <div class="hfoot"><span class="avrow"><span class="av" id="gAv">玩</span><span class="avbt"><button data-g="av" disabled>頭像</button></span></span><div class="hmain"><button id="mpHost" data-g="host">開房間<small>用上次的角色，大廳裡可以改</small></button><button id="mpJoin" data-g="join">加入房間<small>輸入房號</small></button><button data-g="unlock" disabled>收藏與解鎖<small>尚未開放</small></button><button data-g="set">設定</button></div></div></div>
    <div id="gcreate" hidden></div>
+   <div id="gsave" hidden><div class="sh"><h2>存檔</h2><button id="gsBack">返回</button></div><div class="sbody" id="gsBody"></div></div><!-- 有存檔時，點倖存者或開房間先問要不要繼續（T-024 第三個 PR，主人 2026-12-15 選） -->
    <div id="gjoin" hidden><div class="sh"><h2>加入房間</h2><button id="gback">返回</button></div>
     <div class="sbody"><p class="note ct">輸入房主畫面上的四位數房號</p><div class="code" id="mpCode">____</div><div class="keys" id="mpKeys"></div><div class="seg ct"><button data-key="del">刪除</button><button id="mpGo" disabled>加入</button></div><p class="note ct" id="mpMsg"></p></div></div>
    <div id="gtoast" hidden></div>

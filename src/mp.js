@@ -7,9 +7,10 @@
    還沒做：隊友自己換樓層、房主斷線接任。 */
 import * as THREE from 'three';
 import { openNet } from './net.js';
+import { devId } from './save.js';
 import { markerGeo, markerList, lobVis, landFire, landGoo, addFire, addTrap, nadeAdd, trapRemove, spawnEnemy, dropEnemy, skillDef, breakDoor, updateHazardsOnly } from './enemies.js';
 
-export const MP = { on: false, host: false, client: false, net: null, name: '', R: new Map(), cur: null, started: false, bq: [], q: new Map(), sendT: 0, syncT: 0, doorHold: new Map(), lastSnap: 0, order: [] };
+export const MP = { dev: new Map(), startMsg: new Map(), on: false, host: false, client: false, net: null, name: '', R: new Map(), cur: null, started: false, bq: [], q: new Map(), sendT: 0, syncT: 0, doorHold: new Map(), lastSnap: 0, order: [] };
 let H = null;
 export function initMP(h) { H = h; }
 const MAXP = 4, RATE = 1 / 15;
@@ -95,10 +96,10 @@ export function tick(dt) {
 function myState() {
   const P = H.P, a = H.aim;
   return { k: 'st', f: H.floor(), x: r2(P.x), z: r2(P.z), fx: r2(P.fx), fz: r2(P.fz), ms: r2(P.moveSpeed), rn: P.run ? 1 : 0, a: a.on ? 1 : 0, at: a.on && a.tgt ? a.tgt.id : 0, aT: r2(a.t), hp: Math.round(P.hp), mh: P.mhp, d: P.dead ? 1 : 0, o: P.out ? 1 : 0,
-    dn: r2(P.downT), gb: r2(P.grabT), gbi: P.grabBy ? P.grabBy.id : 0, rt: r2(P.rootT), bl: P.bleed ? 1 : 0, inf: r2(P.infect), hl: P.hurtLimb || 0, sn: P.sneak ? 1 : 0, fl: H.flOn() ? 1 : 0, bu: r2(P.burnT), dz2: r2(P.dazeT), hT: r2(P.healT), sr: r2(H.srch()), sl: P.sleep ? 1 : 0 };   // sl：躺下休息了（T-024：全隊都躺下房主才快轉）
+    dn: r2(P.downT), gb: r2(P.grabT), gbi: P.grabBy ? P.grabBy.id : 0, rt: r2(P.rootT), bl: P.bleed ? 1 : 0, inf: r2(P.infect), hl: P.hurtLimb || 0, sn: P.sneak ? 1 : 0, fl: H.flOn() ? 1 : 0, bu: r2(P.burnT), dz2: r2(P.dazeT), hT: r2(P.healT), sr: r2(H.srch()), sl: P.sleep && !P.sleep.closing ? 1 : 0 };   // sl：躺下休息了（T-024：全隊都躺下房主才快轉）
 }
 function snapshot() {
-  const P = H.P, a = H.aim, ps = [{ i: MP.net.me, n: MP.name, f: H.floor(), x: r2(P.x), z: r2(P.z), fx: r2(P.fx), fz: r2(P.fz), ms: r2(P.moveSpeed), rn: P.run ? 1 : 0, a: a.on ? 1 : 0, hp: Math.round(P.hp), mh: P.mhp, d: P.dead ? 1 : 0, dn: r2(P.downT), sn: P.sneak ? 1 : 0, sr: r2(H.srch()), fl: H.flOn() ? 1 : 0, sl: P.sleep ? 1 : 0 }];   // fl：手電筒開著（T-021：隊友照到的敵人也算在亮處）
+  const P = H.P, a = H.aim, ps = [{ i: MP.net.me, n: MP.name, f: H.floor(), x: r2(P.x), z: r2(P.z), fx: r2(P.fx), fz: r2(P.fz), ms: r2(P.moveSpeed), rn: P.run ? 1 : 0, a: a.on ? 1 : 0, hp: Math.round(P.hp), mh: P.mhp, d: P.dead ? 1 : 0, dn: r2(P.downT), sn: P.sneak ? 1 : 0, sr: r2(H.srch()), fl: H.flOn() ? 1 : 0, sl: P.sleep && !P.sleep.closing ? 1 : 0 }];   // fl：手電筒開著（T-021：隊友照到的敵人也算在亮處）
   for (const R of MP.R.values()) ps.push({ i: R.id, n: R.name, f: R.f, x: r2(R.x), z: R.z, fx: R.fx, fz: R.fz, ms: R.moveSpeed, rn: R.run ? 1 : 0, a: R.aimT > 0 ? 1 : 0, hp: R.hp, mh: R.mhp, d: R.dead ? 1 : 0, o: R.out ? 1 : 0, dn: R.downT, sn: R.sneak ? 1 : 0, sr: R.sr || 0, fl: R.fl ? 1 : 0, sl: R.sleep ? 1 : 0 });
   const pl = players().concat(H.P.dead ? [H.P] : []);
   const near = (x, z) => pl.some(u => Math.hypot(u.x - x, u.z - z) < 24);
@@ -167,7 +168,7 @@ function onMsg(from, o) {
   if (o.k === 'ev') { for (const ev of o.a) try { MP.host ? hostEv(from, ev) : clientEv(ev); } catch (e) { console.error(e); } return; }
   if (o.k === 'start' && MP.client) return startClient(o);
   if (o.k === 'full') { H.card('房間已滿', `這個房間已經有 ${MAXP} 個人了。`, '回到選單').then(() => location.reload()); }
-  if (o.k === 'hello' && MP.host) { if (MP.started) sendStart(from); }
+  if (o.k === 'hello' && MP.host) { if (typeof o.dev === 'string') MP.dev.set(from, o.dev.slice(0, 24)); if (MP.started) sendStart(from); }   // dev：裝置編號，讀檔時認出上次的隊友（T-024 第三個 PR）
 }
 function hostEv(from, ev) {
   const R = MP.R.get(from), [t] = ev;
@@ -179,13 +180,14 @@ function hostEv(from, ev) {
   else if (t === 'loot' || t === 'gpick' || t === 'gdrop') { const r = H.hostLoot(ev); if (r && R) toP(R, r); }
   else if (t === 'xpE') { if (ev[1] === 'jam' || ev[1] === 'service') H.xpGive(ev[1]); }   // 隊友自己做完會給經驗的事（T-023，只有排除卡彈、保養；殺敵、搜索、急救由房主自己判定）：房主照同一層的人數平分
   else if (t === 'camp' || t === 'campF') H.hostCamp(ev);   // 隊友生火、添柴（T-024）：營火由房主記著，跟地上物品一起同步給大家
+  else if (t === 'chr') H.teamChar(R, ev[1], ev[2]);   // 隊友躺下那一刻的角色（T-024 第三個 PR）：全隊都躺下時房主一起存
   else if (t === 'rev') H.hostRevive(from, ev[1]);   // 隊友救好了某人（T-022）：房主判定，結果回給動手的人
   else if (t === 'free') { const e = H.Z.find(e => e.id === ev[1]); if (e && !e.dead) { e.stag = .9; H.moveUnit(e, ev[2], ev[3]); } }
 }
 function clientEv(ev) {
   const [t] = ev;
   if (t === 'snd') { H.play(ev[1], ev[2], ev[3] ?? undefined, ev[4] ?? undefined, ev[5] || undefined); if (ev[3] != null) H.hear(ev[3], ev[4], ev[5]?.range || 18, ev[1]); }   // 敵人那邊的聲音：隔牆時腳邊出現灰色箭頭（T-021，各自算自己的）
-  else if (t === 'gr') { H.groan(ev[1], ev[2], ev[3]); H.hear(ev[2], ev[3], 16); }
+  else if (t === 'gr') { H.groan(ev[1], ev[2], ev[3]); H.hear(ev[2], ev[3], 16, 'groan'); }
   else if (t === 'tr') H.tracer(ev[1], ev[2], ev[3], ev[4], ev[5]);
   else if (t === 'mz') H.muzzleAt(ev[1], ev[2]);
   else if (t === 'dc') H.decal(ev[1], ev[2], ev[3]);
@@ -221,17 +223,25 @@ export function myShot(snd, trs, mz) {
 export function hostFloor(id, ax, az, text) { if (MP.host && MP.started) MP.bq.push(['floor', id, ax, az, text]); }
 
 /* ---------- 開始遊戲 ---------- */
-function sendStart(id) {
+// 送「開始」給一位隊友。讀檔要先知道他的裝置編號（hello 帶來的）才能把上次的角色交給他，所以還沒收到 hello 時先等（PR #39 審查：房主先開始、隊友晚到或重連時，
+// link 比 hello 先到，原本會直接用新角色開始）；最多等 WAIT_HELLO 毫秒，還是沒有就照新角色開始。同一位隊友已經送過的，重送同一份（不再認領一次）
+const WAIT_HELLO = 5000;
+function sendStart(id, force) {
+  if (!MP.net) return; const sent = MP.startMsg.get(id); if (sent) { MP.net.send(id, sent); return; }
+  if (!MP.dev.has(id) && !force) { setTimeout(() => { if (MP.net && MP.started && !MP.startMsg.has(id) && MP.net.roster.some(x => x.id === id)) sendStart(id, true); }, WAIT_HELLO); return; }
   const P = H.P; MP.order = [MP.net.me, ...MP.net.roster.filter(x => !x.host).map(x => x.id)];
-  MP.net.send(id, { k: 'start', f: H.floor(), x: P.x, z: P.z, order: MP.order });
+  const dev = MP.dev.get(id), me = H.claimFor(id, dev), R = remote(id, (MP.net.roster.find(x => x.id === id) || {}).name); if (dev) { R.dev = dev; if (me) R.ch = me.ch; }   // 讀檔：這位隊友上次的角色與位置
+  const msg = { k: 'start', f: H.floor(), x: P.x, z: P.z, order: MP.order, me: me && me.f === H.floor() ? me : me ? { ch: me.ch } : null };
+  MP.startMsg.set(id, msg); MP.net.send(id, msg);
 }
 function startClient(o) {
   if (MP.started) return; MP.started = true; MP.order = o.order || [];
   const i = Math.max(1, MP.order.indexOf(MP.net.me)), off = [[0, 0], [.5, 0], [0, .5], [-.5, 0]][i % 4];
-  H.begin();
-  const go = () => { const P = H.P; const x = o.x + off[0], z = o.z + off[1]; if (!H.solidAt(Math.floor(x), Math.floor(z))) { P.x = x; P.z = z; } else { P.x = o.x; P.z = o.z; } };
-  if (o.f !== H.floor()) H.enterFloor(o.f, o.x + off[0], o.z + off[1], '', true); else go();
-  H.log('已連上房主。', '#9fc79a');
+  H.begin(o.me);
+  const back = o.me && typeof o.me.x === 'number', bx = back ? o.me.x : o.x + off[0], bz = back ? o.me.z : o.z + off[1];   // 讀檔接回角色：站回上次躺下的地方
+  const go = () => { const P = H.P; if (!H.solidAt(Math.floor(bx), Math.floor(bz))) { P.x = bx; P.z = bz; } else { P.x = o.x; P.z = o.z; } };
+  if (o.f !== H.floor()) H.enterFloor(o.f, bx, bz, '', true); else go();
+  H.log(o.me ? '已連上房主。你接回了上次的角色。' : '已連上房主。', '#9fc79a');
 }
 
 /* ---------- 選單與大廳 ---------- */
@@ -259,7 +269,7 @@ export function menu(setView, o) {
   el('mpKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button data-key="${n}">${n}</button>`).join('');
   el('gjoin').addEventListener('click', e => { const b = e.target.closest('[data-key]'); if (b) joinKey(b.dataset.key); });
   addEventListener('keydown', e => { if (!el('gjoin') || el('gjoin').hidden || el('gate2').hidden) return; if (/^\d$/.test(e.key)) joinKey(e.key); else if (e.key === 'Backspace') joinKey('del'); else if (e.key === 'Enter' && JOIN.length === 4) el('mpGo').click(); });
-  el('mpHost').onclick = () => { if (!busy()) hostRoom(myName()); };
+  el('mpHost').onclick = () => { if (busy()) return; if (o.beforeHost) o.beforeHost(() => hostRoom(myName())); else hostRoom(myName()); };   // 有存檔時先問繼續或新的一局（T-024 第三個 PR）
   el('mpJoin').onclick = () => { if (busy()) return; JOIN = ''; el('mpMsg').textContent = ''; drawJoin(); view('join'); };
   el('mpGo').onclick = () => joinRoom(myName(), JOIN);
   el('mpLeave').onclick = () => leaveRoom();
@@ -273,10 +283,10 @@ function lobby() {
   const rows = [...n.roster].sort((a, b) => (b.host ? 1 : 0) - (a.host ? 1 : 0)).map((x, i) => `<div class="prow mpp"><span class="av" style="background:${AVC[i % AVC.length]}">${esc([...x.name][0] || '玩')}</span><b>${esc(x.name)}${x.me ? '（你）' : ''}</b><small class="${x.host || st(x) === '已連線' ? 'ok' : ''}">${i >= MAXP ? '房間滿了' : st(x)}</small></div>`).join('');
   const html = `<div><p class="note ct">把這組房號告訴隊友</p><div class="code mpc"><b>${n.code}</b></div>${MP.client && !n.hostId ? '<p class="note ct" style="color:#d9918b">還沒找到房主。請確認房號。</p>' : ''}<p class="note ct" id="mpLMsg"></p></div>`
     + `<div><div class="plist mpl">${rows}</div><p class="note">最多 ${MAXP} 人。${MP.host ? '隊友在「加入房間」輸入房號；人到齊了按「開始」。' : '等房主按「開始」。'}</p>`
-    + `<div class="seg"><button id="mpEdit">修改角色</button>${MP.host ? `<button id="mpStart">開始（${Math.min(n.roster.length, MAXP)} 人）</button>` : ''}</div></div>`;
+    + `<div class="seg">${MP.host && H.cont?.() ? '' : '<button id="mpEdit">修改角色</button>'}${MP.host ? `<button id="mpStart">開始（${Math.min(n.roster.length, MAXP)} 人）</button>` : ''}</div></div>`;
   if (b.dataset.h === html) return; b.dataset.h = html;
   const msg = el('mpLMsg')?.textContent || '';
-  b.innerHTML = html; el('mpLMsg').textContent = msg; el('mpEdit').onclick = () => editChar();
+  b.innerHTML = html; el('mpLMsg').textContent = msg; if (el('mpEdit')) el('mpEdit').onclick = () => editChar();   // 房主讀檔時用存檔裡的角色，不能改
   if (MP.host) el('mpStart').onclick = () => startHost();
 }
 // 在房間裡改完角色：名字同步給其他人，回到房間頁
@@ -290,7 +300,7 @@ function bindNet(net) {
   net.on('msg', onMsg);
   net.on('peers', () => { if (MP.net !== net) return; if (!MP.started) lobby();
     if (MP.host) { const others = net.roster.filter(x => !x.me); others.slice(MAXP - 1).forEach(x => net.send(x.id, { k: 'full' })); for (const x of others) if (MP.R.has(x.id)) remote(x.id, x.name); } });
-  net.on('link', id => { if (MP.net !== net) return; if (!MP.started) lobby(); if (MP.client && id === net.hostId) net.send(id, { k: 'hello' }); if (MP.host && MP.started) sendStart(id); });
+  net.on('link', id => { if (MP.net !== net) return; if (!MP.started) lobby(); if (MP.client && id === net.hostId) net.send(id, { k: 'hello', dev: devId() }); if (MP.host && MP.started) sendStart(id); });
   net.on('leave', id => { if (MP.net !== net) return;
     if (MP.client && (id === net.hostId || !net.hostId)) { if (MP.started) H.card('房主離線了', '和房主的連線中斷，這一局結束。', '回到選單').then(() => location.reload()); else say('房主離開了房間。'); return; }
     const R = MP.R.get(id); if (R) { if (MP.started) H.log(`${R.name} 離開了。`, '#e0a46a'); dropRemote(id); }
@@ -320,7 +330,7 @@ async function joinRoom2(name, code) {
 }
 function startHost() {
   MP.started = true; MP.order = [MP.net.me, ...MP.net.roster.filter(x => !x.host).map(x => x.id)];
+  H.begin();   // 先開始（讀檔時先把世界放回去），送給隊友的開始位置才是對的
   for (const x of MP.net.roster) if (!x.me) { remote(x.id, x.name); sendStart(x.id); }
   MP.net.presence({ started: 1 });
-  H.begin();
 }
