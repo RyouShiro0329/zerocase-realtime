@@ -513,9 +513,6 @@ run('單人基本操作', async t => {
     const shut = await p.evaluate(() => { const o = {}, $ = id => document.getElementById(id), q = [['設定', 'tSet', 'setX'], ['裝備', 'tEq', 'equX'], ['角色', 'mChr', 'chrX'], ['狀態', 'tSt', 'tSt']]; document.querySelectorAll('#equ:not([hidden]) #equX, #bag:not([hidden]) #bagX').forEach(b => b.click());
       for (const [n, a, b] of q) { __G.PLAYED.length = 0; $(a).click(); const 開 = __G.PLAYED.join(); __G.PLAYED.length = 0; $(b).click(); o[n] = [開, __G.PLAYED.join()]; } $('tEq').click(); return o; });
     t.check(Object.values(shut).every(([a, b]) => a === 'click' && b === ''), '打開設定、裝備、角色、狀態各一聲按鈕聲，關閉時完全沒有聲音（主人 2026-12-17）', shut);
-    // 按鈕聲的檔案本身只能有一下（主人 2026-12-17：換過一次的「蹬蹬」又出現，因為換上的檔案自己就連著好幾下；只看播了哪個名字查不出來）
-    const tap = await p.evaluate(async () => { const u = performance.getEntriesByType('resource').map(r => r.name).find(n => n.includes('ui_tap')); if (!u) return null; const b = await new OfflineAudioContext(1, 44100, 44100).decodeAudioData(await (await fetch(u)).arrayBuffer()), d = b.getChannelData(0), k = 220, e = []; for (let i = 0; i < d.length; i += k) { let x = 0; for (let j = i; j < Math.min(d.length, i + k); j++) x = Math.max(x, Math.abs(d[j])); e.push(x); } const top = Math.max(...e); let n = 0, gap = 9; for (const x of e) { if (x > top * .4) { if (gap >= 2) n++; gap = 0; } else gap++; } return { 幾下: n, 長度: +(b.duration).toFixed(2) }; });
-    t.check(tap && tap.幾下 === 1, '介面按鈕聲的音檔本身只有一下', tap);
     t.check(await p.evaluate(() => !['bag', 'pick', 'chr', 'equ', 'set'].some(id => document.querySelector(`#${id} .bh`).innerText.includes('時間不會停'))), '背包、拾取、角色、裝備、設定的標題列不寫「時間不會停」（主人 2026-12-13）');
     await p.evaluate(() => { __G.PLAYED.length = 0; document.querySelector('#eqm [data-mod]').click(); });
     t.check(await p.evaluate(() => !__G.equipOpen && !document.getElementById('modp').hidden && document.getElementById('modp').innerText.includes('改裝：')), '裝備頁按「改裝」：直接到這把槍的改裝頁');

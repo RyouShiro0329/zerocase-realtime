@@ -93,7 +93,7 @@ export function groan(vol, x, z) {
 export const AIM = { move: .17, open: .5, drop: 1 };
 // 槍械狀態與卡彈（T-020，jam.js）：heat＝每開一發加的熱度（連射太久會過熱卡彈）；revolver＝左輪（只會不擊發，再扣一次扳機就轉到下一發）
 export const WPN = {
-  win_model70: { cls: 'heavyGun', manual: 1, str: 2, ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.26, .008], aimTime: 2, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'load_click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, rec: 18, heat: .04 },
+  win_model70: { cls: 'heavyGun', manual: 1, str: 2, ammo: 'ammo308', cap: 5, mode: 'bolt', cycle: 1.15, reload: 'single', rt: .6, dmg: [150, 250], pel: 1, spread: [.26, .008], aimTime: 2, range: 28, noise: 17, fire: 'm70_fire', cyc: 'm70_bolt', cycDelay: .35, rlEach: 'click', rlEnd: 'm70_bolt', shell: 'casing', pen: 2, rec: 18, heat: .04 },
   pistol: { cls: 'lightGun', ammo: 'ammo9', cap: 15, mode: 'semi', cycle: .2, reload: 'mag', rt: 1.7, dmg: [30, 40], pel: 1, spread: [.12, .04], aimTime: .6, range: 15, noise: 13, fire: 'pistol_fire', rl: 'pistol_reload', shell: 'casing9', rec: 6, heat: .015 },
   mp5: { cls: 'lightGun', ammo: 'ammo9', cap: 30, mode: 'burst', burst: 5, bi: .075, cycle: .4, reload: 'mag', rt: 2.3, dmg: [29, 41], pel: 1, spread: [.16, .05], aimTime: .8, range: 17, noise: 15, fire: 'mp5_fire', rl: 'mp5_reload', shell: 'casing9', rec: 3, heat: .02 },
   fal: { cls: 'heavyGun', str: 2, ammo: 'ammo762', cap: 20, mode: 'burst', burst: 3, bi: .12, cycle: .55, reload: 'mag', rt: 2.6, dmg: [58, 72], pel: 1, spread: [.2, .03], aimTime: 1.2, range: 25, noise: 17, fire: 'fal_fire', rl: 'fal_reload', shell: 'casing', rec: 15, heat: .035 },
