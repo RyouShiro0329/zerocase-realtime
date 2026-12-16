@@ -4,7 +4,7 @@
 #   bash tests/run.sh only 名稱…      再加上指定的幾支瀏覽器測試（名稱是下面那張表的第三欄，例如 only solo mp-relay）；
 #                                     收尾時本機跑「快速測試＋這批相關的瀏覽器測試」用這個，沒跑的那幾支在報告裡記 SKIP（docs/RULES.md 第五、六節）
 #   bash tests/run.sh group 組別      再加上那一組的瀏覽器測試；GitHub 上分組同時跑（.github/workflows/test.yml）
-#   bash tests/run.sh                 完整：全部瀏覽器測試一支接一支跑（GitHub 測試機上約 33 分鐘）
+#   bash tests/run.sh                 完整：全部瀏覽器測試一支接一支跑（GitHub 測試機上約 35 分鐘）
 # 結果寫在 test-results/report.txt；任何一項失敗，結束碼就不是 0
 # 在 GitHub 上（CI=true）被略過的項目算失敗；效能記錄標 INFO，不算通過也不算失敗
 cd "$(dirname "$0")/.." || exit 1
@@ -12,11 +12,11 @@ cd "$(dirname "$0")/.." || exit 1
 # 瀏覽器測試表：組別　記錄方式　名稱　指令（報告裡的名稱是「browser-名稱」）。
 # 新增瀏覽器測試時在這裡加一行，放進目前最快跑完的那一組；tests/unit/run-report.test.cjs 會檢查
 # tests/browser/ 的每一支都在表裡、表裡的組別跟 GitHub 測試設定的組別一致（漏掉就等於沒人跑）。
-# 分組依據：GitHub 測試機上每一支的秒數，取最慢的那一次（PR #42～#46 五輪，加上 2026-12-16 T-036 拆開後手動跑的一輪）：
-# solo 370、food 353、rot-touch 306、rest 159、perf 154、save 132、hotel 124、pc 101、gate 86、fatigue 66、body 55、
+# 分組依據：GitHub 測試機上每一支的秒數，取最慢的那一次（PR #42～#46 的六輪，PR #45 有兩輪；加上 2026-12-16 T-036 拆開後手動跑的一輪）：
+# solo 370、food 359、rot-touch 306、rest 159、perf 155、save 132、hotel 124、pc 101、gate 86、fatigue 66、body 55、
 # mp-relay 47、mp-direct 44、mp-4p 42、acct 25。solo 拆開前最慢 687（PR #46），2026-12-16 拆成 solo（遊戲裡）和 gate（開頭畫面與第二頁），
 # 同時從 4 組改成 5 組（HANDOFF T-036）；solo、gate 目前只有拆開後那一輪的秒數，之後幾輪比較慢就換成慢的那次。
-# 第 1 組 436、第 2 組 407、第 3 組 408、第 4 組 436、第 5 組 377。同一支測試在不同測試機上可以差到 1.5 倍，最慢的一組照這個倍數算約 654，
+# 第 1 組 436、第 2 組 407、第 3 組 414、第 4 組 437、第 5 組 377。同一支測試在不同測試機上可以差到 1.5 倍，最慢的一組照這個倍數算約 656，
 # 還在 12 分鐘內。「12 分鐘」算的是 bash tests/run.sh group 那一步，不含安裝（docs/RULES.md 第五節）。
 BROWSER='
 1 step      solo       tests/browser/solo.cjs
