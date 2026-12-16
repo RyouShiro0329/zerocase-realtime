@@ -26,11 +26,11 @@ function starTex() {
   }
   g.putImageData(d, 0, 0); return TEX = new THREE.CanvasTexture(c);
 }
-// 鏡頭方向（斜俯視，正交）：往鏡頭移一點，畫面上的位置不變，但不會被家具自己擋住
-const TO_CAM = new THREE.Vector3(1, 1.25, 1).normalize().multiplyScalar(.7);
-export function makeGlint(x, y, z) {
+// 鏡頭方向（斜俯視，正交）：往鏡頭移 near 格，畫面上的位置不變，但不會被家具自己擋住。中間有牆就只移到牆前面（world.js 算），牆還是擋得住它（主人 2026-12-17 錄影：亮光穿牆）
+export const TO_CAM = new THREE.Vector3(1, 1.25, 1).normalize(), NEAR = .7;
+export function makeGlint(x, y, z, near = NEAR) {
   const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex(), color: new THREE.Color(2.6, 2.5, 2.2), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
-  m.position.set(x, y, z).add(TO_CAM); m.userData.dyn = true; m.visible = false; return m;
+  m.position.set(x, y, z).addScaledVector(TO_CAM, near); m.userData.dyn = true; m.visible = false; return m;
 }
 export const PERIOD = 2.6, FLASH = .5, SIZE = .72;   // 多久閃一次、一次多長（秒）、光最大多寬（格）
 // 每張畫面：看得到才閃；剛進視野時馬上先閃一下

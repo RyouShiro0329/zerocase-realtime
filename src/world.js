@@ -1,6 +1,6 @@
 // 街區世界：地圖規則、連續地面（分塊烘焙）、立體建築、物件模型、光源
 import FURN from '../data/furn.json';
-import { AUTO, POINT, makeGlint } from './glint.js';
+import { AUTO, POINT, NEAR, TO_CAM, makeGlint } from './glint.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -590,15 +590,17 @@ function hasInteract(o) { const it = o.interaction; return !!it && it.enabled !=
 const BACK = new WeakMap();   // 靠牆的家具背對哪一邊（亮光放在另一邊）
 function spotFor(o, cx, cz, force, g0) {
   if (!force && (!hasInteract(o) || ['door', 'stairs', 'exit', 'enemy', 'spawn'].includes(o.kind))) return;
-  const p = POINT[F.id + ':' + o.name]; let gx = cx, gz = cz, gy = .5 * U;
-  if (p) { [gx, gz] = p.at; gy = p.at[2] * U; if (p.from) [cx, cz] = p.from;
+  const p = POINT[F.id + ':' + o.name]; let gx = cx, gz = cz, gy = .5 * U, vx = cx, vz = cz;   // (vx, vz)：看得到這一點才閃，一定在房間裡、離牆有一段距離
+  if (p) { [gx, gz] = p.at; gy = p.at[2] * U; if (p.from) [cx, cz] = p.from; vx = cx; vz = cz;
     if (p.prop && INDOOR) { const [k, x, z, f] = p.prop, g = new THREE.Group(); furn(k, g, true); g.position.set(x, 0, z); if (f) { g.rotation.y = FACE[f]; flush(g, f); } OBJ.add(g); }
   } else {
     const q = RECT.get(o), a = AUTO[o.kind]; if (q && a) { const b = BACK.get(o), w = (q[2] - q[0]) / 2, d = (q[3] - q[1]) / 2; gx = (q[0] + q[2]) / 2; gz = (q[1] + q[3]) / 2; if (b) { gx -= DIRS[b][0] * w * a[1]; gz -= DIRS[b][1] * d * a[1]; }
+      vx = (q[0] + q[2]) / 2; vz = (q[1] + q[3]) / 2; if (b) { vx -= DIRS[b][0] * (w + .15); vz -= DIRS[b][1] * (d + .15); }
       gy = a[0] === null ? (g0 ? g0.position.y : 0) + .04 : a[0] * U; }
   }
-  const m = makeGlint(gx, gy, gz); OBJ.add(m);
-  SPOTMARK.push({ o, m, x: o.x - 1, y: o.y - 1, cx, cz, q: INDOOR && p === undefined && RECT.get(o) || null, gx, gy, gz, gp: hash(o.x, o.y, 77) * .9 });
+  let near = NEAR; if (INDOOR) for (let t = 0; t <= NEAR; t += .04) if (opaqueP(gx + TO_CAM.x * t, gz + TO_CAM.z * t)) { near = Math.max(0, t - .06); break; }
+  const m = makeGlint(gx, gy, gz, near); OBJ.add(m);
+  SPOTMARK.push({ o, m, x: o.x - 1, y: o.y - 1, cx, cz, q: INDOOR && p === undefined && RECT.get(o) || null, gx, gy, gz, vx, vz, gp: hash(o.x, o.y, 77) * .9 });
 }
 // 室內家具（尺寸用公尺換算：1 公尺 = U 單位）
 const mU = v => v * U;

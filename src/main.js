@@ -1373,7 +1373,7 @@ function frame(now) {
   if (P.dead && !P.mesh.userData.rig) { P.mesh.rotation.x = -Math.PI / 2 * .95; P.mesh.position.y = .12; }   // 新身體自己播倒地動作
   else { const k = P.downT > 0 || P.sleep ? 1 : 0; P.downA = (P.downA || 0) + (k - (P.downA || 0)) * Math.min(1, (dt || .016) * 10); P.mesh.rotation.order = 'YXZ'; P.mesh.rotation.x = -1.4 * P.downA; P.mesh.position.y = .1 * P.downA; }
   renderEnemies(dt, now); renderRemotes(dt); banners(dt); mpTick(dt);
-  for (const s of SPOTS) glintTick(s, !s.done && (visibleAt(...spotAt(s)) || visibleAt(s.x + .5, s.y + .5)), dt || 0);   // 搜過的不再閃（還是可以走近再看一次）
+  for (const s of SPOTS) glintTick(s, !s.done && visibleAt(s.vx, s.vz) && los(P.x, P.z, s.vx, s.vz), dt || 0);   // 搜過的不再閃（還是可以走近再看一次）
   for (const g of giList()) { g.m.visible = visibleAt(g.x, g.z); const mk = g.m.children[g.m.children.length - 1]; mk.rotation.y = now / 500; mk.position.y = .48 + Math.sin(now / 380 + g.gid) * .04; }
   animateDoors(dt);
   // 光
