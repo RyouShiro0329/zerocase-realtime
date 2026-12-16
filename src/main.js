@@ -668,9 +668,7 @@ bindEquip({
 });
 $('bagEq').onclick = () => { closeBag(true); openEquip(); };
 // 介面按鈕聲（T-028 加的，2026-12-14 起用戰術版的 click）：上方列、設定、背包、裝備、角色、卡片這些介面按鈕；遊戲裡的圓形動作鈕不放
-// 關閉、返回、收起頁面的鈕完全不出聲（主人 2026-12-17：關閉頁面一直有多餘的聲音）
-const CLOSERS = new Set(['bagX', 'pickX', 'chrX', 'equX', 'setX', 'cx', 'gaBack', 'gsBack', 'gback']);
-addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#btns') && !b.classList.contains('slot') && b.id !== 'mFl' && !CLOSERS.has(b.id) && !(b.id === 'tSt' && ddOpen())) play('click', .6); }, true);   // 介面按鈕聲：戰術版的短「喀」一聲（主人 2026-12-14：文字版那個兩下的按鈕聲換掉）
+addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#btns') && !b.classList.contains('slot') && b.id !== 'mFl') play('click', .6); }, true);   // 介面按鈕聲：戰術版的短「喀」一聲（主人 2026-12-14：文字版那個兩下的按鈕聲換掉）
 // 起始裝備：主人 2026-12-15 改成只有 FN FAL 和它的 7.62×51mm 子彈（原本測連線期間背包塞滿六把槍、五種子彈、五種補血用品，T-031 加了食物後撿不到東西）。
 // 子彈數量沿用原本的 999；彈匣全滿，拿在手上；近戰是拳頭。正式版開局要不要回到「空手、在旅館裡找」之後再決定（HANDOFF D-011）
 const START_KIT = [['fal', 1], ['ammo762', 999]];
