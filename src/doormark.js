@@ -26,9 +26,44 @@ export function doorMarks(doors, indoor, P, vis, seen, dt) {
   for (const d of doors) {
     const q = made.get(d); if (!q) continue; const s = sides(d.x, d.y, q.horiz), on = wantMark(seen(...s.far), seen(...s.near), inCut(d.x + .5, d.y + .5, P.x, P.z)), now = on && (vis(...s.far) || vis(...s.near));
     q.k += ((on ? now ? 1 : .42 : 0) - q.k) * Math.min(1, (dt || .016) * 8); q.on = on; q.g.visible = q.k > .03; if (!q.g.visible) continue; n++;
-    q.m.line.opacity = .3 * q.k; q.m.sill.opacity = .5 * q.k; q.m.fill.opacity = (d.open ? .08 : .2) * q.k; q.edge.visible = !!d.open;   // 關著：門板是一塊填色；開著：只剩框和轉開的門板
+    q.m.line.opacity = .3 * q.k; q.m.sill.opacity = .5 * q.k; q.m.fill.opacity = (d.open ? .14 : .42) * q.k; q.edge.visible = !!d.open;   // 關著：門板是一塊填色；開著：只剩框和轉開的門板
     q.leaf.visible = !d.broken; q.leaf.rotation.y = -(d.a || 0) * 1.45;
   }
   return n;
 }
 export const markOf = d => made.get(d) || null;
+
+/* 半透明的牆（主人 2026-12-17：主人要求牆壁跟門都變半透明）
+   被切掉的牆，用淡淡的一片牆補回來。只補「自己這一側看過」的牆；角色身上那一塊更淡；前面有東西擋著就不畫。 */
+export const GHOST = { now: .29, mem: .14, me: .3 };   // 看得到的牆多濃、看過的牆多濃、角色身邊打幾折
+const gMat = new THREE.ShaderMaterial({
+  transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: { tFog: { value: null }, tD: { value: null }, uMap: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(1, 1) }, uP: { value: new THREE.Vector3() }, uTop: { value: 1 }, uFar: { value: 200 }, uA: { value: new THREE.Vector3(GHOST.now, GHOST.mem, GHOST.me) } },
+  vertexShader: 'attribute vec3 aN;varying vec3 vN,vP;void main(){vN=aN;vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+  fragmentShader: `precision highp float;varying vec3 vN,vP;uniform sampler2D tFog;uniform highp sampler2D tD;uniform vec2 uMap,uRes;uniform vec3 uP,uA;uniform float uTop,uFar;
+void main(){
+ vec3 v=normalize(vec3(1.,1.25,1.));float z=gl_FragCoord.z-texture2D(tD,gl_FragCoord.xy/uRes).x;
+ if(z>.0015&&texture2D(tFog,(vP.xz+v.xz*z*uFar+.07)/uMap).r>.1)discard;   // 前面有看過的東西才算擋住；沒看過的不能擋，不然會看出隔壁房家具的形狀
+ vec2 d=vP.xz-uP.xz;float fr=dot(d,vec2(.7071)),la=abs(dot(d,vec2(.7071,-.7071))),cut=fr>.25&&fr<9.&&la<2.2+fr*.4?1.:0.;
+ float a=texture2D(tFog,(vP.xz-vN.xy*.3)/uMap).r,b=texture2D(tFog,(vP.xz+vN.xy*.3)/uMap).r;
+ float s=max(a*(b<.1?1.:cut),b*cut),k=mix(uA.y*smoothstep(.05,.3,s),uA.x,smoothstep(.45,.95,s));
+ vec3 r=vP-uP;r-=dot(r,v)*v;k*=mix(uA.z,1.,smoothstep(.45,1.1,length(r)));
+ float y=vP.y*1.9,t=(abs(vN.x)>.5?vP.z:vP.x)*1.9;
+ vec3 c=y<.95?vec3(.34,.23,.16)*(step(.07,fract(t/.62))*.25+.75):mix(vec3(.47,.49,.40),vec3(.40,.42,.34),step(.5,fract(t*3.1)));
+ if(vN.z>.5&&y>.95&&y<2.15){c=vec3(.45,.58,.68);k*=vN.z>1.5?0.:.6;}
+ if(y>uTop*1.9-.07){c=vec3(.66,.60,.46);k*=1.5;}
+ if(k<.01)discard;gl_FragColor=vec4(c,min(k,.8));
+}` });
+const ghosts = new WeakMap(); let ghost = null;
+// cells：這一層的牆，每一段 [x0, z0, x1, z1, 底, 頂, 0 牆／1 窗／2 破掉的窗]
+export function ghostGeo(cells) {
+  const p = [], n = []; for (const [x0, z0, x1, z1, y0, y1, win] of cells) { const q = [[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y0, z0], [x1, y1, z1], [x0, y1, z0]], N = z0 === z1 ? [0, 1, win] : [1, 0, win]; for (const v of q) { p.push(...v); n.push(...N); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aN', new THREE.Float32BufferAttribute(n, 3)); return g;
+}
+export function wallGhost(key, indoor, cells, u, rev = 0) {   // rev：破了幾片玻璃，變了就重做
+  if (!indoor) { if (ghost) ghost.visible = false; return; }
+  if (!ghosts.has(key)) { const m = new THREE.Mesh(ghostGeo(cells()), gMat); m.frustumCulled = false; m.renderOrder = -1; m.userData.rev = rev; ghosts.set(key, m); }
+  const m = ghosts.get(key); if (ghost !== m || m.parent !== markScene) { if (ghost) markScene.remove(ghost); markScene.add(ghost = m); } m.visible = true;
+  if (m.userData.rev !== rev) { m.userData.rev = rev; m.geometry.dispose(); m.geometry = ghostGeo(cells()); }
+  const U = gMat.uniforms; U.tFog.value = u.fog; U.tD.value = u.depth; U.uMap.value.copy(u.map); U.uRes.value.copy(u.res); U.uP.value.set(u.x, .5, u.z); U.uTop.value = u.top; U.uFar.value = u.far;
+}

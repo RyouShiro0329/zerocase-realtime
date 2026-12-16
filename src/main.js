@@ -13,9 +13,9 @@ import { bindChar, openChar, closeChar, charOpen, renderChar } from './charui.js
 import { bindTop, renderTop, setOpen, openSet, closeSet, ddOpen, closeDD } from './topbar.js';
 import { bindEquip, openEquip, closeEquip, equipOpen, renderEquipPage } from './equipui.js';
 import { glintTick } from './glint.js';
-import { doorMarks, markScene, markOf } from './doormark.js';
+import { doorMarks, markScene, markOf, wallGhost, TALL, HALF } from './doormark.js';
 import { musicStart, musicTick, setMusic, musicState, MUSIC } from './music.js';
-import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, flameMat, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf, cacheOf, PANES, glassOn, paneBroken, doorWreck, FRN, RECT } from './world.js';
+import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, WALL_IN, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, flameMat, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf, cacheOf, PANES, glassOn, paneBroken, doorWreck, FRN, RECT } from './world.js';
 import { MP, initMP, asP, curRemote, relay, tick as mpTick, renderRemotes, clientUpdate, myShot, out as mpOut, hostFloor, menu as mpMenu, rename as mpRename, nameSync as mpNameSync, busy as mpBusy, mpTest, roomLabel as mpRoomLabel, hostOut } from './mp.js';
 import * as BD from './build.js';
 import { AV, setMine as avSet, fromFile as avFromFile } from './avatar.js';
@@ -1398,13 +1398,21 @@ function frame(now) {
   if (P.sleep?.closing) { closeP = Math.min(1, (performance.now() - closeAt) / 1000 / RT.CLOSE.t); closeV = RT.closeCurve(closeP); if (closeP >= 1) { P.sleep.closing = false; closeV = 0; $('slp').hidden = false; slpHud(); } }
   { if (wakeP < 1) { wakeP = Math.min(1, wakeP + (dt || .016) / (wakeHard ? RT.REST.wakeFade : RT.REST.wakeSoft)); wakeV = wakeHard ? RT.wakeCurve(wakeP) : 1 - wakeP * wakeP * (3 - 2 * wakeP); } else wakeV = 0; const v = Math.max(faintV, wakeV, closeV).toFixed(2); if (darkLast !== v) { darkLast = v; const D = $('dark').style; D.setProperty('--v', v); D.setProperty('--ry', RT.eyeRy(+v) + '%'); D.setProperty('--rx', RT.eyeRx(+v) + '%'); D.display = +v > 0 ? 'block' : 'none'; } }   // 短暫失神、驚醒時慢慢亮起：中間一個橢圓形的開口，像眼睛（主人 2026-12-14：不要整個直接黑掉、要橢圓形，照參考影片：快睡著是撐不住闔上，驚醒是睜開一條縫又闔上、再慢慢睜開）
 
-  if (!NORENDER && !asleep(P)) { renderer.render(postScene, postCam); if (INDOOR) { renderer.autoClear = false; renderer.render(markScene, cam); renderer.autoClear = true; } }   // 門的標示疊在最後面
+  if (!NORENDER && !asleep(P)) { renderer.render(postScene, postCam); if (INDOOR) { wallGhost(DOORS, INDOOR, ghostCells, { fog: fogTex, depth: post.uniforms.tD.value, map: post.uniforms.uMap.value, res: post.uniforms.uRes.value, x: P.x, z: P.z, top: WALL_IN, far: cam.far - cam.near }, PANES.filter(p => p.broken).length); renderer.autoClear = false; renderer.render(markScene, cam); renderer.autoClear = true; } }   // 門的標示疊在最後面
   uiT -= dt || .016; if (uiT <= 0) { uiT = .15; hud(); }
   frames++; if (now - fpsT > 1000) { fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; if (started && HQ && !qChecked && (qN = (qN || 0) + 1) >= 4) { qChecked = true; if (fps < 28) { setQ(false); log('畫面有點卡，已自動降低畫質。（可以在「設定」切回）', '#e0a46a'); } } }
   if (!started && pending === 0 && !ready) { ready = true; $('enter').disabled = $('enterNoFs').disabled = false; $('enter').textContent = '進入遊戲'; }
   else if (!started && !ready) $('enter').textContent = `正在建造場景…（${CHUNKS.size}）`;
 }
 
+// 半透明的牆要用的每一段牆：牆取正中間那條線；門上面的一小段也算
+function ghostCells() {
+  const o = [], door = new Set(DOORS.map(d => I(d.x, d.y)));
+  for (let i = 0; i < W * H; i++) { const q = wallShape(i); if (!q) continue; const dr = door.has(i), win = (F.styles[i] || '') !== 'window' ? 0 : PANES.some(p => p.i === i && p.broken) ? 2 : 1;
+    q.forEach(([a, b, c, d], k) => { const hz = q.length > 1 ? k === 0 : c - a >= d - b, mx = (a + c) / 2, mz = (b + d) / 2; const put = (s, e, y) => o.push(hz ? [s, mz, e, mz, y, WALL_IN, win] : [mx, s, mx, e, y, WALL_IN, win]), s = hz ? a : b, e = hz ? c : d, m = (s + e) / 2;
+      if (dr) { put(s, m - HALF, 0); put(m - HALF, m + HALF, TALL); put(m + HALF, e, 0); } else put(s, e, 0); }); }
+  return o;
+}
 const aimGeo = new THREE.BufferGeometry(); aimGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(9).fill(0), 3));
 const aimMesh = new THREE.Mesh(aimGeo, new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: .22, depthWrite: false, side: THREE.DoubleSide })); scene.add(aimMesh);
 // 近戰扇形（T-027）：FAN_N 片三角形組成圓弧，邊緣照 reach（敵人身體碰到這個範圍就打到）
