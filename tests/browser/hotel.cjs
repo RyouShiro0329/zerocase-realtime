@@ -5,6 +5,13 @@ run('旅館第一次造訪的流程', async t => {
   const p = await t.page(); await p.click('#ghome [data-cat="custom"]'); await p.click('#go'); await until(p, () => !document.getElementById('load') && __G.gt > .3, null, 60000);
   // 目前開局背包是滿的（HANDOFF D-011）；這裡清成空手，才測得到「在旅館裡找武器」
   await p.evaluate(() => { const I = __G.INV; I.items.length = 0; I.firearm = null; I.melee = 'fists'; I.hand = 'melee'; for (const k in I.mags) I.mags[k] = 0; __G.P.hp = __G.P.mhp = 99999; });
+  // 家具照模型實際的範圍擋（這批新做的）：找一件旁邊站得住的家具，從旁邊往它正中間走，會被擋在外面
+  { const r = await p.evaluate(() => { const G = __G, P = G.P, x0 = P.x, z0 = P.z, seen = new Set(); let tried = 0;
+      for (const L of G.FRN) for (const q of L || []) { if (seen.has(q) || q[2] - q[0] < .4 || q[3] - q[1] < .4) continue; seen.add(q); const cz = (q[1] + q[3]) / 2, sx = q[0] - .5;
+        if (!G.roomy(sx, cz, .3)) continue; tried++; G.tp(sx, cz); G.moveUnit(P, (q[0] + q[2]) / 2 - sx, 0); const inside = P.x > q[0] && P.x < q[2] && P.z > q[1] && P.z < q[3], out = { 家具: q.map(v => +v.toFixed(2)), 停在: [+P.x.toFixed(2), +P.z.toFixed(2)], 進到裡面: inside };
+        G.tp(x0, z0); return out; }
+      return { 找不到: tried }; });
+    t.check(r.家具 && !r.進到裡面, '走向家具會被擋在外面，不會穿進去', r); }
   const act = async (name, verb = '搜索') => {
     const ok = await p.evaluate(n => { const s = __G.spots.find(s => s.name === n); if (!s) return false; const x = s.x + .5, z = s.y + .5; for (const [dx, dz] of [[.7, 0], [-.7, 0], [0, .7], [0, -.7]]) if (!__G.solid(Math.floor(x + dx), Math.floor(z + dz))) { __G.tp(x + dx, z + dz); return true; } return false; }, name);
     if (!ok) return '找不到位置';

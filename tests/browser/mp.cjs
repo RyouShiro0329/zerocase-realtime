@@ -150,6 +150,11 @@ run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   { const co = await c.evaluate(i => __G.doors[i].open, di[0]), ho = await h.evaluate(i => __G.doors[i].open, di[0]);
     t.check(co === !di[1] && ho === !di[1], '隊友開關門，房主那邊同步', { 要按: di[2], 按下時按鈕實際是: doorLabel, 按鈕對準目標: doorAimed, 門原本開著: di[1], 隊友這邊開著: co, 房主那邊開著: ho, 隊友按下時: doorAt, 隊友現在: await c.evaluate(nowState), 判讀: !doorAimed ? '按錯目標' : co !== !di[1] ? '按對了但隊友這邊門沒動' : '隊友這邊門動了、房主沒同步' }); }
 
+  // 打得破的窗戶（這批新做的）：隊友打破一片玻璃，送給房主算，兩邊都變成破的
+  { const pi = await c.evaluate(() => __G.panes.findIndex(p => !p.broken)); await c.evaluate(i => __G.hitObj(__G.panes[i], 9999), pi);
+    const hb = await until(h, i => __G.panes[i].broken, pi, 10000), cb = await until(c, i => __G.panes[i].broken, pi, 10000);
+    t.check(pi >= 0 && hb && cb, '隊友打破窗戶玻璃，房主那邊也破了，隊友這邊跟著顯示破的', { 第幾片: pi, 房主: hb, 隊友: cb }); }
+
   // 換樓層：房主下樓，隊友跟著
   const to = await h.evaluate(() => { const s = __G.stairs.find(s => s.to && s.to !== __G.floor); __G.enterFloor(s.to, s.ax, s.az, '下樓'); return s.to; });
   await until(c, to => __G.floor === to && !__G.switching, to, 15000);
