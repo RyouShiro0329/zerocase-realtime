@@ -45,7 +45,7 @@
   - 改連線（協定、`src/mp.js`、`src/net.js`）一定跑 `mp-direct`、`mp-relay`、`mp-4p`；其他改動跑測到那個功能的幾支。
   - 改到所有測試共用的東西（`tests/helpers/`、`tests/run.sh`、`.github/workflows/test.yml`）跑完整的 `bash tests/run.sh`；只改文件跑 fast。
   - 瀏覽器測試跑到一半不要 commit、不要重新建置、不要跑 fast（那一輪會作廢）；要 commit 的先 commit 完再開始。
-- **GitHub 完整測試**：開 PR、PR 有新 commit 時自動跑，瀏覽器測試分 4 組，合併以「總結」為準。新增瀏覽器測試要在 `tests/run.sh` 那張表加一行，放進最快的一組。「總結」通過後看一眼各組時間，某一組超過 12 分鐘（不含安裝）就在回報裡提，重新分組。
+- **GitHub 完整測試**：開 PR、PR 有新 commit 時自動跑，瀏覽器測試分組同時跑（組別看 `tests/run.sh` 的表），合併以「總結」為準。新增瀏覽器測試要在 `tests/run.sh` 那張表加一行，放進最快的一組。「總結」通過後看一眼各組時間，某一組超過 12 分鐘（不含安裝）就在回報裡提，重新分組。
 - **瀏覽器測試的寫法**：不等固定秒數，用 `tests/helpers/game.cjs` 的 `until`、`untilDo`、`gameTime`、`settle`。要經得起慢機器：要讀「那一刻」的狀態就在網頁裡等到條件成立當下讀；會一起影響結果的設定放在同一次 `evaluate`；等遊戲時間的動作上限放寬；按互動鈕前確認對準的是要測的目標。
 - **報告**（`test-results/report.txt`）：PASS、FAIL、SKIP、INFO（僅供參考）。GitHub 上完整測試出現 SKIP 算失敗；本機的 SKIP 回報成「未測試（原因）」。
 - **誠實回報**：沒跑的寫「未測試（原因）」或「本機未測試（交給 GitHub）」；手機實機寫「待主人實機驗收」；正式 Firebase、跨網路直連沒實測就寫未測試。能自己測的不要丟給主人測。
