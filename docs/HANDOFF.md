@@ -2,7 +2,7 @@
 
 ## 1. 目前版本
 - 網址 https://ryoushiro0329.github.io/zerocase-realtime/ ，畫面上的版本號是「v版本・Build 號・commit 前 7 碼」（版本與 Build 在 `src/version.json`，升版用 `node tools/release.cjs`，RULES 第三節）；最後那 7 碼＝main 最新的合併 commit，發布完會自動核對（RULES 第六節第 6 步），也可以看第二頁標題列或開背包核對。
-- 寫這份時 main 最新合併的是 PR #47（只改測試與 CI）。目前是原型期流程（試行），見 RULES 第一、六節。更早的經過看 `更新說明.txt`。
+- 寫這份時 main 最新合併的是 PR #48（v0.6.0 新麥琪、旅館 3 樓重做、打得破的門窗）。目前是原型期流程（試行），見 RULES 第一、六節。更早的經過看 `更新說明.txt`。
 
 ## 2. 進行中的 PR
 - 沒有其他開著的 PR。

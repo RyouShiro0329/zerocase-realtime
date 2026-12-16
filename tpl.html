@@ -57,8 +57,6 @@ button.on{border-color:var(--gold);color:var(--gold)}
 #btns button{position:absolute;width:calc(var(--r) * 2);height:calc(var(--r) * 2);right:calc(var(--x) - var(--r));bottom:calc(var(--y) - var(--r));border-radius:50%;padding:0;font-size:15px;display:flex;align-items:center;justify-content:center;background:radial-gradient(#292a26,#111210)}
 #btns button{--r:31px;font-size:17px}#bSneak{--x:229.9px;--y:38.4px}#bRel{--x:239.4px;--y:105.5px}#bAct{--x:217.9px;--y:169.9px}#bSwap{--x:169.9px;--y:217.9px}#bFl{--x:105.5px;--y:239.4px}#bBag{--x:38.4px;--y:229.9px}
 #bAct:not(:disabled){border-color:var(--gold)}
-#bAct .tag{position:absolute;right:calc(100% + 76px);top:50%;transform:translateY(-50%);white-space:nowrap;font-size:12px;color:var(--gold);background:rgba(6,6,5,.85);border:1px solid rgba(200,173,112,.7);border-radius:3px;padding:2px 8px;pointer-events:none}
-#bAct .tag:empty{display:none}
 #aimRing{position:absolute;right:22px;bottom:22px;width:140px;height:140px;border-radius:50%;border:1.5px dashed rgba(200,173,112,.45);display:flex;align-items:center;justify-content:center;font-size:12px;color:rgba(200,173,112,.6);pointer-events:none}
 .pc #aimRing{display:none}
 #msg{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);display:flex;flex-direction:column;justify-content:flex-end;width:min(52%,520px);text-align:center;font-size:13px;line-height:1.5;pointer-events:none;text-shadow:0 1px 3px #000}
@@ -73,7 +71,9 @@ button.on{border-color:var(--gold);color:var(--gold)}
 @keyframes ebin{from{transform:translate(-50%,16px);opacity:0}}
 #obj{position:absolute;left:12px;top:108px;max-width:218px;line-height:1.35;font-size:12px;color:#bff0c8;pointer-events:none;text-shadow:0 1px 3px #000;display:flex;align-items:center;gap:6px}
 #arrow{display:inline-block;width:16px;height:16px;transition:transform .2s}
-#act{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);font-size:13px;color:#ffe2a0;pointer-events:none;text-shadow:0 1px 3px #000}
+#act{position:absolute;left:50%;bottom:158px;transform:translateX(-50%);width:max-content;max-width:min(190px,30%);text-align:center;font-size:12px;line-height:1.4;color:var(--gold);background:rgba(6,6,5,.85);border:1px solid rgba(200,173,112,.7);border-radius:3px;padding:2px 8px;pointer-events:none}
+#act:empty{display:none}
+#bAct .tag{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}/* 看得到的那一份是 #act，放在畫面正中（主人 2026-12-17） */
 #prog{position:absolute;left:50%;top:58%;transform:translateX(-50%);width:140px;height:6px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden;display:none}
 #prog b{display:block;height:100%;width:0;background:#e6e0d4}
 /* 槍的準心：瞄準線合完時目標頭上的黃色準心（aimH）；位置由程式算 */
