@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { openNet } from './net.js';
 import { devId } from './save.js';
 import { AV, avOk, setPeer as avPeer, avHtml } from './avatar.js';
-import { markerGeo, markerList, lobVis, landFire, landGoo, addFire, addTrap, nadeAdd, trapRemove, spawnEnemy, dropEnemy, skillDef, breakDoor, updateHazardsOnly } from './enemies.js';
+import { markerGeo, markerList, lobVis, landFire, landGoo, addFire, addTrap, nadeAdd, trapRemove, spawnEnemy, dropEnemy, skillDef, breakDoor, breakPane, hitThing, updateHazardsOnly } from './enemies.js';
 
 export const MP = { dev: new Map(), startMsg: new Map(), on: false, host: false, client: false, net: null, name: '', R: new Map(), cur: null, started: false, bq: [], q: new Map(), sendT: 0, syncT: 0, doorHold: new Map(), lastSnap: 0, order: [] };
 let H = null;
@@ -111,7 +111,7 @@ function snapshot() {
       sk: e.sk ? [e.sk.def.id, e.sk.ph, r2(e.sk.t)] : 0, at: r2(e.aimT || 0), sq: e.shotQ || 0, lk: r2(e.lockT || 0), ba: r2(e.bashAnim || 0), sg: r2(e.stag || 0), iv: e.inv ? 1 : 0, v: e.variant, ar: e.armor || 0 });
   }
   const lt = (MP.syncT -= RATE) <= 0 ? (MP.syncT = 1, H.lootSync()) : 0;
-  return { k: 'sn', gt: Math.round(H.FT.NOW.s), ff: H.ff() ? 1 : 0, f: H.floor(), ps, es, lt, dr: H.DOORS().map(d => d.broken ? 2 : d.open ? 1 : 0).join(''), mk: markerList(near) };
+  return { k: 'sn', gt: Math.round(H.FT.NOW.s), ff: H.ff() ? 1 : 0, f: H.floor(), ps, es, lt, dr: H.DOORS().map(d => d.broken ? 2 : d.open ? 1 : 0).join(''), pn: H.PANES().some(p => p.broken) ? H.PANES().map(p => p.broken ? 1 : 0).join('') : '', mk: markerList(near) };
 }
 
 /* ---------- 隊友端：套用房主的畫面 ---------- */
@@ -142,6 +142,7 @@ function applySnap(s) {
   for (let i = 0; i < D.length && i < s.dr.length; i++) { const d = D[i], v = +s.dr[i]; if ((MP.doorHold.get(i) || 0) > now) continue;
     if (v === 2 && !d.broken) breakDoor(d, null, true); else if (v !== 2 && (v === 1) !== !!d.open) { d.open = v === 1; ch = true; } }
   if (ch) H.applyDoors();
+  for (let i = 0; i < (s.pn || '').length; i++) if (s.pn[i] === '1') { const p = H.PANES()[i]; if (p && !p.broken) breakPane(p, true); }
   // 地面預警
   const ids = new Set();
   for (const m of s.mk) { ids.add(m.i); let o = MK.get(m.i);
@@ -189,6 +190,7 @@ function hostEv(from, ev) {
   if (t === 'dmg') { const [, id, dm, dx, dz, head, stag, push] = ev, e = H.Z.find(e => e.id === id); if (!e || e.dead) return; MP.cur = R || null; try { H.damage(e, dm, dx, dz, head, { stag, push }); } finally { MP.cur = null; } }
   else if (t === 'noise') H.makeNoise(ev[1], ev[2], ev[3]);
   else if (t === 'door') { const d = H.DOORS()[ev[1]]; if (d && !d.broken) { d.open = !!ev[2]; H.applyDoors(); H.play(d.open ? 'door_open' : 'door_close', .9, d.x + .5, d.y + .5); } }
+  else if (t === 'brk') hitThing(ev[1], ev[2], +ev[3] || 0);   // 隊友打中窗戶或門
   else if (t === 'shot') { showShot(ev[1], ev[2], ev[3], R); for (const o of MP.R.values()) if (o.id !== from) toP(o, ['shot', from, ev[1], ev[2], ev[3]]); }
   else if (t === 'hz' && ev[1] === 'trapRm') { trapRemove(...ev[2]); for (const o of MP.R.values()) if (o.id !== from) toP(o, ev); }
   else if (t === 'loot' || t === 'gpick' || t === 'gdrop') { const r = H.hostLoot(ev); if (r && R) toP(R, r); }

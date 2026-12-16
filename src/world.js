@@ -1,10 +1,12 @@
 // 街區世界：地圖規則、連續地面（分塊烘焙）、立體建築、物件模型、光源
+import FURN from '../data/furn.json';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // 樓層：每層一份地圖資料。setFloor() 切換時把下面這些變數整組換掉（第一次進入時才建造，之後沿用）
 export let F, W, H, SOLID, OPQ, DOORS, COMP, BLD, BH, LIGHTS, EMIT, FLAMES, SPOTMARK, OBJ, LIT, extraDecals, INDOOR = false, ROOT;
 let DOORSET, DECALS, doorMeshes, WSH = null;
+export let PANES = [];   // 窗戶玻璃（主人 2026-12-16：看得穿、打得破）：{ i 格子, x, y, hp, broken, mesh }；順序照格子編號，連線與存檔用它的順序認
 export const WT = .085;   // 室內牆半厚（整面約 0.32 公尺）
 export const wallShape = i => WSH ? WSH[i] : null;
 export const I = (x, y) => y * W + x;
@@ -27,9 +29,21 @@ for (const o of F.objects) {
   if (SKIP.has(o.kind)) continue;
   for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) { if (!inb(x0 + i, y0 + j)) continue; if (o.blocksMove) SOLID[I(x0 + i, y0 + j)] = 1; if (o.blocksLOS) OPQ[I(x0 + i, y0 + j)] = 1; }
 }
+// 窗戶：擋人、不擋視線，子彈會打破它；窗外（void）靠近窗戶的幾格也看得進去
+PANES = []; if (INDOOR) F.tiles.forEach((t, i) => { if (t !== 'wall' || F.styles[i] !== 'window') return; const x = i % W, y = (i / W) | 0; PANES.push({ i, x, y, hp: PANE_HP, broken: false }); OPQ[i] = 0;
+  for (let j = -5; j <= 5; j++) for (let k = -5; k <= 5; k++) if (inb(x + k, y + j) && T(x + k, y + j) === 'void') OPQ[I(x + k, y + j)] = 0; });
 applyDoors();
 }
-export function applyDoors() { for (const d of DOORS) { const i = I(d.x, d.y); SOLID[i] = d.open ? 0 : 1; OPQ[i] = d.open ? 0 : 1; } }
+export const PANE_HP = 12;
+// 玻璃門（variant 是 auto）關著也看得穿
+export function applyDoors() { for (const d of DOORS) { const i = I(d.x, d.y); SOLID[i] = d.open ? 0 : 1; OPQ[i] = d.open || d.o.variant === 'auto' ? 0 : 1; } }
+// 一條線上經過哪些還沒破的玻璃（窗戶與關著的玻璃門）：子彈打穿用
+export function glassOn(ax, az, bx, bz) {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / .1), out = new Set();
+  for (let k = 0; k <= n; k++) { const x = Math.floor(ax + (bx - ax) * k / n), z = Math.floor(az + (bz - az) * k / n); if (!inb(x, z)) continue;
+    if (T(x, z) === 'wall') { const p = PANES.find(p => p.x === x && p.y === z); if (p && !p.broken) out.add(p); } else if (DOORSET.has(I(x, z))) { const d = DOORS.find(d => d.x === x && d.y === z); if (d && !d.open && d.o.variant === 'auto') out.add(d); } }
+  return out;
+}
 export const solidAt = (x, y) => !inb(x, y) || SOLID[I(x, y)] === 1;
 // 精細判定：室內牆只有中間那條薄牆擋，其餘地板可以走、可以看
 export function opaqueP(x, z) { const gx = Math.floor(x), gz = Math.floor(z); if (!inb(gx, gz)) return true; const i = I(gx, gz); if (OPQ[i] !== 1) return false; const r = WSH && WSH[i]; if (!r) return true; for (const q of r) if (x >= q[0] && x <= q[2] && z >= q[1] && z <= q[3]) return true; return false; }
@@ -123,19 +137,28 @@ function roofTex() {
 const FAC = facadeTex(), ROOF = roofTex();
 // 室內剖切：玩家與鏡頭之間的牆與高家具只留下牆腳（著色器裡直接丟掉像素），x,y＝玩家位置，z＝開關
 export const CUT = { value: new THREE.Vector4(0, 0, 0, 0) };
-export function cutMat(m) {
+// 旅館的牆（主人 2026-12-16 重做 3 樓）：下半木牆板、上半舊舊的直條壁紙、牆腳板與木條，再加水漬；照世界座標算，不用貼圖
+const WALLPAPER = `#include <color_fragment>
+{ float y = vWP.y * 1.9; vec3 wn = normalize(vWN); float s = (abs(wn.x) > abs(wn.z) ? vWP.z : vWP.x) * 1.9, st = fract(s * 3.1);
+  vec3 pap = mix(vec3(.50, .47, .34), vec3(.40, .40, .28), step(.5, st)); float dm = length(vec2(fract(s * 3.1 + .25) - .5, fract(y * 3.1) - .5)); pap = mix(pap, vec3(.60, .52, .30), step(dm, .13) * .7);
+  float a = fract(sin(dot(floor(vec2(s * 1.3, 3.)), vec2(12.9, 78.2))) * 43758.5), b = .5 + .5 * sin(s * 2.3 + sin(y * 3.) * 1.5 + a * 6.); pap *= 1. - .34 * smoothstep(.55, 1., b) * smoothstep(1., 2.7, y);
+  vec3 wd = vec3(.23, .125, .07); float p = fract(s / .62), py = smoothstep(.0, .012, abs(p - .07) - .01) * smoothstep(0., .012, abs(p - .93) - .01); wd *= .8 + .35 * step(.07, p) * step(p, .93) * step(.2, y) * step(y, .82); wd *= mix(.55, 1., py); wd *= .92 + .16 * fract(sin(floor(s * 14.) * 12.9) * 43758.5);
+  vec3 q = y < .13 ? vec3(.14, .075, .045) : y < .92 ? wd : y < 1. ? vec3(.34, .19, .10) : y > 2.6 ? vec3(.30, .17, .09) : pap; if (abs(y - 1.) < .02 || abs(y - .13) < .015) q *= .55;
+  diffuseColor.rgb = pow(q, vec3(1.35)) * (.75 + .45 * vColor.r); }`;
+export function cutMat(m, paper) {
   m.onBeforeCompile = sh => {
     sh.uniforms.uCut = CUT;
-    sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.)).xyz;' + (paper ? '\nvWN = mat3(modelMatrix) * normal;' : ''));
+    if (paper) { sh.vertexShader = 'varying vec3 vWN;\n' + sh.vertexShader; sh.fragmentShader = 'varying vec3 vWN;\n' + sh.fragmentShader.replace('#include <color_fragment>', WALLPAPER); }
     sh.fragmentShader = 'varying vec3 vWP;\nuniform vec4 uCut;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (uCut.z > .5 && vWP.y > .2) { vec2 d = vWP.xz - uCut.xy; float fr = dot(d, vec2(.7071)); float la = abs(dot(d, vec2(.7071, -.7071))); if (fr > .25 && fr < 9. && la < 2.2 + fr * .4) discard; }');
   };
-  m.customProgramCacheKey = () => 'cut'; return m;
+  m.customProgramCacheKey = () => paper ? 'cutpaper' : 'cut'; return m;
 }
 export const MAT = {
   side: new THREE.MeshStandardMaterial({ map: FAC.map, emissiveMap: FAC.em, emissive: 0xffffff, emissiveIntensity: 1.4, vertexColors: true, roughness: .85, side: THREE.DoubleSide }),
   top: new THREE.MeshStandardMaterial({ map: ROOF, vertexColors: true, roughness: .95, side: THREE.DoubleSide }),
   roofIn: new THREE.MeshStandardMaterial({ map: ROOF, roughness: .95, side: THREE.DoubleSide, color: 0x8a8680 }),
-  inSide: cutMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide })),
+  inSide: cutMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide }), true),
   inTop: cutMat(new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 1, side: THREE.DoubleSide })),
 };
 const SCOL = { hotel: [.62, .44, .38], brick: [.56, .33, .26], police: [.52, .55, .62], mall: [.72, .68, .6], fire: [.62, .27, .22], shop: [.66, .6, .5], store: [.7, .7, .72], conc: [.6, .6, .58], '': [.5, .5, .5] };
@@ -146,14 +169,15 @@ function buildBuilding(b) {
   const pu = 1 / (24 * U), pv = 1 / (15 * U), ru = 1 / 4;
   const hAt = (x, y) => inb(x, y) && COMP[I(x, y)] === b.id && F.tiles[I(x, y)] === 'wall' ? BH[I(x, y)] : 0;
   if (INDOOR) for (const j of b.walls) {
-    const h = BH[j], st = (F.styles[j] || '').split(':')[0], col = st === 'window' ? [.2, .26, .34] : [.58, .53, .46];
-    const tv = .85 + hash((j % W) >> 2, ((j / W) | 0) >> 2, 3) * .3, tc = col.map(v => v * tv);
-    for (const [x0, z0, x1, z1] of WSH[j]) {
+    const st = (F.styles[j] || '').split(':')[0], col = [.58, .53, .46];
+    const tv = .85 + hash((j % W) >> 2, ((j / W) | 0) >> 2, 3) * .3, tc = (st === 'window' ? [.58, .53, .46] : col).map(v => v * tv);
+    for (const [x0, z0, x1, z1] of WSH[j]) for (const [y0, h] of st === 'window' ? [[0, mU(.82)], [mU(2.24), BH[j]]] : [[0, BH[j]]]) {
       quad(1, [x0, h, z0], [x1, h, z0], [x1, h, z1], [x0, h, z1], [0, 1, 0], [[x0 * ru, z0 * ru], [x1 * ru, z0 * ru], [x1 * ru, z1 * ru], [x0 * ru, z1 * ru]], [.75, .75, .75]);
-      quad(0, [x1, 0, z1], [x1, 0, z0], [x1, h, z0], [x1, h, z1], [1, 0, 0], [[-z1 * pu, 0], [-z0 * pu, 0], [-z0 * pu, h * pv], [-z1 * pu, h * pv]], tc);
-      quad(0, [x0, 0, z0], [x0, 0, z1], [x0, h, z1], [x0, h, z0], [-1, 0, 0], [[z0 * pu, 0], [z1 * pu, 0], [z1 * pu, h * pv], [z0 * pu, h * pv]], tc);
-      quad(0, [x0, 0, z1], [x1, 0, z1], [x1, h, z1], [x0, h, z1], [0, 0, 1], [[x0 * pu, 0], [x1 * pu, 0], [x1 * pu, h * pv], [x0 * pu, h * pv]], tc);
-      quad(0, [x1, 0, z0], [x0, 0, z0], [x0, h, z0], [x1, h, z0], [0, 0, -1], [[-x1 * pu, 0], [-x0 * pu, 0], [-x0 * pu, h * pv], [-x1 * pu, h * pv]], tc);
+      if (y0) quad(1, [x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0], [0, -1, 0], [[0, 0], [0, 0], [0, 0], [0, 0]], [.75, .75, .75]);
+      quad(0, [x1, y0, z1], [x1, y0, z0], [x1, h, z0], [x1, h, z1], [1, 0, 0], [[-z1 * pu, 0], [-z0 * pu, 0], [-z0 * pu, h * pv], [-z1 * pu, h * pv]], tc);
+      quad(0, [x0, y0, z0], [x0, y0, z1], [x0, h, z1], [x0, h, z0], [-1, 0, 0], [[z0 * pu, 0], [z1 * pu, 0], [z1 * pu, h * pv], [z0 * pu, h * pv]], tc);
+      quad(0, [x0, y0, z1], [x1, y0, z1], [x1, h, z1], [x0, h, z1], [0, 0, 1], [[x0 * pu, 0], [x1 * pu, 0], [x1 * pu, h * pv], [x0 * pu, h * pv]], tc);
+      quad(0, [x1, y0, z0], [x0, y0, z0], [x0, h, z0], [x1, h, z0], [0, 0, -1], [[-x1 * pu, 0], [-x0 * pu, 0], [-x0 * pu, h * pv], [-x1 * pu, h * pv]], tc);
     }
   }
   else for (const j of b.walls) {
@@ -241,6 +265,24 @@ for (const o of F.objects) {
   if (o.kind === 'bloodtrail') for (let k = 0; k < 4; k++) DECALS.push({ k: 'blood', x: x0 + .2 + k * .25, y: y0 + .5 + (hash(x0, y0, k) - .5) * .4, s: hash(x0, y0, 30 + k) * 1e9 });
 }
 }
+// 二樓以上的窗外：從高處往下看的街道（縮小、壓暗），畫在 void 格子上；南邊是大街，北邊是後巷
+function streetBelow(g, ox, oy) {
+  const cells = []; for (let y = oy; y < oy + CH; y++) for (let x = ox; x < ox + CH; x++) if (T(x, y) === 'void') cells.push([x, y]); if (!cells.length) return;
+  g.save(); g.beginPath(); for (const [x, y] of cells) g.rect(x * PPM, y * PPM, PPM, PPM); g.clip(); g.scale(PPM, PPM);
+  let y0 = H, y1 = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (T(x, y) !== 'void') { y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+  for (const [base, s] of [[y1, 1], [y0 > 0 ? y0 + 3 : 0, -1]]) {
+    g.save(); g.beginPath(); g.rect(0, s > 0 ? H / 2 : 0, W, H / 2); g.clip(); g.translate(0, base); g.scale(1, s);
+    g.fillStyle = '#12161b'; g.fillRect(0, 0, W, 20); g.fillStyle = '#23272b'; g.fillRect(0, .5, W, 1.1); g.fillStyle = '#2d3236'; g.fillRect(0, 1.55, W, .06); g.fillStyle = '#181b1f'; for (let x = 0; x < W; x += .5) g.fillRect(x, .5, .02, 1.05);
+    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${hash(i, 1, 70) < .5 ? '60,72,88' : '4,6,9'},.22)`; g.beginPath(); g.ellipse(hash(i, 2, 70) * W, 1.7 + hash(i, 3, 70) * 4, .1 + hash(i, 4, 70) * .5, .05 + hash(i, 5, 70) * .14, 0, 0, 7); g.fill(); }
+    if (s > 0) { g.fillStyle = '#6a6240'; for (let x = .3; x < W; x += 1.1) g.fillRect(x, 3.5, .6, .05); }
+    for (let i = 0; i < (s > 0 ? 13 : 5); i++) {   // 停著、撞歪的車
+      const x = (i + .3 + hash(i, 6, 71) * .5) * W / (s > 0 ? 13 : 5), z = i % 3 === 2 ? 4.6 : 2.25, a = hash(i, 7, 71) < .3 ? (hash(i, 8, 71) - .5) * 1.2 : 0; g.save(); g.translate(x, z); g.rotate(a);
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(-.72, -.3, 1.5, .68); g.fillStyle = ['#4a5560', '#5c2b28', '#3d4a3c', '#6b6658', '#2c3440'][hash(i, 9, 71) * 5 | 0]; g.beginPath(); g.roundRect(-.7, -.31, 1.4, .62, .14); g.fill(); g.fillStyle = '#0c1116'; g.beginPath(); g.roundRect(-.34, -.26, .72, .52, .08); g.fill(); g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(-.22, -.22, .46, .44);
+      if (i === 3) { const r = g.createRadialGradient(1, 0, 0, 1, 0, 1.5); r.addColorStop(0, 'rgba(255,214,150,.5)'); r.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = r; g.fillRect(-.6, -1.5, 3.2, 3); } g.restore(); }
+    const f = g.createLinearGradient(0, 0, 0, 1.3); f.addColorStop(0, 'rgba(0,0,0,.95)'); f.addColorStop(1, 'rgba(0,0,0,.1)'); g.fillStyle = f; g.fillRect(0, 0, W, 1.3); g.restore();
+  }
+  g.restore();
+}
 function paintChunk(cx, cy) {
   const S = CH * PPM, c = cnv(S, S), g = c.getContext('2d'), rs = CH * 8, rc = cnv(rs, rs), rg = rc.getContext('2d');
   const ox = cx * CH, oy = cy * CH;
@@ -257,6 +299,7 @@ function paintChunk(cx, cy) {
     g.fillStyle = pc[pk]; g.fillRect(x * PPM, y * PPM, PPM, PPM);
     const rv = ROUGH[pk] ?? 200; rg.fillStyle = `rgb(${rv},${rv},${rv})`; rg.fillRect(x * PPM, y * PPM, PPM, PPM);
   }
+  if (INDOOR && (F.level || 1) > 1) streetBelow(g, ox, oy);
   // 草地邊緣：不規則的泥土與草叢，打散格子線
   for (let y = oy - 1; y <= oy + CH; y++) for (let x = ox - 1; x <= ox + CH; x++) {
     if (T(x, y) !== 'grass') continue; const r = rng(hash(x, y, 31) * 1e9);
@@ -304,9 +347,10 @@ function paintChunk(cx, cy) {
 export const GROUND_MAT = new Map();
 export function bakeChunk(cx, cy) {
   const { c, rc } = paintChunk(cx, cy);
+  if (INDOOR) for (const o of F.objects) if (pitOf(o)) c.getContext('2d').clearRect((o.x - 1 + .02) * PPM, (o.y - 1 + .02) * PPM, (o.w - .04) * PPM, (o.h - .04) * PPM);   // 往下的樓梯：地板真的開一個洞（畫布已經移到世界座標）
   const map = ctex(c, false), rough = ctex(rc, false, false);
   map.wrapS = map.wrapT = rough.wrapS = rough.wrapT = THREE.ClampToEdgeWrapping;
-  const m = new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1, metalness: 0, alphaTest: INDOOR ? .5 : 0 });
   const g = new THREE.PlaneGeometry(CH, CH); g.rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(g, m); mesh.position.set(cx * CH + CH / 2, 0, cy * CH + CH / 2); mesh.receiveShadow = true;
   mesh.userData.bytes = c.width * c.height * 4 * 1.34 + rc.width * rc.height * 4 * 1.34;
@@ -358,6 +402,35 @@ void main(){vec2 p=vUv;float t=uT*1.6+uS;float y=p.y;
   });
 }
 
+/* ---------------- Blender 做的零件（tools/blender/hotel.py → data/furn.json，單位公尺） ---------------- */
+const FGEO = {}, FMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82 }), FCUT = cutMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82 }));
+function furnGeo(k) {
+  if (FGEO[k]) return FGEO[k]; const j = FURN[k], dec = (s, A) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new A(u.buffer); };
+  const p = dec(j.p, Int16Array), n = dec(j.n, Int8Array), c = dec(j.c, Uint8Array), g = new THREE.BufferGeometry(), q = new THREE.Color(), P = new Float32Array(p.length), N = new Float32Array(p.length), C = new Float32Array(p.length);
+  for (let i = 0; i < p.length; i += 3) { q.setRGB(c[i] / 255, c[i + 1] / 255, c[i + 2] / 255, THREE.SRGBColorSpace); for (let a = 0; a < 3; a++) { P[i + a] = p[i + a] / 4000 * U; N[i + a] = n[i + a] / 127; } C[i] = q.r; C[i + 1] = q.g; C[i + 2] = q.b; }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(dec(j.i, Uint16Array), 1)); return FGEO[k] = g;
+}
+export function furn(k, parent, cut) { const m = new THREE.Mesh(furnGeo(k), cut ? FCUT : FMAT); m.castShadow = m.receiveShadow = true; parent && parent.add(m); return m; }
+const PIT = new Set(['往下：2 樓', '往下：1 樓']);
+const pitOf = o => o.kind === 'stairs' && o.w === 2 && o.h === 2 && PIT.has(o.name);
+// 靠牆的家具背對哪一面牆：先挑北、西（正面會朝著鏡頭），再來南、東
+const FACE = { N: 0, W: Math.PI / 2, S: Math.PI, E: -Math.PI / 2 }, DIRS = { N: [0, -1], W: [-1, 0], S: [0, 1], E: [1, 0] };
+const backWall = (x0, y0, order = ['N', 'W', 'S', 'E']) => order.find(d => T(x0 + DIRS[d][0], y0 + DIRS[d][1]) === 'wall') || 'N';
+// 窗戶：窗框、窗簾（隨便幾扇）、一片看得穿的玻璃
+const GLASSM = cutMat(new THREE.MeshStandardMaterial({ color: 0x9fc4d4, transparent: true, opacity: .2, roughness: .08, metalness: .1, depthWrite: false, side: THREE.DoubleSide }));
+function buildWindows() {
+  for (const p of PANES) {
+    const v = T(p.x, p.y - 1) === 'wall' || T(p.x, p.y + 1) === 'wall', ins = v ? (T(p.x + 1, p.y) !== 'void' && T(p.x + 1, p.y) !== 'wall' ? Math.PI / 2 : -Math.PI / 2) : (T(p.x, p.y + 1) !== 'void' && T(p.x, p.y + 1) !== 'wall' ? 0 : Math.PI);
+    p.ix = p.x + .5 + Math.sin(ins) * .55; p.iz = p.y + .5 + Math.cos(ins) * .55;   // 室內那一側（碎玻璃掉的地方）
+    const g = new THREE.Group(), h = hash(p.x, p.y, 61); const dx = Math.round(Math.sin(ins)), dz = Math.round(Math.cos(ins)), room = T(p.x - dx, p.y - dz) !== 'void' && inb(p.x - dx, p.y - dz);   // room：隔間的玻璃牆（健身房），不掛窗簾
+    furn('window0', g, true); if (h < .62 && !room) { furn('rod', g, true); if (h < .5) furn('curtain', g, true); if (h > .14) furn('curtainr', g, true); } place(g, p.x + .5, p.y + .5, ins);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(.94, mU(1.36)), GLASSM), gg = new THREE.Group(); gl.position.y = mU(1.54); gg.userData.dyn = true; gg.add(gl); place(gg, p.x + .5, p.y + .5, ins); p.mesh = gg; p.glass = gl;
+  }
+}
+// 玻璃破掉的樣子：換成窗框上剩下的尖角
+export function doorWreck(d) { if (d.wreck || !d.mesh) return; d.wreck = true; if (d.mesh.v === 'lift' || !INDOOR || d.o.variant === 'shutter') return; furn('doorwreck', d.mesh.g, true); }
+export function paneBroken(p) { p.broken = true; if (!p.mesh || !p.glass) return; p.mesh.remove(p.glass); p.glass = null; const m = furn('glassbroken', p.mesh, true); m.castShadow = false; }
+
 function place(g, x, z, rot = 0) { g.position.set(x, 0, z); g.rotation.y = rot; OBJ.add(g); return g; }
 function roofH(x, y) { return inb(x, y) && F.tiles[I(x, y)] === 'wall' ? BH[I(x, y)] : 0; }
 
@@ -367,6 +440,11 @@ export function buildObjects() {
     const horiz = T(d.x - 1, d.y) === 'wall' || T(d.x + 1, d.y) === 'wall';
     const g = new THREE.Group(); g.userData.dyn = true; g.position.set(d.x + .5, 0, d.y + .5); if (!horiz) g.rotation.y = Math.PI / 2; OBJ.add(g);
     const v = d.o.variant, hh = 2.1 * U;
+    if (INDOOR && v !== 'auto' && v !== 'shutter') {   // 旅館的門：Blender 做的門框與門板
+      if (d.o.name === '電梯') { const leaf = furn('liftdoor', g, true); d.mesh = { g, pivot: g, leaf, v: 'lift' }; doorMeshes.push(d); continue; }
+      furn('doorframe', g, true); const pivot = new THREE.Group(); pivot.position.set(-mU(.685), 0, 0); g.add(pivot);
+      d.mesh = { g, pivot, leaf: furn(/逃生梯|樓梯|員工|鐵門/.test(d.o.name || '') ? 'irondoor' : 'doorleaf', pivot, true), v }; doorMeshes.push(d); continue;
+    }
     box(1, .12, .14, M(0x2a2622, {}, true), -0, hh, 0, g);
     const pivot = new THREE.Group(); pivot.position.set(-.48, 0, 0); g.add(pivot);
     const leaf = box(.94, hh, .05, v === 'auto' ? M(0x9fc0d0, { transparent: true, opacity: .35, roughness: .05 }, true) : v === 'shutter' ? M(0x6c6e70, { metalness: .5, roughness: .5 }, true) : M(0x5a3a24, {}, true), .47, 0, 0, pivot);
@@ -456,7 +534,7 @@ export function buildObjects() {
       case 'exit': { const r = new THREE.Mesh(new THREE.RingGeometry(.7, .82, 32), new THREE.MeshBasicMaterial({ color: 0x78e696, transparent: true, opacity: .8 })); r.rotation.x = -Math.PI / 2; r.position.set(cx, .03, cz); r.userData.dyn = true; OBJ.add(r); EMIT.push({ k: 'exit', m: r }); break; }
     }
   }
-  if (INDOOR) windowLights();
+  if (INDOOR) { buildWindows(); windowLights(); }
   // 屋頂設備
   if (!INDOOR) {
   const ac = new THREE.InstancedMesh(new THREE.BoxGeometry(.55, .35, .45), M(0x8a8a86, { metalness: .3 }), 400); let n = 0; const mtx = new THREE.Matrix4();
@@ -495,33 +573,42 @@ function indoorObj(o, g, x0, y0, cx, cz, L, Wd, rot) {
   const r = rng(hash(x0, y0, 41) * 1e9), dirRot = -((o.direction || 0) * Math.PI / 180);
   const onFurniture = () => F.objects.some(p => p !== o && ['desk', 'table', 'counter', 'nightstand', 'cabinet'].includes(p.kind) && o.x >= p.x && o.x < p.x + p.w && o.y >= p.y && o.y < p.y + p.h);
   switch (o.kind) {
-    case 'bed': { // head：床頭朝哪一面牆（N／S／E／W）；舊地圖沒有這個欄位，枕頭在西或北
-      box(L * .95, mU(.3), Wd * .85, wood, 0, 0, 0, g); box(L * .9, mU(.2), Wd * .8, white, 0, mU(.3), 0, g); box(.25, mU(.12), Wd * .6, M(0xe8e4dc), -L * .36, mU(.5), 0, g); box(L * .55, mU(.05), Wd * .82, M([0x6a2a2a, 0x2a3a5a, 0x4a4a3a][r() * 3 | 0], { roughness: 1 }), L * .2, mU(.5), 0, g);
-      box(.06, mU(.9), Wd * .85, wood, -L * .47, 0, 0, g); place(g, cx, cz, o.head ? HEADROT[o.head] : rot); return true; }
-    case 'nightstand': box(.42, mU(.55), .4, woodL, 0, 0, 0, g); box(.1, mU(.25), .1, M(0xe8d8b0, { emissive: 0x302010 }), .1, mU(.55), 0, g); place(g, cx, cz, dirRot); return true;
-    case 'wardrobe': box(o.w * .9, mU(2), o.h * .55, wood, 0, 0, 0, g); box(.02, mU(1.8), o.h * .56, M(0x2a1e14), 0, mU(.1), 0, g); place(g, cx, cz, 0); return true;
-    case 'desk': case 'table': { const w = o.w * .9, d = o.h * (o.kind === 'table' ? .8 : .6); box(w, mU(.04), d, woodL, 0, mU(.74), 0, g); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(.04, mU(.74), .04, M(0x2a2622), a * (w / 2 - .04), 0, b * (d / 2 - .04), g); place(g, cx, cz, 0); return true; }
-    case 'chair': box(.38, mU(.05), .38, woodL, 0, mU(.45), 0, g); box(.38, mU(.45), .04, woodL, 0, mU(.45), -.17, g); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(.03, mU(.45), .03, M(0x2a2622), a * .16, 0, b * .16, g); place(g, cx, cz, dirRot + (r() - .5) * .8); return true;
-    case 'luggage': box(.48, mU(.65), .26, M([0x2a3a4a, 0x5a2a24, 0x3a3a3a, 0x6a5a3a][r() * 4 | 0], { roughness: .6 }), 0, 0, 0, g); box(.2, mU(.08), .04, M(0x111), 0, mU(.65), 0, g); place(g, cx, cz, r() * 6.28); if (r() < .5) { g.rotation.z = Math.PI / 2; g.position.y = .13; } return true;
+    case 'bed': furn('bed' + (r() * 3 | 0), g); place(g, cx, cz, o.head ? HEADROT[o.head] : rot); { const f = -Math.max(0, L / 2 - mU(1.17) - .02); g.position.x += Math.cos(g.rotation.y) * f; g.position.z -= Math.sin(g.rotation.y) * f; } return true;   // 床頭靠著牆：床比兩格短，往床頭那邊推
+    case 'nightstand': { const b = F.objects.find(p => p.kind === 'bed' && Math.abs(p.x - o.x) <= 1 && o.y >= p.y && o.y < p.y + p.h); furn('nightstand' + (r() * 2 | 0), g); place(g, cx, cz, FACE[b?.head] ?? FACE[backWall(x0, y0)]); return true; }
+    case 'wardrobe': furn('wardrobe' + (r() < .65 ? 0 : 1), g); place(g, cx, cz, FACE[backWall(x0, y0)]); return true;
+    case 'desk': if (o.w === 1 && o.h === 1) { furn('desk' + (r() * 2 | 0), g); place(g, cx, cz, FACE[backWall(x0, y0)]); return true; }   // 大張的照舊
+    // falls through
+    case 'table': { const w = o.w * .9, d = o.h * (o.kind === 'table' ? .8 : .6); box(w, mU(.04), d, woodL, 0, mU(.74), 0, g); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(.04, mU(.74), .04, M(0x2a2622), a * (w / 2 - .04), 0, b * (d / 2 - .04), g); place(g, cx, cz, 0); return true; }
+    case 'chair': {   // 椅子面向旁邊的書桌、桌子；有時倒在地上
+      const d = Object.entries(DIRS).find(([, [a, b]]) => F.objects.some(p => ['desk', 'table', 'counter'].includes(p.kind) && x0 + a >= p.x - 1 && x0 + a < p.x - 1 + p.w && y0 + b >= p.y - 1 && y0 + b < p.y - 1 + p.h));
+      const down = r() < .18; furn(down ? 'chair1' : 'chair0', g); place(g, cx, cz, (d ? FACE[{ N: 'S', S: 'N', E: 'W', W: 'E' }[d[0]]] : dirRot) + (r() - .5) * (down ? 2 : .5)); if (d && !down) { g.position.x += d[1][0] * .16; g.position.z += d[1][1] * .16; } return true; }
+    case 'luggage': furn('luggage' + (r() * 2 | 0), g); place(g, cx, cz, r() * 6.28); return true;
     case 'sofa': { const fab = M(0x5a3a3a, { roughness: 1 }); box(L * .95, mU(.42), Wd * .8, fab, 0, 0, 0, g); box(L * .95, mU(.45), .16, fab, 0, mU(.42), -Wd * .32, g); for (const sd of [-1, 1]) box(.14, mU(.6), Wd * .8, fab, sd * L * .45, 0, 0, g); place(g, cx, cz, rot + dirRot); return true; }
     case 'toilet': box(.3, mU(.4), .42, white, 0, 0, .05, g); box(.32, mU(.38), .14, white, 0, mU(.4), -.15, g); place(g, cx, cz, dirRot); return true;
-    case 'sink': box(.5, mU(.82), .36, white, 0, 0, 0, g); box(.4, mU(.6), .02, M(0x9ab0c0, { metalness: .8, roughness: .1 }), 0, mU(1.1), -.2, g); place(g, cx, cz, dirRot); return true;
+    case 'sink': furn('sink0', g); place(g, cx, cz, FACE[backWall(x0, y0)]); return true;
     case 'shower': box(.9, mU(.06), .9, white, 0, 0, 0, g); box(.9, mU(1.9), .02, M(0x9fc0d0, { transparent: true, opacity: .25, roughness: .05 }), 0, 0, .44, g); place(g, cx, cz, 0); return true;
-    case 'cabinet': box(o.w * .9, mU(.9), o.h * .5, wood, 0, 0, 0, g); place(g, cx, cz, 0); return true;
+    case 'cabinet': if (o.w > 1 || o.h > 1) { box(o.w * .9, mU(.9), o.h * .5, wood, 0, 0, 0, g); place(g, cx, cz, 0); return true; }
+      furn(/販賣機/.test(o.name) ? 'vending' : /製冰機/.test(o.name) ? 'icemaker' : 'cabinet0', g); place(g, cx, cz, FACE[backWall(x0, y0)]); if (/販賣機/.test(o.name)) LIGHTS.push({ x: cx, y: .7, z: cz + .5, col: new THREE.Color(1, .82, .6), int: 3, range: 2.6, k: 'neon', ph: r() * 9 }); return true;
     case 'counter': box(o.w * .95, mU(1.05), o.h * .6, M(0x3a2a20), 0, 0, 0, g); box(o.w * .97, mU(.04), o.h * .64, M(0x6a5a48), 0, mU(1.05), 0, g); place(g, cx, cz, 0); return true;
     case 'shelf': box(o.w * .9, mU(1.9), o.h * .4, metal, 0, 0, 0, g); for (let k = 1; k < 4; k++) box(o.w * .85, mU(.15), o.h * .3, M(0xc8c0b0, { roughness: 1 }), 0, mU(k * .45), 0, g); place(g, cx, cz, 0); return true;
-    case 'fridge': box(.5, mU(.85), .5, M(0xc8d0d4, { emissive: 0x60a0c0, emissiveIntensity: .15 }), 0, 0, 0, g); place(g, cx, cz, 0); LIGHTS.push({ x: cx, y: .3, z: cz + .3, col: new THREE.Color(.6, .85, 1), int: 1.6, range: 2, k: 'neon', ph: r() * 9 }); return true;
+    case 'fridge': furn('fridge' + (r() < .7 ? 0 : 1), g); place(g, cx, cz, FACE[backWall(x0, y0)]); LIGHTS.push({ x: cx, y: .3, z: cz + .3, col: new THREE.Color(.6, .85, 1), int: 1.6, range: 2, k: 'neon', ph: r() * 9 }); return true;
     case 'crate': box(.7, mU(.6), .7, M(0x8a6e48), 0, 0, 0, g); place(g, cx, cz, (r() - .5) * .6); return true;
-    case 'cart': box(.9, mU(.9), .45, M(0x5a6a7a, { metalness: .4 }), 0, mU(.1), 0, g); box(.8, mU(.25), .4, white, 0, mU(1), 0, g); place(g, cx, cz, rot); return true;
+    case 'cart': furn('foodcart', g); place(g, cx, cz, rot + (r() - .5) * .5); return true;
     case 'plant': cyl(.14, .11, mU(.4), M(0x6a4a34), 0, 0, 0, g, 8); for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.18 + r() * .08, 0), M(0x2a4020, { flatShading: true, roughness: .9 })); m.position.set((r() - .5) * .2, mU(.55) + r() * .2, (r() - .5) * .2); m.castShadow = true; g.add(m); } place(g, cx, cz, 0); return true;
     case 'document': { const y = onFurniture() ? mU(.78) : .01; box(.22, .01, .3, M(0xe8e4d8, { roughness: 1 }), 0, y, 0, g); place(g, cx, cz, r() * 1.5); return true; }
     case 'casings': for (let k = 0; k < 6; k++) cyl(.012, .012, .04, M(0xc8a040, { metalness: .8, roughness: .3 }), (r() - .5) * .5, .01, (r() - .5) * .5, g, 5).rotation.z = Math.PI / 2; place(g, cx, cz, 0); return true;
-    case 'body': {   // 倒臥的屍體
+    case 'body': if (o.name === '房務員') { furn('maid', g); place(g, cx, cz, r() * 6.28); return true; }
+    // falls through
+    case 'corpse': {   // 倒臥的屍體
       const cloth = M(0x2a3040, { roughness: 1 }), skin = M(0x9a8a7a, { roughness: .9 });
       box(.2, .1, .34, cloth, 0, 0, 0, g); box(.13, .1, .13, skin, 0, 0, -.26, g); for (const sd of [-1, 1]) { box(.07, .08, .4, M(0x1e2228), sd * .055, 0, .36, g); box(.06, .07, .3, cloth, sd * .16, 0, -.05, g).rotation.y = sd * .4; }
       place(g, cx, cz, r() * 6.28); g.position.y = .01; return true;
     }
-    case 'stairs': {   // 樓梯間：往上是一級級台階，往下是黑洞洞的樓梯井加扶手；ascend：台階往哪個方向升高
+    case 'stairs': if (o.w === 2 && o.h === 2 && /^往上/.test(o.name) && o.variant !== 'blocked') { furn('stairup', g); place(g, cx, cz, 0); return true; }
+      if (pitOf(o) || (o.variant === 'blocked' && o.w === 1 && o.h === 2 && /往上/.test(o.name))) {   // 3 樓重做的樓梯（主人指出原本的樓梯方向不對）：從南邊走進來，往下的地板開一個洞、做成折返梯；往上的被家具堵住
+      furn(pitOf(o) ? 'stairdown' : 'stairupblock', g, !pitOf(o)); place(g, cx, cz, 0); return true; }
+    // falls through
+    case 'steps': {   // 樓梯間：往上是一級級台階，往下是黑洞洞的樓梯井加扶手；ascend：台階往哪個方向升高
       const up = o.variant === 'blocked' || levelOf(o.targetFloor) > levelOf(F.id), conc = M(0x6a6660, { roughness: .95 }), rail = M(0x2a2826, { metalness: .6, roughness: .5 });
       if (up) for (let k = 0; k < 7; k++) box(o.w * .9 / 7 + .01, WALL_IN * (k + 1) / 8, o.h * .8, conc, -o.w * .45 + (k + .5) * o.w * .9 / 7, 0, 0, g);
       else { const pit = new THREE.Mesh(new THREE.PlaneGeometry(o.w * .9, o.h * .8), new THREE.MeshBasicMaterial({ color: 0x050506 })); pit.rotation.x = -Math.PI / 2; pit.position.y = .012; g.add(pit);
@@ -538,7 +625,7 @@ function indoorObj(o, g, x0, y0, cx, cz, L, Wd, rot) {
 function windowLights() {
   for (let j = 0; j < W * H; j++) {
     if ((F.styles[j] || '') !== 'window' || hash(j, 3, 5) > .45) continue; const x = j % W, y = (j / W) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (T(x + dx, y + dy) === 'wall' || !inb(x + dx, y + dy)) continue; LIGHTS.push({ x: x + .5 + dx * .9, y: 1.1, z: y + .5 + dy * .9, col: new THREE.Color(.55, .65, .9), int: 2.4, range: 3.6, k: 'moon' }); break; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (T(x + dx, y + dy) === 'wall' || T(x + dx, y + dy) === 'void' || !inb(x + dx, y + dy)) continue; LIGHTS.push({ x: x + .5 + dx * .9, y: 1.1, z: y + .5 + dy * .9, col: new THREE.Color(.55, .65, .9), int: 2.4, range: 3.6, k: 'moon' }); break; }
   }
 }
 // 靜態物件依材質與 16×16 區域合併，大幅減少繪製次數
@@ -547,13 +634,13 @@ function mergeStatic(root) {
   root.traverse(m => {
     if (!m.isMesh || m.isInstancedMesh) return; for (let p = m; p; p = p.parent) if (p.userData.dyn) return;
     const e = m.matrixWorld.elements, key = m.material.uuid + '|' + Math.floor(e[12] / 16) + ',' + Math.floor(e[14] / 16) + '|' + m.castShadow;
-    let g = m.geometry.clone().applyMatrix4(m.matrixWorld); if (g.index) g = g.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    let g = m.geometry.clone().applyMatrix4(m.matrixWorld); if (g.index) g = g.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', m.material.vertexColors ? 'color' : 'uv'].includes(k)) g.deleteAttribute(k);
     if (!groups.has(key)) groups.set(key, { mat: m.material, cs: m.castShadow, list: [] }); groups.get(key).list.push(g); rm.push(m);
   });
   for (const m of rm) m.parent.remove(m);
   for (const { mat, cs, list } of groups.values()) { const g = mergeGeometries(list); if (!g) continue; const mesh = new THREE.Mesh(g, mat); mesh.castShadow = cs; mesh.receiveShadow = true; root.add(mesh); list.forEach(x => x.dispose()); }
 }
-export function animateDoors(dt) { for (const d of doorMeshes) { d.a += ((d.open ? 1 : 0) - d.a) * Math.min(1, dt * 8); const m = d.mesh; if (m.v === 'shutter') { m.leaf.position.y = d.a * 2 * U + 2.1 * U / 2; m.leaf.scale.y = 1 - d.a * .9; } else if (m.v === 'auto') m.pivot.position.x = -.48 - d.a * .9; else m.pivot.rotation.y = -d.a * 1.45; } }
+export function animateDoors(dt) { for (const d of doorMeshes) { d.a += ((d.open ? 1 : 0) - d.a) * Math.min(1, dt * 8); const m = d.mesh; if (m.v === 'shutter') { m.leaf.position.y = d.a * 2 * U + 2.1 * U / 2; m.leaf.scale.y = 1 - d.a * .9; } else if (m.v === 'lift') m.leaf.visible = d.a < .5; else if (m.v === 'auto') m.pivot.position.x = -.48 - d.a * .9; else m.pivot.rotation.y = -d.a * 1.45; } }
 
 /* ---------------- 光照圖（給感染者判斷你是不是站在亮處） ---------------- */
 export function computeLit() {
@@ -572,8 +659,8 @@ export function setFloor(f) {
     OBJ = new THREE.Group(); LIGHTS = []; EMIT = []; FLAMES = []; SPOTMARK = []; doorMeshes = [];
     buildObjects(); LIT = new Float32Array(W * H); computeLit();
     ROOT = new THREE.Group(); for (const b of BLD) { ROOT.add(b.mesh); if (b.roof) ROOT.add(b.roof); } ROOT.add(OBJ);
-    c = CACHE[f.id] = { F, W, H, SOLID, OPQ, DOORS, DOORSET, COMP, BLD, BH, DECALS, extraDecals, LIGHTS, EMIT, FLAMES, SPOTMARK, OBJ, doorMeshes, LIT, INDOOR, ROOT, WSH, fresh: true };
+    c = CACHE[f.id] = { F, W, H, SOLID, OPQ, DOORS, DOORSET, COMP, BLD, BH, DECALS, extraDecals, LIGHTS, EMIT, FLAMES, SPOTMARK, OBJ, doorMeshes, LIT, INDOOR, ROOT, WSH, PANES, fresh: true };
   } else c.fresh = false;
-  ({ F, W, H, SOLID, OPQ, DOORS, DOORSET, COMP, BLD, BH, DECALS, extraDecals, LIGHTS, EMIT, FLAMES, SPOTMARK, OBJ, doorMeshes, LIT, INDOOR, ROOT, WSH } = c);
+  ({ F, W, H, SOLID, OPQ, DOORS, DOORSET, COMP, BLD, BH, DECALS, extraDecals, LIGHTS, EMIT, FLAMES, SPOTMARK, OBJ, doorMeshes, LIT, INDOOR, ROOT, WSH, PANES } = c);
   return c;
 }

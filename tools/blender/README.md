@@ -26,3 +26,6 @@
 - `lib.py`：捏模型的共用工具；`heads.py`：頭型、五官、頭毛；`drape.py`：把三視圖的布料細節對到衣服上；`gen.py`：身體與衣服。
 - 面數由 `LOD` 決定（預設 .32，約 6,400 面；`tests/browser/body.cjs` 規定 6,500 以內）。
 - 輸出的格式跟 `mh-<其他人>.json` 不同（有 `tex`、`normal`、`info`），由 `src/body.js` 的 `heroMesh`、`heroMat` 讀。
+
+## 旅館的零件（`hotel.py`）
+`python tools/blender/hotel.py`：重做全部零件；`python tools/blender/hotel.py bed0 chair1`：只重做這幾個。輸出 `data/furn.json`，再跑 `node tools/build.cjs`。單位公尺，背面朝 -z（床頭朝 -x），原點在地板正中間；門板的原點在門軸。

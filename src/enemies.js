@@ -287,6 +287,23 @@ function updateHazards(dt) {
 /* ================= 門：感染者撞門、人類開門 ================= */
 const BASH = { infected: { cd: 1.3, dmg: 14 }, feral: { cd: .7, dmg: 18 }, experiment: { cd: 1.5, dmg: 70 }, harvester: { cd: 1.2, dmg: 24 }, incubator: { cd: 1.6, dmg: 8 } };
 const DOOR_HP = { door: 110, auto: 35, shutter: 500 };
+// 玩家打不破的門：鐵捲門、電梯、以及有劇情的上鎖門（主樓梯的車鎖、員工門、314 密碼鎖……）；一般客房的讀卡鎖打得破
+export const doorTough = d => d.o.variant === 'shutter' || d.o.name === '電梯' || (!!d.o.locked && !/^門鎖著。讀卡的小燈不亮/.test(d.o.lockText || ''));
+// 打中窗戶（'p'）或門（'d'）：i 是 PANES、DOORS 裡的第幾個；只在房主（單人就是自己）處理，隊友送 ['brk', …] 過來
+export function hitThing(k, i, dmg) {
+  if (k === 'p') { const p = G.PANES[i]; if (!p || p.broken) return; p.hp -= dmg; if (p.hp <= 0) breakPane(p); else G.play('bang', .4, p.x + .5, p.y + .5, { range: 14, rate: 1.9 }); return; }
+  const d = G.DOORS[i]; if (!d || d.open || d.broken) return; const cx = d.x + .5, cz = d.y + .5, glass = d.o.variant === 'auto';
+  if (doorTough(d)) { G.play('bang', .6, cx, cz, { range: 20, rate: 1.25 }); G.makeNoise(cx, cz, 6, null); if (!d.toughMsg) { d.toughMsg = true; G.log('這扇門太堅固了，打不破。', '#9a9286'); } return; }
+  d.hp ??= DOOR_HP[d.o.variant] ?? 110; d.hp -= dmg; d.shakeT = .3; G.play('bang', glass ? .5 : .9, cx, cz, { range: 24, rate: glass ? 1.7 : rnd(.9, 1.15) }); G.makeNoise(cx, cz, 7, null);
+  if (d.hp <= 0) breakDoor(d, null);
+}
+export function breakPane(p, vis) {
+  if (p.broken) return; G.paneBroken(p); if (vis) return;
+  const cx = p.x + .5, cz = p.y + .5; G.play('glass', 1, cx, cz, { range: 30 }); G.makeNoise(cx, cz, 10, null); G.decal('glass', p.ix ?? cx, p.iz ?? cz);
+  if (Math.hypot(G.P.x - cx, G.P.z - cz) < 12) G.log('窗戶玻璃碎了一地。', '#c0b0a0');
+}
+// 敵人的子彈、長肢體、噴出來的東西穿過玻璃：玻璃會破
+const shatter = (x, z, tx, tz) => { if (!G.isClient && G.los(x, z, tx, tz)) for (const g of G.glassOn(x, z, tx, tz)) { const i = G.PANES.indexOf(g); i >= 0 ? hitThing('p', i, 99) : hitThing('d', G.DOORS.indexOf(g), 99); } };
 const closedDoorAt = (x, z) => { for (const d of G.DOORS) if (d.x === x && d.y === z) return d.open ? null : d; return null; };
 // 尋路時把「關著的門」當成可以通過（到了門前再撞開或打開）；人類打不開上鎖的門
 function navBlk(e) {
@@ -317,9 +334,9 @@ export function breakDoor(d, e, vis) {
   const cx = d.x + .5, cz = d.y + .5, glass = d.o.variant === 'auto';
   d.open = true; d.broken = true; d.a = 1; G.applyDoors();
   if (!vis) { G.play(glass ? 'glass' : 'crack', 1, cx, cz, { range: 30 }); G.makeNoise(cx, cz, 10, e); }
-  if (d.mesh) { d.mesh.leaf.visible = false; if (!glass) { const b = new THREE.Mesh(new THREE.BoxGeometry(.85, .05, .45), new THREE.MeshStandardMaterial({ color: 0x4a3424, roughness: .9 })); b.position.set(cx + rnd(-.2, .2), .03, cz + rnd(-.2, .2)); b.rotation.y = rnd(0, 3); b.castShadow = true; G.scene.add(b); } }
+  if (d.mesh) { d.mesh.leaf.visible = false; if (G.indoor && !glass) G.doorWreck(d); else if (!glass) { const b = new THREE.Mesh(new THREE.BoxGeometry(.85, .05, .45), new THREE.MeshStandardMaterial({ color: 0x4a3424, roughness: .9 })); b.position.set(cx + rnd(-.2, .2), .03, cz + rnd(-.2, .2)); b.rotation.y = rnd(0, 3); b.castShadow = true; G.scene.add(b); } }
   if (glass && !vis) G.decal('glass', cx, cz);
-  if (Math.hypot(G.P.x - cx, G.P.z - cz) < 12) G.log(glass ? `玻璃門被撞得粉碎！` : `${d.o.name || '門'}被撞爛了！`, '#e06a5a');
+  if (Math.hypot(G.P.x - cx, G.P.z - cz) < 12) G.log(glass ? (e ? `玻璃門被撞得粉碎！` : '玻璃門碎了一地！') : `${d.o.name || '門'}被${e ? '撞' : '打'}爛了！`, '#e06a5a');
 }
 
 /* ================= 玩家受控狀態 ================= */
@@ -367,7 +384,7 @@ function dash(e, s, dt, spd, onHit, onWall) {
   if (Math.hypot(e.x - sx, e.z - sz) < step * .35) { const d = closedDoorAt(Math.floor(e.x + s.ax * .5), Math.floor(e.z + s.az * .5)); if (d && s.smash) { breakDoor(d, e); return false; } onWall?.(); return true; }
   return s.dist >= s.max;
 }
-function gunShot(e, p, dmg, msg) { const P = G.P, g = e.t.gun, ok = G.los(e.x, e.z, P.x, P.z) && Math.random() < p; G.play(g.snd, 1, e.x, e.z, { range: 34, jit: .06 }); G.makeNoise(e.x, e.z, g.noise, e); G.muzzle(e.x + e.fx * .45, e.z + e.fz * .45); G.tracer(e.x, e.z, P.x + (ok ? 0 : rnd(-.8, .8)), P.z + (ok ? 0 : rnd(-.8, .8)), 0xffa070); if (ok) G.hurt(dmg, msg); else G.log('子彈從你身邊擦過。'); return ok; }
+function gunShot(e, p, dmg, msg) { const P = G.P; shatter(e.x, e.z, P.x, P.z); const g = e.t.gun, ok = G.los(e.x, e.z, P.x, P.z) && Math.random() < p; G.play(g.snd, 1, e.x, e.z, { range: 34, jit: .06 }); G.makeNoise(e.x, e.z, g.noise, e); G.muzzle(e.x + e.fx * .45, e.z + e.fz * .45); G.tracer(e.x, e.z, P.x + (ok ? 0 : rnd(-.8, .8)), P.z + (ok ? 0 : rnd(-.8, .8)), 0xffa070); if (ok) G.hurt(dmg, msg); else G.log('子彈從你身邊擦過。'); return ok; }
 const SK = {
   infected: [
     { id: 'grab', name: '撲抱', min: 0, max: 1.4, p: .3, cd: 7, wind: .5, tele: (e, s) => tele('line', e, s, { len: 1.5, w: .6 }), say: '張開雙臂撲了過來——',
@@ -401,14 +418,14 @@ const SK = {
   ],
   harvester: [
     { id: 'hook', name: '鉤拽', min: 2.6, max: 4.8, p: .35, cd: 7, wind: .75, track: .5, need: e => G.los(e.x, e.z, G.P.x, G.P.z), tele: (e, s) => tele('line', e, s, { len: 5, w: .45 }), say: '肢體像鞭子一樣甩向後方——',
-      go(e, s) { const P = G.P; G.play('whoosh', 1, e.x, e.z); if (!inLine(e, s, P.x, P.z, 5, .45) || !G.los(e.x, e.z, P.x, P.z)) { sayLog(e, '收割者的肢體擦過你身邊。'); return; }
+      go(e, s) { const P = G.P; G.play('whoosh', 1, e.x, e.z); if (inLine(e, s, P.x, P.z, 5, .45) && G.los(e.x, e.z, P.x, P.z)) shatter(e.x, e.z, P.x, P.z); if (!inLine(e, s, P.x, P.z, 5, .45) || !G.los(e.x, e.z, P.x, P.z)) { sayLog(e, '收割者的肢體擦過你身邊。'); return; }
         const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); G.moveUnit(P, dx / d * (d - 1), dz / d * (d - 1)); G.hurt(rint(12, 18), '收割者的肢體勾住你，把你硬拖過去！'); P.dazeT = Math.max(P.dazeT, .8); G.play('flesh', 1); } },
     { id: 'sweep', name: '旋斬', min: 0, max: 1.9, p: .3, cd: 6, wind: .65, tele: (e, s) => tele('circle', e, s, { r: 2 }), say: '身體扭轉，肢體繞著它甩開——',
       go(e) { const P = G.P; G.play('whoosh', 1, e.x, e.z, { rate: .8 }); if (Math.hypot(P.x - e.x, P.z - e.z) < 2) { G.hurt(rint(20, 28), '收割者的旋斬劃開了你的身體。'); startBleed(); } } },
   ],
   incubator: [
     { id: 'spit', name: '孢子噴吐', min: 0, max: 3, p: .35, cd: 6, wind: .6, tele: (e, s) => tele('cone', e, s, { r: 3, ang: .45, col: 0x80ff40 }), say: '鼓起脖子，嘴裡溢出黃綠色的霧——',
-      go(e, s) { const P = G.P; G.play('acid', .9, e.x, e.z); if (inCone(e, s, P.x, P.z, 3, .45) && G.los(e.x, e.z, P.x, P.z)) { G.hurt(rint(8, 12), '孢子噴在你臉上，嗆得你睜不開眼。'); P.infect = Math.min(100, P.infect + 8); P.dazeT = Math.max(P.dazeT, 1.2); } } },
+      go(e, s) { const P = G.P; G.play('acid', .9, e.x, e.z); if (inCone(e, s, P.x, P.z, 3, .45) && G.los(e.x, e.z, P.x, P.z) && !G.glassOn(e.x, e.z, P.x, P.z).size) { G.hurt(rint(8, 12), '孢子噴在你臉上，嗆得你睜不開眼。'); P.infect = Math.min(100, P.infect + 8); P.dazeT = Math.max(P.dazeT, 1.2); } } },
   ],
   knife: [
     { id: 'lunge', name: '突刺', min: 1.4, max: 3.4, p: .4, cd: 5, wind: .35, need: e => walkClear(e, G.P.x, G.P.z), tele: (e, s) => tele('line', e, s, { len: s.d0 + .5, w: .5 }), say: '反手握刀，猛地往前一竄——',
@@ -440,7 +457,7 @@ const SK = {
       start(e, s) { const w = wallCells(e, s); s.cells = w.cells; },
       go(e, s) { G.play('molo_hit', 1, e.x, e.z, { range: 28 }); addFire(s.cells.filter(([x, z]) => !G.solidAt(x, z))); } },
     { id: 'spray', name: '噴火', min: 0, max: 2.2, p: .35, cd: 7, wind: .5, tele: (e, s) => tele('cone', e, s, { r: 2.4, ang: .4 }), say: '舉起噴霧罐和打火機——',
-      go(e, s) { const P = G.P; G.play('molo_throw', .9, e.x, e.z, { rate: .7 }); G.muzzle(e.x + s.ax, e.z + s.az); if (inCone(e, s, P.x, P.z, 2.4, .4) && G.los(e.x, e.z, P.x, P.z)) { G.hurt(rint(10, 16), '火舌捲過你的手臂和衣服。'); P.burnT = Math.max(P.burnT, 3); } } },
+      go(e, s) { const P = G.P; G.play('molo_throw', .9, e.x, e.z, { rate: .7 }); G.muzzle(e.x + s.ax, e.z + s.az); if (inCone(e, s, P.x, P.z, 2.4, .4) && G.los(e.x, e.z, P.x, P.z) && !G.glassOn(e.x, e.z, P.x, P.z).size) { G.hurt(rint(10, 16), '火舌捲過你的手臂和衣服。'); P.burnT = Math.max(P.burnT, 3); } } },
   ],
   oldhunter: [
     { id: 'leg', name: '瞄腿射擊', min: 3, max: 11, p: .25, cd: 12, wind: 1.8, track: 1.6, laser: true, need: e => G.los(e.x, e.z, G.P.x, G.P.z), say: '把槍口壓低，瞄準你的腿——',
