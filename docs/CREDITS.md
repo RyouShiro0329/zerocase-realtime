@@ -23,7 +23,7 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 - 道具圖示：主人以 Grok 生成（來自文字版 v0.71.0）。`assets/icons/fireaxe.webp`、`assets/icons/crowbar.webp` 取自文字版（RyouShiro0329/zerocase）的 `img/item/fireaxe.webp`、`img/item/crowbar.webp`，64×64，原檔照搬沒有修改（主人 2026-12-10 在對話中說明）。
 
 ## 背景音樂（T-028，2026-12-13 主人指示從文字版搬過來）
-- 文字版的按鈕音效（`ui_click.mp3`，主人自製）2026-12-14 主人決定不用，已從倉庫拿掉；介面按鈕改用下面戰術版的 `click.mp3`。
+- 文字版的按鈕音效（`ui_click.mp3`，主人自製）2026-12-14 主人決定不用，已從倉庫拿掉；介面按鈕改用下面戰術版的 `click.mp3`。2026-12-17 起用從它剪出第一下的 `ui_tap.mp3`（授權跟 `click.mp3` 相同）。
 - **戰鬥曲**（`assets/sfx/bgm_boss.mp3`）：Kevin MacLeod〈Hitman〉（https://incompetech.com ，ISRC USUAN1300013），Creative Commons Attribution 4.0（CC BY 4.0，https://creativecommons.org/licenses/by/4.0/ ）。署名："Hitman" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0。改作：取原曲 0～114 秒（一般段）、首尾各 20ms 淡化、轉檔，不變速不變調（文字版 `tools/process-hitman.py` 做的）。檔案是文字版的 `sfx/bgm_hitman_battle.mp3` 原檔照搬（SHA-256 0bd92ae7…0010e9）。作者未參與或替本遊戲背書。
 - **探索曲**（`assets/sfx/bgm_explore.mp3`）：文字版的 `sfx/bgm.mp3`（〈Evil〉）原檔照搬（SHA-256 1adb6a64…8b38b3）。**授權待查核**：文字版的授權紀錄（`docs/audio/LICENSES_AND_ORIGINS.md`、`audio-library/CATALOG.md`）寫「待查核」，沒有作者與授權。主人 2026-12-13 指示先搬過來用（跟 RULES 第二節「授權不明的素材不准放進倉庫」衝突，以主人最新指示為準）；查到作者、來源、授權後補在這裡。
 
