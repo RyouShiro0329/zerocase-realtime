@@ -41,9 +41,13 @@ run('旅館第一次造訪的流程', async t => {
   const back3ok = back3 === 'hotel_3f' && await p.evaluate(() => { __G.tp(2.2, 8.7); return true; }) && await until(p, () => __T.inc('往下：2 樓'), null, 20000);
   t.check(!/沒有門把/.test(lg) && back3ok, '西側逃生梯下到 2 樓後可以走回 3 樓，回到 3 樓還能再下去（不再提示門回不去）', { back3, 文字: lg.slice(-120) });
   await goStairs(2.2, 8.7, '往下：2 樓', 'hotel_2f');
-  await p.evaluate(() => __G.tp(4.0, 8.7)); await until(p, () => __T.inc('查看樓梯'), null, 20000);
-  await p.evaluate(() => __T.act());
-  t.check(await until(p, () => /鮮紅色/.test(document.body.innerText) && __G.floor === 'hotel_2f', null, 20000), '2 樓逃生梯往下照樣被菌絲堵住（只能查看）');
+  // 等互動鈕出現「查看樓梯」要確認有等到（PR #47 在 GitHub 上連兩次在這裡失敗，原本沒檢查、上限 20 秒）；沒等到就記失敗並印出判讀資料
+  const look = () => p.evaluate(() => ({ 樓層: __G.floor, 換樓層中: __G.switching, 暫停: __G.paused, 位置: [+__G.P.x.toFixed(2), +__G.P.z.toFixed(2)], 按鈕文字: document.getElementById('bAct').textContent, 按鈕停用: document.getElementById('bAct').disabled, 身邊可以互動: __G.actList, 卡片: document.getElementById('card').hidden ? '' : document.getElementById('ch').textContent }));
+  await p.evaluate(() => __G.tp(4.0, 8.7)); const seeOk = await until(p, () => __T.inc('查看樓梯'), null, 60000);
+  t.check(seeOk, '2 樓逃生梯旁邊，互動鈕出現「查看樓梯」', seeOk ? undefined : await look());
+  if (seeOk) await p.evaluate(() => __T.act());
+  const redOk = await until(p, () => /鮮紅色/.test(document.body.innerText) && __G.floor === 'hotel_2f', null, 60000);
+  t.check(redOk, '2 樓逃生梯往下照樣被菌絲堵住（只能查看）', redOk ? undefined : await look());
   await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } });
   const t3 = await act('204 衣櫃'); t.check(/你找到.*×12/.test(t3), '204 拿到 12 發 9mm', t3);
   const t4 = await act('握著槍的男人'); t.check(/貝瑞塔/.test(t4), '健身房拿到貝瑞塔', t4);
