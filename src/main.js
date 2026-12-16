@@ -13,9 +13,9 @@ import { bindChar, openChar, closeChar, charOpen, renderChar } from './charui.js
 import { bindTop, renderTop, setOpen, openSet, closeSet, ddOpen, closeDD } from './topbar.js';
 import { bindEquip, openEquip, closeEquip, equipOpen, renderEquipPage } from './equipui.js';
 import { glintTick } from './glint.js';
-import { doorMarks, markScene, markOf, wallGhost, TALL, HALF } from './doormark.js';
+import { doorMarks, markScene, markOf, ghostScene, ghostSync } from './doormark.js';
 import { musicStart, musicTick, setMusic, musicState, MUSIC } from './music.js';
-import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, WALL_IN, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, flameMat, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf, cacheOf, PANES, glassOn, paneBroken, doorWreck, FRN, RECT } from './world.js';
+import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, WALLPAPER, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, flameMat, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf, cacheOf, PANES, glassOn, paneBroken, doorWreck, FRN, RECT } from './world.js';
 import { MP, initMP, asP, curRemote, relay, tick as mpTick, renderRemotes, clientUpdate, myShot, out as mpOut, hostFloor, menu as mpMenu, rename as mpRename, nameSync as mpNameSync, busy as mpBusy, mpTest, roomLabel as mpRoomLabel, hostOut } from './mp.js';
 import * as BD from './build.js';
 import { AV, setMine as avSet, fromFile as avFromFile } from './avatar.js';
@@ -60,7 +60,7 @@ const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 200);
 const CAMDIR = new THREE.Vector3(1, 1.25, 1).normalize();
 let viewH = 7.5;
 const camT = new THREE.Vector3();
-let rt = null, dpr = 1;
+let rt = null, rt2 = null, dpr = 1;   // rt2：被切掉的牆和門，另外畫一張再半透明疊回來
 // 細像素畫風（主人 2026-12-16）：整個畫面用低畫素畫（短邊約 340 點，畫質「低」約 230 點），再整數倍放大；顏色分階、加網點、畫外框線。?px=0 是原本的畫面（留著比較）
 const PIX = !/[?&]px=0\b/.test(location.search);
 const post = new THREE.ShaderMaterial({
@@ -73,16 +73,30 @@ float bayer(vec2 p){p=mod(floor(p),4.);float a=mod(p.x,2.),b=mod(p.y,2.),c=floor
 float dz(vec2 o){return texture2D(tD,vUv+o/uRes).x*uFar;}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){
- vec3 c=texture2D(tC,vUv).rgb;float d=texture2D(tD,vUv).x;
+ float d=texture2D(tD,vUv).x;
+#ifdef GHOST
+ if(d>=.9999)discard;   // 沒有要疊的牆就不用算
+#endif
+ vec3 c=texture2D(tC,vUv).rgb;
  vec4 wp=uInv*vec4(vUv*2.-1.,d*2.-1.,1.);wp/=wp.w;
  vec2 fg=texture2D(tFog,(wp.xz+uMe.z*.07)/uMap).rg;float f=wp.y>.75?fg.g:fg.r;if(d>=.9999)f=0.;
+#ifdef GHOST
+ f=1.;float gk=texture2D(tC,vUv).a,gz=d-texture2D(tMain,vUv).x;
+ if(gz>.0015){vec3 gv=normalize(vec3(1.,1.25,1.));if(texture2D(tFog,(wp.xz+gv.xz*gz*uFar+.07)/uMap).r>.1)discard;}   // 前面有看過的東西才算擋住；沒看過的不能擋，不然會看出隔壁房家具的形狀
+#endif
  float ink=0.,lit=0.;
  if(uPix>.5){   // 外框線：正交鏡頭的深度是線性的，平面上二階差是 0；背後突然變遠＝外框線，折角往裡凹＝內線，往外突＝亮邊
   float z=d*uFar,l=dz(vec2(-1.,0.)),r=dz(vec2(1.,0.)),u=dz(vec2(0.,1.)),b=dz(vec2(0.,-1.));
   float far=max(max(l,r),max(u,b))-z,cx=l+r-2.*z,cy=u+b-2.*z;
   ink=smoothstep(.14,.22,max(cx,cy))*.72;lit=smoothstep(.012,.03,max(cx,cy))*(1.-smoothstep(.14,.2,max(cx,cy)));ink=max(ink,smoothstep(.014,.035,max(-cx,-cy))*(1.-smoothstep(.2,.3,max(-cx,-cy)))*.34);if(far>20.)ink*=.6;}
  // 室內的暗處：像素分階後太暗會整片變黑，所以整體提亮，主角身邊再亮一點（uMe.z＝室內 1）
+ 
+#ifdef GHOST
+ c*=1.9;
+#else
  if(uPix>.5&&uMe.z>.5&&d<.9999)c*=1.7+2.*smoothstep(4.2,.4,distance(wp.xz,uMe.xy));
+#endif
+
  vec3 col=aces(c*uExp);
  if(uPix>.5){col*=1.-ink;col+=col*lit*.45;}
  float vis=smoothstep(.45,.95,f),seen=smoothstep(.04,.3,f);
@@ -99,8 +113,16 @@ void main(){
  col=pow(col,vec3(1./2.2));
  if(uPix>.5){float m=max(col.r,max(col.g,col.b)),q=(bayer(gl_FragCoord.xy)-.5)*smoothstep(.04,.3,m);float n=floor(m*13.+q*.85+.5)/13.;n=mix(floor(m*26.+.5)/26.,n,smoothstep(.1,.28,m));col*=m>.004?mix(1.,n/m,.8):1.;col=floor(col*28.+q*.6+.5)/28.;}
  else col+=(h(px+fract(uT))-.5)*.025;
- gl_FragColor=vec4(col,1.);}`
+ #ifdef GHOST
+ gl_FragColor=vec4(col,gk);
+ #else
+ gl_FragColor=vec4(col,1.);
+ #endif
+}`
 });
+// 疊圖用：跟整個畫面同一套像素處理，只是讀 rt2、帶透明度
+const post2 = new THREE.ShaderMaterial({ defines: { GHOST: 1 }, uniforms: { ...post.uniforms, tC: { value: null }, tD: { value: null }, tMain: post.uniforms.tD }, vertexShader: post.vertexShader, fragmentShader: post.fragmentShader.replace('uniform sampler2D tFog;', 'uniform sampler2D tFog;uniform highp sampler2D tMain;'), transparent: true, depthTest: false, depthWrite: false });
+const ghostPost = new THREE.Scene(); ghostPost.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post2));
 const postScene = new THREE.Scene(), postCam = new THREE.Camera();
 postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
 let HQ = true;
@@ -113,7 +135,9 @@ function resize() {
   canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
   const pw = PIX ? canvas.width : Math.round(w * dpr), ph = PIX ? canvas.height : Math.round(h * dpr);
   if (PIX) { canvas.style.width = pw * k / real + "px"; canvas.style.height = ph * k / real + "px"; }   // 剛好整數倍，像素格才不會大小不一
-  if (rt) { rt.depthTexture.dispose(); rt.dispose(); }
+  for (const r of [rt, rt2]) if (r) { r.depthTexture.dispose(); r.dispose(); }
+  rt2 = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter }); rt2.depthTexture = new THREE.DepthTexture(pw, ph); rt2.depthTexture.type = THREE.UnsignedIntType;
+  post2.uniforms.tC.value = rt2.texture; post2.uniforms.tD.value = rt2.depthTexture;
   rt = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: HQ && !PIX ? 4 : 0, magFilter: PIX ? THREE.NearestFilter : THREE.LinearFilter, minFilter: PIX ? THREE.NearestFilter : THREE.LinearFilter });
   rt.depthTexture = new THREE.DepthTexture(pw, ph); rt.depthTexture.type = THREE.UnsignedIntType;
   post.uniforms.tC.value = rt.texture; post.uniforms.tD.value = rt.depthTexture; post.uniforms.uRes.value.set(pw, ph);
@@ -1389,8 +1413,11 @@ function frame(now) {
   for (let i = fx3.length - 1; i >= 0; i--) { const f = fx3[i]; f.t += dt || .016; f.o.material.opacity = 1 - f.t / f.d; if (f.t > f.d) { scene.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); fx3.splice(i, 1); } }
   aimLine(); senseDraw(dt);
   // 繪製（測試用 ?norender=1：連線測試只檢查邏輯和連線，不畫 3D 畫面，避免好幾頁同時用軟體算圖把測試機的 CPU 吃光）
-  if (!NORENDER && !asleep(P)) { renderer.setRenderTarget(rt); renderer.render(scene, cam); }   // 睡著時畫面是黑的，不畫 3D，把時間留給快轉（還在闔眼時照畫）
-  const calls = renderer.info.render.calls; renderer.setRenderTarget(null); window.__calls = calls;
+  let calls = 0;
+  if (!NORENDER && !asleep(P)) { renderer.setRenderTarget(rt); renderer.render(scene, cam);
+    calls = renderer.info.render.calls;
+    if (INDOOR) { ghostSync(ROOT, PANES.filter(p => p.broken).length + DOORS.filter(d => d.broken).length, { fog: fogTex, map: post.uniforms.uMap.value, x: P.x, z: P.z, seen: seenAt }, WALLPAPER); renderer.setRenderTarget(rt2); renderer.render(ghostScene, cam); calls += renderer.info.render.calls; } }   // 睡著時畫面是黑的，不畫 3D，把時間留給快轉（還在闔眼時照畫）
+  renderer.setRenderTarget(null); window.__calls = calls;
   post.uniforms.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
   post.uniforms.uMe.value.set(P.x, P.z, INDOOR ? 1 : 0); post.uniforms.uT.value = now / 1000; post.uniforms.uRain.value = rainOn && !INDOOR ? 1 : 0; post.uniforms.uHurt.value = P.hurtT / .6 + (P.hp < 60 ? .35 + .15 * Math.sin(now / 250) : 0);
   { const v = FT.vig(); tiredV += (v - tiredV) * Math.min(1, (dt || .016) * 1.5); post.uniforms.uTired.value = tiredV * (.8 + .08 * Math.sin(now / 900)); }   // 疲勞（T-024）：非常累時畫面邊緣變暗，慢慢暗下來、微微起伏
@@ -1398,21 +1425,13 @@ function frame(now) {
   if (P.sleep?.closing) { closeP = Math.min(1, (performance.now() - closeAt) / 1000 / RT.CLOSE.t); closeV = RT.closeCurve(closeP); if (closeP >= 1) { P.sleep.closing = false; closeV = 0; $('slp').hidden = false; slpHud(); } }
   { if (wakeP < 1) { wakeP = Math.min(1, wakeP + (dt || .016) / (wakeHard ? RT.REST.wakeFade : RT.REST.wakeSoft)); wakeV = wakeHard ? RT.wakeCurve(wakeP) : 1 - wakeP * wakeP * (3 - 2 * wakeP); } else wakeV = 0; const v = Math.max(faintV, wakeV, closeV).toFixed(2); if (darkLast !== v) { darkLast = v; const D = $('dark').style; D.setProperty('--v', v); D.setProperty('--ry', RT.eyeRy(+v) + '%'); D.setProperty('--rx', RT.eyeRx(+v) + '%'); D.display = +v > 0 ? 'block' : 'none'; } }   // 短暫失神、驚醒時慢慢亮起：中間一個橢圓形的開口，像眼睛（主人 2026-12-14：不要整個直接黑掉、要橢圓形，照參考影片：快睡著是撐不住闔上，驚醒是睜開一條縫又闔上、再慢慢睜開）
 
-  if (!NORENDER && !asleep(P)) { renderer.render(postScene, postCam); if (INDOOR) { wallGhost(DOORS, INDOOR, ghostCells, { fog: fogTex, depth: post.uniforms.tD.value, map: post.uniforms.uMap.value, res: post.uniforms.uRes.value, x: P.x, z: P.z, top: WALL_IN, far: cam.far - cam.near }, PANES.filter(p => p.broken).length); renderer.autoClear = false; renderer.render(markScene, cam); renderer.autoClear = true; } }   // 門的標示疊在最後面
+  if (!NORENDER && !asleep(P)) { renderer.render(postScene, postCam); if (INDOOR) { renderer.autoClear = false; renderer.render(ghostPost, postCam); renderer.render(markScene, cam); renderer.autoClear = true; } }   // 門的標示疊在最後面
   uiT -= dt || .016; if (uiT <= 0) { uiT = .15; hud(); }
   frames++; if (now - fpsT > 1000) { fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; if (started && HQ && !qChecked && (qN = (qN || 0) + 1) >= 4) { qChecked = true; if (fps < 28) { setQ(false); log('畫面有點卡，已自動降低畫質。（可以在「設定」切回）', '#e0a46a'); } } }
   if (!started && pending === 0 && !ready) { ready = true; $('enter').disabled = $('enterNoFs').disabled = false; $('enter').textContent = '進入遊戲'; }
   else if (!started && !ready) $('enter').textContent = `正在建造場景…（${CHUNKS.size}）`;
 }
 
-// 半透明的牆要用的每一段牆：牆取正中間那條線；門上面的一小段也算
-function ghostCells() {
-  const o = [], door = new Set(DOORS.map(d => I(d.x, d.y)));
-  for (let i = 0; i < W * H; i++) { const q = wallShape(i); if (!q) continue; const dr = door.has(i), win = (F.styles[i] || '') !== 'window' ? 0 : PANES.some(p => p.i === i && p.broken) ? 2 : 1;
-    q.forEach(([a, b, c, d], k) => { const hz = q.length > 1 ? k === 0 : c - a >= d - b, mx = (a + c) / 2, mz = (b + d) / 2; const put = (s, e, y) => o.push(hz ? [s, mz, e, mz, y, WALL_IN, win] : [mx, s, mx, e, y, WALL_IN, win]), s = hz ? a : b, e = hz ? c : d, m = (s + e) / 2;
-      if (dr) { put(s, m - HALF, 0); put(m - HALF, m + HALF, TALL); put(m + HALF, e, 0); } else put(s, e, 0); }); }
-  return o;
-}
 const aimGeo = new THREE.BufferGeometry(); aimGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(9).fill(0), 3));
 const aimMesh = new THREE.Mesh(aimGeo, new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: .22, depthWrite: false, side: THREE.DoubleSide })); scene.add(aimMesh);
 // 近戰扇形（T-027）：FAN_N 片三角形組成圓弧，邊緣照 reach（敵人身體碰到這個範圍就打到）

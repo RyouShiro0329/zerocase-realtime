@@ -1,7 +1,7 @@
 // 門的標示（主人 2026-12-17：「被擋住的那面比較不好找門在哪裡」，選門框線＋門檻亮線）
-// 靠鏡頭那面牆會被切掉、只剩牆腳，牆上的門也跟著不見；這裡把看過的門補上細框線和門檻。疊在最後的畫面上，不受迷霧影響，所以「看過了沒」要自己判斷。
+// 靠鏡頭那面牆會被切掉、只剩牆腳，牆上的門也跟著不見；這裡把看過的門補上門檻亮線，牆和門用真的模型半透明疊回來。疊在最後的畫面上，不受迷霧影響，所以「看過了沒」要自己判斷。
 import * as THREE from 'three';
-export const HALF = .36, TALL = 2.05 / 1.9;   // 門半寬、門高（格）
+export const HALF = .36;   // 門半寬（格）
 // 跟 world.js cutMat 的剖切範圍一樣：玩家和鏡頭之間這一塊的牆會被切掉
 export const inCut = (x, z, px, pz) => { const a = x - px, b = z - pz, fr = (a + b) * .7071, la = Math.abs(a - b) * .7071; return fr > .25 && fr < 9 && la < 2.2 + fr * .4; };
 // 門兩邊各一點：far＝背對鏡頭的那一面，near＝朝鏡頭的那一面（朝鏡頭的看過、又沒被切掉，門本來就畫得出來，不用標）
@@ -10,13 +10,10 @@ export const wantMark = (farSeen, nearSeen, cut) => (farSeen || nearSeen) && (cu
 
 export const markScene = new THREE.Scene();
 const mat = (C, color, o) => new C({ color, transparent: true, opacity: o, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-const lines = p => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.flat(), 3)); return g; };
-const rect = (x0, x1, y1) => [[x0, 0, 0], [x0, y1, 0], [x0, y1, 0], [x1, y1, 0], [x1, y1, 0], [x1, 0, 0]];
-const FRAME = lines(rect(-HALF, HALF, TALL)), LEAF = lines([...rect(0, HALF * 2 - .04, TALL - .05), [0, 0, 0], [HALF * 2 - .04, 0, 0]]), FILL = new THREE.PlaneGeometry(HALF * 2 - .04, TALL - .05).translate(HALF - .02, TALL / 2, 0), SILL = new THREE.PlaneGeometry(HALF * 2, .13).rotateX(-Math.PI / 2), KNOB = new THREE.PlaneGeometry(.05, .05).translate(HALF * 2 - .13, TALL * .46, 0);
+const SILL = new THREE.PlaneGeometry(HALF * 2, .1).rotateX(-Math.PI / 2);
 function make(d) {
-  const g = new THREE.Group(), m = { line: mat(THREE.LineBasicMaterial, 0xd8c08a, 1), sill: mat(THREE.MeshBasicMaterial, 0xe6d2a0, 1), fill: mat(THREE.MeshBasicMaterial, 0x8a5a34, 1) }, leaf = new THREE.Group();
-  leaf.position.x = -HALF + .02; const edge = new THREE.LineSegments(LEAF, m.line); leaf.add(new THREE.Mesh(FILL, m.fill), edge, new THREE.Mesh(KNOB, m.sill)); g.add(new THREE.Mesh(SILL, m.sill), new THREE.LineSegments(FRAME, m.line), leaf);
-  g.position.copy(d.mesh.g.position); g.rotation.y = d.mesh.g.rotation.y; return { g, m, leaf, edge, horiz: Math.abs(g.rotation.y) < .1, k: 0 };
+  const g = new THREE.Group(), sill = mat(THREE.MeshBasicMaterial, 0xb89a68, 1); g.add(new THREE.Mesh(SILL, sill));
+  g.position.copy(d.mesh.g.position); g.rotation.y = d.mesh.g.rotation.y; return { g, sill, horiz: Math.abs(g.rotation.y) < .1, k: 0 };
 }
 let cur = null; const made = new WeakMap();
 // 每張畫面：doors＝這一層的門；P＝玩家；vis／seen(x, z)＝現在看得到／看過
@@ -26,44 +23,52 @@ export function doorMarks(doors, indoor, P, vis, seen, dt) {
   for (const d of doors) {
     const q = made.get(d); if (!q) continue; const s = sides(d.x, d.y, q.horiz), on = wantMark(seen(...s.far), seen(...s.near), inCut(d.x + .5, d.y + .5, P.x, P.z)), now = on && (vis(...s.far) || vis(...s.near));
     q.k += ((on ? now ? 1 : .42 : 0) - q.k) * Math.min(1, (dt || .016) * 8); q.on = on; q.g.visible = q.k > .03; if (!q.g.visible) continue; n++;
-    q.m.line.opacity = .3 * q.k; q.m.sill.opacity = .5 * q.k; q.m.fill.opacity = (d.open ? .14 : .42) * q.k; q.edge.visible = !!d.open;   // 關著：門板是一塊填色；開著：只剩框和轉開的門板
-    q.leaf.visible = !d.broken; q.leaf.rotation.y = -(d.a || 0) * 1.45;
+    q.sill.opacity = .4 * q.k;
   }
   return n;
 }
 export const markOf = d => made.get(d) || null;
 
-/* 半透明的牆（主人 2026-12-17：主人要求牆壁跟門都變半透明）
-   被切掉的牆，用淡淡的一片牆補回來。只補「自己這一側看過」的牆；角色身上那一塊更淡；前面有東西擋著就不畫。 */
-export const GHOST = { now: .29, mem: .14, me: .3 };   // 看得到的牆多濃、看過的牆多濃、角色身邊打幾折
-const gMat = new THREE.ShaderMaterial({
-  transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
-  uniforms: { tFog: { value: null }, tD: { value: null }, uMap: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(1, 1) }, uP: { value: new THREE.Vector3() }, uTop: { value: 1 }, uFar: { value: 200 }, uA: { value: new THREE.Vector3(GHOST.now, GHOST.mem, GHOST.me) } },
-  vertexShader: 'attribute vec3 aN;varying vec3 vN,vP;void main(){vN=aN;vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-  fragmentShader: `precision highp float;varying vec3 vN,vP;uniform sampler2D tFog;uniform highp sampler2D tD;uniform vec2 uMap,uRes;uniform vec3 uP,uA;uniform float uTop,uFar;
-void main(){
- vec3 v=normalize(vec3(1.,1.25,1.));float z=gl_FragCoord.z-texture2D(tD,gl_FragCoord.xy/uRes).x;
- if(z>.0015&&texture2D(tFog,(vP.xz+v.xz*z*uFar+.07)/uMap).r>.1)discard;   // 前面有看過的東西才算擋住；沒看過的不能擋，不然會看出隔壁房家具的形狀
- vec2 d=vP.xz-uP.xz;float fr=dot(d,vec2(.7071)),la=abs(dot(d,vec2(.7071,-.7071))),cut=fr>.25&&fr<9.&&la<2.2+fr*.4?1.:0.;
- float a=texture2D(tFog,(vP.xz-vN.xy*.3)/uMap).r,b=texture2D(tFog,(vP.xz+vN.xy*.3)/uMap).r;
- float s=max(a*(b<.1?1.:cut),b*cut),k=mix(uA.y*smoothstep(.05,.3,s),uA.x,smoothstep(.45,.95,s));
- vec3 r=vP-uP;r-=dot(r,v)*v;k*=mix(uA.z,1.,smoothstep(.45,1.1,length(r)));
- float y=vP.y*1.9,t=(abs(vN.x)>.5?vP.z:vP.x)*1.9;
- vec3 c=y<.95?vec3(.34,.23,.16)*(step(.07,fract(t/.62))*.25+.75):mix(vec3(.47,.49,.40),vec3(.40,.42,.34),step(.5,fract(t*3.1)));
- if(vN.z>.5&&y>.95&&y<2.15){c=vec3(.45,.58,.68);k*=vN.z>1.5?0.:.6;}
- if(y>uTop*1.9-.07){c=vec3(.66,.60,.46);k*=1.5;}
- if(k<.01)discard;gl_FragColor=vec4(c,min(k,.8));
-}` });
-const ghosts = new WeakMap(); let ghost = null;
-// cells：這一層的牆，每一段 [x0, z0, x1, z1, 底, 頂, 0 牆／1 窗／2 破掉的窗]
-export function ghostGeo(cells) {
-  const p = [], n = []; for (const [x0, z0, x1, z1, y0, y1, win] of cells) { const q = [[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y0, z0], [x1, y1, z1], [x0, y1, z0]], N = z0 === z1 ? [0, 1, win] : [1, 0, win]; for (const v of q) { p.push(...v); n.push(...N); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aN', new THREE.Float32BufferAttribute(n, 3)); return g;
+
+/* 半透明的牆和門（主人 2026-12-17）：被切掉的牆、門、窗，用原本的模型另外畫一張，走同一套像素處理，再淡淡地疊回畫面上。
+   只疊自己這一側看過的；角色身上那一塊更淡。 */
+export const GHOST = { now: .4, mem: .2, me: .35, door: 1.75, glass: .4 };   // 看得到的牆多濃、看過的牆多濃、角色身邊打幾折、門是牆的幾倍、玻璃是牆的幾成
+export const ghostScene = new THREE.Scene();
+ghostScene.add(new THREE.HemisphereLight(0xc4d0e8, 0x686870, .5)); { const l = new THREE.DirectionalLight(0xd8dcec, .5); l.position.set(.5, .7, 1); ghostScene.add(l); }
+const GU = { tFog: { value: null }, uMap: { value: new THREE.Vector2(1, 1) }, uP: { value: new THREE.Vector3() }, uA: { value: new THREE.Vector3(GHOST.now, GHOST.mem, GHOST.me) } };
+const MASK = k => `
+ float gK; { vec2 q = G_AT.xz; vec2 dd = vWP.xz - uP.xz; float fr = dot(dd, vec2(.7071)), la = abs(dot(dd, vec2(.7071, -.7071))), cut = fr > .25 && fr < 9. && la < 2.2 + fr * .4 ? 1. : 0.;
+ // 這一點在哪個方向的牆上：只看那面牆的兩邊，不然隔間牆會往沒看過的房間露出一小段
+ vec2 on = step(abs(fract(q) - .5), vec2(.09)); if (on.x + on.y < .5) on = vec2(1.);
+ float a = max(on.x * texture2D(tFog, (q - vec2(.4, 0.)) / uMap).r, on.y * texture2D(tFog, (q - vec2(0., .4)) / uMap).r), b = max(on.x * texture2D(tFog, (q + vec2(.3, .15)) / uMap).r, on.y * texture2D(tFog, (q + vec2(.15, .3)) / uMap).r);
+ float s = max(a * (b < .1 ? 1. : cut), b * cut); gK = mix(uA.y * smoothstep(.05, .3, s), uA.x, smoothstep(.45, .95, s)) * ${k.toFixed(2)};
+ vec3 v = normalize(vec3(1., 1.25, 1.)), r = vWP - uP; r -= dot(r, v) * v; gK *= mix(uA.z, 1., smoothstep(.45, 1.1, length(r))); if (gK < .02) discard; }`;
+const made2 = new Map();
+// 原本的材質 → 疊圖用的材質（同樣的顏色與壁紙，不會被切掉；透明度寫在 alpha）
+function ghostMat(m, door, wallpaper) {
+  const key = m.uuid + door; if (made2.has(key)) return made2.get(key); const paper = m.userData.cut.paper;
+  const n = new THREE.MeshLambertMaterial({ color: m.color, vertexColors: m.vertexColors, side: THREE.DoubleSide, blending: THREE.NoBlending }), k = (door ? GHOST.door : 1) * (m.transparent ? GHOST.glass : 1);
+  n.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, GU);
+    sh.vertexShader = 'varying vec3 vWP, vWN, vAT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.)).xyz; vAT = (modelMatrix * vec4(0., 0., 0., 1.)).xyz; vWN = mat3(modelMatrix) * normal;');
+    sh.fragmentShader = 'varying vec3 vWP, vWN, vAT;\nuniform sampler2D tFog; uniform vec2 uMap; uniform vec3 uP, uA;\n' + sh.fragmentShader.replace('void main() {', 'void main() {' + MASK(k).replace('G_AT', door ? 'vAT' : 'vWP')).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = min(gK, .85);');
+    if (paper) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', wallpaper);
+  };
+  n.customProgramCacheKey = () => `ghost${paper ? 'P' : ''}${door ? 'D' : ''}${k}`; made2.set(key, n); return n;
 }
-export function wallGhost(key, indoor, cells, u, rev = 0) {   // rev：破了幾片玻璃，變了就重做
-  if (!indoor) { if (ghost) ghost.visible = false; return; }
-  if (!ghosts.has(key)) { const m = new THREE.Mesh(ghostGeo(cells()), gMat); m.frustumCulled = false; m.renderOrder = -1; m.userData.rev = rev; ghosts.set(key, m); }
-  const m = ghosts.get(key); if (ghost !== m || m.parent !== markScene) { if (ghost) markScene.remove(ghost); markScene.add(ghost = m); } m.visible = true;
-  if (m.userData.rev !== rev) { m.userData.rev = rev; m.geometry.dispose(); m.geometry = ghostGeo(cells()); }
-  const U = gMat.uniforms; U.tFog.value = u.fog; U.tD.value = u.depth; U.uMap.value.copy(u.map); U.uRes.value.copy(u.res); U.uP.value.set(u.x, .5, u.z); U.uTop.value = u.top; U.uFar.value = u.far;
+let root = null, pairs = [], rev0 = -1;
+// 每張畫面：rootNow＝這一層的 3D 物件；rev＝破掉的門窗數，變了就重新收集
+export function ghostSync(rootNow, rev, u, wallpaper) {
+  if (root !== rootNow || rev !== rev0) {
+    for (const p of pairs) ghostScene.remove(p.g); pairs = []; root = rootNow; rev0 = rev; root.updateMatrixWorld(true);
+    root.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; const L = Array.isArray(o.material) ? o.material : [o.material]; if (!L[0].userData.cut || L[0].emissiveIntensity > 1) return;
+      let dyn = null; for (let q = o; q; q = q.parent) if (q.userData.dyn) dyn = q; const door = !!dyn && !L[0].transparent, ms = L.map(x => ghostMat(x, door, wallpaper));
+      const g = new THREE.Mesh(o.geometry, Array.isArray(o.material) ? ms : ms[0]); g.matrixAutoUpdate = false; g.matrix.copy(o.matrixWorld); ghostScene.add(g); pairs.push({ o, g, dyn }); });
+  }
+  // 門窗：沒看過的、本來就畫得出來的都不用疊，直接跳過（門的模型很細，全部多畫一次手機會變慢）
+  const need = new Map();
+  for (const p of pairs) { if (!p.dyn) continue; let n = need.get(p.dyn);
+    if (n === undefined) { const { x, z } = p.dyn.position, c = inCut(x, z, u.x, u.z), far = u.seen(x - .35, z) || u.seen(x, z - .35), near = u.seen(x + .35, z + .15) || u.seen(x + .15, z + .35); need.set(p.dyn, n = (far || near) && (c || !near || Math.hypot(x - u.x, z - u.z) < 1.5)); }
+    p.g.visible = n && p.o.visible; if (p.g.visible) { p.g.matrix.copy(p.o.matrixWorld); p.g.matrixWorldNeedsUpdate = true; } }
+  GU.tFog.value = u.fog; GU.uMap.value.copy(u.map); GU.uP.value.set(u.x, .5, u.z); return pairs.length;
 }

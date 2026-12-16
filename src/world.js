@@ -143,7 +143,7 @@ const FAC = facadeTex(), ROOF = roofTex();
 // 室內剖切：玩家與鏡頭之間的牆與高家具只留下牆腳（著色器裡直接丟掉像素），x,y＝玩家位置，z＝開關
 export const CUT = { value: new THREE.Vector4(0, 0, 0, 0) };
 // 旅館的牆（主人 2026-12-16 重做 3 樓）：下半木牆板、上半舊舊的直條壁紙、牆腳板與木條，再加水漬；照世界座標算，不用貼圖
-const WALLPAPER = `#include <color_fragment>
+export const WALLPAPER = `#include <color_fragment>
 { float y = vWP.y * 1.9; vec3 wn = normalize(vWN); float s = (abs(wn.x) > abs(wn.z) ? vWP.z : vWP.x) * 1.9, st = fract(s * 3.1);
   vec3 pap = mix(vec3(.50, .47, .34), vec3(.40, .40, .28), step(.5, st)); float dm = length(vec2(fract(s * 3.1 + .25) - .5, fract(y * 3.1) - .5)); pap = mix(pap, vec3(.60, .52, .30), step(dm, .13) * .7);
   float a = fract(sin(dot(floor(vec2(s * 1.3, 3.)), vec2(12.9, 78.2))) * 43758.5), b = .5 + .5 * sin(s * 2.3 + sin(y * 3.) * 1.5 + a * 6.); pap *= 1. - .34 * smoothstep(.55, 1., b) * smoothstep(1., 2.7, y);
@@ -151,6 +151,7 @@ const WALLPAPER = `#include <color_fragment>
   vec3 q = y < .13 ? vec3(.14, .075, .045) : y < .92 ? wd : y < 1. ? vec3(.34, .19, .10) : y > 2.6 ? vec3(.30, .17, .09) : pap; if (abs(y - 1.) < .02 || abs(y - .13) < .015) q *= .55;
   diffuseColor.rgb = pow(q, vec3(1.35)) * (.75 + .45 * vColor.r); }`;
 export function cutMat(m, paper) {
+  m.userData.cut = { paper: !!paper };   // 會被切掉的材質：doormark.js 靠這個找出要半透明疊回來的牆和門
   m.onBeforeCompile = sh => {
     sh.uniforms.uCut = CUT;
     sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.)).xyz;' + (paper ? '\nvWN = mat3(modelMatrix) * normal;' : ''));
@@ -524,7 +525,7 @@ export function buildObjects() {
       case 'exit': { const r = new THREE.Mesh(new THREE.RingGeometry(.7, .82, 32), new THREE.MeshBasicMaterial({ color: 0x78e696, transparent: true, opacity: .8 })); r.rotation.x = -Math.PI / 2; r.position.set(cx, .03, cz); r.userData.dyn = true; OBJ.add(r); EMIT.push({ k: 'exit', m: r }); break; }
     }
   }
-  if (INDOOR) { buildWindows(); windowLights(); }
+  if (INDOOR) { buildWindows(); }
   // 屋頂設備
   if (!INDOOR) {
   const ac = new THREE.InstancedMesh(new THREE.BoxGeometry(.55, .35, .45), M(0x8a8a86, { metalness: .3 }), 400); let n = 0; const mtx = new THREE.Matrix4();
@@ -664,14 +665,6 @@ function indoorObj(o, g, x0, y0, cx, cz, L, Wd, rot) {
     case 'light': box(.3, .04, .3, M(0xfff0c8, { emissive: 0xffe0a0, emissiveIntensity: 2 }, true), 0, WALL_IN - .06, 0, g); place(g, cx, cz, 0); LIGHTS.push({ x: cx, y: WALL_IN - .15, z: cz, col: new THREE.Color(1, .85, .62), int: 7, range: 5.5, k: 'neon', ph: r() * 9 }); return true;
   }
   return false;
-}
-// 月光從窗戶透進來
-function windowLights() {
-  for (let j = 0; j < W * H; j++) {
-    if ((F.styles[j] || '') !== 'window') continue; const x = j % W, y = (j / W) | 0, hz = paneH(x, y), win = (a, b) => inb(a, b) && F.styles[I(a, b)] === 'window';
-    if (innerPane(x, y) || (hz ? win(x - 1, y) : win(x, y - 1))) continue; let n = 1; while (hz ? win(x + n, y) : win(x, y + n)) n++;   // 一組窗一個月光，放在正中間
-    const sx = hz ? 0 : roomAt(x + 1, y) ? 1 : -1, sz = hz ? roomAt(x, y + 1) ? 1 : -1 : 0; LIGHTS.push({ x: x + (hz ? n / 2 : .5) + sx * .9, y: 1.1, z: y + (hz ? .5 : n / 2) + sz * .9, col: new THREE.Color(.55, .65, .9), int: 3, range: 3.4, k: 'moon' });
-  }
 }
 // 靜態物件依材質與 16×16 區域合併，大幅減少繪製次數
 function mergeStatic(root) {

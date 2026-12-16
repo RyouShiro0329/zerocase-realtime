@@ -11,7 +11,7 @@
 | `src/stats.js` | 五項屬性的底層：目前角色的屬性、武器與道具類別名稱、屬性換算成倍率（換彈、拉栓、近戰、瞄準、後座力、生命、背包排數、搜索、醫療、掙脫、力量需求） | `CHAR`、`ATTRS`、`ATTR_NAME`、`WCLS`、`ICLS_NAME`、`pt`、`up`、`quick`、`short`、`lack`、`weak`、`meleeDmg`、`meleeCd`、`meleePush`、`reloadT`、`swapGunT`、`cycleT`、`aimT`、`REC`、`recoilCtl`、`recoil`、`maxHp`、`bagRows`、`searchT`、`medT`、`medAmt`、`escape` |
 | `src/sense.js` | 感知（T-021）：前方視野的角度與距離、紅色箭頭的條件與感知範圍（暗處、不動打折）、隔牆聲音聽得到的距離與灰色箭頭的方向偏差（畫面在 main.js 的 `senseDraw`） | `VIEW`、`SENSE`、`inCone`、`arrowRange`、`arrowOn`、`hearRange`、`arcHalf`、`cueAngle`、`hearOn`、`STEP`、`stepRange` |
 | `src/glint.js` | 搜索點的亮光：四角光的圖、多久閃一次、每個搜索點的亮光放在哪裡、順便擺出來的小模型 | `AUTO`、`POINT`、`makeGlint`、`glintTick` |
-| `src/doormark.js` | 門的標示：靠鏡頭那面牆被切掉時，看過的門補上框線和門檻、看過的牆補上半透明的一片，疊在最後的畫面上 | `inCut`、`sides`、`wantMark`、`doorMarks`、`markOf`、`GHOST`、`ghostGeo`、`wallGhost` |
+| `src/doormark.js` | 門的標示與半透明的牆：靠鏡頭那面牆被切掉時，看過的門補上門檻亮線，看過的牆和門用原本的模型半透明疊回來 | `inCut`、`sides`、`wantMark`、`doorMarks`、`markOf`、`GHOST`、`ghostScene`、`ghostSync` |
 | `src/rescue.js` | 連線瀕死與救援（T-022）：救人的秒數（智力）、救起來的血量、能不能開始救、途中中斷、救起來清掉的狀態、全隊瀕死（畫面與互動在 main.js，連線訊息在 mp.js） | `REV`、`reviveT`、`reviveHp`、`canStart`、`broken`、`revive`、`wiped` |
 | `src/pickui.js` | 拾取清單（T-029）：左邊身邊 1.5 公尺內地上的東西、右邊背包；點一下撿、拖到背包裡的某一樣上互換、背包的東西拖到右邊丟掉（撿、丟、互換的實際動作在 main.js 的 `bindPick`） | `PICK_R`、`bindPick`、`pickOpen`、`openPick`、`closePick`、`pickTick`、`renderPick`、`onDown`、`onMove`、`onUp`、`endDrag` |
 | `src/xp.js` | 經驗與升級（T-023）：升級門檻、敵人四級與其他來源的經驗量、連線同一層平分、加點花費、目前角色的經驗與點數（給經驗在 main.js 的 `xpGive`，連線訊息在 mp.js） | `TIER`、`TIER_NAME`、`ENEMY_TIER`、`SRC`、`SRC_NAME`、`killXp`、`amount`、`share`、`need`、`levelOf`、`cost`、`XP`、`level`、`points`、`gain`、`raise` |
