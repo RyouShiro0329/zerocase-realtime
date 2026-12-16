@@ -15,7 +15,13 @@ const pressState = eval(`(door => { const nowState = ${nowState}; const b = docu
 const timed = async f => { const t0 = Date.now(), ok = await f(); return { 等到: !!ok, 秒: Math.round((Date.now() - t0) / 100) / 10 }; };
 run('兩人連線' + (relay ? '（轉送）' : '（直連）'), async t => {
   const ctx = await t.newContext(); const h = await t.page(Q, null, ctx), c = await t.page(Q, null, ctx);
+  // 頭像（T-015，2026-12-16）：兩邊各選一張，進房間後互相看得到（隊友送房主、房主送隊友），連線照常
+  { const png = Buffer.from(await h.evaluate(() => { const k = document.createElement('canvas'); k.width = k.height = 120; const x = k.getContext('2d'); x.fillStyle = '#36a'; x.fillRect(0, 0, 120, 120); return k.toDataURL('image/png').split(',')[1]; }), 'base64');
+    for (const q of [h, c]) { await q.setInputFiles('#gAvFile', { name: 'a.png', mimeType: 'image/png', buffer: png }); await until(q, () => !!document.querySelector('#gAv.pic img'), null, 15000); } }
   await t.room([h, c]);
+  { const pics = q => until(q, () => { const r = [...document.querySelectorAll('#mpBox .prow')]; return r.length === 2 && r.every(x => !!x.querySelector('.av.pic img')); }, null, 20000);
+    const a = await pics(h), b = await pics(c);
+    t.check(a && b, '房間名單：房主看得到隊友的頭像，隊友也看得到房主的', { 房主這邊: a, 隊友這邊: b, 房主名單: await h.evaluate(() => document.getElementById('mpBox').innerText.slice(0, 120)) }); }
   await until(h, r => [...__G.MP.net.links.values()].some(l => r ? l.relay : l.direct), relay, 30000);
   const link = await h.evaluate(() => [...__G.MP.net.links.values()].map(l => l.direct ? 'direct' : l.relay ? 'relay' : '?'));
   t.check(link.length === 1 && link[0] === (relay ? 'relay' : 'direct'), relay ? '走轉送' : '點對點直連成功', link);
