@@ -12,28 +12,28 @@ cd "$(dirname "$0")/.." || exit 1
 # 瀏覽器測試表：組別　記錄方式　名稱　指令（報告裡的名稱是「browser-名稱」）。
 # 新增瀏覽器測試時在這裡加一行，放進目前最快跑完的那一組；tests/unit/run-report.test.cjs 會檢查
 # tests/browser/ 的每一支都在表裡、表裡的組別跟 GitHub 測試設定的組別一致（漏掉就等於沒人跑）。
-# 分組依據（2026-12-15 PR #42、#43 兩輪 GitHub 測試機的秒數，取慢的那一次）：food 291、rot-touch 290、perf 143、rest 127、hotel 123、
-# pc 101、save 84、fatigue 55、body 52、mp-relay 41、mp-direct 40、mp-4p 34、acct 20。
-# solo 原本 595，2026-12-16 拆成 solo（遊戲裡）和 gate（開頭畫面與第二頁）兩支（HANDOFF T-036），同時從 4 組改成 5 組：
-# 本機量到前段約 3 分 20 秒、後段約 2 分 50 秒，照比例估 solo 約 340、gate 約 270（估的，等 GitHub 跑過再換成實測）。
-# 估計：第 1 組 392、第 2 組 433、第 3 組 375、第 4 組 414、第 5 組 397。同一支測試在不同測試機上可以差到 1.5 倍，最慢的一組照這個倍數算約 650，
+# 分組依據：GitHub 測試機上每一支的秒數，取最慢的那一次（PR #42～#46 五輪，加上 2026-12-16 T-036 拆開後手動跑的一輪）：
+# solo 370、food 353、rot-touch 306、rest 159、perf 154、save 132、hotel 124、pc 101、gate 86、fatigue 66、body 55、
+# mp-relay 47、mp-direct 44、mp-4p 42、acct 25。solo 拆開前最慢 687（PR #46），2026-12-16 拆成 solo（遊戲裡）和 gate（開頭畫面與第二頁），
+# 同時從 4 組改成 5 組（HANDOFF T-036）；solo、gate 目前只有拆開後那一輪的秒數，之後幾輪比較慢就換成慢的那次。
+# 第 1 組 436、第 2 組 407、第 3 組 408、第 4 組 436、第 5 組 377。同一支測試在不同測試機上可以差到 1.5 倍，最慢的一組照這個倍數算約 654，
 # 還在 12 分鐘內。「12 分鐘」算的是 bash tests/run.sh group 那一步，不含安裝（docs/RULES.md 第五節）。
 BROWSER='
 1 step      solo       tests/browser/solo.cjs
-1 step      body       tests/browser/body.cjs
+1 step      fatigue    tests/browser/fatigue.cjs
 2 step      rot-touch  tests/browser/rot-touch.cjs
+2 step      pc         tests/browser/pc.cjs
 3 step      food       tests/browser/food.cjs
-3 step      save       tests/browser/save.cjs
-4 step      pc         tests/browser/pc.cjs
+3 step      body       tests/browser/body.cjs
 4 step      hotel      tests/browser/hotel.cjs
 4 step      mp-direct  tests/browser/mp.cjs
 4 step      mp-relay   tests/browser/mp.cjs relay
 4 step      mp-4p      tests/browser/mp-4p.cjs
-4 step      fatigue    tests/browser/fatigue.cjs
 4 step      acct       tests/browser/acct.cjs
+4 step_info perf       tests/browser/perf.cjs
 5 step      gate       tests/browser/gate.cjs
 5 step      rest       tests/browser/rest.cjs
-2 step_info perf       tests/browser/perf.cjs
+5 step      save       tests/browser/save.cjs
 '
 # perf 只記錄畫面張數，報告標 INFO（僅供參考）
 
