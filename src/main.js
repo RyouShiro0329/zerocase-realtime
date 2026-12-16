@@ -203,7 +203,7 @@ function xpGot(v) {
 }
 function xpHud() { const L = XV.level(), a = XV.need(L), b = XV.need(L + 1); $('xpb').style.width = Math.min(100, (XV.XP.xp - a) / (b - a) * 100) + '%'; $('mChr').classList.toggle('on', XV.points() > 0); }
 xpHud();
-P.mesh = makeHuman({ pants: 0x2a3348, shirt: 0x5a4632, skin: 0xe8c4a8, hair: 0xd8b060, longHair: true, gun: true, rig: true, female: true, pack: true, model: 'player', keep: true }); scene.add(P.mesh); setTimeout(setGunLook);
+P.mesh = makeHuman({ pants: 0x2a3348, shirt: 0x5a4632, skin: 0xe8c4a8, hair: 0xd8b060, longHair: true, gun: true, rig: true, female: true, pack: true, model: 'maggie' }); scene.add(P.mesh); setTimeout(setGunLook);
 // 敵人：每個位置照地圖資料的 enemyId 生成（2026-12-10 起不再把街區的感染者換成其他種類測試）
 const Z = [];
 const r2 = v => Math.round(v * 100) / 100;

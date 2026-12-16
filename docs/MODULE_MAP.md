@@ -39,9 +39,11 @@
 | `src/version.json` | 版本號的唯一來源（`v`、`b`、`t`），建置時由 `tools/build.cjs` 寫進網頁 | — |
 | `tools/release.cjs` | 升版：`node tools/release.cjs patch\|minor\|major` 改 `src/version.json` | — |
 | `tools/font/subset.py` | 產生楷體子集 `assets/fonts/zc-kai.woff2`（遊戲用到的字） | — |
-| `tools/blender/gen.py` | 用 Blender＋MPFB（MakeHuman）產生人物模型的 JSON（9 種人物的設定在 `CFG`）；安裝步驟在同資料夾的 README.md | — |
+| `tools/blender/gen.py` | 用 Blender＋MPFB（MakeHuman）產生人物模型的 JSON（8 種人物的設定在 `CFG`）；安裝步驟在同資料夾的 README.md | — |
+| `tools/blender/maggie/gen.py` | 照主人的三視圖產生麥琪的模型與兩張貼圖（同資料夾的 `lib.py`、`heads.py`、`drape.py`、`ref.webp`）；說明在 `tools/blender/README.md` | — |
 | `tools/build.cjs` | 建置 `dist/` | — |
 | `tools/trial/build.cjs` | 產生試玩版（RULES 第一節第 4 條）：建置到別的資料夾、把動作庫嵌進網頁、加上跟著畫面轉的試玩工具；遊戲檔案有還沒 commit 的修改時不做 | — |
 | `tools/trial/same.cjs` | 試玩版對得上 commit（RULES 第六節第 1 步）：遊戲檔案有沒有還沒 commit 的修改、從主人看過的那個 commit 到現在遊戲檔案差在哪（版本號不算） | — |
 | `tools/trial/time.cjs` | 試玩工具設定範例：時間與疲勞（跳時間、加疲勞、去街區） | — |
 | `tools/trial/rest.cjs` | 試玩工具設定：休息、短暫失神、營火（調疲勞、跳時間、給木柴和打火機、放一隻感染者、去街區） | — |
+| `tools/trial/maggie.cjs` | 試玩工具設定：看麥琪的模型（中午／晚上、去街區、鏡頭拉近） | — |

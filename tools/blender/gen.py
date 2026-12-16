@@ -1,5 +1,5 @@
 # 用 MPFB（MakeHuman）產生一個人物，擺成動作庫的 T 字站姿，減面，把貼圖色轉成頂點色，輸出成遊戲用的 JSON
-# 用法（細節見同資料夾的 README.md）：python tools/blender/gen.py <設定名> <輸出.json>，例如 python tools/blender/gen.py player assets/models/mh-player.json
+# 用法（細節見同資料夾的 README.md）：python tools/blender/gen.py <設定名> <輸出.json>，例如 python tools/blender/gen.py male_a assets/models/mh-male_a.json
 import bpy, os, sys, json, base64, math
 import numpy as np
 from mathutils import Vector, Matrix
@@ -10,9 +10,6 @@ D = LocationService.get_user_data()
 def MAC(gender, age, muscle, weight, prop=.5, height=.5, cup=.5): return {'gender': gender, 'age': age, 'muscle': muscle, 'weight': weight, 'proportions': prop, 'height': height, 'cupsize': cup, 'firmness': .6, 'race': {'asian': 0.2, 'caucasian': 0.7, 'african': 0.1}}
 SMALL = {'body': 900, 'hair': 350, 'clothes': 1500, 'shoes': 300, 'hat': 200}
 CFG = {
-  # 麥琪：照遊戲裡的頭像，金色長頭毛、白色上衣、牛仔褲，纖細的女性體型
-  'player': dict(macro=MAC(0, .45, .35, .38, .85, .5, .62), skin='skins/young_caucasian_female/young_caucasian_female.mhmat', hair='hair/long01/long01.mhclo', hairTint=(.86, .68, .34),
-    clothes=['clothes/female_casualsuit01/female_casualsuit01.mhclo', 'clothes/shoes04/shoes04.mhclo'], topTint=(.86, .84, .8), budget={'body': 1500, 'hair': 900, 'clothes': 1900, 'shoes': 500}),
   # 以下是隊友與敵人共用的身體，衣服、頭毛的色在遊戲裡再換
   'male_a': dict(macro=MAC(1, .4, .5, .5), skin='skins/young_caucasian_male/young_caucasian_male.mhmat', hair='hair/short02/short02.mhclo', clothes=['clothes/male_casualsuit02/male_casualsuit02.mhclo', 'clothes/shoes01/shoes01.mhclo'], budget=SMALL),
   'male_b': dict(macro=MAC(1, .6, .55, .6), skin='skins/middleage_caucasian_male/middleage_caucasian_male.mhmat', hair='hair/short04/short04.mhclo', clothes=['clothes/male_casualsuit01/male_casualsuit01.mhclo', 'clothes/shoes04/shoes04.mhclo'], budget=SMALL),
