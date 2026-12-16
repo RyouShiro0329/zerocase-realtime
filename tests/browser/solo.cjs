@@ -515,6 +515,13 @@ run('單人基本操作', async t => {
     const cut = await p.evaluate(async () => { const S = [], st = AudioScheduledSourceNode.prototype.stop, sa = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { S.push(this); return sa.apply(this, a); }; let n = 0; AudioScheduledSourceNode.prototype.stop = function (...a) { if (S.includes(this)) n++; return st.apply(this, a); };
       document.querySelectorAll('#equ:not([hidden]) #equX, #bag:not([hidden]) #bagX').forEach(b => b.click()); S.length = 0; n = 0; document.getElementById('bBag').click(); const 播 = S.length; document.getElementById('bagX').click(); AudioBufferSourceNode.prototype.start = sa; AudioScheduledSourceNode.prototype.stop = st; return { 播, 停: n }; });
     t.check(cut.播 === 1 && cut.停 === 1, '開了馬上關背包：拉鍊聲跟著停，不會拖到關掉以後', cut);
+    // 關掉頁面不准把背景音樂切成 Boss 戰鬥曲（主人 2026-12-17：按關閉、取消後的「蹬蹬蹬」是 Boss 曲被瞬間開到最大聲再淡掉）
+    // 要用真的滑鼠點（瀏覽器在畫面開頭處理輸入，接著畫畫面時的時間比按鈕裡記的時間早）；在 evaluate 裡呼叫 .click() 測不出來
+    await p.evaluate(() => { window.__BGM = []; const op = HTMLMediaElement.prototype.play; window.__BGMop = op; HTMLMediaElement.prototype.play = function () { __BGM.push(this.src.split('/').pop()); return op.apply(this); }; });
+    const bgmMode = [];
+    for (const [a, b] of [['#bBag', '#bagX'], ['#tSet', '#setX'], ['#mChr', '#chrX'], ['#bBag', '#bagX']]) { await p.click(a); await p.waitForTimeout(200); await p.click(b); for (let i = 0; i < 4; i++) { await p.waitForTimeout(50); bgmMode.push(await p.evaluate(() => __G.musicState().mode)); } }
+    const bgm = await p.evaluate(m => { HTMLMediaElement.prototype.play = window.__BGMop; return { 播放: __BGM, 模式: [...new Set(m)] }; }, bgmMode);
+    t.check(!bgm.播放.includes('bgm_boss.mp3') && bgm.模式.join() === 'explore', '開關背包、設定、角色：背景音樂一直是探索曲，不會突然播 Boss 戰鬥曲', bgm);
     t.check(await p.evaluate(() => !['bag', 'pick', 'chr', 'equ', 'set'].some(id => document.querySelector(`#${id} .bh`).innerText.includes('時間不會停'))), '背包、拾取、角色、裝備、設定的標題列不寫「時間不會停」（主人 2026-12-13）');
     await p.evaluate(() => { __G.PLAYED.length = 0; document.querySelector('#eqm [data-mod]').click(); });
     t.check(await p.evaluate(() => !__G.equipOpen && !document.getElementById('modp').hidden && document.getElementById('modp').innerText.includes('改裝：')), '裝備頁按「改裝」：直接到這把槍的改裝頁');
