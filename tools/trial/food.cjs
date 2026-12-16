@@ -8,7 +8,7 @@ module.exports = {
     { label: '飢餓 25（肚子餓）', run: 'G.FD.reset(G.FD.HT.thi, 25);' },
     { label: '飢餓 0（餓壞了）', run: 'G.FD.reset(G.FD.HT.thi, 0);' },
     { label: '兩條回到 80', run: 'G.FD.reset(80, 80);' },
-    { label: '時間 +4 小時', run: 'G.FT.NOW.s += 14400; G.FD.tick(14400, "");' },
+    { label: '時間 +4 小時', run: 'G.FT.NOW.s += 14400; var r = G.FD.tick(14400, ""); if (r.hp) G.starve(r.hp, r.why);' },   // 跳過的這段時間該扣的生命要照扣（2026-12-16 主人回報：原本只算了飢渴，扣生命被丟掉）
     { label: '給每種食物各一份', run: "['water', 'water15', 'cola', 'coffee', 'bar', 'nuts', 'cookie', 'noodle', 'chips', 'bottle'].forEach(function (id) { G.dropRaw(id, 1); });" },
     { label: '給煮食用品（鍋子、生水、麵、米、木柴、打火機）', run: "['pot', 'tap', 'tap', 'pasta', 'rice', 'firewood', 'lighter'].forEach(function (id) { G.dropRaw(id, 1); });" },
     { label: '給罐頭', run: "['can_stew', 'can_beans'].forEach(function (id) { G.dropRaw(id, 1); });" },
