@@ -71,7 +71,7 @@ export function spawnEnemy(type, x, z, opt = {}) {
 function buildModel(e) {
   const T = e.type, c = ZC[Math.random() * ZC.length | 0];
   const o = {
-    infected: { pants: c[1], shirt: c[0], skin: 0x9aa08a, hair: 0x2a2620, blood: true, longHair: e.variant === 1, rig: true, model: e.variant === 1 ? 'female_b' : 'male_a', veins: true },
+    infected: { pants: c[1], shirt: c[0], skin: 0x9aa08a, hair: 0x2a2620, blood: true, longHair: e.variant === 1, rig: true, model: e.variant === 1 ? 'infected-female' : 'infected-male', veins: true },
     feral: { pants: 0x6a4038, shirt: 0x7a4a44, skin: 0x9a6a60, hair: 0x5a3030, blood: true, rig: true, model: 'male_a', veins: true, spikes: true },
     experiment: { pants: 0x3a3a2e, shirt: 0x7a4a44, skin: 0x8a5a50, hair: 0x5a3030, blood: true, rig: true, model: 'brute', veins: true, tw: 1.4, td: 1.4, hump: true, bones: { upperarm_r: 1.7 } },
     harvester: { pants: 0x3a3a34, shirt: 0x4a4a48, skin: 0xa09a98, hair: 0x3a3a3a, blood: true, rig: true, model: 'thin', veins: true, tw: .82, armW: .72, mask: 0x3a3a38, bones: { upperarm_l: 1.25, upperarm_r: 1.25 } },

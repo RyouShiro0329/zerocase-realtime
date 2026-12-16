@@ -135,6 +135,16 @@ function loadMesh(name) {
     g.setAttribute('position', new THREE.BufferAttribute(dec(j.position, Float32Array), 3));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Array.from(dec(j.skinIndex, Uint8Array)), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
     g.setIndex(new THREE.BufferAttribute(dec(j.index, Uint16Array), 1)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+    if (j.uv) {
+      g.setAttribute('uv', new THREE.BufferAttribute(dec(j.uv, Float32Array), 2));
+      g.setAttribute('normal', new THREE.BufferAttribute(dec(j.normal, Float32Array), 3));
+      const loader = new THREE.TextureLoader(), base = 'assets/models/' + name;
+      return Promise.all([loader.loadAsync(base + '.webp'), loader.loadAsync(base + '-normal.webp')]).then(([map, normalMap]) => {
+        map.colorSpace = THREE.SRGBColorSpace;
+        const material = new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, roughness: .84, side: THREE.DoubleSide });
+        return { geo: g, joints: j.joints, material, name };
+      });
+    }
     j.geo = g; j.col = col; j.partOf = dec(j.part, Uint8Array); j.R = {}; for (const n in j.joints) j.R[n] = new THREE.Vector3(...j.joints[n]);
     // 每個部位原本的平常的亮度：換色時只留明暗（衣服的紋路與暗部），乘上新的色
     j.mean = []; const cnt = []; for (let v = 0; v < j.partOf.length; v++) { const p = j.partOf[v]; j.mean[p] = (j.mean[p] || 0) + (col[v * 3] + col[v * 3 + 1] + col[v * 3 + 2]) / 3; cnt[p] = (cnt[p] || 0) + 1; }
@@ -177,7 +187,7 @@ export function attachBody(g, o) {
   Promise.all([loadAnims(), MODE === 'mh' && o.model ? loadMesh(o.model).catch(e => (console.warn('模型檔讀取失敗，改用程式產生的身體', e), null)) : null]).then(([gl, mm]) => {
     const m = cloneSkinned(gl.scene), b = {}; for (const n of MIX_BONES) b[n] = m.getObjectByName(n);
     if (mm) for (const n of MIX_BONES) { if (n === 'pelvis' || !mm.joints[n]) continue; b[n].parent.updateWorldMatrix(true, false); b[n].position.copy(b[n].parent.worldToLocal(new THREE.Vector3(...mm.joints[n]))); }   // 骨架的關節移到這個模型的關節位置
-    const mesh = new THREE.SkinnedMesh(mm ? variantGeo(mm, look) : buildOnSkeleton(gl, look), bodyMat); m.add(mesh); m.updateMatrixWorld(true);
+    const mesh = new THREE.SkinnedMesh(mm ? (mm.material ? mm.geo : variantGeo(mm, look)) : buildOnSkeleton(gl, look), mm?.material || bodyMat); m.add(mesh); m.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(MIX_BONES.map(n => b[n]))); mesh.castShadow = true; mesh.frustumCulled = false;
     const holds = makeHold(b.spine_03, mm ? mm.joints.upperarm_l[1] - gl.rest.upperarm_l.y : 0);
     for (const n in o.bones || {}) b[n].scale.setScalar(o.bones[n]);   // 特別粗長的手臂（巨噬者、收割者）
@@ -186,7 +196,7 @@ export function attachBody(g, o) {
     const mixer = new THREE.AnimationMixer(m), acts = {}; for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
     acts.Death01.setLoop(THREE.LoopOnce); acts.Death01.clampWhenFinished = true;
     const hold = new THREE.Group(); b.spine_03.add(hold); hold.position.copy(holds.low.p); hold.quaternion.copy(holds.low.q);
-    d.rig = { kind: mm ? 'mh' : 'mix', holds, m, b, mixer, acts, cur: null, hold, gunMesh: null, wid: '', sp: 0, run: false, deadT: 0 };
+    d.rig = { infectedModel: mm?.material ? mm.name : null, kind: mm ? 'mh' : 'mix', holds, m, b, mixer, acts, cur: null, hold, gunMesh: null, wid: '', sp: 0, run: false, deadT: 0 };
   }, e => { showBoxes(d, true); console.warn('人物模型讀取失敗，沿用方塊人', e); });
 }
 
@@ -236,7 +246,10 @@ export function updateBody(u, dt) {
   // 2. 感染者：上身前傾、歪頭；追人或出手時雙手往前伸（巨噬者是揮拳，不伸手）
   if (u.isZ) {
     rotWorld(b.spine_02, qR.setFromAxisAngle(vX.set(1, 0, 0).applyQuaternion(qM), LEAN[T] ?? .3));
-    rotWorld(b.Head, qR.setFromAxisAngle(vX.set(.5, 0, 1).normalize().applyQuaternion(qM), T === 'feral' ? -.35 : .3));
+    if (rig.infectedModel) {
+      const female = rig.infectedModel === 'infected-female';
+      rotWorld(b.Head, qR.setFromAxisAngle(vX.set(female ? .7 : .12, 0, female ? .55 : -1).normalize().applyQuaternion(qM), .49));
+    } else rotWorld(b.Head, qR.setFromAxisAngle(vX.set(.5, 0, 1).normalize().applyQuaternion(qM), T === 'feral' ? -.35 : .3));
     const reach = T === 'experiment' ? false : T === 'feral' ? u.windup > 0 : u.state === 'chase' || u.state === 'attack' || u.windup > 0;
     if (reach) {
       const s = Math.sin(d.phase * .5) * .06, f = u.windup > 0 ? .12 : 0, far = T === 'harvester' ? 1.35 : 1;
