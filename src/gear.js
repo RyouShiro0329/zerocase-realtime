@@ -21,6 +21,9 @@ export function initAudio() {
   if (!loading) { synthAll(); loading = true; for (const [k, u] of Object.entries(DATA.sfx)) fetch(u).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { BUF[k] = buf; if (k === 'rain' && rainWanted) rain(true); }).catch(() => { }); }
   return AC;
 }
+// 切到別的程式、關掉網頁的那一刻就停掉所有聲音（雨聲、音效），不會被切斷成爆音，也不會在背景繼續響；回來再接著播（主人 2026-12-17）
+if (typeof window !== 'undefined' && window.addEventListener) { for (const [t, ev] of [[document, 'visibilitychange'], [window, 'pagehide']]) t.addEventListener(ev, e => { if (!AC) return; if (document.hidden || e.type === 'pagehide') AC.suspend().catch(() => { }); else AC.resume().catch(() => { }); });
+window.addEventListener('pageshow', () => { if (AC && !document.hidden) AC.resume().catch(() => { }); }); }
 // 舊版沒有的聲音用程式合成：撞門、木門碎裂、玻璃、爆炸、嘶吼、捕獸夾、揮擊破風、倒地
 function synthAll() {
   const R = AC.sampleRate, mk = (sec, f) => { const n = Math.floor(sec * R), b = AC.createBuffer(1, n, R), d = b.getChannelData(0); let lp = 0, ph = 0; for (let i = 0; i < n; i++) { const t = i / R; const r = f(t, Math.random() * 2 - 1, v => (lp += (v - lp) * .08), dph => (ph += dph / R)); d[i] = r; } let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] *= .89 / (m || 1); return b; };
@@ -58,7 +61,7 @@ export function setListener(x, z) { L.x = x; L.z = z; }
 export const PLAYED = [];   // 最近要求播放的音效名稱（瀏覽器測試用；沒有音效裝置時也照記）
 export function play(k, vol = 1, x, z, opt = {}) {
   PLAYED.push(k); if (PLAYED.length > 40) PLAYED.shift();
-  if (!AC || !BUF[k]) return null;
+  if (!AC || !BUF[k] || document.hidden) return null;
   if (x !== undefined) { const d = Math.hypot(x - L.x, z - L.z), R = opt.range || 18; vol *= Math.max(0, 1 - d / R) ** 1.3; if (vol < .01) return null; }
   const s = AC.createBufferSource(); s.buffer = BUF[k]; s.loop = !!opt.loop;
   s.playbackRate.value = opt.rate || (1 + (Math.random() - .5) * (opt.jit ?? .08));
@@ -244,7 +247,8 @@ function renderMod() {
 // quiet === true：從裝備頁切換過來，不算真的打開、關上背包，不播開關背包的聲音（主人 2026-12-14）；按鈕直接綁 closeBag 時傳進來的是事件，不算
 export function openMod(id, quiet) { modGun = id; modOpen = null; openBag(quiet); }
 export function openBag(quiet) { if (quiet !== true) play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
-export function closeBag(quiet) { modGun = null; modOpen = null; if ($('bag').hidden) return; if (quiet !== true) play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
+// 關背包不播 zipper（主人 2026-12-17：關閉頁面時多出一個音效）：素材前面有 0.3 秒空白，頁面關掉以後才突然大聲響，只留按鈕聲
+export function closeBag() { modGun = null; modOpen = null; if ($('bag').hidden) return; $('bag').hidden = true; hooks.onClose?.(); }
 function esc(s) { return String(s).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
 const equipped = id => INV.firearm === id || INV.melee === id;
 export function renderBag() {
