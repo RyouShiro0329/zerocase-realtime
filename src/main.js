@@ -74,7 +74,7 @@ vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){
  vec3 c=texture2D(tC,vUv).rgb;float d=texture2D(tD,vUv).x;
  vec4 wp=uInv*vec4(vUv*2.-1.,d*2.-1.,1.);wp/=wp.w;
- vec2 fg=texture2D(tFog,wp.xz/uMap).rg;float f=wp.y>.75?fg.g:fg.r;if(d>=.9999)f=0.;
+ vec2 fg=texture2D(tFog,(wp.xz+uMe.z*.07)/uMap).rg;float f=wp.y>.75?fg.g:fg.r;if(d>=.9999)f=0.;
  float ink=0.,lit=0.;
  if(uPix>.5){   // 外框線：正交鏡頭的深度是線性的，平面上二階差是 0；背後突然變遠＝外框線，折角往裡凹＝內線，往外突＝亮邊
   float z=d*uFar,l=dz(vec2(-1.,0.)),r=dz(vec2(1.,0.)),u=dz(vec2(0.,1.)),b=dz(vec2(0.,-1.));
@@ -318,7 +318,8 @@ function vision() {
   const fa = Math.atan2(P.fz, P.fx);
   const ray = (ang, R) => {
     const cx = Math.cos(ang), cz = Math.sin(ang);
-    for (let t = 0; t < R; t += .12) { const x = P.x + cx * t, z = P.z + cz * t; if (!inb(x | 0, z | 0)) return; const fx = Math.floor(x * FV), fz = Math.floor(z * FV); vis[fz * FW + fx] = 1;
+    for (let t = 0; t < R; t += .12) { const x = P.x + cx * t, z = P.z + cz * t; if (!inb(x | 0, z | 0)) return; if (INDOOR && wallShape(I(x | 0, z | 0)) && opaqueP(x, z)) return;   // 薄牆：只算自己這一面，另一面不算看到
+      const fx = Math.floor(x * FV), fz = Math.floor(z * FV); vis[fz * FW + fx] = 1;
       const gx = Math.floor(x), gz = Math.floor(z); if (opaqueAt(gx, gz) && t > .25 && opaqueP(x, z)) { if (!wallShape(I(gx, gz))) markCell(gx, gz); const c = COMP[I(gx, gz)]; if (c >= 0) BLD[c].vis = 1; return; } }
   };
   const cone = SN.VIEW.cone, R = SN.VIEW.far;   // 前方 120°、最遠 15 公尺；身邊 1 公尺一圈（T-021，主人 2026-12-13）
@@ -326,7 +327,8 @@ function vision() {
   for (let i = 0; i < 200; i++) ray(i / 200 * 6.283, SN.VIEW.near);
   for (const b of BLD) { if (b.vis) b.seen = 1; }
   for (let i = 0; i < FW * FHh; i++) { if (vis[i]) seen[i] = 1; const v = vis[i] ? 255 : seen[i] ? 92 : 0; fogT[i * 2] = v; fogT[i * 2 + 1] = v; }
-  for (const b of BLD) { const v = b.vis ? 255 : b.seen ? 105 : 0; if (!v) continue; for (const j of b.walls.concat(b.ins)) { const x = j % W, y = (j / W) | 0; for (let q = 0; q < FV; q++) for (let p = 0; p < FV; p++) { const k = ((y * FV + q) * FW + x * FV + p) * 2 + 1; if (fogT[k] < v) fogT[k] = v; } } }
+  // 街上：看到一面牆就顯示整棟的外觀。室內不行：整層樓的牆是連在一起的，會把沒進去過的房間格局全畫出來（主人 2026-12-17）
+  if (!INDOOR) for (const b of BLD) { const v = b.vis ? 255 : b.seen ? 105 : 0; if (!v) continue; for (const j of b.walls.concat(b.ins)) { const x = j % W, y = (j / W) | 0; for (let q = 0; q < FV; q++) for (let p = 0; p < FV; p++) { const k = ((y * FV + q) * FW + x * FV + p) * 2 + 1; if (fogT[k] < v) fogT[k] = v; } } }
 }
 function fogStep(dt) { const k = Math.min(1, dt * 7); for (let i = 0; i < fogC.length; i++) { fogC[i] += (fogT[i] - fogC[i]) * k; fogD[i] = fogC[i]; } fogTex.needsUpdate = true; }
 const visibleAt = (x, z) => { const fx = Math.floor(x * FV), fz = Math.floor(z * FV); return fx >= 0 && fz >= 0 && fx < FW && fz < FHh && vis[fz * FW + fx] === 1; };
@@ -1486,7 +1488,7 @@ function hud() {
   if (!w) { const mi = ITEMS[INV.melee]; $('ammo').innerHTML = `${mi?.icon ? `<img src="${mi.icon}" alt="">` : ''}<span><small>近戰</small><br>${mi?.name || '徒手'}</span>`; } else $('ammo').innerHTML = `${it.icon ? `<img src="${it.icon}" alt="">` : ''}<span><small>${it.name}</small><br>${magOf()}<small> / ${invCount(w.ammo)}</small>${P.swapT > 0 ? '<small>　換槍中</small>' : P.fixT > 0 ? `<small>　${P.fixK === 'inspect' ? '檢查中' : '排除中'}</small>` : INV.jam[INV.firearm] ? '<small style="color:#e06a5a">　卡彈</small>' : P.relT > 0 ? '<small>　裝填中</small>' : (INV.heat[INV.firearm] || 0) > JM.JAM.heatHot ? '<small style="color:#e0a46a">　過熱</small>' : P.cyc > .2 && w.cyc ? `<small>　${w.mode === 'pump' ? '上膛' : '拉槍機'}</small>` : ''}</span>`;
   const ob = objective(), ex = ob.x - P.x, ez = ob.z - P.z, dist = Math.hypot(ex, ez) * 1.9;
   const sx = .7071 * (ex - ez), sy = .7071 * (ex + ez) * .63; $('arrow').style.transform = `rotate(${Math.atan2(sx, -sy)}rad)`; $('objt').textContent = `${F.indoor ? F.name + '・' : ''}${ob.t}　約 ${Math.round(dist)} 公尺`;
-  { const L = actLabel(); if ($('bAct').dataset.l !== L) { $('bAct').dataset.l = L; $('bAct').innerHTML = `<span class="tag">${esc(L)}</span>${esc(L ? actVerb(L) : '互動')}`; } $('bAct').disabled = !actTarget; }
+  { const L = actLabel(); if ($('bAct').dataset.l !== L) { $('bAct').dataset.l = L; $('act').textContent = L; $('bAct').innerHTML = `<span class="tag">${esc(L)}</span>${esc(L ? actVerb(L) : '互動')}`; } $('bAct').disabled = !actTarget; }
   { const jm = w && INV.jam[INV.firearm], L = jm ? (jm.known ? '排除' : '檢查') : '裝填'; if ($('bRel').textContent !== L) $('bRel').textContent = L; $('bRel').classList.toggle('on', !!jm); $('bRel').disabled = !w || (!jm && (magOf() >= w.cap || !invCount(w.ammo))); } $('bSwap').disabled = P.grabT > 0 || P.freeT > 0 || !INV.firearm;   // 被抱住、剛掙脫時不能換武器（掙扎改成甩左搖桿，主人 2026-12-12）
   renderMsg();
 }
