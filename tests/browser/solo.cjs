@@ -509,7 +509,10 @@ run('單人基本操作', async t => {
     const swSnd = await p.evaluate(() => __G.PLAYED.join());
     const sw2 = await p.evaluate(() => ({ 背包: !document.getElementById('bag').hidden, 裝備頁: __G.equipOpen, 暫停: __G.paused }));
     t.check(sw1.背包 && !sw1.裝備頁 && !sw2.背包 && sw2.裝備頁 && sw2.暫停, '裝備頁的「背包」和背包的「裝備」互相切換', { sw1, sw2 });
-    t.check(swSnd.split(',').includes('click') && !swSnd.includes('ui_click') && !swSnd.includes('zipper') && bagSnd.includes('click') && !bagSnd.includes('ui_click') && bagSnd.filter(k => k === 'zipper').length === 2, '介面按鈕聲是短的一聲（click），不再用文字版那個兩下的按鈕聲；背包、裝備頁互相切換不播拉鍊聲，真的打開、關上背包才各一聲拉鍊（主人 2026-12-14）', { 切換時: swSnd, 開關背包: bagSnd });
+    t.check(swSnd.split(',').includes('click') && !swSnd.includes('ui_click') && !swSnd.includes('zipper') && bagSnd.join() === 'zipper', '介面按鈕聲是短的一聲（click），不再用文字版那個兩下的按鈕聲；背包、裝備頁互相切換不播拉鍊聲，打開背包一聲拉鍊（主人 2026-12-14）、關背包完全沒有聲音（主人 2026-12-17）', { 切換時: swSnd, 開關背包: bagSnd });
+    const shut = await p.evaluate(() => { const o = {}, $ = id => document.getElementById(id), q = [['設定', 'tSet', 'setX'], ['裝備', 'tEq', 'equX'], ['角色', 'mChr', 'chrX'], ['狀態', 'tSt', 'tSt']]; document.querySelectorAll('#equ:not([hidden]) #equX, #bag:not([hidden]) #bagX').forEach(b => b.click());
+      for (const [n, a, b] of q) { __G.PLAYED.length = 0; $(a).click(); const 開 = __G.PLAYED.join(); __G.PLAYED.length = 0; $(b).click(); o[n] = [開, __G.PLAYED.join()]; } $('tEq').click(); return o; });
+    t.check(Object.values(shut).every(([a, b]) => a === 'click' && b === ''), '打開設定、裝備、角色、狀態各一聲按鈕聲，關閉時完全沒有聲音（主人 2026-12-17）', shut);
     // 按鈕聲的檔案本身只能有一下（主人 2026-12-17：換過一次的「蹬蹬」又出現，因為換上的檔案自己就連著好幾下；只看播了哪個名字查不出來）
     const tap = await p.evaluate(async () => { const u = performance.getEntriesByType('resource').map(r => r.name).find(n => n.includes('ui_tap')); if (!u) return null; const b = await new OfflineAudioContext(1, 44100, 44100).decodeAudioData(await (await fetch(u)).arrayBuffer()), d = b.getChannelData(0), k = 220, e = []; for (let i = 0; i < d.length; i += k) { let x = 0; for (let j = i; j < Math.min(d.length, i + k); j++) x = Math.max(x, Math.abs(d[j])); e.push(x); } const top = Math.max(...e); let n = 0, gap = 9; for (const x of e) { if (x > top * .4) { if (gap >= 2) n++; gap = 0; } else gap++; } return { 幾下: n, 長度: +(b.duration).toFixed(2) }; });
     t.check(tap && tap.幾下 === 1, '介面按鈕聲的音檔本身只有一下', tap);
