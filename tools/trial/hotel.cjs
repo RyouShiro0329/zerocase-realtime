@@ -4,7 +4,7 @@ module.exports = {
   info: "'第 ' + G.FT.clockOf().day + ' 天 ' + G.FT.hhmm() + '｜鏡頭 ' + G.cam.zoom + ' 倍｜破掉的窗戶 ' + G.panes.filter(function (p) { return p.broken; }).length",
   buttons: [
     { label: '給武器', run: "G.giveTestKit(); G.INV.melee = 'fireaxe'; G.setGunLook();" },
-    { label: '窗邊（312）', run: go(28.5, 20.8, '312 房') },
+    { label: '窗邊（312）', run: go(28.5, 19.6, '312 房') },
     { label: '鎖著的 305', run: go(33.5, 14.6, '305 門口') },
     { label: '西側樓梯', run: go(2, 11, '西側樓梯') },
     { label: '鏡頭拉近', run: 'G.cam.zoom = G.cam.zoom >= 3 ? 1 : G.cam.zoom + .5; G.cam.updateProjectionMatrix();' },

@@ -20,6 +20,8 @@ function build(fs_) {
   for (const r of rooms) { const [x, y, w, h] = r.r; for (let i = x; i <= x + w; i++) for (const j of [y, y + h]) if (inb(i, j) && tiles[I(i, j)] === 'void') tiles[I(i, j)] = 'wall'; for (let j = y; j <= y + h; j++) for (const i of [x, x + w]) if (inb(i, j) && tiles[I(i, j)] === 'void') tiles[I(i, j)] = 'wall'; }
   // 2) 房間內部
   for (const r of rooms) { const [x, y, w, h] = r.r, f = floorOf(r); for (let j = y + 1; j < y + h; j++) for (let i = x + 1; i < x + w; i++) { tiles[I(i, j)] = f; owner[I(i, j)] = r; } }
+  for (const [x0, y0, x1, y1, t] of fs_.floors || []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles[I(x, y)] = t;   // 房間裡換地板（浴室的地磚）
+  for (const [x0, y0, x1, y1] of fs_.walls || []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles[I(x, y)] = 'wall';   // 房間裡的隔間牆
   const near = (x, y) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = inb(x + dx, y + dy) && tiles[I(x + dx, y + dy)]; if (t && t !== 'wall' && t !== 'void') return t; } return 'wood'; };
   // 3) 開口（兩個走廊相接、拱門）
   for (const [x, y] of fs_.open || []) tiles[I(x, y)] = near(x, y);
@@ -28,7 +30,7 @@ function build(fs_) {
   // 5) 物件
   let n = 0; const objects = [];
   const base = { rotation: 0, direction: 0, blocksMove: false, blocksLOS: false, visualRotation: 0, state: '', locked: false, condition: '', targetFloor: '', targetObject: '', arrivalX: null, arrivalY: null, enemyId: '', initialState: 'default' };
-  const BLOCK = new Set(['bed', 'nightstand', 'wardrobe', 'desk', 'table', 'cabinet', 'counter', 'shelf', 'fridge', 'crate', 'cart', 'sofa', 'toilet', 'sink', 'shower', 'plant', 'chair']);
+  const BLOCK = new Set(['bed', 'nightstand', 'wardrobe', 'desk', 'table', 'cabinet', 'counter', 'shelf', 'fridge', 'crate', 'cart', 'sofa', 'toilet', 'sink', 'shower', 'plant', 'chair', 'armchair', 'sidetable', 'coffeetable', 'floorlamp', 'tub', 'bin', 'console']);
   for (const d of fs_.doors || []) {
     tiles[I(d.at[0], d.at[1])] = near(d.at[0], d.at[1]);
     objects.push({ ...base, id: `${fs_.id}-門-${++n}`, kind: 'door', name: d.name || '門', x: d.at[0] + 1, y: d.at[1] + 1, w: 1, h: 1, blocksMove: true, blocksLOS: true, state: d.open ? 'open' : 'closed', locked: !!d.locked, lockText: d.lockText || '', oneWay: d.oneWay || '', variant: d.variant || '', interaction: { text: '', rewards: [] } });

@@ -39,8 +39,45 @@ function guest(rect, side, door, t = {}, opt = {}) {
   if (t.luggage) put('luggage', D - 2, near === dv ? (near ? near - 1 : 1) : near, 1, 1, { name: `${num} 行李`, room: num, ...t.luggage });
   return out;
 }
+// 客房（主人 2026-12-17：家具擺放要有邏輯、要貼著牆）：照真的客房分區——
+//   進門是門口走道，旁邊隔出浴室（浴缸、馬桶、洗手台）；裡面靠窗是臥房：床頭靠側牆、兩邊床頭櫃，對面牆是電視書桌和迷你吧，衣櫃靠浴室的隔間牆，窗邊一組單人椅和茶几。
+// 座標 (a, b)：a＝離「浴室那一側」牆線多遠、b＝離「有門那面牆」牆線多遠（單位是格，可以有小數）；門在左邊的房間自動左右翻過來。
+// px、pz 是家具中心，face 是背面朝哪邊；flush（預設）由 world.js 照模型實際大小貼齊那一面牆，free 不貼牆。at 是它算在哪一格（地圖檢查、互動用）。
+// 回傳 { objects, walls, floors, doors }；互動物件的先後順序跟原本的 guest() 一樣（存檔照順序記「搜過了沒」）。
+function suite(rect, side, door, t = {}, opt = {}) {
+  const [rx, ry, w, h] = rect, num = opt.num, dl = door[0] - rx, flip = dl < w / 2, split = opt.split || w, Hb = h - 4, out = [];
+  const X = a => rx + .5 + (flip ? w - a : a), Z = b => side === 'N' ? ry + .5 + b : ry + h + .5 - b;
+  const D = { left: flip ? 'E' : 'W', right: flip ? 'W' : 'E', door: side === 'N' ? 'N' : 'S', win: side === 'N' ? 'S' : 'N' };
+  const cell = (a, b) => [Math.max(rx + 1, Math.min(rx + w - 1, Math.floor(X(a)))), Math.max(ry + 1, Math.min(ry + h - 1, Math.floor(Z(b))))];
+  const put = (k, a, b, face, e = {}) => { const at = e.at || cell(a, b); out.push({ k, name: e.name || k, at, px: +X(a).toFixed(3), pz: +Z(b).toFixed(3), face: D[face], ...e }); };
+  const S = split, n = s => ({ name: `${num} ${s}`, room: num }), bedAt = cell(.7, h - 1.25);
+  put('bed', .7, h - 1.25, 'left', { ...n('床鋪'), at: [flip ? bedAt[0] - 1 : bedAt[0], bedAt[1]], w: 2, h: 1, head: D.left });
+  put('nightstand', .25, h - 1.9, 'left', { ...n('床頭櫃'), ...(t.nightstand || {}) });
+  put('wardrobe', 1.5, h - 3.7, 'door', { ...n('衣櫃'), at: cell(1.5, h - 2.9), ...(t.wardrobe || {}) });
+  put('desk', S - .3, h - 1.6, 'right', { ...n('書桌'), at: cell(S - .9, h - 1.6), ...(t.desk || {}) });
+  put('chair', S - .56, h - 1.72, 'left', { name: '椅子', free: true, at: cell(S - .9, h - 1.72) });
+  put('fridge', S - .3, h - .74, 'right', { ...n('迷你吧'), at: cell(S - .9, h - .74), ...(t.fridge || {}) });
+  if (t.luggage) put('luggage', 2.4, h - 3.55, 'door', { ...n('行李'), free: true, at: cell(1.9, h - 2.9), ...t.luggage });
+  put('sink', .3, Hb - .55, 'left', { name: `${num} 浴室`, ...(t.sink || {}) });
+  // 以下都沒有調查文字
+  put('nightstand', .25, h - .6, 'left', { name: '床頭櫃' });
+  put('rug', S / 2 + .1, h - 1.7, 'door', { name: '地毯', free: true });
+  put('armchair', S / 2 - .05, h - .42, 'win', { name: '單人椅', free: true });
+  put('sidetable', S / 2 + .5, h - .42, 'win', { name: '茶几', free: true });
+  put('tub', .55, .3, 'door', { name: '浴缸' });
+  put('toilet', .3, Hb - 1.17, 'left', { name: '馬桶' });
+  if (opt.split) {   // 套房：隔出臥房，外面是客廳
+    put('sofa', S + .4, h - 1.4, 'left', { name: '沙發', at: cell(S + .9, h - 1.4) }); put('coffeetable', S + 1.25, h - 1.4, 'left', { name: '茶几', free: true, turn: 1 });
+    put('rug', S + 1.35, h - 1.4, 'door', { name: '地毯', free: true, turn: 1 }); put('armchair', S + 2.35, h - 1.4, 'right', { name: '單人椅', free: true });
+    put('floorlamp', S + .35, h - .4, 'win', { name: '立燈', free: true, at: cell(S + .9, h - .4) }); put('console', w - .3, h - 2.6, 'right', { name: '邊桌' }); put('plant', w - .4, h - .4, 'win', { name: '盆栽', free: true });
+  }
+  const cx = v => rx + (flip ? w - v : v), cz = v => side === 'N' ? ry + v : ry + h - v, box = (a0, b0, a1, b1) => { const x = [cx(a0), cx(a1)].sort((p, q) => p - q), z = [cz(b0), cz(b1)].sort((p, q) => p - q); return [x[0], z[0], x[1], z[1]]; };
+  const walls = [box(2, 1, 2, Hb), box(1, Hb, 2, Hb)], floors = [box(1, 1, 1, Hb - 1).concat('tile')];
+  if (opt.split) walls.push(box(2, Hb, S, Hb), box(S, Hb, S, Hb), box(S, Hb + 2, S, h - 1));
+  return { objects: out, walls, floors, doors: [{ at: [cx(2), cz(Hb - 1)], name: `${num} 浴室門` }] };
+}
 const enemy = (at, id = 'infected', extra = {}) => ({ k: 'enemy', at, name: '感染者', enemyId: id, state: 'idle', ...extra });
-const doc = (at, name, text, rewards) => ({ k: 'document', at, name, ...T(text, rewards) });
+const doc = (at, name, text, rewards, pos) => ({ k: 'document', at, name, ...T(text, rewards), ...(pos || {}) });   // pos：{ px, pz, py } 放在家具上（py：離地幾公尺）
 const look = (at, name, text, rewards) => ({ k: 'investigation', at, name, ...T(text, rewards) });
 
 
@@ -49,6 +86,31 @@ const span = (x0, y0, x1, y1) => { const r = []; for (let y = y0; y <= y1; y++) 
 const LIFT = [{ at: [21, 6], name: '電梯', locked: true, lockText: LOCK.lift }, { at: [23, 6], name: '電梯', locked: true, lockText: LOCK.lift }];
 
 /* ================= 3 樓：客房（起點） ================= */
+// 每間客房：家具、浴室隔間（主人 2026-12-17）
+const S3 = {
+  312: suite([25, 15, 5, 7], 'N', [28, 15], {
+      nightstand: T('床頭櫃上的鬧鐘螢幕是黑的，插頭還插著。旁邊排著四個空的礦泉水瓶和迷你吧最後一包花生的袋子。抽屜裡有旅館附的針線包，還有一卷繃帶。', [rw('bandage')]),   // 3-01
+      fridge: T('迷你吧的門開著，燈不亮，裡面是常溫的。花生吃完了，架子最裡面還擠著一瓶礦泉水。', [rw('water')]),   // 飢渴（T-031）
+      desk: T('桌上是你帶來的案件資料夾，律師證夾在封面上。一宗傷人案：被告幾個月前才做過再生治療，出院時一切正常。旁邊的住房指南攤開在逃生圖那一頁：這一層有三座樓梯，中間的主樓梯、西側逃生梯、東側員工梯。'),   // 3-03
+    }, { num: '312' }),
+  310: suite([20, 15, 5, 7], 'N', [21, 15], { sink: T('床沒有人睡過。浴室的門從外面被一張椅子頂著，椅子倒了。洗手台上有一盒拆開的止痛藥，少了大半。', [rw('painkiller')]),   // 3-06
+      fridge: T('迷你吧沒有人動過：一罐可樂、一小包綜合堅果，都是常溫的。', [rw('cola'), rw('nuts')]) }, { num: '310' }),
+  308: suite([15, 15, 5, 7], 'N', [19, 15], {
+      luggage: T('兩個行李箱開著，衣服摺得很整齊。床上放著三本護照和一張租車單，取車時間是四天前的早上。'),   // 3-07
+      fridge: T('迷你吧裡塞著從超市買來的東西：一瓶礦泉水、一大包洋芋片，收據還夾在袋子裡。', [rw('water'), rw('chips')]),
+    }, { num: '308' }),
+  306: suite([10, 15, 5, 7], 'N', [11, 15], {
+      nightstand: T('便條紙壓在檯燈底下：「我去一樓拿車鑰匙。聽到我敲三下再開。」房門的門鏈還扣著。床單被撕成一條一條，打了結，沒有用上。', [rw('cloth')]),   // 3-08
+      fridge: T('迷你吧被翻過，只剩一條能量棒卡在門邊的格子裡。', [rw('bar')]),
+    }, { num: '306' }),
+  304: suite([5, 15, 5, 7], 'N', [6, 15], { sink: T('迷你吧被搬空，空瓶在地上排成一排。浴缸放滿了水，水面浮著一層灰。鏡櫃裡有一包沒拆的急救敷料。', [rw('med')]) }, { num: '304' }   // 3-09
+  ),
+  301: suite([4, 6, 5, 6], 'S', [6, 12], { fridge: T('迷你吧裡有一瓶 1.5 公升的礦泉水，瓶蓋還封著。', [rw('water15')]) }, { num: '301' }),
+  302: suite([0, 15, 5, 7], 'N', [3, 15], {}, { num: '302' }),
+  303: suite([9, 6, 5, 6], 'S', [12, 12], {}, { num: '303' }),
+  305: suite([30, 6, 6, 6], 'S', [32, 12], {}, { num: '305' }),
+  314: suite([30, 15, 10, 7], 'N', [31, 15], {}, { num: '314', split: 5 }),
+};
 const F3 = {
   id: 'hotel_3f', plan: '3F', name: '旅館 3 樓', level: 3,
   floorOf: r => r.k === 'hall' ? 'carpet' : r.k === 'stair' || r.n.startsWith('製冰機') ? 'tile' : 'wood',
@@ -67,52 +129,49 @@ const F3 = {
     { at: [12, 12], name: '303 房門', locked: true, lockText: LOCK.guest },
     { at: [2, 12], name: '西側逃生梯的門' },
     { at: [21, 6], name: '電梯', locked: true, lockText: '這一座的門關得死緊。' }, { at: [23, 6], name: '電梯', locked: true, lockText: '門彈回去之後就關死了，縫裡吹出一股冷風。' },
+    ...Object.values(S3).flatMap(s => s.doors),   // 浴室門接在最後面：存檔照順序記門
   ],
+  walls: Object.values(S3).flatMap(s => s.walls), floors: Object.values(S3).flatMap(s => s.floors),
   windows: [[1, 22, 39, 22], [0, 13, 0, 14], [5, 6, 8, 6], [10, 6, 13, 6], [31, 6, 35, 6]],
   objects: [
     { k: 'spawn', at: [28, 19], name: '麥琪起點' },
     // 312：起點
-    ...guest([25, 15, 5, 7], 'N', [28, 15], {
-      nightstand: T('床頭櫃上的鬧鐘螢幕是黑的，插頭還插著。旁邊排著四個空的礦泉水瓶和迷你吧最後一包花生的袋子。抽屜裡有旅館附的針線包，還有一卷繃帶。', [rw('bandage')]),   // 3-01
-      fridge: T('迷你吧的門開著，燈不亮，裡面是常溫的。花生吃完了，架子最裡面還擠著一瓶礦泉水。', [rw('water')]),   // 飢渴（T-031）
-      desk: T('桌上是你帶來的案件資料夾，律師證夾在封面上。一宗傷人案：被告幾個月前才做過再生治療，出院時一切正常。旁邊的住房指南攤開在逃生圖那一頁：這一層有三座樓梯，中間的主樓梯、西側逃生梯、東側員工梯。'),   // 3-03
-    }, { num: '312' }),
+    ...S3[312].objects,
     look([28, 21], '312 窗戶', '窗戶只推得開一個拳頭寬，是防墜的限位器。樓下大街上停著一排沒熄火的車，車門開著，沒有人。遠處有槍聲，一下一下，隔得很久。'),   // 3-02
     // 電梯廳：鐵撬（很大的聲音，會把 310 裡的感染者引出來）
     { k: 'investigation', at: [21, 7], name: '電梯門', noise: 8, text: '電梯門被撬開一個手掌寬，一支鐵撬卡在門縫裡。門縫後面沒有車廂，只有鋼纜和一股往上吹的風。你把鐵撬抽出來，門板彈回去，撞出很大一聲。', rewards: [rw('crowbar')] },   // 3-04
     look([24, 8], '電梯面板', '樓層燈一格都沒亮。面板上刻著 R、3、2、1、B1、B2。B2 底下還有一顆按鈕，沒有刻字，旁邊是一個鑰匙孔。'),   // 3-05
     // 310：裡面關著一隻
-    ...guest([20, 15, 5, 7], 'N', [21, 15], { fridge: T('迷你吧沒有人動過：一罐可樂、一小包綜合堅果，都是常溫的。', [rw('cola'), rw('nuts')]) }, { num: '310' }),
-    { k: 'sink', at: [22, 18], name: '310 浴室', text: '床沒有人睡過。浴室的門從外面被一張椅子頂著，椅子倒了。洗手台上有一盒拆開的止痛藥，少了大半。', rewards: [rw('painkiller')] },   // 3-06
+    ...S3[310].objects,
     enemy([21, 17], 'infected', { state: 'idle' }),
     // 308 → 306 → 304：連通房
-    ...guest([15, 15, 5, 7], 'N', [19, 15], {
-      luggage: T('兩個行李箱開著，衣服摺得很整齊。床上放著三本護照和一張租車單，取車時間是四天前的早上。'),   // 3-07
-      fridge: T('迷你吧裡塞著從超市買來的東西：一瓶礦泉水、一大包洋芋片，收據還夾在袋子裡。', [rw('water'), rw('chips')]),
-    }, { num: '308' }),
-    ...guest([10, 15, 5, 7], 'N', [11, 15], {
-      nightstand: T('便條紙壓在檯燈底下：「我去一樓拿車鑰匙。聽到我敲三下再開。」房門的門鏈還扣著。床單被撕成一條一條，打了結，沒有用上。', [rw('cloth')]),   // 3-08
-      fridge: T('迷你吧被翻過，只剩一條能量棒卡在門邊的格子裡。', [rw('bar')]),
-    }, { num: '306' }),
-    ...guest([5, 15, 5, 7], 'N', [6, 15], {}, { num: '304' }),
-    { k: 'sink', at: [6, 20], name: '304 浴室', text: '迷你吧被搬空，空瓶在地上排成一排。浴缸放滿了水，水面浮著一層灰。鏡櫃裡有一包沒拆的急救敷料。', rewards: [rw('med')] },   // 3-09
+    ...S3[308].objects,
+    ...S3[306].objects,
+    ...S3[304].objects,
     // 走廊中段：兩隻在啃屍體
     { k: 'body', at: [12, 13], name: '房務員', text: '穿房務制服的女人。圍裙口袋裡有一串萬用房卡，按下去，沒有一張會亮。' },   // 3-10
     { k: 'blood', at: [13, 13], name: '血跡' },
     enemy([11, 14], 'infected', { state: 'idle' }), enemy([13, 14], 'infected', { state: 'idle' }),
     // 製冰機間
-    { k: 'cabinet', at: [15, 7], name: '販賣機' }, { k: 'cabinet', at: [18, 7], name: '製冰機' },
+    { k: 'cabinet', at: [15, 7], px: 15.3, pz: 7, face: 'N', name: '販賣機' }, { k: 'cabinet', at: [18, 7], px: 18, pz: 7, face: 'N', name: '製冰機' },
+    { k: 'cabinet', at: [16, 7], px: 16.05, pz: 7, face: 'N', name: '販賣機' }, { k: 'bin', at: [16, 7], px: 16.75, pz: 6.8, face: 'N', name: '垃圾桶' }, { k: 'chair', at: [15, 10], px: 14.95, pz: 10.4, face: 'W', name: '椅子' }, { k: 'chair', at: [15, 11], px: 14.95, pz: 11.1, face: 'W', name: '椅子' },
     look([17, 8], '製冰機底下', '販賣機的玻璃被砸破，貨架是空的。製冰機底下積了一灘水，水裡有幾條鮮紅色的細絲，貼著地板，一路伸進牆角的排水孔。'),   // 3-11
     // 301
-    ...guest([4, 6, 5, 6], 'S', [6, 12], { fridge: T('迷你吧裡有一瓶 1.5 公升的礦泉水，瓶蓋還封著。', [rw('water15')]) }, { num: '301' }),
-    doc([7, 9], '301 的地圖', '門沒關。床上攤著一張市區地圖，有人用原子筆從旅館畫了一條線到交流道，在交流道上打了一個叉。地圖旁邊有一卷用掉一半的繃帶。', [rw('bandage')]),   // 3-12
+    ...S3[301].objects,
+    doc([6, 7], '301 的地圖', '門沒關。床上攤著一張市區地圖，有人用原子筆從旅館畫了一條線到交流道，在交流道上打了一個叉。地圖旁邊有一卷用掉一半的繃帶。', [rw('bandage')], { px: 7.95, pz: 7.75, py: .6 }),   // 3-12
     // 鎖著的客房也放家具（回訪、撬門時用）
-    ...guest([0, 15, 5, 7], 'N', [3, 15], {}, { num: '302' }), ...guest([9, 6, 5, 6], 'S', [12, 12], {}, { num: '303' }),
-    ...guest([30, 6, 6, 6], 'S', [32, 12], {}, { num: '305' }), ...guest([30, 15, 10, 7], 'N', [31, 15], {}, { num: '314' }),
-    { k: 'cart', at: [31, 13], name: '送餐推車', blocksMove: false, text: '推車下層是一份沒送出去的客房餐點，餐盤是空的，旁邊放著一個沒開過的焗豆罐頭。', rewards: [rw('can_beans')] },   // 飢渴（T-031 第二個 PR）
+    ...S3[302].objects, ...S3[303].objects,
+    ...S3[305].objects, ...S3[314].objects,
+    { k: 'cart', at: [30, 13], px: 30.5, pz: 12.8, face: 'N', name: '送餐推車', text: '推車下層是一份沒送出去的客房餐點，餐盤是空的，旁邊放著一個沒開過的焗豆罐頭。', rewards: [rw('can_beans')] },   // 飢渴（T-031 第二個 PR）
     // 西側逃生梯：可以來回走（T-030，主人 2026-12-14：從哪座樓梯下去，就能從那座走回來）
     { k: 'stairs', at: [1, 7], w: 2, h: 2, name: '往下：2 樓', targetFloor: 'hotel_2f', arrivalX: 3, arrivalY: 11 },
     stairsBlocked([3, 7], '往上：頂樓', '往頂樓的樓梯被一道鐵柵門擋住，掛鎖是新的。', 1, 2),
+    // 公共區域的擺設（主人 2026-12-17）：都靠牆，不擋走道
+    { k: 'console', at: [22, 7], px: 22.5, pz: 6.8, face: 'N', name: '邊桌' }, { k: 'plant', at: [20, 7], px: 19.85, pz: 6.85, face: 'N', free: true, name: '盆栽' }, { k: 'plant', at: [24, 7], px: 25.15, pz: 6.85, face: 'N', free: true, name: '盆栽' },
+    { k: 'armchair', at: [20, 10], px: 19.85, pz: 9.6, face: 'W', name: '單人椅' }, { k: 'sidetable', at: [20, 10], px: 19.82, pz: 10.2, face: 'W', free: true, name: '茶几' }, { k: 'armchair', at: [20, 11], px: 19.85, pz: 10.8, face: 'W', name: '單人椅' },
+    { k: 'firebox', at: [28, 13], px: 28.75, pz: 12.65, face: 'N', name: '消防栓箱' }, { k: 'bin', at: [25, 13], px: 25.6, pz: 12.8, face: 'N', name: '垃圾桶' },
+    { k: 'console', at: [10, 13], px: 10.2, pz: 12.8, face: 'N', name: '邊桌' }, { k: 'plant', at: [1, 14], px: .85, pz: 15.15, face: 'W', free: true, name: '盆栽' }, { k: 'plant', at: [35, 14], px: 36.15, pz: 15.15, face: 'E', free: true, name: '盆栽' }, { k: 'console', at: [23, 14], px: 23.6, pz: 15.2, face: 'S', name: '邊桌' },
+    { k: 'chair', at: [22, 18], px: 22.35, pz: 18.2, face: 'E', free: true, fallen: true, name: '倒下的椅子' },   // 310：頂過浴室門的那張
     // 主樓梯（門被鎖死，回訪時用）
     { k: 'stairs', at: [26, 7], w: 2, h: 2, name: '往下：2 樓', targetFloor: 'hotel_2f', arrivalX: 29, arrivalY: 11 },
   ],
