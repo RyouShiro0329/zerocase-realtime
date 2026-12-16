@@ -158,16 +158,15 @@ FOODI('nuts', '綜合堅果', 4, '迷你吧的小包綜合堅果。飢餓 +8。'
 FOODI('cookie', '蘇打餅乾', 3, '一包蘇打餅乾，很乾。飢餓 +10、口渴 −4。', '吃');
 FOODI('noodle', '泡麵', 3, '杯裝泡麵，沒有熱水只能乾吃。飢餓 +11、口渴 −8。', '吃');
 FOODI('chips', '洋芋片', 2, '大包洋芋片，鹹的，打開的聲音很響。飢餓 +12、口渴 −4。', '吃');
-FOODI('can_stew', '燉肉罐頭', 3, '牛肉燉馬鈴薯，已經煮熟了，冷吃也可以。要用開罐器或刀打開（刀比較慢）。飢餓 +10，吃完留下空罐。', '吃');
-FOODI('can_beans', '焗豆罐頭', 3, '番茄醬焗豆，冷吃也可以。要用開罐器或刀打開（刀比較慢）。飢餓 +10，吃完留下空罐。', '吃');
+FOODI('can_stew', '燉肉罐頭', 3, '牛肉燉馬鈴薯，已經煮熟了，冷吃也可以，拉開拉環就能吃。飢餓 +10，吃完留下空罐。', '吃');
+FOODI('can_beans', '焗豆罐頭', 3, '番茄醬焗豆，冷吃也可以，拉開拉環就能吃。飢餓 +10，吃完留下空罐。', '吃');
 FOODI('pasta', '乾燥義大利麵', 2, '一包 500 公克的直麵，生的不能吃。要在燒著的營火旁、用鍋子加一瓶水煮。煮好飢餓 +30。', '檢視');
 FOODI('rice', '白米', 2, '一小包真空包裝的白米，生的不能吃。要在燒著的營火旁、用鍋子加一瓶水煮。煮好飢餓 +30。', '檢視');
 ITEMS.tin = { id: 'tin', name: '空罐', cat: 'material', w: 1, stack: 3, desc: '洗乾淨的空罐。在燒著的營火旁可以拿來把生水煮沸，比鍋子慢；太小，煮不了麵和飯。', use: '檢視', weaponId: null, ammoLabel: '', icon: '' };
 ITEMS.pot = { id: 'pot', name: '鍋子', cat: 'tool', w: 1, stack: 1, desc: '不鏽鋼的內鍋。在燒著的營火旁可以煮沸生水、煮義大利麵和白米，不會用掉。', use: '檢視', weaponId: null, ammoLabel: '', icon: '' };
-ITEMS.opener = { id: 'opener', name: '開罐器', cat: 'tool', w: 1, stack: 1, desc: '小小的手動開罐器。開罐頭比用刀快，不會用掉。', use: '檢視', weaponId: null, ammoLabel: '', icon: '' };
 ITEMS.bottle = { id: 'bottle', name: '空瓶', cat: 'material', w: 1, stack: 5, desc: '600 毫升的空寶特瓶。站在洗手台旁邊可以裝自來水。', use: '檢視', weaponId: null, ammoLabel: '', icon: '' };
 ITEMS.bottle15 = { id: 'bottle15', name: '大空瓶', cat: 'material', w: 1, stack: 2, desc: '1.5 公升的空寶特瓶。站在洗手台旁邊可以裝自來水。', use: '檢視', weaponId: null, ammoLabel: '', icon: '' };
-export const ICLS = { ifak: 'medical', med: 'medical', bandage: 'medical', painkiller: 'medical', splint: 'medical', antibiotic: 'medical', gunkit: 'tool', laser: 'tool', lighter: 'tool', pot: 'tool', opener: 'tool' };
+export const ICLS = { ifak: 'medical', med: 'medical', bandage: 'medical', painkiller: 'medical', splint: 'medical', antibiotic: 'medical', gunkit: 'tool', laser: 'tool', lighter: 'tool', pot: 'tool' };
 // 背包、詳細說明用的一行：類別、手動上膛、力量需求（沒達到時寫出需要多少、目前多少）
 export function clsLine(id) {
   const w = WPN[id] || MELEE[id], ic = ICLS[id]; if (!w) return ic ? ICLS_NAME[ic] : '';

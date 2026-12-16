@@ -591,7 +591,7 @@ run('單人基本操作', async t => {
     const home = await q.evaluate(() => ({ cats: [...document.querySelectorAll('#ghome .hcat')].map(b => [b.dataset.cat, b.disabled, b.querySelector('em')?.textContent || '']), foot: [...document.querySelectorAll('#ghome .hfoot button')].map(b => [b.firstChild.textContent, b.disabled]), runs: document.getElementById('gRuns').textContent, shard: document.getElementById('gShard').textContent,
       fit: [...document.querySelectorAll('#ghome .hcat,#ghome .hfoot button,#gAv,#gver')].every(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }) }));
     t.check(JSON.stringify(home.cats) === JSON.stringify([['custom', false, ''], ['story', true, '尚未開放'], ['guest', true, '尚未開放']]) && await views() === 'ghome', '第二頁主頁：倖存者能按，劇情角色、訪客停用並寫「尚未開放」', home);
-    t.check(JSON.stringify(home.foot) === JSON.stringify([['頭像', true], ['開房間', false], ['加入房間', false], ['收藏與解鎖', true], ['設定', false]]), '第二頁主頁：底下一列照文字版的順序（頭像、開房間、加入房間、收藏與解鎖、設定），還沒有的停用', home.foot);
+    t.check(JSON.stringify(home.foot) === JSON.stringify([['頭像', false], ['開房間', false], ['加入房間', false], ['收藏與解鎖', true], ['設定', false]]), '第二頁主頁：底下一列照文字版的順序（頭像、開房間、加入房間、收藏與解鎖、設定），還沒有的停用（頭像 2026-12-16 做好了，可以按）', home.foot);
     t.check(home.fit && home.runs === '0' && home.shard === '0', '第二頁主頁：三張卡、底下一列、版本號都在畫面內；新裝置的遊玩次數與碎片是 0', home);
     await q.click('#ghome [data-g="set"]'); const setOk = await q.evaluate(() => { const x = document.getElementById('setX'), r = x.getBoundingClientRect(); return !document.getElementById('set').hidden && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === x; });
     await q.click('#setX'); t.check(setOk && await q.evaluate(() => document.getElementById('set').hidden), '第二頁主頁：設定打得開、「關閉」按得到（沒有被開頭畫面蓋住），關得掉');
@@ -611,13 +611,31 @@ run('單人基本操作', async t => {
     t.check(vj === 'gjoin' && j0 === '____,true' && j1 === '1234,false' && j2 === '123_,true' && await views() === 'ghome', '加入房間頁：數字鍵盤輸入房號，最多四位、滿四位才能按「加入」，「刪除」退一位，「返回」回主頁', [vj, j0, j1, j2]);
     // 建立倖存者：名字、屬性配點（8 點、每項最高 5）
     await q.click('#ghome [data-cat="custom"]'); const tabs = await q.evaluate(() => [...document.querySelectorAll('#gcreate .ctabs button')].map(b => b.textContent));
+    // 頭像（T-015，2026-12-16）：選一張圖片 → 主頁換成圖片、多一顆「移除」、存在裝置上；不是圖片會提示
+    await q.click('#cBack');
+    { const png = await q.evaluate(() => { const c = document.createElement('canvas'); c.width = 240; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#2a6'; x.fillRect(0, 0, 240, 160); x.fillStyle = '#c33'; x.fillRect(90, 50, 60, 60); return c.toDataURL('image/png').split(',')[1]; });
+      await q.setInputFiles('#gAvFile', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+      const got = await until(q, () => !!document.querySelector('#gAv.pic img') && !!document.querySelector('#ghome [data-g="avdel"]'), null, 15000);
+      const av = await q.evaluate(() => { const s = localStorage.getItem('zc-rt-avatar') || ''; return { 存了: s.startsWith('data:image/jpeg;base64,') && s.length < 9100, 在畫面內: [...document.querySelectorAll('#ghome .hfoot button,#gAv')].every(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }) }; });
+      t.check(got && av.存了 && av.在畫面內, '頭像：選圖片後主頁換成圖片、多一顆「移除」，縮小後存在這台裝置，底下一列沒有超出畫面', av);
+      await q.setInputFiles('#gAvFile', { name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+      t.check(await until(q, () => !document.getElementById('gtoast').hidden && document.getElementById('gtoast').textContent === '請選擇圖片檔。', null, 10000) && await q.evaluate(() => !!document.querySelector('#gAv.pic img')), '頭像：選到不是圖片的檔案會提示，原本的頭像還在'); }
+    await q.click('#ghome [data-cat="custom"]');
     await q.fill('#cname', '測試員'); await q.click('#gcreate [data-ctab="st"]');
     const plus = k => q.evaluate(k => { const b = document.querySelector(`#gcreate [data-st="${k}"][data-d="1"]`); if (!b.disabled) b.click(); }, k);
     for (let i = 0; i < 6; i++) await plus('con'); for (let i = 0; i < 4; i++) await plus('str');
     const cr = await q.evaluate(() => ({ st: { ...__G.BD.CB.st }, foot: document.querySelector('#gcreate .cfoot').textContent, plus: [...document.querySelectorAll('#gcreate [data-d="1"]')].every(b => b.disabled), next: document.getElementById('go').textContent }));
-    t.check(tabs.join() === '角色,屬性' && cr.st.con === 5 && cr.st.str === 3 && cr.plus && cr.foot.includes('剩 0／8') && cr.foot.includes('生命 250') && cr.next === '下一步', '建立倖存者：分頁只有角色、屬性；每項最高 5、總共 8 點，用完「＋」全部停用；底下顯示剩餘點數與生命', [tabs, cr]);
+    // 物品分頁（T-015，2026-12-16）：用點數挑開局帶的東西
+    await q.click('#gcreate [data-ctab="ld"]');
+    const ld = await q.evaluate(() => { const B = __G.BD, ids = Object.keys(B.LOADOUT), one = ids.find(k => B.LOADOUT[k].c === 1), two = ids.find(k => B.LOADOUT[k].c === 2 && __G.MELEE[k]); const hit = (k, d) => document.querySelector(`#gcreate [data-ld="${k}"][data-d="${d}"]`).click();
+      for (let i = 0; i < 5; i++) { const b = document.querySelector(`#gcreate [data-ld="${one}"][data-d="1"]`); if (!b.disabled) b.click(); } hit(two, 1);
+      return { one, two, items: { ...B.CB.items }, 滿三個不能再加: document.querySelector(`#gcreate [data-ld="${one}"][data-d="1"]`).disabled, foot: document.querySelector('#gcreate .cfoot').textContent, 剩: B.LOADOUT_PTS - B.loadUsed(B.CB), 存了: JSON.parse(localStorage.getItem('zc-rt-build')).items }; });
+    t.check(ld.items[ld.one] === 3 && ld.items[ld.two] === 1 && ld.滿三個不能再加 && ld.foot.includes(`物品點數 剩 ${ld.剩}／10`) && JSON.stringify(ld.存了) === JSON.stringify(ld.items), '建立倖存者・物品：按「＋」加進清單、同一項最多 3 個、底下顯示剩餘點數，選的東西存在這台裝置', ld);
+    t.check(tabs.join() === '角色,屬性,物品' && cr.st.con === 5 && cr.st.str === 3 && cr.plus && cr.foot.includes('剩 0／8') && cr.foot.includes('生命 250') && cr.next === '下一步', '建立倖存者：分頁是角色、屬性、物品（物品 2026-12-16 加的）；每項最高 5、總共 8 點，用完「＋」全部停用；底下顯示剩餘點數與生命', [tabs, cr]);
     await q.click('#go'); await until(q, () => !document.getElementById('load') && __G.gt > .1, null, 60000);
     const inGame = await q.evaluate(() => { const s = document.getElementById('set'); return { set: s.hidden && !s.classList.contains('top') && s.parentNode === document.getElementById('bag').parentNode, mhp: __G.P.mhp, con: __G.ST.CHAR.attr.con, str: __G.ST.CHAR.attr.str }; });
+    { const bag = await q.evaluate(() => ({ items: Object.fromEntries(__G.INV.items.map(i => [i.id, i.n])), melee: __G.INV.melee, 頭像: document.getElementById('face').classList.contains('pic') && document.getElementById('face').src.startsWith('data:image/jpeg') }));
+      t.check(bag.items[ld.one] === 3 && bag.items[ld.two] === 1 && bag.melee === ld.two && bag.items.fal === 1 && bag.頭像, '開始新的一局：背包裡有選的物品（原本的開局裝備也還在），帶的近戰武器直接拿在手上，左上角是自己的頭像', bag); }
     t.check(inGame.set && inGame.mhp === 250 && inGame.con === 5 && inGame.str === 3, '按「下一步」開始單人：配的點數生效（體質 5 → 生命 250），設定頁回到遊戲介面那一層', inGame);
     const s2 = await q.evaluate(() => { document.getElementById('tSet').click(); const b = document.getElementById('sQuit'), r = { 有: !b.hidden, 字: b.textContent, 說明: !document.getElementById('sQuitN').hidden }; document.getElementById('setX').click(); return r; });
     t.check(s2.有 && s2.字 === '回到選單' && s2.說明, '設定（遊戲中打開）：有「回到選單」，旁邊寫明這一局的進度會消失', s2);

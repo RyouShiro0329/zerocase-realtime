@@ -23,6 +23,7 @@ run('存檔與讀檔', async t => {
   t.check(await p.evaluate(() => document.getElementById('msg').innerText.includes('已存檔')), '訊息欄寫「已存檔」');
   const sv = await p.evaluate(() => { const s = __G.SV.read(), me = s.team[s.host]; return { t: s.t, fat: me.ch.fat, hp: me.ch.hp, floors: Object.keys(s.fl) }; });
   t.check(Math.abs(sv.t - before.t) < 120 && Math.abs(sv.fat - 72.5) < .5 && sv.hp === before.hp, '存的是躺下那一刻：時間、疲勞（還沒恢復）、生命', { sv, before });
+  await p.evaluate(() => { const B = __G.BD, k = Object.keys(B.LOADOUT).find(k => B.LOADOUT[k].c === 1 && !__G.INV.items.some(i => i.id === k)); B.bumpItem(k, 2); B.save(); window.__k = k; localStorage.setItem('zc-test-ld', k); });   // 角色資料裡帶著開局物品（T-015）：下面讀檔時不能再發一次
   // 重開網頁：點倖存者先問
   await p.reload(); await p.waitForSelector('#enterNoFs:not([disabled])', { timeout: 90000 }); await p.click('#enterNoFs'); await p.waitForSelector('#mpHost');
   await p.click('#ghome [data-cat="custom"]');
@@ -37,6 +38,8 @@ run('存檔與讀檔', async t => {
   t.check(after.floor === before.floor && Math.hypot(after.x - before.x, after.z - before.z) < .05, '回到上次躺下的位置', { before, after });
   t.check(Math.abs(after.t - sv.t) < 60 && Math.abs(after.fat - 72.5) < .5, '時間、疲勞跟存檔一樣', after);
   t.check(after.xp === 340 && after.spent === 1 && after.int === 3 && after.hp === before.hp && after.mhp === before.mhp && after.infect === 12, '經驗、點數、屬性、生命、感染都讀回來了', after);
+  { const ld = await p.evaluate(() => { const k = localStorage.getItem('zc-test-ld'); return { k, 角色資料還帶著: __G.BD.CB.items[k], 背包裡: __G.INV.items.filter(i => i.id === k).reduce((a, i) => a + i.n, 0) }; });
+    t.check(ld.k && ld.角色資料還帶著 === 2 && ld.背包裡 === 0, '讀檔不會再發一次開局物品（開局物品只在新的一局給）', ld); }
   t.check(after.ammo === 37 && after.fire === 'pistol' && after.mag === 4 && after.cond && Math.round(after.cond[0]) === 61, '背包、手上的槍、彈匣、槍的狀態都讀回來了', after);
   t.check(after.spot === true && after.gi.includes('med×3'), '搜過的點、地上的東西都還在', after);
   t.check(after.dead === before.dead && after.alive.length === before.alive && after.alive.includes(17), '敵人的死活、血量照存檔（不會重生）', { before, after });

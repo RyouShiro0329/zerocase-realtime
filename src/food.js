@@ -83,13 +83,11 @@ export const FOOD = {
   cookie: { hun: 10, thi: -4, t: 5, verb: '吃' },
   noodle: { hun: 11, thi: -8, t: 6, verb: '吃' },
   chips: { hun: 12, thi: -4, t: 5, verb: '吃' },
-  // 罐頭（T-031 第二個 PR）：冷吃就可以，但要用開罐器或刀打開（open：開罐器的秒數；刀要 knifeT 秒）；吃完留下空罐
-  can_stew: { hun: 10, t: 4, open: true, leaves: 'tin', verb: '吃' },
-  can_beans: { hun: 10, t: 4, open: true, leaves: 'tin', verb: '吃' },
+  // 罐頭（T-031 第二個 PR）：冷吃就可以，吃完留下空罐。罐頭有拉環，不需要工具（主人 2026-12-15：開罐器整個拿掉）
+  can_stew: { hun: 10, t: 4, leaves: 'tin', verb: '吃' },
+  can_beans: { hun: 10, t: 4, leaves: 'tin', verb: '吃' },
 };
 FOOD.cola.leaves = 'tin';   // 可樂罐也能當煮水的容器（主人 2026-12-15）
-// 開罐頭：開罐器（不會用掉）或野戰軍刀（比較慢）
-export const OPEN = { opener: 'opener', knives: ['fieldKnife'], knifeT: 10 };
 // 營火煮食（T-031 第二個 PR，主人選 A＋B）：營火旁、身上有容器才能煮。鍋子不會用掉；空罐只能煮水，而且比較慢
 // boil：把一瓶生水煮沸變成乾淨的水；pasta、rice：一定要煮才能吃，用掉一瓶水（生水也行，煮過就乾淨了），飢餓 +30
 export const COOK = {
