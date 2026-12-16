@@ -510,6 +510,10 @@ run('單人基本操作', async t => {
     const sw2 = await p.evaluate(() => ({ 背包: !document.getElementById('bag').hidden, 裝備頁: __G.equipOpen, 暫停: __G.paused }));
     t.check(sw1.背包 && !sw1.裝備頁 && !sw2.背包 && sw2.裝備頁 && sw2.暫停, '裝備頁的「背包」和背包的「裝備」互相切換', { sw1, sw2 });
     t.check(swSnd.split(',').includes('click') && !swSnd.includes('ui_click') && !swSnd.includes('zipper') && bagSnd.join() === 'zipper', '介面按鈕聲是短的一聲（click），不再用文字版那個兩下的按鈕聲；背包、裝備頁互相切換不播拉鍊聲，打開背包一聲拉鍊（主人 2026-12-14）、關背包完全沒有聲音（主人 2026-12-17）', { 切換時: swSnd, 開關背包: bagSnd });
+    // 開了馬上關：打開背包的拉鍊聲也要跟著停，不能拖到關掉以後還在響（主人 2026-12-17 錄影）
+    const cut = await p.evaluate(async () => { const S = [], st = AudioScheduledSourceNode.prototype.stop, sa = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { S.push(this); return sa.apply(this, a); }; let n = 0; AudioScheduledSourceNode.prototype.stop = function (...a) { if (S.includes(this)) n++; return st.apply(this, a); };
+      const was = !document.getElementById('bag').hidden; if (was) document.getElementById('bagX').click(); S.length = 0; n = 0; document.getElementById('bBag').click(); const 播 = S.length; document.getElementById('bagX').click(); AudioBufferSourceNode.prototype.start = sa; AudioScheduledSourceNode.prototype.stop = st; return { 播, 停: n }; });
+    t.check(cut.播 === cut.停, '開了馬上關背包：拉鍊聲跟著停，不會拖到關掉以後', cut);
     const shut = await p.evaluate(() => { const o = {}, $ = id => document.getElementById(id), q = [['設定', 'tSet', 'setX'], ['裝備', 'tEq', 'equX'], ['角色', 'mChr', 'chrX'], ['狀態', 'tSt', 'tSt']]; document.querySelectorAll('#equ:not([hidden]) #equX, #bag:not([hidden]) #bagX').forEach(b => b.click());
       for (const [n, a, b] of q) { __G.PLAYED.length = 0; $(a).click(); const 開 = __G.PLAYED.join(); __G.PLAYED.length = 0; $(b).click(); o[n] = [開, __G.PLAYED.join()]; } $('tEq').click(); return o; });
     t.check(Object.values(shut).every(([a, b]) => a === 'click' && b === ''), '打開設定、裝備、角色、狀態各一聲按鈕聲，關閉時完全沒有聲音（主人 2026-12-17）', shut);
