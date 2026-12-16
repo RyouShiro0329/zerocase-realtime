@@ -13,7 +13,7 @@ import { bindChar, openChar, closeChar, charOpen, renderChar } from './charui.js
 import { bindTop, renderTop, setOpen, openSet, closeSet, ddOpen, closeDD } from './topbar.js';
 import { bindEquip, openEquip, closeEquip, equipOpen, renderEquipPage } from './equipui.js';
 import { musicStart, musicTick, setMusic, musicState, MUSIC } from './music.js';
-import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, flameMat, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf, cacheOf } from './world.js';
+import { F, W, H, I, inb, U, hash, SOLID, OPQ, DOORS, applyDoors, solidAt, opaqueAt, opaqueP, wallShape, los, BLD, COMP, BH, CH, bakeChunk, LIGHTS, EMIT, FLAMES, SPOTMARK, animateDoors, LIT, M, box, flameMat, extraDecals, setFloor, ROOT, INDOOR, CUT, levelOf, cacheOf, PANES, glassOn, paneBroken, doorWreck, FRN, RECT } from './world.js';
 import { MP, initMP, asP, curRemote, relay, tick as mpTick, renderRemotes, clientUpdate, myShot, out as mpOut, hostFloor, menu as mpMenu, rename as mpRename, nameSync as mpNameSync, busy as mpBusy, mpTest, roomLabel as mpRoomLabel, hostOut } from './mp.js';
 import * as BD from './build.js';
 import { AV, setMine as avSet, fromFile as avFromFile } from './avatar.js';
@@ -22,7 +22,7 @@ import * as AC from './acct.js';
 import { bindAcct, renderAcct, openAcctPage } from './acctui.js';
 import { fbCore } from './net.js';
 import { BODY, attachBody, updateBody } from './body.js';
-import { breakDoor, landFire, landGoo, initEnemies, spawnEnemy, updateEnemies, renderEnemies, hearNoise, provoke, inGoo, EDEF, hazards, clearHazards, doorAhead } from './enemies.js';
+import { breakDoor, breakPane, hitThing, landFire, landGoo, initEnemies, spawnEnemy, updateEnemies, renderEnemies, hearNoise, provoke, inGoo, EDEF, hazards, clearHazards, doorAhead } from './enemies.js';
 
 // 樓層：從廢棄旅館三樓開始，走樓梯往下，出了一樓大門就是街區
 const FLOORS = window.__FLOORS, START_FLOOR = 'hotel_3f', NORENDER = /[?&]norender=1/.test(location.search);
@@ -59,28 +59,44 @@ const CAMDIR = new THREE.Vector3(1, 1.25, 1).normalize();
 let viewH = 7.5;
 const camT = new THREE.Vector3();
 let rt = null, dpr = 1;
+// 細像素畫風（主人 2026-12-16）：整個畫面用低畫素畫（短邊約 340 點，畫質「低」約 230 點），再整數倍放大；顏色分階、加網點、畫外框線。?px=0 是原本的畫面（留著比較）
+const PIX = !/[?&]px=0\b/.test(location.search);
 const post = new THREE.ShaderMaterial({
-  uniforms: { tC: { value: null }, tD: { value: null }, tFog: { value: null }, uInv: { value: new THREE.Matrix4() }, uMap: { value: new THREE.Vector2(W, H) }, uT: { value: 0 }, uRain: { value: 1 }, uExp: { value: 1.35 }, uRes: { value: new THREE.Vector2(1, 1) }, uHurt: { value: 0 }, uTired: { value: 0 } },
+  uniforms: { tC: { value: null }, tD: { value: null }, tFog: { value: null }, uInv: { value: new THREE.Matrix4() }, uMap: { value: new THREE.Vector2(W, H) }, uT: { value: 0 }, uRain: { value: 1 }, uExp: { value: 1.35 }, uRes: { value: new THREE.Vector2(1, 1) }, uHurt: { value: 0 }, uTired: { value: 0 }, uPix: { value: PIX ? 1 : 0 }, uFar: { value: 200 }, uMe: { value: new THREE.Vector3() } },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader: `precision highp float;varying vec2 vUv;
-uniform sampler2D tC,tD,tFog;uniform mat4 uInv;uniform vec2 uMap,uRes;uniform float uT,uRain,uExp,uHurt,uTired;
+uniform highp sampler2D tC,tD;uniform sampler2D tFog;uniform mat4 uInv;uniform vec2 uMap,uRes;uniform float uT,uRain,uExp,uHurt,uTired,uPix,uFar;uniform vec3 uMe;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float bayer(vec2 p){p=mod(floor(p),4.);float a=mod(p.x,2.),b=mod(p.y,2.),c=floor(p.x/2.),d=floor(p.y/2.);float m=mod(a*2.+b*3.-a*b*4.,4.),n=mod(c*2.+d*3.-c*d*4.,4.);return (m*4.+n+.5)/16.;}
+float dz(vec2 o){return texture2D(tD,vUv+o/uRes).x*uFar;}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){
  vec3 c=texture2D(tC,vUv).rgb;float d=texture2D(tD,vUv).x;
  vec4 wp=uInv*vec4(vUv*2.-1.,d*2.-1.,1.);wp/=wp.w;
  vec2 fg=texture2D(tFog,wp.xz/uMap).rg;float f=wp.y>.75?fg.g:fg.r;if(d>=.9999)f=0.;
+ float ink=0.,lit=0.;
+ if(uPix>.5){   // 外框線：正交鏡頭的深度是線性的，平面上二階差是 0；背後突然變遠＝外框線，折角往裡凹＝內線，往外突＝亮邊
+  float z=d*uFar,l=dz(vec2(-1.,0.)),r=dz(vec2(1.,0.)),u=dz(vec2(0.,1.)),b=dz(vec2(0.,-1.));
+  float far=max(max(l,r),max(u,b))-z,cx=l+r-2.*z,cy=u+b-2.*z;
+  ink=smoothstep(.14,.22,max(cx,cy))*.72;lit=smoothstep(.012,.03,max(cx,cy))*(1.-smoothstep(.14,.2,max(cx,cy)));ink=max(ink,smoothstep(.014,.035,max(-cx,-cy))*(1.-smoothstep(.2,.3,max(-cx,-cy)))*.34);if(far>20.)ink*=.6;}
+ // 室內的暗處：像素分階後太暗會整片變黑，所以整體提亮，主角身邊再亮一點（uMe.z＝室內 1）
+ if(uPix>.5&&uMe.z>.5&&d<.9999)c*=1.7+2.*smoothstep(4.2,.4,distance(wp.xz,uMe.xy));
  vec3 col=aces(c*uExp);
+ if(uPix>.5){col*=1.-ink;col+=col*lit*.45;}
  float vis=smoothstep(.45,.95,f),seen=smoothstep(.04,.3,f);
- float l=dot(col,vec3(.3,.59,.11));vec3 mem=mix(vec3(l),col,.2)*.38*vec3(.82,.9,1.05);
+ float l=dot(col,vec3(.3,.59,.11));vec3 mem=uPix>.5?mix(vec3(l),col,.55)*.3*vec3(.9,.95,1.05):mix(vec3(l),col,.2)*.38*vec3(.82,.9,1.05);
  col=mix(mem*seen,col,vis);
+ if(uPix>.5){float y=dot(col,vec3(.3,.59,.11));col=max(vec3(0.),mix(vec3(y),col,1.18));col*=smoothstep(-.012,.05,y);}   // 顏色濃一點、黑的地方真的黑，不要灰灰霧霧的
  vec2 px=vUv*uRes;
- if(uRain>.5){vec3 r=vec3(0.);for(int k=0;k<3;k++){float s=1.+float(k)*.7;vec2 g=vec2(px.x,uRes.y-px.y)/vec2(8.*s,60.*s);g.y-=uT*(6.+float(k)*1.7);g.x+=g.y*.25;vec2 cl=floor(g),fr=fract(g);float hh=.15+.7*h(cl+float(k)*17.);float on=step(.55,h(cl+3.1));
+ if(uRain>.5&&uPix>.5){for(int k=0;k<2;k++){float s=1.+float(k)*.5;vec2 g=vec2(px.x,uRes.y-px.y)/vec2(11.*s,46.*s);g.y-=uT*(5.+float(k)*1.5);g.x+=g.y*.5;vec2 cl=floor(g),fr=fract(g);float w=11.*s,hh=floor(h(cl+float(k)*17.)*(w-1.))/w;col+=vec3(.6,.66,.75)*step(hh,fr.x)*step(fr.x,hh+.99/w)*step(.6,h(cl+3.1))*step(.2,fr.y)*step(fr.y,.48)*(.055-float(k)*.02);}}
+ else if(uRain>.5){vec3 r=vec3(0.);for(int k=0;k<3;k++){float s=1.+float(k)*.7;vec2 g=vec2(px.x,uRes.y-px.y)/vec2(8.*s,60.*s);g.y-=uT*(6.+float(k)*1.7);g.x+=g.y*.25;vec2 cl=floor(g),fr=fract(g);float hh=.15+.7*h(cl+float(k)*17.);float on=step(.55,h(cl+3.1));
   float ln=smoothstep(.05,0.,abs(fr.x-hh))*smoothstep(0.,.35,fr.y)*smoothstep(1.,.55,fr.y);r+=vec3(.6,.66,.75)*ln*on*(.075-float(k)*.02);}col+=r;}
  vec2 q=vUv-.5;col*=1.-dot(q,q)*.9;
  col=mix(col,col*vec3(1.,.35,.3)+vec3(.25,0.,0.)*length(q),uHurt*smoothstep(.2,.7,length(q)));
  col*=1.-uTired*smoothstep(.18,.62,length(q));
- col=pow(col,vec3(1./2.2));col+=(h(px+fract(uT))-.5)*.025;
+ col=pow(col,vec3(1./2.2));
+ if(uPix>.5){float m=max(col.r,max(col.g,col.b)),q=(bayer(gl_FragCoord.xy)-.5)*smoothstep(.04,.3,m);float n=floor(m*13.+q*.85+.5)/13.;n=mix(floor(m*26.+.5)/26.,n,smoothstep(.1,.28,m));col*=m>.004?mix(1.,n/m,.8):1.;col=floor(col*28.+q*.6+.5)/28.;}
+ else col+=(h(px+fract(uT))-.5)*.025;
  gl_FragColor=vec4(col,1.);}`
 });
 const postScene = new THREE.Scene(), postCam = new THREE.Camera();
@@ -88,12 +104,15 @@ postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
 let HQ = true;
 function resize() {
   const w = vw(), h = vh(); dpr = Math.min(devicePixelRatio || 1, HQ ? 1.75 : 1.1);
-  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+  const real = Math.min(devicePixelRatio || 1, 4), k = Math.max(1, Math.round(Math.min(w, h) * real / (HQ ? 340 : 230)));   // k：一個像素點佔螢幕幾格
+  if (PIX) dpr = real / k;
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); canvas.style.imageRendering = PIX ? 'pixelated' : '';
   root.style.setProperty('--k', clamp(Math.min(w / 800, h / 380), .7, 1.7).toFixed(3));   // 介面縮放
   canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
-  const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+  const pw = PIX ? canvas.width : Math.round(w * dpr), ph = PIX ? canvas.height : Math.round(h * dpr);
+  if (PIX) { canvas.style.width = pw * k / real + "px"; canvas.style.height = ph * k / real + "px"; }   // 剛好整數倍，像素格才不會大小不一
   if (rt) { rt.depthTexture.dispose(); rt.dispose(); }
-  rt = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: HQ ? 4 : 0 });
+  rt = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: HQ && !PIX ? 4 : 0, magFilter: PIX ? THREE.NearestFilter : THREE.LinearFilter, minFilter: PIX ? THREE.NearestFilter : THREE.LinearFilter });
   rt.depthTexture = new THREE.DepthTexture(pw, ph); rt.depthTexture.type = THREE.UnsignedIntType;
   post.uniforms.tC.value = rt.texture; post.uniforms.tD.value = rt.depthTexture; post.uniforms.uRes.value.set(pw, ph);
   updateCam();
@@ -121,7 +140,7 @@ skyLight();
 // 白天的街區整片算亮處（T-024 第二個 PR，主人 2026-12-14 選「街區跟著變，室內不變」）：你看得遠，敵人也更容易看到你；手電筒在大太陽下也不再顯眼。
 // 室內現在是暗的，是因為這個世界目前停電（世界狀態），不是因為晚上：之後恢復供電是另一條規則，到時候另外加，不要跟天色綁在一起。
 const dayLit = () => !INDOOR && FT.daylight(FT.clockOf().hour) >= .5;
-const flash = new THREE.SpotLight(0xfff1dc, 9, 13, .42, .55, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .2;
+const flash = new THREE.SpotLight(0xfff1dc, 9, 13, .42, .55, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.0006; flash.shadow.normalBias = .02; flash.shadow.camera.near = .2;
 scene.add(flash, flash.target);
 const muzzle = new THREE.PointLight(0xffd08a, 0, 7, 2); scene.add(muzzle);
 const POOL = []; for (let i = 0; i < 8; i++) { const p = new THREE.PointLight(0xffffff, 0, 6, 2); scene.add(p); POOL.push(p); }
@@ -203,13 +222,13 @@ function xpGot(v) {
 }
 function xpHud() { const L = XV.level(), a = XV.need(L), b = XV.need(L + 1); $('xpb').style.width = Math.min(100, (XV.XP.xp - a) / (b - a) * 100) + '%'; $('mChr').classList.toggle('on', XV.points() > 0); }
 xpHud();
-P.mesh = makeHuman({ pants: 0x2a3348, shirt: 0x5a4632, skin: 0xe8c4a8, hair: 0xd8b060, longHair: true, gun: true, rig: true, female: true, pack: true, model: 'player', keep: true }); scene.add(P.mesh); setTimeout(setGunLook);
+P.mesh = makeHuman({ pants: 0x2a3348, shirt: 0x5a4632, skin: 0xe8c4a8, hair: 0xd8b060, longHair: true, gun: true, rig: true, female: true, pack: true, model: 'maggie' }); scene.add(P.mesh); setTimeout(setGunLook);
 // 敵人：每個位置照地圖資料的 enemyId 生成（2026-12-10 起不再把街區的感染者換成其他種類測試）
 const Z = [];
 const r2 = v => Math.round(v * 100) / 100;
 function muzzleAt(x, z) { muzzle.position.set(x, .8, z); muzzle.intensity = 26; }
 function decalAt(k, x, z) { extraDecals.push({ k, x, y: z, s: Math.random() * 1e9 }); rebakeAround(x, z); }
-initEnemies({ updateBody, get scene() { return ACT; }, get P() { return MP.cur || P; }, Z, get isClient() { return MP.client; }, asP, onHaz: (k, a) => { if (MP.host) relay(['hz', k, a]); else if (MP.client && k === 'trapRm') mpOut(['hz', k, a]); }, get cam() { return cam; }, makeHuman, animHuman, los, astar: (...a) => astar(...a), moveUnit: (u, x, z) => moveUnit(u, x, z), collide: u => collide(u), solidAt, opaqueAt, get SOLID() { return SOLID; }, get OPQ() { return OPQ; }, inb, I, get LIGHTS() { return LIGHTS; },
+initEnemies({ updateBody, get scene() { return ACT; }, get P() { return MP.cur || P; }, Z, get isClient() { return MP.client; }, asP, onHaz: (k, a) => { if (MP.host) relay(['hz', k, a]); else if (MP.client && k === 'trapRm') mpOut(['hz', k, a]); }, get cam() { return cam; }, makeHuman, animHuman, los, astar: (...a) => astar(...a), moveUnit: (u, x, z) => moveUnit(u, x, z), collide: u => collide(u), solidAt, opaqueAt, get SOLID() { return SOLID; }, get OPQ() { return OPQ; }, get PANES() { return PANES; }, get indoor() { return INDOOR; }, glassOn, paneBroken, doorWreck, inb, I, get LIGHTS() { return LIGHTS; },
   hurt: (d, t) => { const r = curRemote(); if (r) { r.hp = Math.max(0, r.hp - d); relay(['hurt', d, t], r); return; } hurt(d, t); },
   log: (t, c) => { const r = curRemote(); if (r) relay(['log', t, c], r); else log(t, c); },
   play: (k, v, x, z, o) => { const r = curRemote(); if (x === undefined && r) { relay(['snd', k, v, null, null, o || 0], r); return; } if (x !== undefined) hear(x, z, o?.range || 18, k); if (ffMute && !RT.isBang(k)) return; const h = play(k, v, x, z, o); if (MP.host && x !== undefined && !(o && o.local)) relay(['snd', k, v, r2(x), r2(z), o || 0]); return h; },
@@ -238,7 +257,8 @@ function floorState() {
   st.z = Z.splice(0); Z.push(...keep); ACT = prevAct;
   st.spots = SPOTMARK.map(s => ({ ...s, x: s.cx - .5, y: s.cz - .5, done: false, name: s.o.name, text: s.o.interaction?.text || '', rewards: fixRewards(s.o.interaction?.rewards) }));
   st.gi = []; st.camps = [];
-  st.stairs = F.objects.filter(o => o.kind === 'stairs').map(o => { const fl = (o.targetFloor && o.targetFloor !== F.id) || o.blockText; return { x: fl ? o.x - 1 + o.w / 2 : o.x - .5, z: fl ? o.y - 1 + o.h / 2 : o.y - .5, ax: o.arrivalX - .5, az: o.arrivalY - .5, v: o.variant, name: o.name, to: o.targetFloor, r: Math.max(o.w, o.h) * .6, block: o.blockText || '', oneWay: o.oneWayText || '' }; });
+  st.stairs = F.objects.filter(o => o.kind === 'stairs').map(o => { const fl = (o.targetFloor && o.targetFloor !== F.id) || o.blockText; return { x: fl ? o.x - 1 + o.w / 2 : o.x - .5, z: fl ? o.y - 1 + o.h / 2 : o.y - .5, ax: o.arrivalX - .5, az: o.arrivalY - .5, v: o.variant, name: o.name, to: o.targetFloor, r: Math.max(o.w, o.h) * .6, block: o.blockText || '', oneWay: o.oneWayText || '', q: RECT.get(o) || null }; });
+  for (const s of st.stairs) if (s.q) { const [a, b, c, d] = s.q, mx = (a + c) / 2, mz = (b + d) / 2, f = [[mx, d + .3], [mx, b - .3], [c + .3, mz], [a - .3, mz]].find(([x, z]) => roomy(x, z)); if (f) [s.x, s.z] = f; }   // 樓梯本身擋住，目標點放在樓梯口前面   // q：樓梯實際佔的範圍（室內），站到邊上就能上下樓
   // 街區可以走回旅館（T-030，主人 2026-12-14：出去後還能回來）：入口在旅館門口旁邊，回到 1 樓西側門裡面（離出口遠一點，才不會一進門又被送出來）
   if (F.id === 'district_street' && FLOORS.hotel_1f) { const sp = F.objects.find(o => o.kind === 'spawn'), ex = FLOORS.hotel_1f.objects.find(o => o.kind === 'exit');
     if (sp && ex) { const x = sp.x - 1.5, z = sp.y - .9; st.stairs.push({ x, z, ax: ex.x + 1.2, az: ex.y - .5, v: 'door', name: '進去：旅館', to: 'hotel_1f', r: .7, block: '', oneWay: '', text: '你推開玻璃門，回到旅館的大廳。' });
@@ -252,16 +272,30 @@ const RW = { cloth: '布料', med: '急救藥', chemicals: '化學品', bandage:
 useFloorState();
 
 /* =============== 碰撞 =============== */
+// 牆與門照薄牆的形狀擋；室內家具照模型實際佔的範圍擋（world.js 的 FRN，主人 2026-12-17），不再用整格擋
 function collide(u) {
   const solid = u.blk || solidAt;
   const x0 = Math.floor(u.x) - 1, z0 = Math.floor(u.z) - 1;
   for (let y = z0; y <= z0 + 2; y++) for (let x = x0; x <= x0 + 2; x++) {
-    if (!solid(x, y)) continue;
-    for (const [x0, z0, x1, z1] of (inb(x, y) && wallShape(I(x, y))) || [[x, y, x + 1, y + 1]]) {
+    const ws = inb(x, y) && wallShape(I(x, y));
+    if (solid(x, y) && (!FRN || ws || !inb(x, y) || F.tiles[I(x, y)] === 'void')) for (const [x0, z0, x1, z1] of ws || [[x, y, x + 1, y + 1]]) {
       const nx = clamp(u.x, x0, x1), nz = clamp(u.z, z0, z1), dx = u.x - nx, dz = u.z - nz, d = Math.hypot(dx, dz);
       if (d < u.r) { if (d > 1e-5) { u.x = nx + dx / d * u.r; u.z = nz + dz / d * u.r; } else { const ox = u.x - (x0 + x1) / 2, oz = u.z - (z0 + z1) / 2; if (x1 - x0 < z1 - z0) u.x += ox >= 0 ? .02 : -.02; else u.z += oz >= 0 ? .02 : -.02; } }
     }
+    if (FRN && !u.blk && inb(x, y) && FRN[I(x, y)]) for (const q of FRN[I(x, y)]) {
+      const nx = clamp(u.x, q[0], q[2]), nz = clamp(u.z, q[1], q[3]), dx = u.x - nx, dz = u.z - nz, d = Math.hypot(dx, dz), r = Math.min(u.r, .2); if (d >= r) continue;   // 家具之間的走道窄，大隻的也只用 0.2
+      if (d > 1e-5) { u.x = nx + dx / d * r; u.z = nz + dz / d * r; continue; }
+      let b = null; for (const [ex, ez, dd] of [[q[0] - r, u.z, u.x - q[0]], [q[2] + r, u.z, q[2] - u.x], [u.x, q[1] - r, u.z - q[1]], [u.x, q[3] + r, q[3] - u.z]]) if ((!b || dd < b[2]) && roomy(ex, ez, r, q)) b = [ex, ez, dd];   // 人在家具裡面（讀舊存檔、換樓層）：從最近、站得住的那一邊出來
+      if (b) { u.x = b[0]; u.z = b[1]; }
+    }
   }
+}
+// 這一點站得住嗎：離牆、家具都有 r；skip：這一件不算
+function roomy(x, z, r = .2, skip = null) {
+  for (let y = Math.floor(z - r); y <= Math.floor(z + r); y++) for (let k = Math.floor(x - r); k <= Math.floor(x + r); k++) {
+    if (!inb(k, y)) return false; const i = I(k, y), ws = wallShape(i), hit = q => q !== skip && Math.hypot(x - clamp(x, q[0], q[2]), z - clamp(z, q[1], q[3])) < r - .004;
+    if (F.tiles[i] === 'void' || (solidAt(k, y) && ws && ws.some(hit)) || (FRN ? (FRN[i] || []).some(hit) : solidAt(k, y) && !ws)) return false; }
+  return true;
 }
 function moveUnit(u, dx, dz) { const steps = Math.ceil(Math.hypot(dx, dz) / .1) || 1; for (let i = 0; i < steps; i++) { u.x += dx / steps; u.z += dz / steps; collide(u); } }
 
@@ -387,6 +421,10 @@ function fire() {
   if (magOf() <= 0) { log(invCount(w.ammo) ? '沒子彈了，先裝填。' : '沒子彈了，背包裡也沒有這種彈藥。', '#e0a46a'); play('dryfire', .8); return; }
   stopRev(); P.burst = w.mode === 'burst' ? w.burst : 1; P.burstT = 0; aim.shotTgt = aim.tgt;
 }
+// 打破東西（主人 2026-12-16：門和窗戶玻璃都要能破壞）：子彈穿過玻璃就碎、繼續往前飛；木門吃傷害。隊友只送出去，房主結算
+function hitObj(o, dm) { const i = PANES.indexOf(o), a = i >= 0 ? ['p', i] : ['d', DOORS.indexOf(o)]; if (MP.client) mpOut(['brk', ...a, Math.round(dm)]); else hitThing(...a, dm); }
+const shutDoorAt = (x, z) => DOORS.find(d => !d.open && d.x === Math.floor(x) && d.y === Math.floor(z));
+const doorK = m => m === MELEE.fireaxe ? 1.6 : m === MELEE.crowbar ? 1.2 : m.cls === 'unarmed' ? .5 : .35;   // 近戰砸木門的倍率：斧頭、鐵撬快，拳頭、小刀慢
 function shoot() {
   if (P.srch) P.srch = null; stopRev();
   const w = W0(); if (!w || magOf() <= 0 || INV.jam[INV.firearm]) { P.burst = 0; play('dryfire', .7); return; }
@@ -401,15 +439,17 @@ function shoot() {
   const tk = clamp(aim.t / aimFull(w), 0, 1);   // 開槍當下瞄準線合起的比例（1＝合完，這一槍打中會爆頭）
   aim.off = (Math.random() * 2 - 1) * spread();   // 這一槍偏離瞄準方向的角度（測試會讀）
   const a0 = Math.atan2(aim.dz, aim.dx) + aim.off;   // 子彈在兩條瞄準線之間平均分布
-  play(w.fire, 1, undefined, undefined, { jit: .05 }); muzzle.position.set(P.x + Math.cos(a0) * .5, .8, P.z + Math.sin(a0) * .5); muzzle.intensity = 34;
+  play(w.fire, 1, undefined, undefined, { jit: .05 }); { let o = .5; while (o > 0 && !los(P.x, P.z, P.x + Math.cos(a0) * (o + .1), P.z + Math.sin(a0) * (o + .1))) o -= .1; muzzle.position.set(P.x + Math.cos(a0) * o, .8, P.z + Math.sin(a0) * o); } muzzle.intensity = 34;   // 貼牆開槍時火光不跑到牆後面
   if (w.shell) play(w.shell, .5, undefined, undefined, { delay: .25 + Math.random() * .2 });
-  const hits = new Map(), trs = [];
+  const hits = new Map(), trs = [], objs = new Map();
   for (let k = 0; k < w.pel; k++) {
     const a = a0 + (w.pel > 1 ? (Math.random() - .5) * 2 * w.pelSpread : 0), dx = Math.cos(a), dz = Math.sin(a);
     let ign = new Set([P]), pen = w.pen || 1, endx = 0, endz = 0, sx = P.x, sz = P.z;
     while (pen-- > 0) { const h = raycast(sx, sz, dx, dz, w.range * 1.3, ign); endx = h.x; endz = h.z; if (!h.unit) break; const far = Math.hypot(h.x - P.x, h.z - P.z) > w.range ? .55 : 1; hits.set(h.unit, (hits.get(h.unit) || 0) + rint(...w.dmg) * far); ign.add(h.unit); sx = h.x; sz = h.z; }
+    for (const g of glassOn(P.x, P.z, endx, endz)) objs.set(g, 99); { const d = shutDoorAt(endx + dx * .03, endz + dz * .03); if (d && d.o.variant !== 'auto') objs.set(d, (objs.get(d) || 0) + rint(...w.dmg) * (w.pel > 1 ? .65 : .5)); }
     tracer(P.x + dx * .4, P.z + dz * .4, endx, endz); trs.push([r2(P.x + dx * .4), r2(P.z + dz * .4), r2(endx), r2(endz)]);
   }
+  for (const [o, dm] of objs) hitObj(o, dm);
   myShot(w.fire, trs, [r2(P.x + Math.cos(a0) * .5), r2(P.z + Math.sin(a0) * .5)]);
   for (const [u, dm0] of hits) { const head = w.pel === 1 && tk >= 1 && u === st,   // 爆頭不擲骰：瞄準線合完（準心出現）那一槍打中鎖定的目標才算；沒合完只會打到身體或打空
     dm = Math.round(dm0 * (head ? 2 : 1)); const dx = u.x - P.x, dz = u.z - P.z, l = Math.hypot(dx, dz) || 1; damage(u, dm, dx / l, dz / l, head); log(head ? `爆頭。${u.name}${u.dead ? '直接倒下' : '晃了一下'}。（-${dm}）` : `命中${u.name}。（-${dm}）`, '#ffd0a0'); }
@@ -448,10 +488,12 @@ function punch() {
   if (P.downT > 0) return;
   if (P.srch) P.srch = null; stopRev(); const m = MELEE[INV.melee]; if (!m || P.punchCd > 0 || P.st < m.st || P.healT > 0 || P.swapT > 0) return; P.punchCd = ST.meleeCd(m); P.punchT = .3; P.st -= m.st; tiredMsg(FT.swing()); needMsg([FD.swing()]);
   // 範圍攻擊（T-027）：扇形裡的敵人全部打到，由近到遠傷害依序減少；牆後的打不到
-  const hits = meleeTargets(m, P.x, P.z, P.fx, P.fz, Z, e => los(P.x, P.z, e.x, e.z)); aim.mhit = hits.map(([e, k]) => [e.id, k]);   // 測試會讀
+  const hits = meleeTargets(m, P.x, P.z, P.fx, P.fz, Z, e => los(P.x, P.z, e.x, e.z) && !glassOn(P.x, P.z, e.x, e.z).size); aim.mhit = hits.map(([e, k]) => [e.id, k]);   // 測試會讀
   play(m.snd, hits.length ? 1 : .6, undefined, undefined, { rate: hits.length ? 1 : 1.25 });
   const base = rint(...m.dmg) * ST.meleeDmg(m) * FD.meleeK(), kb = ST.meleePush(m) * FD.meleeK();   // 餓壞了：近戰傷害、打退 −10%（T-031）
   for (const [e, k] of hits) { const dm = Math.round(base * k); damage(e, dm, P.fx, P.fz, false, { stag: m.stag * kb * k, push: .4 * kb * k }); log(`${m.verb}${e.name}身上。（-${dm}）`, '#ffd0a0'); }
+  if (!hits.length) for (let t = .2; t <= m.reach + .15; t += .05) {   // 沒打到人：砸前面的窗戶或關著的門
+    const x = P.x + P.fx * t, z = P.z + P.fz * t, d = shutDoorAt(x, z), p = !d && PANES.find(p => p.x === Math.floor(x) && p.y === Math.floor(z)); if (d || p) { if (d || !p.broken) hitObj(d || p, d && d.o.variant !== 'auto' ? base * doorK(m) : 99); break; } if (solidAt(Math.floor(x), Math.floor(z)) && opaqueP(x, z)) break; }
   makeNoise(P.x, P.z, 3.5);
 }
 // 掙扎（主人 2026-12-12）：被抱住時左右甩動左搖桿（電腦：A、D 或左右方向鍵輪流按，或空白鍵），每甩一次掙脫一點；跟切換鈕分開
@@ -960,8 +1002,9 @@ const asleep = u => !!u.sleep && !u.sleep.closing;   // 還在闔眼的不算睡
 function ffOn() { if (MP.client) return false; if (!MP.started) return asleep(P); const a = [P, ...MP.R.values()].filter(u => !u.dead && !u.out); return a.length > 0 && a.every(asleep); }
 // 這一層的床、沙發（地圖物件的座標從 1 開始，佔 w×h 格）
 // 洗手台（T-031）：每一層的 sink 物件；直接喝（沒消毒，感染）或用空瓶裝水帶走
+const boxOf = o => { const q = RECT.get(o); return q ? { x0: q[0], z0: q[1], x1: q[2], z1: q[3] } : { x0: o.x - 1, z0: o.y - 1, x1: o.x - 1 + (o.w || 1), z1: o.y - 1 + (o.h || 1) }; };   // 家具實際佔的範圍
 const SINKC = {};
-const sinkSpots = () => SINKC[F.id] || (SINKC[F.id] = F.objects.filter(o => o.kind === 'sink').map(o => ({ o, name: o.name || '洗手台', x0: o.x - 1, z0: o.y - 1, x1: o.x - 1 + (o.w || 1), z1: o.y - 1 + (o.h || 1) })));
+const sinkSpots = () => SINKC[F.id] || (SINKC[F.id] = F.objects.filter(o => o.kind === 'sink').map(o => ({ o, name: o.name || '洗手台', ...boxOf(o) })));
 function sinkNear() { let best = null; for (const s of sinkSpots()) { const cx = clamp(P.x, s.x0, s.x1), cz = clamp(P.z, s.z0, s.z1), d = Math.hypot(P.x - cx, P.z - cz); if (d <= ACT_R && los(P.x, P.z, cx, cz) && (!best || d < best.d)) best = { ...s, d }; } return best; }
 function sinkDrink() {
   if (P.healT > 0 || P.srch) return; if (FD.HT.thi >= 100) return log('你不渴。', '#e0a46a');
@@ -973,7 +1016,7 @@ function sinkFill() {
   if (!got.length) return; play('rummage', .6); makeNoise(P.x, P.z, 1.5); log(`你把空瓶都裝滿了自來水：${got.join('、')}。水沒有消毒過。`, '#c8b898'); if (bagOpen()) renderBag();
 }
 const RESTC = {};
-const restSpots = () => RESTC[F.id] || (RESTC[F.id] = F.objects.filter(o => o.kind === 'bed' || o.kind === 'sofa').map(o => ({ place: o.kind, name: o.name || RT.REST.placeName[o.kind], x0: o.x - 1, z0: o.y - 1, x1: o.x - 1 + (o.w || 1), z1: o.y - 1 + (o.h || 1) })));
+const restSpots = () => RESTC[F.id] || (RESTC[F.id] = F.objects.filter(o => o.kind === 'bed' || o.kind === 'sofa').map(o => ({ place: o.kind, name: o.name || RT.REST.placeName[o.kind], ...boxOf(o) })));
 // 現在可以睡在哪裡：身邊的床優先，再來沙發，都沒有就是地板
 function restPlace() {
   let best = null;
@@ -1078,7 +1121,7 @@ function packFloor(id) {
   const st = FST[id], c = cacheOf(id); if (!st || !c) return PEND[id] || null;
   return { z: (id === F.id ? Z : st.z).map(e => [e.type, r2s(e.x), r2s(e.z), Math.round(e.hp), e.mhp, e.dead ? 1 : 0, e.variant, e.name, e.state, e.armor || 0, e.mag || 0, r2s(e.fx), r2s(e.fz)]),
     sd: st.spots.map(s => s.done ? 1 : 0).join(''), gi: st.gi.map(g => [g.gid, g.id, g.n, g.mag ?? null, g.x, g.z, g.st || 0]), cf: st.camps.map(c => [c.id, c.x, c.z, Math.round(c.until)]),
-    dr: c.DOORS.map(d => [d.broken ? 2 : d.open ? 1 : 0, d.hp ?? null]), seen: st.seen ? SV.rle(st.seen) : '', bs: c.BLD.map((b, i) => b.seen ? i : -1).filter(i => i >= 0) };
+    dr: c.DOORS.map(d => [d.broken ? 2 : d.open ? 1 : 0, d.hp ?? null]), ...(c.PANES.some(p => p.broken) ? { pn: c.PANES.map(p => p.broken ? 1 : 0).join('') } : {}), seen: st.seen ? SV.rle(st.seen) : '', bs: c.BLD.map((b, i) => b.seen ? i : -1).filter(i => i >= 0) };
 }
 function restoreEnemies(list) {
   for (const a of list || []) { const [type, x, z, hp, mhp, dead, variant, name, state, armor, mag, fx, fz] = a; if (!EDEF[type]) continue;
@@ -1090,7 +1133,7 @@ function restoreFloor(st, p) {
   for (let i = 0; i < (p.sd || '').length; i++) if (p.sd[i] === '1') spotDone(F.id, i);
   for (const a of p.gi || []) if (ITEMS[a[1]]) giAdd(F.id, { gid: a[0], id: a[1], n: a[2], mag: a[3] ?? undefined, x: a[4], z: a[5], st: a[6] || 0 });
   for (const a of p.cf || []) campSet(a[0], a[1], a[2], a[3]);
-  (p.dr || []).forEach((v, i) => { const d = DOORS[i]; if (!d) return; if (v[1] != null) d.hp = v[1]; if (v[0] === 2) breakDoor(d, null, true); else { d.open = v[0] === 1; d.a = d.open ? 1 : 0; } }); applyDoors();
+  (p.dr || []).forEach((v, i) => { const d = DOORS[i]; if (!d) return; if (v[1] != null) d.hp = v[1]; if (v[0] === 2) breakDoor(d, null, true); else { d.open = v[0] === 1; d.a = d.open ? 1 : 0; } }); applyDoors(); for (let i = 0; i < (p.pn || '').length; i++) if (p.pn[i] === '1' && PANES[i]) breakPane(PANES[i], true);
   const sn = SV.unrle(p.seen, W * FV * H * FV); if (sn) st.seen = sn; for (const i of p.bs || []) if (BLD[i]) BLD[i].seen = 1;
 }
 // 存檔：單人躺下那一刻；連線是全隊都躺下、開始快轉那一刻（隊友躺下時把自己的角色送給房主）
@@ -1229,7 +1272,7 @@ function update(dt, now) {
   // —— 互動對象 ——（主人 2026-12-14：距離統一 1 公尺（ACT_R），而且要看得到，不能隔著牆；身邊不只一樣時按互動鈕跳清單，見 actMenu）
   actTarget = null; actList = [];
   if (!P.dead) {   // 瀕死時沒有互動對象
-    const see = (x, z) => los(P.x, P.z, x, z), put = (dist, a) => { a.dist = dist; a.ref = a.d || a.s || a.c || a.R || a.g || a.k; actList.push(a); };   // ref：這一樣到底是哪一個東西（清單點選時用它認，不靠文字：同名的東西、會變的文字都不會點到別的）
+    const see = (x, z) => los(P.x, P.z, x, z) && !glassOn(P.x, P.z, x, z).size, put = (dist, a) => { a.dist = dist; a.ref = a.d || a.s || a.c || a.R || a.g || a.k; actList.push(a); };   // ref：這一樣到底是哪一個東西（清單點選時用它認，不靠文字：同名的東西、會變的文字都不會點到別的）
     for (const d of DOORS) { if (d.broken) continue; const dd = Math.hypot(P.x - d.x - .5, P.z - d.y - .5); if (dd < ACT_R && (dd < .5 || see(P.x + (d.x + .5 - P.x) * (dd - .45) / dd, P.z + (d.y + .5 - P.z) * (dd - .45) / dd))) put(dd, { k: 'door',   // 關著的門本身擋視線：只看到門板前面那一段
       d, label: d.o.locked ? `查看${d.o.name}` : d.open ? `關上${d.o.name}` : `打開${d.o.name}` }); }
     for (const s of SPOTS) { if (s.done && !s.text) continue; const dd = Math.hypot(P.x - s.x - .5, P.z - s.y - .5); if (dd < ACT_R && see(s.x + .5, s.y + .5)) put(dd, s.done ? { k: 'reread', s, label: `再看一次：${s.name}` } : { k: 'spot', s, label: `搜索：${s.name}` }); }
@@ -1241,7 +1284,7 @@ function update(dt, now) {
     // 瀕死的隊友（T-022）：身上有急救包時最優先，而且不進清單，直接救（救人不能多一步）；沒有急救包時照距離，才撿得到他掉的東西
     for (const R of MP.R.values()) { if (!R.dead || R.out || R.f !== F.id) continue; const d0 = Math.hypot(P.x - R.x, P.z - R.z); if (d0 <= RS.REV.r && see(R.x, R.z)) put(invCount(RS.REV.item) ? -.5 : d0, { k: 'rev', R, label: `急救：${R.name}` }); }
     // 樓梯是一整塊區域，照原本離中心的距離算（人要走進那一塊才算，所以不用再看視線）
-    for (const s of STAIRS) { const dd = Math.hypot(P.x - s.x, P.z - s.z); if (dd < (s_isFloor(s) || s.block ? s.r + .3 : .8)) put(dd, { k: 'stairs', s, label: s.block ? '查看樓梯' : s_isFloor(s) ? s.name : s.v === 'ladder' ? '爬防火梯' : '下地鐵' }); }
+    for (const s of STAIRS) { const dd = s.q ? Math.hypot(P.x - clamp(P.x, s.q[0], s.q[2]), P.z - clamp(P.z, s.q[1], s.q[3])) : Math.hypot(P.x - s.x, P.z - s.z); if (dd < (s.q ? .7 : s_isFloor(s) || s.block ? s.r + .3 : .8) && (!s.q || see(clamp(P.x, s.q[0], s.q[2]), clamp(P.z, s.q[1], s.q[3])))) put(dd, { k: 'stairs', s, label: s.block ? '查看樓梯' : s_isFloor(s) ? s.name : s.v === 'ladder' ? '爬防火梯' : '下地鐵' }); }
     actList.sort((a, b) => a.dist - b.dist); actTarget = actList[0] || null;
   }
   // —— 旅館一樓大門 → 街區 ——
@@ -1277,7 +1320,22 @@ function updateLights(now) {
   for (const e of EMIT) { if (e.k === 'police') { const on = (s * 2.2 | 0) % 2; e.r.emissiveIntensity = on ? 3 : .2; e.b.emissiveIntensity = on ? .2 : 3; } if (e.k === 'exit') e.m.material.opacity = .5 + .4 * Math.sin(s * 3); }
 }
 // 擋住玩家的建築：剖開
+// 手電筒的光源放在身體前面多遠：貼著牆時往後退，離牆至少 0.2（影子從這麼遠才開始算），牆才擋得住光（主人 2026-12-17：太貼近時一半的光會穿過牆）
+function flashAt() {
+  const l = Math.hypot(P.fx, P.fz) || 1, fx = P.fx / l, fz = P.fz / l, need = .26;
+  for (let o = .2; o > -.5; o -= .05) {
+    const x = P.x + fx * o, z = P.z + fz * o; if (opaqueP(x, z)) continue; let ok = true;
+    for (const a of [-.44, -.22, 0, .22, .44]) { const c = Math.cos(a), s = Math.sin(a), dx = fx * c - fz * s, dz = fz * c + fx * s; for (let t = .04; ok && t <= need / c; t += .04) if (opaqueP(x + dx * t, z + dz * t)) ok = false; if (!ok) break; }
+    if (ok) return o;
+  }
+  return -.1;
+}
+// 自己的身體和手上的槍不擋自己的手電筒（光源退到身體裡時才不會整片變黑）
+function noFlashShadow(root) { root?.traverse(o => { if (!o.isMesh || o.userData.nfs) return; o.userData.nfs = true;
+  let n = null; o.onBeforeShadow = (r, ob, c, sc, g) => { if (sc === flash.shadow.camera) { n = g.drawRange.count; g.drawRange.count = 0; } }; o.onAfterShadow = (r, ob, c, sc, g) => { if (n !== null) { g.drawRange.count = n; n = null; } }; }); }
+let nfsT = 0;
 function updateCutaway(dt) {
+  if ((nfsT -= dt) <= 0) { nfsT = .5; noFlashShadow(P.mesh); }
   if (INDOOR) return;
   for (const b of BLD) b.cutT = 0;
   const cpi = COMP[I(P.x | 0, P.z | 0)]; if (cpi >= 0) BLD[cpi].cutT = 1;
@@ -1316,7 +1374,7 @@ function frame(now) {
   animateDoors(dt);
   // 光
   moon.position.set(camT.x - 10, 25, camT.z + 6); moon.target.position.copy(camT);
-  flash.visible = flOn && !P.dead; flash.position.set(P.x + P.fx * .2, .78, P.z + P.fz * .2); flash.target.position.set(P.x + P.fx * 4, .2, P.z + P.fz * 4);
+  flash.visible = flOn && !P.dead; { const o = flashAt(); flash.position.set(P.x + P.fx * o, .78, P.z + P.fz * o); } flash.target.position.set(P.x + P.fx * 4, .2, P.z + P.fz * 4);
   muzzle.intensity *= .6;
   setListener(P.x, P.z); updateLights(now); updateCutaway(dt || .016); CUT.value.set(P.x, P.z, INDOOR ? 1 : 0, 0);
   for (const f of FLAMES) { f.quaternion.copy(cam.quaternion); f.material.uniforms.uT.value = now / 1000; }
@@ -1326,7 +1384,7 @@ function frame(now) {
   if (!NORENDER && !asleep(P)) { renderer.setRenderTarget(rt); renderer.render(scene, cam); }   // 睡著時畫面是黑的，不畫 3D，把時間留給快轉（還在闔眼時照畫）
   const calls = renderer.info.render.calls; renderer.setRenderTarget(null); window.__calls = calls;
   post.uniforms.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
-  post.uniforms.uT.value = now / 1000; post.uniforms.uRain.value = rainOn && !INDOOR ? 1 : 0; post.uniforms.uHurt.value = P.hurtT / .6 + (P.hp < 60 ? .35 + .15 * Math.sin(now / 250) : 0);
+  post.uniforms.uMe.value.set(P.x, P.z, INDOOR ? 1 : 0); post.uniforms.uT.value = now / 1000; post.uniforms.uRain.value = rainOn && !INDOOR ? 1 : 0; post.uniforms.uHurt.value = P.hurtT / .6 + (P.hp < 60 ? .35 + .15 * Math.sin(now / 250) : 0);
   { const v = FT.vig(); tiredV += (v - tiredV) * Math.min(1, (dt || .016) * 1.5); post.uniforms.uTired.value = tiredV * (.8 + .08 * Math.sin(now / 900)); }   // 疲勞（T-024）：非常累時畫面邊緣變暗，慢慢暗下來、微微起伏
   skyLight();
   if (P.sleep?.closing) { closeP = Math.min(1, (performance.now() - closeAt) / 1000 / RT.CLOSE.t); closeV = RT.closeCurve(closeP); if (closeP >= 1) { P.sleep.closing = false; closeV = 0; $('slp').hidden = false; slpHud(); } }
@@ -1456,7 +1514,7 @@ async function enterFloor(id, ax, az, text, fromNet) {
   await wait(60); $('fade').classList.remove('on'); paused = false; last = performance.now(); switching = false;
   if (text) log(text);
 }
-initMP({ ff: () => ffOn(), hostCamp, FT, xpGive, xpGot, hostRevive, revDone, revivedBy, teamWipe, dieOut, hear: (x, z, R, k) => hear(x, z, R, k), P, Z, aim, scene, act: () => ACT, floor: () => F.id, makeHuman, animHuman, updateBody, log, play, groan, hurt, damage, makeNoise, moveUnit, tracer, muzzleAt, decal: decalAt, shake: v => { camShake = Math.max(camShake, v); }, DOORS: () => DOORS, applyDoors, enterFloor, switching: () => switching, card, begin: me => startGame(me), teamChar, claimFor, cont: () => !!CONT, solidAt, flOn: () => flOn, hostLoot, clientLoot, lootSync, applyLootSync, srch: () => P.srch ? Math.min(1, P.srch.t / P.srch.dur) : P.rev ? Math.min(1, P.rev.t / P.rev.dur) : P.healT > 0 ? 1 - P.healT / P.healMax : 0 });
+initMP({ ff: () => ffOn(), hostCamp, FT, xpGive, xpGot, hostRevive, revDone, revivedBy, teamWipe, dieOut, hear: (x, z, R, k) => hear(x, z, R, k), P, Z, aim, scene, act: () => ACT, floor: () => F.id, PANES: () => PANES, makeHuman, animHuman, updateBody, log, play, groan, hurt, damage, makeNoise, moveUnit, tracer, muzzleAt, decal: decalAt, shake: v => { camShake = Math.max(camShake, v); }, DOORS: () => DOORS, applyDoors, enterFloor, switching: () => switching, card, begin: me => startGame(me), teamChar, claimFor, cont: () => !!CONT, solidAt, flOn: () => flOn, hostLoot, clientLoot, lootSync, applyLootSync, srch: () => P.srch ? Math.min(1, P.srch.t / P.srch.dur) : P.rev ? Math.min(1, P.rev.t / P.rev.dur) : P.healT > 0 ? 1 - P.healT / P.healMax : 0 });
 // 第一次看到某種敵人：顯示舊版立繪與特性
 const sighted = new Set(), banQ = []; let banT = 0;
 function firstSight(e) { if (sighted.has(e.type)) return; sighted.add(e.type); banQ.push(e); }
@@ -1524,4 +1582,4 @@ function startGame(me) {
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { AC, FD, starve, sinkNear, cookMenu, startCook, get dream() { return DRM.map(d => d.t); }, SV, saveGame, get loaded() { return LOADED; }, get cont() { return !!CONT; }, BD, hasSnd, sfxState, mpBusy, mpTest, get actList() { return actList.map(a => a.label); }, get actMenu() { return actMenu(); }, get actLabel() { return actLabel(); }, dropRaw, RT, restMenu, startRest, wakeUp, restPlace, campBuild, campFeed, get camps() { return camps(); }, get ffOn() { return ffOn(); }, get faintV() { return faintV; }, tileLit, FT, get runAnim() { return !!P.mesh?.userData.rig?.run; }, PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { hitThing, hitObj, visAt: (x, z) => visibleAt(x, z), roomy, collide, get FRN() { return FRN; }, RECT, F3D: () => F, get panes() { return PANES; }, AC, FD, starve, sinkNear, cookMenu, startCook, get dream() { return DRM.map(d => d.t); }, SV, saveGame, get loaded() { return LOADED; }, get cont() { return !!CONT; }, BD, hasSnd, sfxState, mpBusy, mpTest, get actList() { return actList.map(a => a.label); }, get actMenu() { return actMenu(); }, get actLabel() { return actLabel(); }, dropRaw, RT, restMenu, startRest, wakeUp, restPlace, campBuild, campFeed, get camps() { return camps(); }, get ffOn() { return ffOn(); }, get faintV() { return faintV; }, tileLit, FT, get runAnim() { return !!P.mesh?.userData.rig?.run; }, PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };

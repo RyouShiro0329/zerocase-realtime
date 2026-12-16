@@ -21,6 +21,9 @@ export function initAudio() {
   if (!loading) { synthAll(); loading = true; for (const [k, u] of Object.entries(DATA.sfx)) fetch(u).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { BUF[k] = buf; if (k === 'rain' && rainWanted) rain(true); }).catch(() => { }); }
   return AC;
 }
+// 切到別的程式、關掉網頁的那一刻就停掉所有聲音（雨聲、音效），不會被切斷成爆音，也不會在背景繼續響；回來再接著播（主人 2026-12-17）
+if (typeof window !== 'undefined' && window.addEventListener) { for (const [t, ev] of [[document, 'visibilitychange'], [window, 'pagehide']]) t.addEventListener(ev, e => { if (!AC) return; if (document.hidden || e.type === 'pagehide') AC.suspend().catch(() => { }); else AC.resume().catch(() => { }); });
+window.addEventListener('pageshow', () => { if (AC && !document.hidden) AC.resume().catch(() => { }); }); }
 // 舊版沒有的聲音用程式合成：撞門、木門碎裂、玻璃、爆炸、嘶吼、捕獸夾、揮擊破風、倒地
 function synthAll() {
   const R = AC.sampleRate, mk = (sec, f) => { const n = Math.floor(sec * R), b = AC.createBuffer(1, n, R), d = b.getChannelData(0); let lp = 0, ph = 0; for (let i = 0; i < n; i++) { const t = i / R; const r = f(t, Math.random() * 2 - 1, v => (lp += (v - lp) * .08), dph => (ph += dph / R)); d[i] = r; } let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] *= .89 / (m || 1); return b; };
@@ -58,14 +61,14 @@ export function setListener(x, z) { L.x = x; L.z = z; }
 export const PLAYED = [];   // 最近要求播放的音效名稱（瀏覽器測試用；沒有音效裝置時也照記）
 export function play(k, vol = 1, x, z, opt = {}) {
   PLAYED.push(k); if (PLAYED.length > 40) PLAYED.shift();
-  if (!AC || !BUF[k]) return null;
+  if (!AC || !BUF[k] || document.hidden) return null;
   if (x !== undefined) { const d = Math.hypot(x - L.x, z - L.z), R = opt.range || 18; vol *= Math.max(0, 1 - d / R) ** 1.3; if (vol < .01) return null; }
   const s = AC.createBufferSource(); s.buffer = BUF[k]; s.loop = !!opt.loop;
   s.playbackRate.value = opt.rate || (1 + (Math.random() - .5) * (opt.jit ?? .08));
   const g = AC.createGain(); g.gain.value = vol * master; s.connect(g);
   if (x !== undefined && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, ((x - L.x) - (z - L.z)) * .07)); g.connect(p); p.connect(out()); }
   else g.connect(out());
-  s.start(AC.currentTime + (opt.delay || 0)); return { s, g };
+  s.start(AC.currentTime + (opt.delay || 0), opt.from || 0); return { s, g };
 }
 let rainNode = null, rainWanted = false;
 export function rain(on) { rainWanted = on; if (on && !rainNode && BUF.rain) rainNode = play('rain', .12, undefined, undefined, { loop: true, rate: 1 }); else if (!on && rainNode) { try { rainNode.s.stop(); } catch (e) { } rainNode = null; } }
@@ -243,8 +246,12 @@ function renderMod() {
 // 從裝備頁按「改裝」：直接打開那把槍的改裝頁（T-028）
 // quiet === true：從裝備頁切換過來，不算真的打開、關上背包，不播開關背包的聲音（主人 2026-12-14）；按鈕直接綁 closeBag 時傳進來的是事件，不算
 export function openMod(id, quiet) { modGun = id; modOpen = null; openBag(quiet); }
-export function openBag(quiet) { if (quiet !== true) play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
-export function closeBag(quiet) { modGun = null; modOpen = null; if ($('bag').hidden) return; if (quiet !== true) play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
+// 打開背包的聲音前半秒很小聲，最大聲的一段常常落在按「關閉」的那一刻，聽起來像關閉鈕自己有聲音（主人 2026-12-17 錄影）：跳過空白、關背包時把它停掉
+let zipH = null;
+function stopZip() { if (!zipH || !AC) return; const { s, g } = zipH, t = AC.currentTime; zipH = null; try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + .03); s.stop(t + .04); } catch (e) { } }
+export function openBag(quiet) { if (quiet !== true) { stopZip(); zipH = play('zipper', .7, undefined, undefined, { from: .28 }); } $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
+export function closeBag() {   // 關背包不出聲（主人 2026-12-17）
+  modGun = null; modOpen = null; if ($('bag').hidden) return; stopZip(); $('bag').hidden = true; hooks.onClose?.(); }
 function esc(s) { return String(s).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
 const equipped = id => INV.firearm === id || INV.melee === id;
 export function renderBag() {

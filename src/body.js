@@ -1,4 +1,4 @@
-// 人物模型。玩家、隊友、所有敵人的身體都是用 Blender（MakeHuman）產生的模型（tools/blender/gen.py → assets/models/mh-*.json），遊戲裡換衣服的色、疊上配件與感染者的外觀；
+// 人物模型。玩家、隊友、所有敵人的身體都是用 Blender產生的模型（assets/models/mh-*.json），遊戲裡換衣服的色、疊上配件與感染者的外觀；麥琪照主人的三視圖做（tools/blender/maggie/），其他人用 MakeHuman（tools/blender/gen.py）；
 // 模型檔讀不到時改用程式產生的身體（buildOnSkeleton），動作檔也讀不到時才是方塊人。身體都
 // 建在 Quaternius 動作庫的骨架上，播放動作庫的動作；槍也是程式產生的，雙手用反向運動抓在槍上。
 // 原本方塊人的關節（armR、gun…）保留當「狀態來源」：animHuman／postAnim 照舊寫角度，updateBody 讀它來判斷有沒有在瞄準。
@@ -125,10 +125,39 @@ function makeHold(spine, dy = 0) {
 }
 // Blender 產生的模型（tools/blender/gen.py 輸出的 JSON）：頂點、頂點色、骨頭權重，加上每根骨頭的位置
 // 部位代號（tools/blender/gen.py 的 PART）：0 皮膚、1 上衣、2 褲子、3 鞋、4 頭毛、5 眼、6 帽子
+// 麥琪的模型（tools/blender/maggie/ 照主人的三視圖做的）：衣服的血跡、布紋和臉用兩張貼圖，頭毛的紋路用算的。材質 kind（info 的第 2 欄）對照 tools/blender/maggie/lib.py 的 KIND
+// aTex：x、y＝衣服貼圖的位置（頭毛是每一片的橫向、縱向），z＝1 前後都貼、2 只貼正面、3 只貼背面、4 頭毛
+const HERO_PARS = `uniform sampler2D uFace, uCloth; varying vec3 vT, vL, vLN; varying vec2 vI;
+float hh(vec3 p) { p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float ns(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(hh(i), hh(i + vec3(1, 0, 0)), f.x), mix(hh(i + vec3(0, 1, 0)), hh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hh(i + vec3(0, 0, 1)), hh(i + vec3(1, 0, 1)), f.x), mix(hh(i + vec3(0, 1, 1)), hh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+`;
+const HERO_COLOR = `{ vec3 c = vColor.rgb; float k = vI.y;
+if (k > 19.5) { vec2 uv = vec2(vL.x / .2 + .5, (vL.y - 1.52) / .2); c = mix(c, texture2D(uFace, uv).rgb, smoothstep(.05, .35, normalize(vLN).z) * step(uv.y, 1.)); }
+else if (vT.z > .5 && vT.z < 3.5) { bool bk = vT.z > 2.5 || (vT.z < 1.5 && vLN.z < 0.); c = texture2D(uCloth, vec2(bk ? 1. - vT.x : vT.x, vT.y)).rgb * .92; }
+else if (vT.z > 3.5) { float s = vI.x * .37 + c.g * 91., s1 = ns(vec3(vT.x * 9. + s, vT.y * 1.6, s)), s2 = ns(vec3(vT.x * 22. + s, vT.y * 2.4, s + 9.)); c *= .94 + .12 * s2; c = mix(c, c * vec3(.74, .63, .58), smoothstep(.6, .8, s1) * .35); c *= .9 * mix(.8, 1., smoothstep(0., .16, vT.y)) * (1. - .12 * smoothstep(.3, .5, abs(vT.x - .5))); }
+diffuseColor.rgb = diffuse * pow(max(c, 0.), vec3(2.2)); }`;
+const texOf = f => { const t = new THREE.TextureLoader().load(f); t.anisotropy = 4; return t; };
+function heroMat(n) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 }), U = { uFace: { value: texOf(`assets/models/${n}-face.webp`) }, uCloth: { value: texOf(`assets/models/${n}-cloth.webp`) } };
+  U.uCloth.value.flipY = false;
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, U);
+    s.vertexShader = 'attribute vec3 aTex; attribute vec2 aInf; varying vec3 vT, vL, vLN; varying vec2 vI;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = aTex; vI = aInf; vL = position; vLN = normal;');
+    s.fragmentShader = HERO_PARS + s.fragmentShader.replace('#include <color_fragment>', HERO_COLOR); };
+  m.customProgramCacheKey = () => 'hero'; return m;
+}
+function heroMesh(j, dec) {
+  const n = j.verts, g = new THREE.BufferGeometry(), F = (s, T, k, d) => { const a = dec(s, T), o = new Float32Array(n * k), w = a.length / n; for (let i = 0; i < n; i++) for (let q = 0; q < k; q++) o[i * k + q] = a[i * w + q] / d; return new THREE.BufferAttribute(o, k); };
+  const inf = dec(j.info, Uint8Array), col = F(j.color, Uint8Array, 3, 255), tex = F(j.tex, Uint16Array, 3, 1);
+  for (let i = 0; i < n; i++) { const kd = inf[i * 3 + 1], ao = kd === 3 ? 1 : kd === 18 ? .8 + .2 * inf[i * 3 + 2] / 255 : .3 + .7 * inf[i * 3 + 2] / 255; for (let q = 0; q < 3; q++) col.array[i * 3 + q] *= ao; tex.array[i * 3] /= 65535; tex.array[i * 3 + 1] /= 65535; }
+  g.setAttribute('position', F(j.position, Int16Array, 3, 4000)); g.setAttribute('normal', F(j.normal, Int8Array, 3, 127)); g.setAttribute('color', col); g.setAttribute('aTex', tex); g.setAttribute('aInf', F(j.info, Uint8Array, 2, 1));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Array.from(dec(j.skinIndex, Uint8Array)), 4)); g.setAttribute('skinWeight', F(j.skinWeight, Uint8Array, 4, 255)); g.setIndex(new THREE.BufferAttribute(dec(j.index, Uint16Array), 1));
+  j.hero = g; j.mat = heroMat(j.name); return j;
+}
 const meshLoads = {};
 function loadMesh(name) {
   const dec = (b64, T) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
   return meshLoads[name] = meshLoads[name] || fetch(`assets/models/mh-${name}.json`).then(r => r.json()).then(j => {
+    if (j.tex) return heroMesh(j, dec);
     const g = new THREE.BufferGeometry(), c8 = dec(j.color, Uint8Array), col = new Float32Array(c8.length), c = new THREE.Color();
     for (let i = 0; i < c8.length; i += 3) { c.setRGB(c8[i] / 255, c8[i + 1] / 255, c8[i + 2] / 255, THREE.SRGBColorSpace); col[i] = c.r; col[i + 1] = c.g; col[i + 2] = c.b; }
     const w8 = dec(j.skinWeight, Uint8Array), w = new Float32Array(w8.length); for (let i = 0; i < w8.length; i++) w[i] = w8[i] / 255;
@@ -141,11 +170,11 @@ function loadMesh(name) {
     for (const p in j.mean) j.mean[p] = Math.max(j.mean[p] / cnt[p], 1e-4);
     return j; });
 }
-// 同一個模型換色、加配件後的版本（同樣的外觀只做一次）。o.keep：衣服、頭毛照模型原本的色（麥琪）
+// 同一個模型換色、加配件後的版本（同樣的外觀只做一次）
 function variantGeo(mm, o) {
   const key = 'mh' + mm.name + JSON.stringify(o); if (geoCache.has(key)) return geoCache.get(key);
   const src = mm.col, col = new Float32Array(src), pos = mm.geo.attributes.position, c = new THREE.Color(), n = mm.partOf.length, neck = mm.R.neck_01.y + .02, RED = new THREE.Color(0xb01616), BLOOD = new THREE.Color(0x4a0606);
-  const tint = { 1: o.keep ? null : o.shirt, 2: o.keep ? null : o.pants, 4: o.keep ? null : o.hair, 6: o.hat, 0: o.veins ? o.skin : null };
+  const tint = { 1: o.shirt, 2: o.pants, 4: o.hair, 6: o.hat, 0: o.veins ? o.skin : null };
   for (let v = 0; v < n; v++) {
     const p = mm.partOf[v], i = v * 3, t = tint[p], y = pos.getY(v);
     if (o.mask && y > neck) { c.set(o.mask); const k = (src[i] + src[i + 1] + src[i + 2]) / 3 / mm.mean[p]; col[i] = c.r * k; col[i + 1] = c.g * k; col[i + 2] = c.b * k; continue; }
@@ -177,7 +206,7 @@ export function attachBody(g, o) {
   Promise.all([loadAnims(), MODE === 'mh' && o.model ? loadMesh(o.model).catch(e => (console.warn('模型檔讀取失敗，改用程式產生的身體', e), null)) : null]).then(([gl, mm]) => {
     const m = cloneSkinned(gl.scene), b = {}; for (const n of MIX_BONES) b[n] = m.getObjectByName(n);
     if (mm) for (const n of MIX_BONES) { if (n === 'pelvis' || !mm.joints[n]) continue; b[n].parent.updateWorldMatrix(true, false); b[n].position.copy(b[n].parent.worldToLocal(new THREE.Vector3(...mm.joints[n]))); }   // 骨架的關節移到這個模型的關節位置
-    const mesh = new THREE.SkinnedMesh(mm ? variantGeo(mm, look) : buildOnSkeleton(gl, look), bodyMat); m.add(mesh); m.updateMatrixWorld(true);
+    const mesh = new THREE.SkinnedMesh(mm ? mm.hero || variantGeo(mm, look) : buildOnSkeleton(gl, look), mm?.mat || bodyMat); m.add(mesh); m.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(MIX_BONES.map(n => b[n]))); mesh.castShadow = true; mesh.frustumCulled = false;
     const holds = makeHold(b.spine_03, mm ? mm.joints.upperarm_l[1] - gl.rest.upperarm_l.y : 0);
     for (const n in o.bones || {}) b[n].scale.setScalar(o.bones[n]);   // 特別粗長的手臂（巨噬者、收割者）

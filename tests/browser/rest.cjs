@@ -124,6 +124,8 @@ run('休息與營火', async t => {
   t.check(await until(p, () => __G.camps.length === 1 && __G.camps[0].on === true, null, 300000), '生好火：腳邊多了一堆燒著的營火');
   const c1 = await p.evaluate(() => { const c = __G.camps[0], I = __G.INV.items, n = id => I.filter(i => i.id === id).reduce((a, i) => a + i.n, 0); return { wood: n('firewood'), lighter: n('lighter'), h: __G.RT.hoursLeft(c), lit: __G.tileLit(c.x, c.z), d: Math.hypot(c.x - __G.P.x, c.z - __G.P.z) }; });
   t.check(c1.wood === 2 && c1.lighter === 1 && near(c1.h, 4, .2), '用掉一份木柴、打火機還在；一份燒 4 小時', c1);
+  // 營火生在人的前面，可能跟人站的地方不同格、本來的亮度不一樣（3 樓重新擺設後就是這樣）：基準要量營火那一格，不是人站的那一格
+  const litC = await p.evaluate(() => { const c = __G.camps[0], on = c.on; c.on = false; const v = __G.tileLit(c.x, c.z); c.on = on; return v; });
   t.check(c1.lit && c1.d <= .8, '營火旁算亮處', { 生火前這裡亮不亮: lit0, ...c1 });
   await p.evaluate(() => { const c = __G.camps[0]; __G.tp(c.x + .35, c.z + .35); });
   t.check(await until(p, () => __T.has('添柴：營火'), null, 15000), '走到營火旁：互動鈕變成「添柴」', await p.evaluate(() => __T.txt()));
@@ -155,7 +157,7 @@ run('休息與營火', async t => {
   // 熄掉、重新點
   await p.evaluate(() => { __G.camps[0].until = __G.FT.NOW.s - 1; });
   t.check(await until(p, () => __G.camps[0].on === false && __T.has('點火'), null, 15000), '燒完就熄：互動鈕變成「點火」', await p.evaluate(() => [__G.camps[0].on, __T.txt()]));
-  t.check(await p.evaluate(() => { const c = __G.camps[0]; return __G.tileLit(c.x, c.z); }) === lit0, '熄掉以後不再照亮', lit0);
+  t.check(await p.evaluate(() => { const c = __G.camps[0]; return __G.tileLit(c.x, c.z); }) === litC, '熄掉以後不再照亮', { 這一格本來亮不亮: litC });
   await p.evaluate(() => { __G.invTake('lighter', 1); __T.act(); });
   t.check(await p.evaluate(() => __G.camps[0].on === false && !__G.RT.burning(__G.camps[0])) && (await msg()).includes('打火機'), '沒有打火機：熄掉的火點不起來', await msg());
   await p.evaluate(() => { __G.invAdd('lighter', 1); __T.act(); });

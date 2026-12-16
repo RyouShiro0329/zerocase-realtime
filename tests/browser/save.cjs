@@ -16,8 +16,11 @@ run('存檔與讀檔', async t => {
     const live = G.Z.filter(e => e.dead); live[0].dead = false; live[0].hp = 17; live[0].state = 'idle'; live[0].x = P.x + 7; live[0].z = P.z;   // 一隻活的（離遠一點，免得不能睡）
     for (const e of G.Z) if (e !== live[0]) { e.state = 'idle'; }
     const d = G.doors.find(d => !d.o.locked && !d.broken); d.open = !d.open; G.applyDoors();
+    // 打得破的門窗（這批新做的）：打破一片玻璃、一扇門，讀回來還是破的
+    G.hitThing('p', 0, 9999); const bd = G.doors.findIndex(x => x !== d && !x.o.locked && !x.broken && !x.open); G.hitThing('d', bd, 9999); window.__brk = { pane: G.panes[0].broken, door: bd, doorBroken: G.doors[bd].broken };
     return { x: P.x, z: P.z, hp: P.hp, mhp: P.mhp, t: G.FT.NOW.s, ammo: G.INV.items.find(i => i.id === 'ammo9').n, dead: G.Z.filter(e => e.dead).length, alive: G.Z.filter(e => !e.dead).length, door: G.doors.indexOf(d), open: d.open, floor: G.floor, gi: G.gi.length, runs: +localStorage.getItem('zc-rt-runs') };
   });
+  await p.evaluate(() => localStorage.setItem('zc-test-brk', JSON.stringify(window.__brk)));
   await p.evaluate(() => __G.startRest('nap'));
   t.check(await until(p, () => __G.SV.has(), null, 15000), '躺下那一刻自動存檔');
   t.check(await p.evaluate(() => document.getElementById('msg').innerText.includes('已存檔')), '訊息欄寫「已存檔」');
@@ -44,6 +47,8 @@ run('存檔與讀檔', async t => {
   t.check(after.spot === true && after.gi.includes('med×3'), '搜過的點、地上的東西都還在', after);
   t.check(after.dead === before.dead && after.alive.length === before.alive && after.alive.includes(17), '敵人的死活、血量照存檔（不會重生）', { before, after });
   t.check(await p.evaluate(i => __G.doors[i].open, before.door) === before.open, '門的開關照存檔');
+  { const k = JSON.parse(await p.evaluate(() => localStorage.getItem('zc-test-brk'))), r = await p.evaluate(k => ({ 玻璃: __G.panes[0].broken, 門: __G.doors[k.door].broken }), k);
+    t.check(k.pane && k.doorBroken && r.玻璃 && r.門, '打破的玻璃和門，讀檔後還是破的', { 存之前: k, 讀回來: r }); }
   t.check(after.runs === before.runs, '讀檔不算新的一局（遊玩次數不加）', after);
   t.check(after.msg.includes('回到上次躺下的地方'), '訊息欄寫著回到上次躺下的地方');
   // 新的一局：要再確認一次，確認後刪掉
