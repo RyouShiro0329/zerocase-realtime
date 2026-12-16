@@ -172,19 +172,18 @@ function onMsg(from, o) {
   if (o.k === 'av') return onAv(from, o);
   if (o.k === 'hello' && MP.host) { if (typeof o.dev === 'string') MP.dev.set(from, o.dev.slice(0, 24)); if (MP.started) sendStart(from); }   // dev：裝置編號，讀檔時認出上次的隊友（T-024 第三個 PR）
 }
-// 頭像（T-015，照文字版）：隊友進房間時送給房主，房主記下來再轉給其他人；有人連上時房主把手上所有人的頭像（含自己的）送給他
+// 頭像（T-015，照文字版）：隊友連上房主時把自己的頭像送過去（沒有就送 null）；房主記下來、轉給其他人，再把手上所有人的頭像（含自己的）回給他。
+// 由隊友先開口、房主才回：轉送模式下連線可能比 bindNet 還早建立，房主在連上那一刻主動送的話隊友還沒開始聽，會收不到（2026-12-16 mp-relay 測試發現）
 function onAv(from, o) {
   if (o.d != null && !avOk(o.d)) return;
-  if (MP.host) { avPeer(from, o.d); MP.net.bcast({ k: 'av', id: from, d: o.d || null }, false, from); }
+  if (MP.host) { avPeer(from, o.d); MP.net.bcast({ k: 'av', id: from, d: o.d || null }, false, from);
+    if (AV.mine) MP.net.send(from, { k: 'av', id: MP.net.me, d: AV.mine });
+    for (const [pid, d] of AV.peers) if (pid !== from) MP.net.send(from, { k: 'av', id: pid, d }); }
   else if (from === MP.net.hostId && typeof o.id === 'string' && o.id !== MP.net.me) avPeer(o.id, o.d);
   else return;
   if (!MP.started) { el('mpBox').dataset.h = ''; lobby(); }
 }
-function avLink(id) {
-  if (MP.client) { if (id === MP.net.hostId) MP.net.send(id, { k: 'av', d: AV.mine || null }); return; }
-  if (AV.mine) MP.net.send(id, { k: 'av', id: MP.net.me, d: AV.mine });
-  for (const [pid, d] of AV.peers) if (pid !== id) MP.net.send(id, { k: 'av', id: pid, d });
-}
+function avHello(id) { if (MP.client && MP.net && id === MP.net.hostId) MP.net.send(id, { k: 'av', d: AV.mine || null }); }
 function hostEv(from, ev) {
   const R = MP.R.get(from), [t] = ev;
   if (t === 'dmg') { const [, id, dm, dx, dz, head, stag, push] = ev, e = H.Z.find(e => e.id === id); if (!e || e.dead) return; MP.cur = R || null; try { H.damage(e, dm, dx, dz, head, { stag, push }); } finally { MP.cur = null; } }
@@ -315,12 +314,13 @@ function bindNet(net) {
   net.on('msg', onMsg);
   net.on('peers', () => { if (MP.net !== net) return; if (!MP.started) lobby();
     if (MP.host) { const others = net.roster.filter(x => !x.me); others.slice(MAXP - 1).forEach(x => net.send(x.id, { k: 'full' })); for (const x of others) if (MP.R.has(x.id)) remote(x.id, x.name); } });
-  net.on('link', id => { if (MP.net !== net) return; if (!MP.started) lobby(); if (MP.client && id === net.hostId) net.send(id, { k: 'hello', dev: devId() }); avLink(id); if (MP.host && MP.started) sendStart(id); });
+  net.on('link', id => { if (MP.net !== net) return; if (!MP.started) lobby(); if (MP.client && id === net.hostId) net.send(id, { k: 'hello', dev: devId() }); avHello(id); if (MP.host && MP.started) sendStart(id); });
   net.on('leave', id => { if (MP.net !== net) return; avPeer(id, null);
     if (MP.client && (id === net.hostId || !net.hostId)) { if (MP.started) H.card('房主離線了', '和房主的連線中斷，這一局結束。', '回到選單').then(() => location.reload()); else say('房主離開了房間。'); return; }
     const R = MP.R.get(id); if (R) { if (MP.started) H.log(`${R.name} 離開了。`, '#e0a46a'); dropRemote(id); }
     if (!MP.started) lobby();
   });
+  if (MP.client) for (const l of net.links.values()) if (l.direct || l.relay) avHello(l.id);   // 進到這裡之前就已經連上的（轉送模式）：補送一次
 }
 async function hostRoom(name) {
   if (busy()) return; hostRoom.busy = true; wait(true); try { await hostRoom2(name); } finally { hostRoom.busy = false; wait(false); }
