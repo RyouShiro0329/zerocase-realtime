@@ -12,6 +12,16 @@ run('旅館第一次造訪的流程', async t => {
         G.tp(x0, z0); return out; }
       return { 找不到: tried }; });
     t.check(r.家具 && !r.進到裡面, '走向家具會被擋在外面，不會穿進去', r); }
+  // 旅館停電（這批新做的）：室內不再有窗邊的月光
+  t.check(await p.evaluate(() => !__G.lights.some(L => L.k === 'moon')), '旅館停電：3 樓沒有窗邊的月光', await p.evaluate(() => [...new Set(__G.lights.map(L => L.k))]));
+  // 搜索點的亮光（這批新做的）：站到看得到的地方會閃，搜過以後不再閃
+  { const i = await p.evaluate(() => __G.spots.findIndex(s => !s.done && s.m && s.vx != null)), x0 = await p.evaluate(() => [__G.P.x, __G.P.z]);
+    await p.evaluate(i => { const s = __G.spots[i]; __G.tp(s.vx, s.vz); }, i);
+    const flash = await until(p, i => __G.spots[i].m.visible, i, 15000);
+    await p.evaluate(i => __G.spotDone(__G.floor, i), i);
+    const off = await p.evaluate(i => new Promise(r => { let on = false, n = 0; const f = () => { on ||= __G.spots[i].m.visible; if (++n < 300) requestAnimationFrame(f); else r(!on); }; f(); }), i);
+    await p.evaluate(([i, x, z]) => { __G.spots[i].done = false; __G.tp(x, z); }, [i, ...x0]);   // 還原：後面的流程還要搜這個點
+    t.check(i >= 0 && flash && off, '搜索點：站到看得到的地方會閃一下亮光，搜過以後不再閃', { 第幾個: i, 有閃: flash, 搜過後不閃: off }); }
   const act = async (name, verb = '搜索') => {
     const ok = await p.evaluate(n => { const s = __G.spots.find(s => s.name === n); if (!s) return false; const x = s.x + .5, z = s.y + .5; for (const [dx, dz] of [[.7, 0], [-.7, 0], [0, .7], [0, -.7]]) if (!__G.solid(Math.floor(x + dx), Math.floor(z + dz))) { __G.tp(x + dx, z + dz); return true; } return false; }, name);
     if (!ok) return '找不到位置';
