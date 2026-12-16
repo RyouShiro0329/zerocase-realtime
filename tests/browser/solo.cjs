@@ -511,9 +511,17 @@ run('單人基本操作', async t => {
     t.check(sw1.背包 && !sw1.裝備頁 && !sw2.背包 && sw2.裝備頁 && sw2.暫停, '裝備頁的「背包」和背包的「裝備」互相切換', { sw1, sw2 });
     t.check(swSnd.split(',').includes('click') && !swSnd.includes('ui_click') && !swSnd.includes('zipper') && bagSnd.join() === 'zipper', '介面按鈕聲是短的一聲（click），不再用文字版那個兩下的按鈕聲；背包、裝備頁互相切換不播拉鍊聲，打開背包一聲拉鍊（主人 2026-12-14）、關背包完全沒有聲音（主人 2026-12-17）', { 切換時: swSnd, 開關背包: bagSnd });
     // 開了馬上關：打開背包的拉鍊聲也要跟著停，不能拖到關掉以後還在響（主人 2026-12-17 錄影）
+    await p.keyboard.press('ShiftLeft'); await until(p, () => !!__G.audioCtx() && __G.hasSnd('zipper'), null, 30000);   // 聲音要等使用者操作過才會開始載入：按一下鍵盤，等拉鍊聲載好（沒載好會變成 0 播 0 停，等於沒檢查）
     const cut = await p.evaluate(async () => { const S = [], st = AudioScheduledSourceNode.prototype.stop, sa = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { S.push(this); return sa.apply(this, a); }; let n = 0; AudioScheduledSourceNode.prototype.stop = function (...a) { if (S.includes(this)) n++; return st.apply(this, a); };
-      const was = !document.getElementById('bag').hidden; if (was) document.getElementById('bagX').click(); S.length = 0; n = 0; document.getElementById('bBag').click(); const 播 = S.length; document.getElementById('bagX').click(); AudioBufferSourceNode.prototype.start = sa; AudioScheduledSourceNode.prototype.stop = st; return { 播, 停: n }; });
-    t.check(cut.播 === cut.停, '開了馬上關背包：拉鍊聲跟著停，不會拖到關掉以後', cut);
+      document.querySelectorAll('#equ:not([hidden]) #equX, #bag:not([hidden]) #bagX').forEach(b => b.click()); S.length = 0; n = 0; document.getElementById('bBag').click(); const 播 = S.length; document.getElementById('bagX').click(); AudioBufferSourceNode.prototype.start = sa; AudioScheduledSourceNode.prototype.stop = st; return { 播, 停: n }; });
+    t.check(cut.播 === 1 && cut.停 === 1, '開了馬上關背包：拉鍊聲跟著停，不會拖到關掉以後', cut);
+    // 關掉頁面不准把背景音樂切成 Boss 戰鬥曲（主人 2026-12-17：按關閉、取消後的「蹬蹬蹬」是 Boss 曲被瞬間開到最大聲再淡掉）
+    // 要用真的滑鼠點（瀏覽器在畫面開頭處理輸入，接著畫畫面時的時間比按鈕裡記的時間早）；在 evaluate 裡呼叫 .click() 測不出來
+    await p.evaluate(() => { window.__BGM = []; const op = HTMLMediaElement.prototype.play; window.__BGMop = op; HTMLMediaElement.prototype.play = function () { __BGM.push(this.src.split('/').pop()); return op.apply(this); }; });
+    const bgmMode = [];
+    for (const [a, b] of [['#bBag', '#bagX'], ['#tSet', '#setX'], ['#mChr', '#chrX'], ['#bBag', '#bagX']]) { await p.click(a); await p.waitForTimeout(200); await p.click(b); for (let i = 0; i < 4; i++) { await p.waitForTimeout(50); bgmMode.push(await p.evaluate(() => __G.musicState().mode)); } }
+    const bgm = await p.evaluate(m => { HTMLMediaElement.prototype.play = window.__BGMop; return { 播放: __BGM, 模式: [...new Set(m)] }; }, bgmMode);
+    t.check(!bgm.播放.includes('bgm_boss.mp3') && bgm.模式.join() === 'explore', '開關背包、設定、角色：背景音樂一直是探索曲，不會突然播 Boss 戰鬥曲', bgm);
     const shut = await p.evaluate(() => { const o = {}, $ = id => document.getElementById(id), q = [['設定', 'tSet', 'setX'], ['裝備', 'tEq', 'equX'], ['角色', 'mChr', 'chrX'], ['狀態', 'tSt', 'tSt']]; document.querySelectorAll('#equ:not([hidden]) #equX, #bag:not([hidden]) #bagX').forEach(b => b.click());
       for (const [n, a, b] of q) { __G.PLAYED.length = 0; $(a).click(); const 開 = __G.PLAYED.join(); __G.PLAYED.length = 0; $(b).click(); o[n] = [開, __G.PLAYED.join()]; } $('tEq').click(); return o; });
     t.check(Object.values(shut).every(([a, b]) => a === 'click' && b === ''), '打開設定、裝備、角色、狀態各一聲按鈕聲，關閉時完全沒有聲音（主人 2026-12-17）', shut);
