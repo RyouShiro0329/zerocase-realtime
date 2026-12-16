@@ -2,7 +2,7 @@
 module.exports = {
   info: "'第 ' + G.FT.clockOf().day + ' 天 ' + G.FT.hhmm() + '｜鏡頭 ' + G.cam.zoom + ' 倍'",
   buttons: [
-    { label: '鏡頭拉近', run: 'G.cam.zoom = G.cam.zoom >= 4 ? 1 : G.cam.zoom + 1; G.cam.updateProjectionMatrix();' },
+    { label: '鏡頭拉近', run: 'G.cam.zoom = G.cam.zoom >= 3 ? 1 : G.cam.zoom + 1; G.cam.updateProjectionMatrix();' },
     { label: '鏡頭還原', run: 'G.cam.zoom = 1; G.cam.updateProjectionMatrix();' },
     { label: '中午', run: 'G.FT.setHour(12);' },
     { label: '晚上', run: 'G.FT.setHour(22);' },
