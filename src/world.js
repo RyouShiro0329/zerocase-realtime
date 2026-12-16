@@ -1,5 +1,6 @@
 // 街區世界：地圖規則、連續地面（分塊烘焙）、立體建築、物件模型、光源
 import FURN from '../data/furn.json';
+import { AUTO, POINT, makeGlint } from './glint.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -442,7 +443,7 @@ export function buildObjects() {
   for (const o of F.objects) {
     const x0 = o.x - 1, y0 = o.y - 1, cx = o.px ?? x0 + o.w / 2, cz = o.pz ?? y0 + o.h / 2, horiz = o.w >= o.h, L = Math.max(o.w, o.h), Wd = Math.min(o.w, o.h);
     const rot = horiz ? 0 : Math.PI / 2, jit = (hash(x0, y0, 4) - .5) * .18, g = new THREE.Group();
-    if (INDOOR && indoorObj(o, g, x0, y0, cx, cz, L, Wd, rot)) { settle(o, g, x0, y0); spotFor(o, g.position.x, g.position.z); continue; }
+    if (INDOOR && indoorObj(o, g, x0, y0, cx, cz, L, Wd, rot)) { settle(o, g, x0, y0); spotFor(o, g.position.x, g.position.z, false, g); continue; }
     switch (o.kind) {
       case 'car': case 'taxi': case 'police': case 'wreck': {
         const one = o.w === 1 && o.h === 1, len = one ? 2.2 : L * .95, wid = .92;
@@ -570,6 +571,7 @@ function settle(o, g, x0, y0) {
     if (back && ok(back)) { flush(g, back); if (k !== 'bed' && k !== 'nightstand') { const s = SIDE[back].filter(ok); if (s.length === 1) flush(g, s[0], .02, x0 + .5, y0 + .5); } }
     if (b) { const s = Math.sign(b.x - o.x); g.position.x += s * .28; }   // 床頭櫃靠到床邊
   }
+  if (o.face || k === 'bed') BACK.set(o, o.face || o.head); else if (WALLED.has(k)) { const q = measure(g), d = Object.keys(DIRS).find(d => { const f = wallFace((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, d); return f != null && Math.abs(f - q[EDGE[d]]) < .05; }); if (d) BACK.set(o, d); }
   const q = measure(g); RECT.set(o, q);
   if (GHOST.has(k) || !(o.blocksMove || k === 'stairs' || k === 'luggage' || k === 'cart')) return;
   SOLIDS.push(q);
@@ -585,10 +587,18 @@ function bakeSolids() {
 }
 // 可調查的物件：上方浮一顆黃色菱形
 function hasInteract(o) { const it = o.interaction; return !!it && it.enabled !== false && !!(it.text || it.rewards?.some(r => r.kind)); }
-function spotFor(o, cx, cz, force) {
+const BACK = new WeakMap();   // 靠牆的家具背對哪一邊（亮光放在另一邊）
+function spotFor(o, cx, cz, force, g0) {
   if (!force && (!hasInteract(o) || ['door', 'stairs', 'exit', 'enemy', 'spawn'].includes(o.kind))) return;
-  const m = new THREE.Mesh(new THREE.OctahedronGeometry(.09), new THREE.MeshBasicMaterial({ color: 0xffd878 })); m.position.set(cx, .6, cz); m.userData.dyn = true; OBJ.add(m);
-  SPOTMARK.push({ o, m, x: o.x - 1, y: o.y - 1, cx, cz });
+  const p = POINT[F.id + ':' + o.name]; let gx = cx, gz = cz, gy = .5 * U;
+  if (p) { [gx, gz] = p.at; gy = p.at[2] * U; if (p.from) [cx, cz] = p.from;
+    if (p.prop && INDOOR) { const [k, x, z, f] = p.prop, g = new THREE.Group(); furn(k, g, true); g.position.set(x, 0, z); if (f) { g.rotation.y = FACE[f]; flush(g, f); } OBJ.add(g); }
+  } else {
+    const q = RECT.get(o), a = AUTO[o.kind]; if (q && a) { const b = BACK.get(o), w = (q[2] - q[0]) / 2, d = (q[3] - q[1]) / 2; gx = (q[0] + q[2]) / 2; gz = (q[1] + q[3]) / 2; if (b) { gx -= DIRS[b][0] * w * a[1]; gz -= DIRS[b][1] * d * a[1]; }
+      gy = a[0] === null ? (g0 ? g0.position.y : 0) + .04 : a[0] * U; }
+  }
+  const m = makeGlint(gx, gy, gz); OBJ.add(m);
+  SPOTMARK.push({ o, m, x: o.x - 1, y: o.y - 1, cx, cz, q: INDOOR && p === undefined && RECT.get(o) || null, gx, gy, gz, gp: hash(o.x, o.y, 77) * .9 });
 }
 // 室內家具（尺寸用公尺換算：1 公尺 = U 單位）
 const mU = v => v * U;
