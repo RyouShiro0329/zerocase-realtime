@@ -62,9 +62,12 @@ const besideSpot = (p, i) => p.evaluate(i => { const s = __G.spots[i], x = s.x +
 const nearestSpot = (p, needLoot) => p.evaluate(need => { const P = __G.P; let bi = -1, bd = 1e9; __G.spots.forEach((s, i) => { if (s.done || (need && !s.rewards.length)) return; const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.z); if (d < bd) { bd = d; bi = i; } }); return bi; }, needLoot);
 // 等到條件成立（測試機用軟體算圖，遊戲時間可能比真實時間慢，不要用固定秒數）
 const nap = () => new Promise(r => setTimeout(r, 200));   // 每 0.2 秒再看一次（這是輪詢的間隔，不是「等固定秒數就當作好了」）
-async function until(p, fn, arg, ms = 20000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await p.evaluate(fn, arg)) return true; await nap(); } return false; }
+// 等待上限的倍數：GitHub 上（CI=true）和本機用 THROTTLE 模擬慢機器時，until、untilDo（gameTime 經過 until）的上限自動乘 3，
+// 各測試檔寫的秒數不用一個一個改（主人 2026-12-16：PR #47 在 GitHub 慢機器上 hotel、food 都因為上限不夠失敗）。只放寬上限，條件一個都沒改；等到了就馬上往下，通過時不會變慢。
+const SLOW = (process.env.CI === 'true' || process.env.THROTTLE) ? 3 : 1;
+async function until(p, fn, arg, ms = 20000) { ms *= SLOW; const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await p.evaluate(fn, arg)) return true; await nap(); } return false; }
 // 同上，但條件在測試這一邊算（要同時看兩頁、或要呼叫別的工具時用）
-async function untilDo(f, ms = 20000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await nap(); } return false; }
+async function untilDo(f, ms = 20000) { ms *= SLOW; const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await nap(); } return false; }
 // 等遊戲時間走過 sec 秒（用來確認「這段時間內沒有發生某件事」；慢機器上遊戲時間走得比真實時間慢，所以不用真實秒數）
 const gameTime = async (p, sec, ms = 30000) => { const g0 = await p.evaluate(() => __G.gt); return until(p, a => __G.gt - a[0] >= a[1], [g0, sec], ms); };
 // 圓形按鈕（2026-12-10 方案 A）：每一顆都在畫面內、彼此不重疊、不壓到右下角的滑動圈
