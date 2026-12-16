@@ -26,7 +26,9 @@ function build(fs_) {
   // 3) 開口（兩個走廊相接、拱門）
   for (const [x, y] of fs_.open || []) tiles[I(x, y)] = near(x, y);
   // 4) 窗
-  for (const [x0, y0, x1, y1] of fs_.windows || []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tiles[I(x, y)] === 'wall') styles[I(x, y)] = 'window';
+  for (const [x0, y0, x1, y1] of fs_.windows || []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tiles[I(x, y)] === 'wall') {
+    const w = (a, b) => inb(a, b) && tiles[I(a, b)] === 'wall'; if ((w(x - 1, y) || w(x + 1, y)) && (w(x, y - 1) || w(x, y + 1))) throw new Error(`${fs_.id} 的窗戶（${x},${y}）開在兩面牆相接的地方`);
+    styles[I(x, y)] = 'window'; }
   // 5) 物件
   let n = 0; const objects = [];
   const base = { rotation: 0, direction: 0, blocksMove: false, blocksLOS: false, visualRotation: 0, state: '', locked: false, condition: '', targetFloor: '', targetObject: '', arrivalX: null, arrivalY: null, enemyId: '', initialState: 'default' };

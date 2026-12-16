@@ -30,11 +30,15 @@ for (const o of F.objects) {
   for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) { if (!inb(x0 + i, y0 + j)) continue; if (o.blocksMove && !INDOOR) SOLID[I(x0 + i, y0 + j)] = 1;   // 室內的家具照模型實際佔的範圍算（settle）
     if (o.blocksLOS) OPQ[I(x0 + i, y0 + j)] = 1; }
 }
-// 窗戶：擋人、不擋視線，子彈會打破它（窗外是黑的，主人 2026-12-17：不用看到外面）
-PANES = []; if (INDOOR) F.tiles.forEach((t, i) => { if (t !== 'wall' || F.styles[i] !== 'window') return; PANES.push({ i, x: i % W, y: (i / W) | 0, hp: PANE_HP, broken: false }); OPQ[i] = 0; });
+// 窗戶：擋人，打得破。對外的窗戶跟牆一樣擋視線（窗外全黑，主人 2026-12-17）；只有兩邊都是室內的玻璃牆（健身房）才看得穿
+PANES = []; if (INDOOR) F.tiles.forEach((t, i) => { if (t !== 'wall' || F.styles[i] !== 'window') return; PANES.push({ i, x: i % W, y: (i / W) | 0, hp: PANE_HP, broken: false }); if (innerPane(i % W, (i / W) | 0)) OPQ[i] = 0; });
 applyDoors();
 }
 export const PANE_HP = 12;
+// 窗戶所在的牆是橫的（東西向）還是直的；兩邊都不是樓板以外＝室內的玻璃牆
+const paneH = (x, y) => [x - 1, x + 1].some(a => inb(a, y) && (T(a, y) === 'wall' || DOORS.some(d => d.x === a && d.y === y)));
+const roomAt = (x, y) => inb(x, y) && T(x, y) !== 'void' && T(x, y) !== 'wall';
+const innerPane = (x, y) => paneH(x, y) ? roomAt(x, y - 1) && roomAt(x, y + 1) : roomAt(x - 1, y) && roomAt(x + 1, y);
 // 玻璃門（variant 是 auto）關著也看得穿
 export function applyDoors() { for (const d of DOORS) { const i = I(d.x, d.y); SOLID[i] = d.open ? 0 : 1; OPQ[i] = d.open || d.o.variant === 'auto' ? 0 : 1; } }
 // 一條線上經過哪些還沒破的玻璃（窗戶與關著的玻璃門）：子彈打穿用
@@ -328,7 +332,10 @@ function paintChunk(cx, cy) {
 export const GROUND_MAT = new Map();
 export function bakeChunk(cx, cy) {
   const { c, rc } = paintChunk(cx, cy);
-  if (INDOOR) { const q = c.getContext('2d'); for (let y = cy * CH; y < (cy + 1) * CH; y++) for (let x = cx * CH; x < (cx + 1) * CH; x++) if (T(x, y) === 'void') q.clearRect(x * PPM, y * PPM, PPM, PPM); }   // 樓板以外：全黑
+  if (INDOOR) { const q = c.getContext('2d'); for (let y = cy * CH; y < (cy + 1) * CH; y++) for (let x = cx * CH; x < (cx + 1) * CH; x++) {
+    const out = (a, b) => !inb(a, b) || T(a, b) === 'void'; if (T(x, y) === 'void') { q.clearRect(x * PPM, y * PPM, PPM, PPM); continue; }
+    if (T(x, y) === 'wall') for (const sx of [-1, 1]) for (const sy of [-1, 1]) if ((out(x + sx, y) || out(x, y + sy)) && !roomAt(x + sx, y) && !roomAt(x, y + sy) && !roomAt(x + sx, y + sy)) q.clearRect((x + (sx > 0 ? .5 : 0)) * PPM, (y + (sy > 0 ? .5 : 0)) * PPM, PPM / 2, PPM / 2); }   // 外牆外側的半格也清掉
+  }   // 樓板以外：全黑
   if (INDOOR) for (const o of F.objects) if (pitOf(o)) { const q = RECT.get(o); c.getContext('2d').clearRect((q[0] + .02) * PPM, (q[1] + .02) * PPM, (q[2] - q[0] - .04) * PPM, (q[3] - q[1] - .04) * PPM); }   // 往下的樓梯：地板真的開一個洞（畫布已經移到世界座標）
   const map = ctex(c, false), rough = ctex(rc, false, false);
   map.wrapS = map.wrapT = rough.wrapS = rough.wrapT = THREE.ClampToEdgeWrapping;
@@ -402,10 +409,10 @@ const backWall = (x0, y0, order = ['N', 'W', 'S', 'E']) => order.find(d => T(x0 
 const GLASSM = cutMat(new THREE.MeshStandardMaterial({ color: 0x9fc4d4, transparent: true, opacity: .2, roughness: .08, metalness: .1, depthWrite: false, side: THREE.DoubleSide }));
 function buildWindows() {
   for (const p of PANES) {
-    const v = T(p.x, p.y - 1) === 'wall' || T(p.x, p.y + 1) === 'wall', ins = v ? (T(p.x + 1, p.y) !== 'void' && T(p.x + 1, p.y) !== 'wall' ? Math.PI / 2 : -Math.PI / 2) : (T(p.x, p.y + 1) !== 'void' && T(p.x, p.y + 1) !== 'wall' ? 0 : Math.PI);
+    const ins = paneH(p.x, p.y) ? (roomAt(p.x, p.y + 1) ? 0 : Math.PI) : (roomAt(p.x + 1, p.y) ? Math.PI / 2 : -Math.PI / 2);   // 室內在哪一側
     p.ix = p.x + .5 + Math.sin(ins) * .55; p.iz = p.y + .5 + Math.cos(ins) * .55;   // 室內那一側（碎玻璃掉的地方）
-    const g = new THREE.Group(), h = hash(p.x, p.y, 61); const dx = Math.round(Math.sin(ins)), dz = Math.round(Math.cos(ins)), room = T(p.x - dx, p.y - dz) !== 'void' && inb(p.x - dx, p.y - dz);   // room：隔間的玻璃牆（健身房），不掛窗簾
-    furn('window0', g, true); if (h < .62 && !room) { furn('rod', g, true); if (h < .5) furn('curtain', g, true); if (h > .14) furn('curtainr', g, true); } place(g, p.x + .5, p.y + .5, ins);
+    const g = new THREE.Group(), ax = Math.round(Math.cos(ins)), az = -Math.round(Math.sin(ins)), win = s => inb(p.x + ax * s, p.y + az * s) && F.styles[I(p.x + ax * s, p.y + az * s)] === 'window';
+    furn('window0', g, true); if (!innerPane(p.x, p.y)) { furn('rod', g, true); if (!win(-1)) furn('curtain', g, true); if (!win(1)) furn('curtainr', g, true); } place(g, p.x + .5, p.y + .5, ins);   // 窗簾收在整組窗的兩端；隔間的玻璃牆不掛
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(.94, mU(1.36)), GLASSM), gg = new THREE.Group(); gl.position.y = mU(1.54); gg.userData.dyn = true; gg.add(gl); place(gg, p.x + .5, p.y + .5, ins); p.mesh = gg; p.glass = gl;
   }
 }
@@ -649,8 +656,9 @@ function indoorObj(o, g, x0, y0, cx, cz, L, Wd, rot) {
 // 月光從窗戶透進來
 function windowLights() {
   for (let j = 0; j < W * H; j++) {
-    if ((F.styles[j] || '') !== 'window' || hash(j, 3, 5) > .45) continue; const x = j % W, y = (j / W) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (T(x + dx, y + dy) === 'wall' || T(x + dx, y + dy) === 'void' || !inb(x + dx, y + dy)) continue; LIGHTS.push({ x: x + .5 + dx * .9, y: 1.1, z: y + .5 + dy * .9, col: new THREE.Color(.55, .65, .9), int: 2.4, range: 3.6, k: 'moon' }); break; }
+    if ((F.styles[j] || '') !== 'window') continue; const x = j % W, y = (j / W) | 0, hz = paneH(x, y), win = (a, b) => inb(a, b) && F.styles[I(a, b)] === 'window';
+    if (innerPane(x, y) || (hz ? win(x - 1, y) : win(x, y - 1))) continue; let n = 1; while (hz ? win(x + n, y) : win(x, y + n)) n++;   // 一組窗一個月光，放在正中間
+    const sx = hz ? 0 : roomAt(x + 1, y) ? 1 : -1, sz = hz ? roomAt(x, y + 1) ? 1 : -1 : 0; LIGHTS.push({ x: x + (hz ? n / 2 : .5) + sx * .9, y: 1.1, z: y + (hz ? .5 : n / 2) + sz * .9, col: new THREE.Color(.55, .65, .9), int: 3, range: 3.4, k: 'moon' });
   }
 }
 // 靜態物件依材質與 16×16 區域合併，大幅減少繪製次數

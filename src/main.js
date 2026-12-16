@@ -140,7 +140,7 @@ skyLight();
 // 白天的街區整片算亮處（T-024 第二個 PR，主人 2026-12-14 選「街區跟著變，室內不變」）：你看得遠，敵人也更容易看到你；手電筒在大太陽下也不再顯眼。
 // 室內現在是暗的，是因為這個世界目前停電（世界狀態），不是因為晚上：之後恢復供電是另一條規則，到時候另外加，不要跟天色綁在一起。
 const dayLit = () => !INDOOR && FT.daylight(FT.clockOf().hour) >= .5;
-const flash = new THREE.SpotLight(0xfff1dc, 9, 13, .42, .55, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.002; flash.shadow.camera.near = .2;
+const flash = new THREE.SpotLight(0xfff1dc, 9, 13, .42, .55, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.0006; flash.shadow.normalBias = .02; flash.shadow.camera.near = .2;
 scene.add(flash, flash.target);
 const muzzle = new THREE.PointLight(0xffd08a, 0, 7, 2); scene.add(muzzle);
 const POOL = []; for (let i = 0; i < 8; i++) { const p = new THREE.PointLight(0xffffff, 0, 6, 2); scene.add(p); POOL.push(p); }
@@ -439,7 +439,7 @@ function shoot() {
   const tk = clamp(aim.t / aimFull(w), 0, 1);   // 開槍當下瞄準線合起的比例（1＝合完，這一槍打中會爆頭）
   aim.off = (Math.random() * 2 - 1) * spread();   // 這一槍偏離瞄準方向的角度（測試會讀）
   const a0 = Math.atan2(aim.dz, aim.dx) + aim.off;   // 子彈在兩條瞄準線之間平均分布
-  play(w.fire, 1, undefined, undefined, { jit: .05 }); muzzle.position.set(P.x + Math.cos(a0) * .5, .8, P.z + Math.sin(a0) * .5); muzzle.intensity = 34;
+  play(w.fire, 1, undefined, undefined, { jit: .05 }); { let o = .5; while (o > 0 && !los(P.x, P.z, P.x + Math.cos(a0) * (o + .1), P.z + Math.sin(a0) * (o + .1))) o -= .1; muzzle.position.set(P.x + Math.cos(a0) * o, .8, P.z + Math.sin(a0) * o); } muzzle.intensity = 34;   // 貼牆開槍時火光不跑到牆後面
   if (w.shell) play(w.shell, .5, undefined, undefined, { delay: .25 + Math.random() * .2 });
   const hits = new Map(), trs = [], objs = new Map();
   for (let k = 0; k < w.pel; k++) {
@@ -1320,7 +1320,22 @@ function updateLights(now) {
   for (const e of EMIT) { if (e.k === 'police') { const on = (s * 2.2 | 0) % 2; e.r.emissiveIntensity = on ? 3 : .2; e.b.emissiveIntensity = on ? .2 : 3; } if (e.k === 'exit') e.m.material.opacity = .5 + .4 * Math.sin(s * 3); }
 }
 // 擋住玩家的建築：剖開
+// 手電筒的光源放在身體前面多遠：貼著牆時往後退，離牆至少 0.2（影子從這麼遠才開始算），牆才擋得住光（主人 2026-12-17：太貼近時一半的光會穿過牆）
+function flashAt() {
+  const l = Math.hypot(P.fx, P.fz) || 1, fx = P.fx / l, fz = P.fz / l, need = .26;
+  for (let o = .2; o > -.5; o -= .05) {
+    const x = P.x + fx * o, z = P.z + fz * o; if (opaqueP(x, z)) continue; let ok = true;
+    for (const a of [-.44, -.22, 0, .22, .44]) { const c = Math.cos(a), s = Math.sin(a), dx = fx * c - fz * s, dz = fz * c + fx * s; for (let t = .04; ok && t <= need / c; t += .04) if (opaqueP(x + dx * t, z + dz * t)) ok = false; if (!ok) break; }
+    if (ok) return o;
+  }
+  return -.1;
+}
+// 自己的身體和手上的槍不擋自己的手電筒（光源退到身體裡時才不會整片變黑）
+function noFlashShadow(root) { root?.traverse(o => { if (!o.isMesh || o.userData.nfs) return; o.userData.nfs = true;
+  let n = null; o.onBeforeShadow = (r, ob, c, sc, g) => { if (sc === flash.shadow.camera) { n = g.drawRange.count; g.drawRange.count = 0; } }; o.onAfterShadow = (r, ob, c, sc, g) => { if (n !== null) { g.drawRange.count = n; n = null; } }; }); }
+let nfsT = 0;
 function updateCutaway(dt) {
+  if ((nfsT -= dt) <= 0) { nfsT = .5; noFlashShadow(P.mesh); }
   if (INDOOR) return;
   for (const b of BLD) b.cutT = 0;
   const cpi = COMP[I(P.x | 0, P.z | 0)]; if (cpi >= 0) BLD[cpi].cutT = 1;
@@ -1359,7 +1374,7 @@ function frame(now) {
   animateDoors(dt);
   // 光
   moon.position.set(camT.x - 10, 25, camT.z + 6); moon.target.position.copy(camT);
-  flash.visible = flOn && !P.dead; flash.position.set(P.x + P.fx * .2, .78, P.z + P.fz * .2); flash.target.position.set(P.x + P.fx * 4, .2, P.z + P.fz * 4);
+  flash.visible = flOn && !P.dead; { const o = flashAt(); flash.position.set(P.x + P.fx * o, .78, P.z + P.fz * o); } flash.target.position.set(P.x + P.fx * 4, .2, P.z + P.fz * 4);
   muzzle.intensity *= .6;
   setListener(P.x, P.z); updateLights(now); updateCutaway(dt || .016); CUT.value.set(P.x, P.z, INDOOR ? 1 : 0, 0);
   for (const f of FLAMES) { f.quaternion.copy(cam.quaternion); f.material.uniforms.uT.value = now / 1000; }
@@ -1567,4 +1582,4 @@ function startGame(me) {
 addEventListener('fullscreenchange', () => setTimeout(orient, 200));
 addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 200));
 orient(); requestAnimationFrame(t => { last = t; frame(t); });
-window.__G = { roomy, collide, get FRN() { return FRN; }, RECT, F3D: () => F, get panes() { return PANES; }, AC, FD, starve, sinkNear, cookMenu, startCook, get dream() { return DRM.map(d => d.t); }, SV, saveGame, get loaded() { return LOADED; }, get cont() { return !!CONT; }, BD, hasSnd, sfxState, mpBusy, mpTest, get actList() { return actList.map(a => a.label); }, get actMenu() { return actMenu(); }, get actLabel() { return actLabel(); }, dropRaw, RT, restMenu, startRest, wakeUp, restPlace, campBuild, campFeed, get camps() { return camps(); }, get ffOn() { return ffOn(); }, get faintV() { return faintV; }, tileLit, FT, get runAnim() { return !!P.mesh?.userData.rig?.run; }, PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
+window.__G = { visAt: (x, z) => visibleAt(x, z), roomy, collide, get FRN() { return FRN; }, RECT, F3D: () => F, get panes() { return PANES; }, AC, FD, starve, sinkNear, cookMenu, startCook, get dream() { return DRM.map(d => d.t); }, SV, saveGame, get loaded() { return LOADED; }, get cont() { return !!CONT; }, BD, hasSnd, sfxState, mpBusy, mpTest, get actList() { return actList.map(a => a.label); }, get actMenu() { return actMenu(); }, get actLabel() { return actLabel(); }, dropRaw, RT, restMenu, startRest, wakeUp, restPlace, campBuild, campFeed, get camps() { return camps(); }, get ffOn() { return ffOn(); }, get faintV() { return faintV; }, tileLit, FT, get runAnim() { return !!P.mesh?.userData.rig?.run; }, PLAYED, musicState, get equipOpen() { return equipOpen(); }, get viewH() { return viewH; }, get setOpen() { return setOpen(); }, get ddOpen() { return ddOpen(); }, XV, xpGive, damage, get charOpen() { return charOpen(); }, get pickOpen() { return pickOpen(); }, nearGi, startPick, SN, RS, get rev() { return P.rev; }, get arrows() { return arrows.list.map(e => e.id); }, get cues() { return cues.map(c => ({ ...c })); }, hear, JM, clearHazards, setGunSt, gunSt, serviceGun, modJob, PART, get laserOn() { return laser.visible; }, fixJam, get camShake() { return camShake; }, meleeFan, get spread() { return W0() ? spread() : 0; }, aimLo: () => W0() ? aimLo(W0()) : 0, aimFull: () => W0() ? aimFull(W0()) : 0, WPN, AIM, ST, applyAttrs, invAdd, invTake, MELEE, setGunLook, giveTestKit, audioCtx, doorAhead, MP, los, opaqueP, get gi() { return giList(); }, dropItem, get srch() { return P.srch; }, hurt, get doors() { return DOORS; }, moveUnit, applyDoors, opaque: opaqueAt, astar: (...a) => astar(...a), enterFloor, get floor() { return F.id; }, get stairs() { return STAIRS; }, get spots() { return SPOTS; }, get switching() { return switching; }, landFire, landGoo, solid: solidAt, get gt() { return GT; }, P, Z, spawnEnemy, EDEF, hazards, get sighted() { return [...sighted]; }, aim, fire, punch, INV, equip, reload, useItem, openBag, closeBag, get paused() { return paused; }, CHUNKS, get fps() { return fps; }, get ground() { return gpuGround; }, renderer, cam, setView(v) { viewH = v; updateCam(); }, tp(x, z) { P.x = x; P.z = z; }, revealAll() { seen.fill(1); for (const b of BLD) b.seen = 1; }, stick, keys };
