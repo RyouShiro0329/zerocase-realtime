@@ -65,7 +65,7 @@ export function play(k, vol = 1, x, z, opt = {}) {
   const g = AC.createGain(); g.gain.value = vol * master; s.connect(g);
   if (x !== undefined && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, ((x - L.x) - (z - L.z)) * .07)); g.connect(p); p.connect(out()); }
   else g.connect(out());
-  s.start(AC.currentTime + (opt.delay || 0)); return { s, g };
+  s.start(AC.currentTime + (opt.delay || 0), opt.from || 0); return { s, g };
 }
 let rainNode = null, rainWanted = false;
 export function rain(on) { rainWanted = on; if (on && !rainNode && BUF.rain) rainNode = play('rain', .12, undefined, undefined, { loop: true, rate: 1 }); else if (!on && rainNode) { try { rainNode.s.stop(); } catch (e) { } rainNode = null; } }
@@ -243,8 +243,12 @@ function renderMod() {
 // 從裝備頁按「改裝」：直接打開那把槍的改裝頁（T-028）
 // quiet === true：從裝備頁切換過來，不算真的打開、關上背包，不播開關背包的聲音（主人 2026-12-14）；按鈕直接綁 closeBag 時傳進來的是事件，不算
 export function openMod(id, quiet) { modGun = id; modOpen = null; openBag(quiet); }
-export function openBag(quiet) { if (quiet !== true) play('zipper', .7); $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
-export function closeBag(quiet) { modGun = null; modOpen = null; if ($('bag').hidden) return; if (quiet !== true) play('zipper', .6, undefined, undefined, { rate: 1.15 }); $('bag').hidden = true; hooks.onClose?.(); }
+// 打開背包的聲音前半秒很小聲，最大聲的一段常常落在按「關閉」的那一刻，聽起來像關閉鈕自己有聲音（主人 2026-12-17 錄影）：跳過空白、關背包時把它停掉
+let zipH = null;
+function stopZip() { if (!zipH || !AC) return; const { s, g } = zipH, t = AC.currentTime; zipH = null; try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + .03); s.stop(t + .04); } catch (e) { } }
+export function openBag(quiet) { if (quiet !== true) { stopZip(); zipH = play('zipper', .7, undefined, undefined, { from: .28 }); } $('bag').hidden = false; sel = sel && INV.items.includes(sel) ? sel : null; renderBag(); hooks.onOpen?.(); }
+export function closeBag() {   // 關背包不播 zipper（主人 2026-12-17：關閉時多出一個音效；zipper 前面 0.3 秒空白，關掉以後才大聲響）；介面按鈕的 click 照舊
+  modGun = null; modOpen = null; if ($('bag').hidden) return; stopZip(); $('bag').hidden = true; hooks.onClose?.(); }
 function esc(s) { return String(s).replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
 const equipped = id => INV.firearm === id || INV.melee === id;
 export function renderBag() {

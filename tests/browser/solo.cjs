@@ -509,7 +509,12 @@ run('單人基本操作', async t => {
     const swSnd = await p.evaluate(() => __G.PLAYED.join());
     const sw2 = await p.evaluate(() => ({ 背包: !document.getElementById('bag').hidden, 裝備頁: __G.equipOpen, 暫停: __G.paused }));
     t.check(sw1.背包 && !sw1.裝備頁 && !sw2.背包 && sw2.裝備頁 && sw2.暫停, '裝備頁的「背包」和背包的「裝備」互相切換', { sw1, sw2 });
-    t.check(swSnd.split(',').includes('click') && !swSnd.includes('ui_click') && !swSnd.includes('zipper') && bagSnd.includes('click') && !bagSnd.includes('ui_click') && bagSnd.filter(k => k === 'zipper').length === 2, '介面按鈕聲是短的一聲（click），不再用文字版那個兩下的按鈕聲；背包、裝備頁互相切換不播拉鍊聲，真的打開、關上背包才各一聲拉鍊（主人 2026-12-14）', { 切換時: swSnd, 開關背包: bagSnd });
+    t.check(swSnd.split(',').includes('click') && !swSnd.includes('ui_click') && !swSnd.includes('zipper') && bagSnd.includes('click') && !bagSnd.includes('ui_click') && bagSnd.join() === 'zipper,click', '介面按鈕聲是短的一聲（click），不再用文字版那個兩下的按鈕聲；背包、裝備頁互相切換不播拉鍊聲，打開背包一聲拉鍊（主人 2026-12-14）、關背包只有按鈕聲沒有拉鍊（主人 2026-12-17）', { 切換時: swSnd, 開關背包: bagSnd });
+    // 開了馬上關：打開背包的拉鍊聲也要跟著停，不能拖到關掉以後還在響（主人 2026-12-17 錄影）
+    await p.keyboard.press('ShiftLeft'); await until(p, () => !!__G.audioCtx() && __G.hasSnd('zipper'), null, 30000);   // 聲音要等使用者操作過才會開始載入：按一下鍵盤，等拉鍊聲載好（沒載好會變成 0 播 0 停，等於沒檢查）
+    const cut = await p.evaluate(async () => { const S = [], st = AudioScheduledSourceNode.prototype.stop, sa = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { S.push(this); return sa.apply(this, a); }; let n = 0; AudioScheduledSourceNode.prototype.stop = function (...a) { if (S.includes(this)) n++; return st.apply(this, a); };
+      document.querySelectorAll('#equ:not([hidden]) #equX, #bag:not([hidden]) #bagX').forEach(b => b.click()); S.length = 0; n = 0; document.getElementById('bBag').click(); const 播 = S.length; document.getElementById('bagX').click(); AudioBufferSourceNode.prototype.start = sa; AudioScheduledSourceNode.prototype.stop = st; return { 播, 停: n }; });
+    t.check(cut.播 === 1 && cut.停 === 1, '開了馬上關背包：拉鍊聲跟著停，不會拖到關掉以後', cut);
     t.check(await p.evaluate(() => !['bag', 'pick', 'chr', 'equ', 'set'].some(id => document.querySelector(`#${id} .bh`).innerText.includes('時間不會停'))), '背包、拾取、角色、裝備、設定的標題列不寫「時間不會停」（主人 2026-12-13）');
     await p.evaluate(() => { __G.PLAYED.length = 0; document.querySelector('#eqm [data-mod]').click(); });
     t.check(await p.evaluate(() => !__G.equipOpen && !document.getElementById('modp').hidden && document.getElementById('modp').innerText.includes('改裝：')), '裝備頁按「改裝」：直接到這把槍的改裝頁');
