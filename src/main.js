@@ -836,7 +836,7 @@ bindPick({
   // 倒下、換樓層時被迫關掉：暫停交給卡片、換樓層自己管，不在這裡解除（PR #32 審查修正）
   onClose() { bagUp = false; if (P.dead || switching) return; paused = false; last = performance.now(); hud(); },
 });
-function spotDone(f, i) { const s = FST[f]?.spots[i]; if (!s || s.done) return false; s.done = true; s.m.visible = false; return true; }   // 有文字的調查點搜過以後還能再看（標記變小），物品只拿一次
+function spotDone(f, i) { const s = FST[f]?.spots[i]; if (!s || s.done) return false; s.done = true; s.m.visible = false; return true; }   // 搜過就不閃；有文字的還能再看一次，物品只拿一次
 async function grantSpot(s) {
   let t = s.text; const rws = s.rewards.filter(r => !((WPN[r.kind] || MELEE[r.kind]) && invCount(r.kind)));
   if (s.o?.noise) { play('glass', .8); makeNoise(P.x, P.z, s.o.noise); }
