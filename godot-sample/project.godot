@@ -5,7 +5,7 @@ config_version=5
 
 config/name="零號病例 Godot 樣品"
 config/version="0.0.1"
-run/main_scene="res://main.tscn"
+run/main_scene="res://game.tscn"
 config/icon="res://icon.png"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
@@ -13,13 +13,58 @@ config/features=PackedStringArray("4.8", "GL Compatibility")
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
-window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
 window/handheld/orientation=4
+
+[shader_globals]
+
+zc_me={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+zc_sky={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+zc_gnd={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+zc_moon={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+zc_flash_col={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+zc_flash_pos={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+zc_flash_dir={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+zc_muz_pos={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+zc_muz_col={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+zc_flash_par={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
 
 [gui]
 
 theme/custom_font="res://fonts/zc-kai.woff2"
+
+[physics]
+
+common/physics_ticks_per_second=60
 
 [rendering]
 
@@ -27,3 +72,6 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 renderer/rendering_method.web="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/directional_shadow/size=1536
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=2

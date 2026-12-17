@@ -14,9 +14,9 @@ export class Stats {
   }
   text() {
     const s = this.secs, avg = s.length ? s.reduce((x, y) => x + y, 0) / s.length : 0, min = s.length ? Math.min(...s) : 0, f = v => v.toFixed(1);
-    let t = `${this.name}\n感染者 ${this.count} 隻｜每秒 ${f(this.now)} 張｜平均 ${f(avg)}｜最低 ${f(min)}\n畫面 ${this.res}\n載入 ${(this.loadMs / 1000).toFixed(2)} 秒｜打倒 ${this.kills}｜被咬 ${this.bites}`;
+    let t = `${this.name}\n感染者 ${this.count} 隻・每秒 ${f(this.now)} 張・平均 ${f(avg)}・最低 ${f(min)}\n畫面 ${this.res}\n載入 ${(this.loadMs / 1000).toFixed(2)} 秒・打倒 ${this.kills}・被咬 ${this.bites}`;
     if (this.running) { const e = Math.floor((this.prev - this.t0) / 1000); t += `\n測試中 ${Math.floor(e / 60)}:${String(e % 60).padStart(2, '0')} / ${Math.floor(this.len / 60)}:00（自動操作，請不要碰螢幕）`; }
-    const r = this.result; if (r) t += `\n【測試結果・${r.count} 隻・${Math.floor(r.secs / 60)} 分 ${r.secs % 60} 秒】\n平均 ${f(r.avg)}｜最低 ${f(r.min)}｜最慢一張 ${Math.round(r.worst)} 毫秒\n第 1 分鐘平均 ${f(r.first)}｜最後 1 分鐘平均 ${f(r.last)}`;
+    const r = this.result; if (r) t += `\n【測試結果・${r.count} 隻・${Math.floor(r.secs / 60)} 分 ${r.secs % 60} 秒】\n平均 ${f(r.avg)}・最低 ${f(r.min)}・最慢一張 ${Math.round(r.worst)} 毫秒\n第 1 分鐘平均 ${f(r.first)}・最後 1 分鐘平均 ${f(r.last)}`;
     return t;
   }
   draw(el) { if (this.prev - this.lastDraw < 250) return; this.lastDraw = this.prev; el.textContent = this.text(); }

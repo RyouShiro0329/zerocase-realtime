@@ -26,6 +26,9 @@ float dz(vec2 o){return texture2D(tD,vUv+o/uRes).x*uFar;}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){
  float d=texture2D(tD,vUv).x;vec3 c=texture2D(tC,vUv).rgb;
+#ifdef DBG
+ gl_FragColor=vec4(pow(c*.5,vec3(1./2.2)),1.);return;
+#endif
  vec4 wp=uInv*vec4(vUv*2.-1.,d*2.-1.,1.);wp/=wp.w;
  float z=d*uFar,l=dz(vec2(-1.,0.)),r=dz(vec2(1.,0.)),u=dz(vec2(0.,1.)),b=dz(vec2(0.,-1.));
  float far=max(max(l,r),max(u,b))-z,cx=l+r-2.*z,cy=u+b-2.*z;
@@ -39,6 +42,7 @@ void main(){
  float m=max(col.r,max(col.g,col.b)),qq=(bayer(gl_FragCoord.xy)-.5)*smoothstep(.04,.3,m);float n=floor(m*13.+qq*.85+.5)/13.;n=mix(floor(m*26.+.5)/26.,n,smoothstep(.1,.28,m));col*=m>.004?mix(1.,n/m,.8):1.;col=floor(col*28.+qq*.6+.5)/28.;
  gl_FragColor=vec4(col,1.);
 }` });
+if (Q.get('dbg')) { post.defines = { DBG: 1 }; }
 const postScene = new THREE.Scene(), postCam = new THREE.Camera(); postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
 let rt = null, K = 1;
 function resize() {
@@ -59,6 +63,7 @@ const moon = new THREE.DirectionalLight(0x9ab0e0, .18); moon.castShadow = true; 
 Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80 }); moon.shadow.bias = -.0015; moon.shadow.normalBias = .03; scene.add(moon, moon.target);
 const flash = new THREE.SpotLight(0xfff1dc, 9, 13, .42, .55, 1); flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.bias = -.0006; flash.shadow.normalBias = .02; flash.shadow.camera.near = .2; scene.add(flash, flash.target);
 const muzzle = new THREE.PointLight(0xffd08a, 0, 7, 2); scene.add(muzzle);
+if (Q.get('only')) { const o = Q.get('only'); if (o !== 'hemi') hemi.intensity = 0; if (o !== 'moon') moon.intensity = 0; if (o !== 'flash') flash.intensity = 0; }   // 校正用：只開一盞燈
 
 /* ---------------- 房間 ---------------- */
 const CUT = { value: new THREE.Vector3() };   // x、z＝麥琪的位置；鏡頭這一側擋住她的牆只留牆腳（規則照 src/world.js 的 cutMat）
