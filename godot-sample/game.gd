@@ -93,6 +93,8 @@ func _ready() -> void:
 			if o != "hemi": gset("zc_sky", Vector3.ZERO); gset("zc_gnd", Vector3.ZERO)
 			if o != "moon": gset("zc_moon", Vector3.ZERO)
 			if o != "flash": gset("zc_flash_col", Vector3.ZERO)
+		if a == "--noflashshadow": flash.shadow_enabled = false   # 校正用
+		if a.begins_with("--sq="): RenderingServer.positional_soft_shadow_filter_set_quality(int(a.substr(5)) as RenderingServer.ShadowQuality)   # 校正用：陰影柔化品質 0～5
 		if a.begins_with("--fb="): var q := a.substr(5).split(","); flash.shadow_bias = float(q[0]); flash.shadow_normal_bias = float(q[1]); flash.shadow_blur = float(q[2])   # 校正用：手電筒陰影的偏移、法線偏移、模糊
 	if OS.has_feature("web"):
 		var q := str(JavaScriptBridge.eval("location.search"))
@@ -146,7 +148,7 @@ func build_lights() -> void:
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; moon.directional_shadow_max_distance = 90.0; moon.shadow_bias = 0.05; moon.shadow_normal_bias = 1.0; vp.add_child(moon)
 	# 手電筒：引擎只負責陰影。衰減次方設 0、光錐邊緣的衰減設成幾乎沒有；引擎自己的距離衰減在著色器裡除掉，實際的衰減和光錐由著色器算
 	flash = SpotLight3D.new(); flash.light_color = Color.WHITE; flash.light_energy = 1.0; flash.spot_range = 15.0; flash.spot_attenuation = 0.0
-	flash.spot_angle = rad_to_deg(sl.angle) + 2.0; flash.spot_angle_attenuation = 0.02; flash.shadow_enabled = true; flash.shadow_bias = 0.008; flash.shadow_normal_bias = 0.05; flash.shadow_blur = 0.1; vp.add_child(flash)
+	flash.spot_angle = rad_to_deg(sl.angle) + 2.0; flash.spot_angle_attenuation = 0.02; flash.shadow_enabled = true; flash.shadow_bias = 0.03; flash.shadow_normal_bias = 0.5; flash.shadow_blur = 0.1   # 偏移太小（0.008／0.05）會自我遮蔽，牆上一片點點（2026-12-18 實測）；0.03／0.5 點點消失，影子仍貼著腳和家具; vp.add_child(flash)
 
 # ---------------- 房間 ----------------
 func build_room() -> void:
