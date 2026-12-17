@@ -55,6 +55,14 @@ func load_runs() -> void:
 
 var my_input := {"mx": 0.0, "mz": 0.0, "fx": 1.0, "fz": 0.0, "aim": false}
 
+# 校正與測試用的參數：電腦版從命令列（godot -- --n=20 …），網頁版從網址的 g=（例：?g=--fb=0.03,0.5,0.1+--only=flash）
+func args() -> PackedStringArray:
+	var a := OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		var q := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('g') || ''"))
+		for x in q.split(" ", false): a.append(x)
+	return a
+
 func now_ms() -> float:
 	if OS.has_feature("web"): return float(JavaScriptBridge.eval("performance.now()"))
 	return Time.get_ticks_usec() / 1000.0
@@ -81,7 +89,7 @@ func _ready() -> void:
 	sim = Sim.new(room); sim.add_player(1)
 	get_viewport().size_changed.connect(resize); resize()
 	var n := 20
-	for a in OS.get_cmdline_user_args():
+	for a in args():
 		if a.begins_with("--n="): n = int(a.substr(4))
 		if a == "--auto": sim.auto = true
 		if a == "--touchtest": var tt := TouchTest.new(); tt.g = self; add_child(tt)
@@ -104,6 +112,8 @@ func _ready() -> void:
 		var rx := RegEx.new(); rx.compile("[?&]n=(\\d+)"); var m := rx.search(q)
 		if m: n = int(m.get_string(1))
 	set_count(n)
+	for L in [base, moon, flash]: assert(L.is_inside_tree(), "燈沒有放進場景：%s" % L)
+	if not flash.is_inside_tree(): push_error("手電筒沒有放進場景")
 	updater = Updater.new(); updater.my_code = build_code; updater.my_commit = build_commit; add_child(updater)
 
 # ---------------- 畫面：低解析度的子視窗 → 整數倍放大 ----------------
@@ -148,7 +158,8 @@ func build_lights() -> void:
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; moon.directional_shadow_max_distance = 90.0; moon.shadow_bias = 0.05; moon.shadow_normal_bias = 1.0; vp.add_child(moon)
 	# 手電筒：引擎只負責陰影。衰減次方設 0、光錐邊緣的衰減設成幾乎沒有；引擎自己的距離衰減在著色器裡除掉，實際的衰減和光錐由著色器算
 	flash = SpotLight3D.new(); flash.light_color = Color.WHITE; flash.light_energy = 1.0; flash.spot_range = 15.0; flash.spot_attenuation = 0.0
-	flash.spot_angle = rad_to_deg(sl.angle) + 2.0; flash.spot_angle_attenuation = 0.02; flash.shadow_enabled = true; flash.shadow_bias = 0.03; flash.shadow_normal_bias = 0.5; flash.shadow_blur = 0.1   # 偏移太小（0.008／0.05）會自我遮蔽，牆上一片點點（2026-12-18 實測）；0.03／0.5 點點消失，影子仍貼著腳和家具; vp.add_child(flash)
+	flash.spot_angle = rad_to_deg(sl.angle) + 2.0; flash.spot_angle_attenuation = 0.02; flash.shadow_enabled = true; flash.shadow_bias = 0.03; flash.shadow_normal_bias = 0.5; flash.shadow_blur = 0.1; vp.add_child(flash)
+	# 陰影偏移：太小（0.008／0.05）會自我遮蔽，牆上、家具上一片點點（2026-12-18 實測）；0.03／0.5 點點消失，影子仍貼著腳和家具
 
 # ---------------- 房間 ----------------
 func build_room() -> void:
@@ -268,12 +279,12 @@ func _process(dt: float) -> void:
 	if not booted and Engine.get_frames_drawn() > 2:
 		booted = true; stats.load_ms = now_ms()
 		if OS.has_feature("web"): JavaScriptBridge.eval("window.__READY = true")
-		for a in OS.get_cmdline_user_args():
+		for a in args():
 			if a.begins_with("--shot="): shot(a.substr(7))
 
 func shot(path: String) -> void:   # 雲端自動截圖用：godot -- --shot=檔名 [--wait=秒]
 	var w := 6.0
-	for a in OS.get_cmdline_user_args():
+	for a in args():
 		if a.begins_with("--wait="): w = float(a.substr(7))
 	await get_tree().create_timer(w).timeout
 	await RenderingServer.frame_post_draw
