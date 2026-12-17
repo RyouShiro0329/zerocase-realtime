@@ -14,7 +14,7 @@ const NAME = {
 };
 // 還是程式算出來的聲音（src/gear.js 的 synthAll、groan）
 const SYN = [['bang', '悶響', '巨噬者撞牆、手榴彈彈跳', '敵人'], ['boom', '爆炸', '手榴彈、巨噬者砸地', '敵人'], ['roar', '嘶吼', '感染者發招', '敵人'], ['groan', '低沉呻吟', '感染者平常的聲音', '敵人'], ['trap', '捕獸夾', '踩到捕獸夾', '敵人']];
-const SYNOLD = { glass: 1, crack: 1, whoosh: 1, thud: 1, roar: 1 };
+const SYNOLD = { glass: 1, crack: 1, whoosh: 1, thud: 1, roar: 1, bang: 1, boom: 1 };
 for (const k in OLD) if (!NAME[k]) throw new Error('音效錄少了這個聲音的說明：' + k);
 const gear = fs.readFileSync(path.join(ROOT, 'src/gear.js'), 'utf8'), cut = (a, b) => { const i = gear.indexOf(a), j = gear.indexOf(b, i); if (i < 0 || j < 0) throw new Error('gear.js 找不到 ' + a); return gear.slice(i, j); };
 const synth = cut('function synthAll()', 'export const hasSnd'), groan = cut('export function groan', '/* =====').replace('export ', '');

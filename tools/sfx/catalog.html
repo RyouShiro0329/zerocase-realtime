@@ -71,7 +71,7 @@ const line=(o,name,c,g,key,pickMe)=>{const many=o.f.length>1,d=el('div','r'+(c||
   d.paint=()=>{const D=gone(g,key);for(const[f,v,x,n]of V){const off=D.includes(f),last=!off&&D.length===o.f.length-1;v.classList.toggle('x',off);press(x,off);x.disabled=last;x.textContent=off?'已拿掉':last?'留這個':'拿掉';x.setAttribute('aria-label',name+' 第 '+n+' 個：'+x.textContent)}};d.paint();return d};
 const press=(b,v)=>b.setAttribute('aria-pressed',v);
 function card(r){
-  const li=el('li'),h=el('div','h'),t=el('div'),s=el('div','s'),add=tab==='add',B=[];if(r.w)r.n2='主人說不好，正在另外找';if(r.r)r.n2='已經選了，等做到「'+r.r+'」再放進去';t.append(el('b','',r.n),el('small','',(add?'可以用在：':'什麼時候會聽到：')+r.u));h.append(t,s);if(r.n2)t.append(el('small','n2',r.n2));li.append(h);
+  const li=el('li'),h=el('div','h'),t=el('div'),s=el('div','s'),add=tab==='add',B=[];if(r.w)r.n2='先擱置，之後再找';if(r.r)r.n2='已經選了，等做到「'+r.r+'」再放進去';t.append(el('b','',r.n),el('small','',(add?'可以用在：':'什麼時候會聽到：')+r.u));h.append(t,s);if(r.n2)t.append(el('small','n2',r.n2));li.append(h);
   const set=v=>{if(v)pick[r.id]=v;else delete pick[r.id];paint()},choose=v=>{set(pick[r.id]===v?'':v);save()};
   if(add){const d=line(r,'試聽','',r.id,'add',()=>set('add')),b=el('button','u');b.onclick=()=>choose('add');d.append(b);li.append(d);
     var paint=()=>{const on=!!pick[r.id];li.className=on?'on':'';s.textContent=on?'要加':r.r?'排隊中':'還沒用';b.hidden=!!r.r;b.textContent=on?'已選，取消':'加進遊戲';press(b,on);d.paint()};paint();return li}

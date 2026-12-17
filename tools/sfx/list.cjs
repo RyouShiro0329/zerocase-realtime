@@ -2,7 +2,7 @@
 // 換音效就改這裡，再照 make.cjs 開頭的步驟做。只收來源與授權查得到的（SRC）；文字版標「待查核」的不收（RULES 第二節）。
 // 一段：[檔案, { ss 從第幾秒開始, t 取幾秒, at 疊在第幾秒（混在一起時） }]；一個聲音可以有好幾個版本，遊戲隨機播。
 const S = f => 'sfx/' + f, D = f => 'audio-library/files/darkworld-survival/' + f + '.wav', F = f => 'audio-library/files/freesound/' + f;
-const O = f => 'own:' + f + '.wav';   // 主人從 freesound 下載上傳的
+const O = (f, x = '.wav') => 'own:' + f + x;   // 主人從 freesound 下載上傳的
 const one = (f, o) => [[f, o || {}]], many = (p, ...n) => n.map(i => one(D(p + i)));
 const FS = 'https://freesound.org/people/';
 const SRC = {
@@ -42,6 +42,9 @@ const SRC = {
   superphat: { who: 'SuperPhat', what: 'Sniper Rifle', lic: 'CC0（用 CC0 條件搜到）', url: FS + 'SuperPhat/sounds/514228/' },
   lilmati: { who: 'LilMati', what: 'Centerfire Rifle Gun Shot 01', lic: 'CC0（用 CC0 條件搜到）', url: FS + 'LilMati/sounds/411567/' },
   mauser: { who: 'Walking.With.Microphones', what: 'Mauser 98k - bolt-action mechanism sound', lic: 'CC0（用 CC0 條件搜到）', url: FS + 'Walking.With.Microphones/sounds/802673/' },
+  gryff: { who: 'GryffDavid', what: 'Bouncing Shell Casings (Various Sizes)', lic: 'CC0', url: FS + 'GryffDavid/sounds/318964/' },
+  unfa2: { who: 'unfa', what: 'Grenade Explosion SFX (medium-sized, meaty, realistic)', lic: 'CC0', url: FS + 'unfa/sounds/609587/' },
+  trident: { who: 'Project_Trident', what: 'Wooden floor body slams', lic: 'CC0', url: FS + 'Project_Trident/sounds/128103/' },
   waker: { who: 'Wakerone', what: 'Zombie Demon Scream', lic: 'CC0（用 CC0 條件搜到）', url: FS + 'Wakerone/sounds/435651/' },
 };
 // 遊戲用的：[代號, 名稱, 用在哪裡, 來源, 版本…]；same：蓋掉原本同代號的聲音（原本的還留著，音效錄可以比較）
@@ -85,6 +88,9 @@ const GAME = [
   G('hunt_fire', '老獵人開槍', '敵人的獵槍', ['lilmati'], [one(O('411567__lilmati__centerfire-rifle-gun-shot-01'), { t: 2.4 })], { same: 1, cat: '敵人' }),
   G('hunt_bolt', '老獵人拉栓', '敵人的獵槍', ['mauser'], [one(O('802673__walkingwithmicrophones__mauser-98k-bolt-action-mechanism-sound'), { ss: .04, t: .7 }), one(O('802673__walkingwithmicrophones__mauser-98k-bolt-action-mechanism-sound'), { ss: .98, t: .64 })], { same: 1, cat: '敵人' }),
   G('roar', '嘶吼', '感染者發招', ['waker'], [one(O('435651__wakerone__zombie-demon-scream'), { ss: .04 })], { same: 1, cat: '敵人' }),
+  G('casing9', '手槍彈殼落地', '貝瑞塔、MP5', ['gryff'], [one(O('318964__gryffdavid__bouncing-shell-casings-various-sizes'), { ss: 4.49, t: 0.8 }), one(O('318964__gryffdavid__bouncing-shell-casings-various-sizes'), { ss: 8.3, t: 0.7 }), one(O('318964__gryffdavid__bouncing-shell-casings-various-sizes'), { ss: 11.17, t: 0.78 })], { same: 1, cat: '槍械' }),
+  G('bang', '悶響', '巨噬者撞牆、手榴彈彈跳', ['trident'], [one(O('128103__project_trident__wooden-floor-body-slams'), { ss: 0.46, t: 0.5 }), one(O('128103__project_trident__wooden-floor-body-slams'), { ss: 18.8, t: 0.45 }), one(O('128103__project_trident__wooden-floor-body-slams'), { ss: 21.17, t: 0.6 })], { same: 1, cat: '敵人' }),
+  G('boom', '爆炸', '手榴彈、巨噬者砸地', ['unfa2'], [one(O('609587__unfa__grenade-explosion-sfx-medium-sized-meaty-realistic', '.flac'), { t: 3.2 })], { same: 1, cat: '敵人' }),
   G('sg_pump', '霰彈槍拉泵', '雷明頓 870', ['philip'], [one(S('sgpump.mp3'))], { same: 1, cat: '槍械' }),
   G('sg_shell', '塞一發霰彈', '雷明頓 870、拿霰彈槍的敵人裝填', ['drink'], [one(S('sgshellbr.mp3'))], { same: 1, cat: '槍械' }),
   G('chain', '鐵鍊、車鎖', '查看被腳踏車鎖纏住的門', ['dark'], many('Environment/GateWoodChain', 1, 2, 3), { cat: '門窗' }),
@@ -116,6 +122,6 @@ const CAND = [
 ];
 // 主人選了要加（2026-12-17），但遊戲裡還沒有那個系統：先留著代號，做到那一項時照這裡接上
 const RESERVE = { c_nail: '封窗、釘木板', c_sgopen: '鐵管霰彈槍（T-037）', c_sgclose: '鐵管霰彈槍（T-037）', c_bow: '弓（T-037）', c_xbow: '十字弓（T-037）', c_radio: 'A.C.R.U. 陣營（T-007）', c_genstart: '恢復供電', c_genloop: '恢復供電', c_pump: '恢復供電後的送菜升降機', c_pumpstop: '恢復供電後的送菜升降機', c_alarm: '警鈴類的陷阱、事件', c_rock: '建築崩塌' };
-// 主人說不好、正在另外找的（遊戲先維持原本的）
-const FINDING = ['casing9', 'bang', 'boom', 'trap'];
+// 主人說不好、但先擱置的（2026-12-17：找過幾個捕獸夾都不行，先用程式合成的）
+const FINDING = ['trap'];
 module.exports = { SRC, GAME, CAND, RESERVE, FINDING };

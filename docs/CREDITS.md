@@ -57,6 +57,9 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 - **Walking.With.Microphones**〈Mauser 98k - bolt-action mechanism sound〉，CC0（用 CC0 條件搜到），https://freesound.org/people/Walking.With.Microphones/sounds/802673/。用在：獵槍拉栓、老獵人拉栓。
 - **LilMati**〈Centerfire Rifle Gun Shot 01〉，CC0（用 CC0 條件搜到），https://freesound.org/people/LilMati/sounds/411567/。用在：老獵人開槍。
 - **Wakerone**〈Zombie Demon Scream〉，CC0（用 CC0 條件搜到），https://freesound.org/people/Wakerone/sounds/435651/。用在：嘶吼。
+- **GryffDavid**〈Bouncing Shell Casings (Various Sizes)〉，CC0，https://freesound.org/people/GryffDavid/sounds/318964/。用在：手槍彈殼落地。
+- **Project_Trident**〈Wooden floor body slams〉，CC0，https://freesound.org/people/Project_Trident/sounds/128103/。用在：悶響。
+- **unfa**〈Grenade Explosion SFX (medium-sized, meaty, realistic)〉，CC0，https://freesound.org/people/unfa/sounds/609587/。用在：爆炸。
 
 ## 音效、圖示
 音效與道具圖示取自主人的《零號病例》戰術版（RyouShiro0329/zerocase-tactics），用 `tools/prep-from-tactics.cjs` 轉檔。以下授權說明原文照抄自該倉庫的 `THIRD_PARTY_AUDIO_CREDITS.md`（即時版只用到其中一部分）：
