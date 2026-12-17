@@ -12,4 +12,4 @@
 3. `~/.config/godot/editor_settings-4.8.tres` 寫入 `export/android/java_sdk_path` 與 `export/android/android_sdk_path`。
 
 ## 簽章（不進倉庫）
-APK 每一版都要用同一把簽章，手機才能直接覆蓋安裝、保留存檔。簽章檔不在倉庫裡；找不到時 `tools/build.sh` 會停下來，**不准另外產生新的**（換了簽章，主人就得先解除安裝，存檔會消失）。保存位置與取回方式見 `docs/proposals/PROPOSAL_godot.md`（評估文件）或這次工作的回報。
+APK 每一版都要用同一把簽章，手機才能直接覆蓋安裝、保留存檔。簽章檔不在倉庫裡；找不到時 `tools/build.sh` 會停下來，**不准另外產生新的**（換了簽章，主人就得先解除安裝，存檔會消失）。保存位置：主人的 Google 雲端硬碟，檔名 `zerocase-godot-sample-keystore.tar.gz`（裡面是簽章檔和記 alias、密碼的文字檔）。新的工作階段用 Google Drive 連接器搜尋這個檔名、下載，解到 `/opt/zc-keys/`（或用 `ZC_KEYSTORE` 指定路徑）。憑證 SHA-256 開頭 `364dcd67`，匯出後用 `apksigner verify --print-certs` 核對。
