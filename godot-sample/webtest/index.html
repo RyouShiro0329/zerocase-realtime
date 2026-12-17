@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>零號病例樣品・現有網頁技術</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;left:0;top:0;display:block}
+#pad{position:fixed;inset:0}
+#hud{position:fixed;inset:0;pointer-events:none;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));font:13px/1.45 "Noto Serif TC","Noto Serif CJK TC",serif;color:#f0ece0}
+#stat{white-space:pre-wrap;text-shadow:0 0 3px #000,0 0 3px #000,1px 1px 0 #000;max-width:62%}
+#btn{position:absolute;top:8px;right:max(10px,env(safe-area-inset-right));display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:36%}
+#btn button{pointer-events:auto;font:inherit;color:#e4e1da;background:rgba(16,18,22,.78);border:1px solid #555;border-radius:6px;padding:7px 10px;touch-action:manipulation}
+#btn button.on{border-color:#b4322b;background:#3a1a1a}
+.stick{position:fixed;width:112px;height:112px;margin:-56px 0 0 -56px;border:2px solid rgba(255,255,255,.28);border-radius:50%;pointer-events:none}
+.stick i{position:absolute;left:36px;top:36px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.35)}
+.stick.r i{background:rgba(220,80,60,.5)}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#101216;color:#e4e1da;font:18px serif}
+#rot{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#101216;color:#e4e1da;font:18px/1.7 serif;text-align:center;padding:24px}
+@media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
+:fullscreen #bFs{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="pad"></div>
+<div id="hud"><div id="stat"></div>
+<div id="btn"><button data-n="20">20 隻</button><button data-n="50">50 隻</button><button data-n="100">100 隻</button><button id="bRun">開始 5 分鐘測試</button><button id="bFs">全螢幕</button></div></div>
+<div id="rot"><div>這個測試是橫式畫面<br>請把手機轉成橫向</div></div>
+<div id="load">載入中…</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
