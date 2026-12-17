@@ -12,10 +12,14 @@ ANDROID_HOME_DIR="${ANDROID_HOME:-/opt/android}"
 OUT="$(realpath -m "${1:-../../zc-godot-out}")"
 [ -f "$KS" ] || { echo "找不到簽章檔 $KS：不准另外產生新的，先把原本那一把放回來（見 README）"; exit 1; }
 . "${KS%.keystore}.txt"
-# 版本代碼用 commit 數，之後每一版都比前一版大，才能覆蓋安裝
-CODE="$(git rev-list --count HEAD)"
+# 版本代碼：從 2026-01-01（UTC）起算過了幾個 10 秒，只增不減（換分支、重寫紀錄都不會變小），每一版都比前一版大才能覆蓋安裝。
+# 安卓的上限是 2100000000，照這個算法約 665 年後才會碰到；超過就停下來。
+CODE="$(( ($(date -u +%s) - 1767225600) / 10 ))"
+[ "$CODE" -gt 354 ] && [ "$CODE" -le 2100000000 ] || { echo "版本代碼 $CODE 不在 355～2100000000 之間，停止"; exit 1; }
 COMMIT="$(git rev-parse --short=7 HEAD)$(git diff --quiet HEAD -- . || echo '+改')"
-printf '{"commit":"%s","time":"%s"}\n' "$COMMIT" "$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')" > build_info.json
+NOW="$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')"
+printf '{"commit":"%s","time":"%s","code":%d}\n' "$COMMIT" "$NOW" "$CODE" > build_info.json
+printf '{"code":%d,"commit":"%s","time":"%s"}\n' "$CODE" "$COMMIT" "$NOW" > "$OUT.version.json"   # 發布時放到網站上給 APK 檢查
 sed -i "s/^version\/code=.*/version\/code=$CODE/" export_presets.cfg
 rm -rf "$OUT"; mkdir -p "$OUT/web" "$OUT/windows"
 export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$KS" GODOT_ANDROID_KEYSTORE_DEBUG_USER="$alias" GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="$password"

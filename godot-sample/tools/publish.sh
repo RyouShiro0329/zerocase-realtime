@@ -12,7 +12,10 @@ OUT="$(realpath -m ../../zc-godot-out)"
 git diff --quiet HEAD -- . || { echo "godot-sample/ 有還沒 commit 的修改，先 commit"; exit 1; }
 [ -d "$SITE_REPO/.git" ] || { echo "找不到成品倉庫的 clone：$SITE_REPO"; exit 1; }
 bash tools/build.sh "$OUT"
-COMMIT="$(git rev-parse --short=7 HEAD)"; CODE="$(git rev-list --count HEAD)"; NOW="$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')"
+COMMIT="$(git rev-parse --short=7 HEAD)"; CODE="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["code"])' "$OUT.version.json")"; NOW="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["time"])' "$OUT.version.json")"
+# 網站上目前的版本代碼：新的一定要比它大，不然手機上的 APK 不會提示更新（也裝不上去）
+OLD="$(curl -sS --max-time 10 "https://ryoushiro0329.github.io/zerocase-godot-sample/version.json" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["code"])' 2>/dev/null || echo 0)"
+[ "$CODE" -gt "$OLD" ] || { echo "版本代碼 $CODE 沒有比網站上的 $OLD 大，停止"; exit 1; }
 APK="$OUT/zerocase-godot-sample.apk"; WIN="$OUT/zerocase-godot-sample-windows.zip"
 rm -f "$WIN"; (cd "$OUT/windows" && zip -q -j "$WIN" ./*)   # 執行檔和外掛的 DLL 要放在一起
 mb() { awk -v b="$(stat -c %s "$1")" 'BEGIN{printf "%.1f", b/1048576}'; }
@@ -25,7 +28,7 @@ WTMB="$(du -sb "$SITE/web" | awk '{printf "%.1f", $1/1048576}')"
 sed -e "s/@COMMIT@/$COMMIT/g" -e "s/@CODE@/$CODE/g" -e "s/@NOW@/$NOW/g" -e "s/@WEBMB@/$WEBMB/g" -e "s/@WTMB@/$WTMB/g" \
     -e "s/@APKMB@/$(mb "$APK")/g" -e "s/@WINMB@/$(mb "$WIN")/g" tools/site/index.html > "$SITE/index.html"
 cp tools/site/README.md "$SITE/README.md"
-cp "$APK" "$WIN" "$SITE/"
+cp "$APK" "$WIN" "$SITE/"; cp "$OUT.version.json" "$SITE/version.json"
 BIG="$(find "$SITE" -type f -size +80M)"
 [ -z "$BIG" ] || { echo "有單檔超過 80 MB，先停下來回報主人，不發布：$BIG"; exit 1; }
 G="git -C $SITE_REPO"

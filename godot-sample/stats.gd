@@ -20,6 +20,8 @@ var sec_frames := 0
 var secs: Array[float] = []
 var worst := 0.0
 var now_fps := 0.0
+var save_line := ""
+var update_line := ""
 var sim_ms := 0.0     # 每張畫面花在遊戲規則上的時間（平滑過）
 
 func reset() -> void:
@@ -53,6 +55,8 @@ func frame(now: float) -> void:   # now：毫秒
 func text() -> String:
 	var mn: float = secs.min() if secs.size() > 0 else 0.0
 	var s := "%s\n感染者 %d 隻・每秒 %.1f 張・平均 %.1f・最低 %.1f\n畫面 %s\n載入 %.2f 秒・規則 %.2f 毫秒・打倒 %d・被咬 %d" % [name, count, now_fps, avg(secs), mn, res, load_ms / 1000.0, sim_ms, kills, bites]
+	if save_line != "": s += "\n" + save_line
+	if update_line != "": s += "\n" + update_line
 	if running:
 		var e := int((prev - t0) / 1000.0)
 		s += "\n測試中 %d:%02d / %d:00（自動操作，請不要碰螢幕）" % [e / 60, e % 60, length / 60]

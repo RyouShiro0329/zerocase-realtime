@@ -36,6 +36,23 @@ var acc := 0.0
 var view_h := 7.5
 var booted := false
 var freeze := 0.0     # 對照截圖用：規則跑到第幾秒就停住（兩邊停在同一刻）
+var build_commit := ""
+var build_code := 0
+var updater: Updater
+const SAVE := "user://sample_save.json"   # 第一關就開始用的存檔（啟動次數、第一次啟動時間）：用來確認覆蓋安裝後存檔還在
+
+# 啟動次數：每開一次遊戲加 1，跟第一關同一個檔，所以從第一關裝到現在都接得上
+func load_runs() -> void:
+	var runs := 0; var first := ""
+	if FileAccess.file_exists(SAVE):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+		if d is Dictionary: runs = int(d.get("runs", 0)); first = str(d.get("first", ""))
+	runs += 1
+	if first == "": first = Time.get_datetime_string_from_system(false, true)
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify({"runs": runs, "first": first})); f.close(); stats.save_line = "存檔：啟動 %d 次（第一次 %s）" % [runs, first]
+	else: stats.save_line = "存檔：寫入失敗"
+
 var my_input := {"mx": 0.0, "mz": 0.0, "fx": 1.0, "fz": 0.0, "aim": false}
 
 func now_ms() -> float:
@@ -53,7 +70,8 @@ func _ready() -> void:
 	stats.name = "Godot 網頁版" if OS.has_feature("web") else ("Godot APK" if OS.get_name() == "Android" else "Godot 電腦版")
 	if FileAccess.file_exists("res://build_info.json"):
 		var bi = JSON.parse_string(FileAccess.get_file_as_string("res://build_info.json"))
-		if bi is Dictionary: stats.name += "・建置 " + str(bi.get("commit", ""))
+		if bi is Dictionary: build_commit = str(bi.get("commit", "")); build_code = int(bi.get("code", 0)); stats.name += "・建置 " + build_commit
+	load_runs()
 	room = JSON.parse_string(FileAccess.get_file_as_string("res://pack/room.json"))
 	chars = JSON.parse_string(FileAccess.get_file_as_string("res://pack/chars.json"))
 	view_h = float(room.viewH)
@@ -80,6 +98,7 @@ func _ready() -> void:
 		var rx := RegEx.new(); rx.compile("[?&]n=(\\d+)"); var m := rx.search(q)
 		if m: n = int(m.get_string(1))
 	set_count(n)
+	updater = Updater.new(); updater.my_code = build_code; updater.my_commit = build_commit; add_child(updater)
 
 # ---------------- 畫面：低解析度的子視窗 → 整數倍放大 ----------------
 func build_view() -> void:
@@ -234,7 +253,9 @@ func _process(dt: float) -> void:
 	gset("zc_flash_pos", fp); gset("zc_flash_dir", (ft - fp).normalized())
 	RenderingServer.global_shader_parameter_set("zc_me", Vector2(p.x, p.z))
 	stats.kills = sim.kills; stats.bites = p.bites
-	if Engine.get_frames_drawn() % 15 == 0 or not booted: label.text = stats.text()
+	if Engine.get_frames_drawn() % 15 == 0 or not booted:
+		stats.update_line = ("版本代碼 %d・更新檢查：%s" % [build_code, updater.status]) if updater else ""
+		label.text = stats.text()
 	if not booted and Engine.get_frames_drawn() > 2:
 		booted = true; stats.load_ms = now_ms()
 		if OS.has_feature("web"): JavaScriptBridge.eval("window.__READY = true")
