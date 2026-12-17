@@ -77,6 +77,9 @@ export function play(k, vol = 1, x, z, opt = {}) {
 let rainNode = null, rainWanted = false, rainIn = false, rainKey = '';
 // 雨聲：inside＝在室內（悶的、小聲的雨聲），走出去換成街上的雨聲
 export function rain(on, inside = false) { rainWanted = on; rainIn = !!inside; const k = !on ? '' : rainIn ? (BUF.rain_in ? 'rain_in' : '') : BUF.rain ? 'rain' : ''; if (rainNode && k !== rainKey) { try { rainNode.s.stop(); } catch (e) { } rainNode = null; } if (k && !rainNode) { rainNode = play(k, k === 'rain' ? .12 : .09, undefined, undefined, { loop: true, rate: 1 }); rainKey = k; } }
+// 遠處的烏鴉（白天在街區，很小聲地循環）
+let crowNode = null;
+export function crow(on) { if (!on && crowNode) { try { crowNode.s.stop(); } catch (e) { } crowNode = null; } else if (on && !crowNode) crowNode = play('crow', .07, undefined, undefined, { loop: true, rate: 1 }); }
 // 沒有素材的聲音（感染者低吼）用合成
 export function groan(vol, x, z) {
   if (!AC) return; const d = Math.hypot(x - L.x, z - L.z); vol *= Math.max(0, 1 - d / 16); if (vol < .02) return;

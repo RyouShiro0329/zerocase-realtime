@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, hasSnd, setSfx, sfxState, PLAYED, groan, rain as rainLoop, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows, meleeTargets, PART, SLOT, fits, partIn, modsOf } from './gear.js';
+import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, hasSnd, setSfx, sfxState, PLAYED, groan, rain as rainLoop, crow, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows, meleeTargets, PART, SLOT, fits, partIn, modsOf } from './gear.js';
 import * as ST from './stats.js';
 import * as JM from './jam.js';
 import * as SN from './sense.js';
@@ -366,7 +366,7 @@ function snd(kind, vol = 1, x, z) { if (kind === 'groan') return groan(vol, x, z
 const rainSound = on => rainLoop(on, INDOOR);
 // 翻找的聲音照搜的是什麼東西（文字版的音效，tools/sfx/list.cjs）
 const SRCH_SND = { luggage: 'search_bag', body: 'search_bag', corpse: 'search_bag', wardrobe: 'search_cloth', bed: 'search_cloth', desk: 'search_paper', document: 'search_paper', fridge: 'search_bottle', counter: 'search_bottle' };
-const srchSnd = o => /印表機|登記簿|公佈欄/.test(o?.name || '') ? 'search_paper' : /置物櫃|檔案櫃|烘衣機/.test(o?.name || '') ? 'search_metal' : SRCH_SND[o?.kind] || 'rummage';
+const srchSnd = o => /紙箱/.test((o?.name || '') + (o?.interaction?.text || '')) ? 'search_box' : /印表機|登記簿|公佈欄/.test(o?.name || '') ? 'search_paper' : /置物櫃|檔案櫃|烘衣機/.test(o?.name || '') ? 'search_metal' : SRCH_SND[o?.kind] || 'rummage';
 // 腳步聲照踩在什麼上面：碎玻璃、磁磚水泥、泥土草地、地毯木板（原本的）
 const HARD = new Set(['tile', 'road', 'lot', 'walk', 'alley']);
 function stepSnd() {
@@ -376,6 +376,9 @@ function stepSnd() {
 // 下雨時偶爾遠遠打雷（現實時間每 70～160 秒一次）；室內比較小聲，只是氣氛，不影響敵人
 let thunderT = 40;
 function thunderTick(dt) { if (!rainOn || (thunderT -= dt) > 0) return; thunderT = 70 + Math.random() * 90; play('thunder', INDOOR ? .12 : .3); }
+// 感染時偶爾咳嗽（現實時間）：越嚴重越常咳；只是聲音，不會引來敵人。白天的街區遠處有烏鴉叫
+let coughT = 20;
+function bodyTick(dt) { if (P.infect > 0 && !P.dead && (coughT -= dt) <= 0) { coughT = (P.infect >= 50 ? 20 : 45) * (1 + Math.random()); play('cough', .5); } crow(hasSnd('crow') && dayLit()); }
 
 /* =============== 訊息與介面 =============== */
 const msgs = [];
@@ -646,13 +649,14 @@ function eat(id) {
   if (f.leaves && !invAdd(f.leaves, 1)) dropRaw(f.leaves, 1, 0);   // 背包滿了：空瓶放在腳邊
   return `你${f.verb}了${ITEMS[id].name}。${FD.sumLine(d, f.inf)}${f.leaves ? `（留下${ITEMS[f.leaves].name}）` : ''}`;
 }
+const WRAPPED = new Set(['bar', 'nuts', 'cookie', 'noodle', 'chips']);   // 有包裝的食物：先拆包裝再吃
 function useItem(id) {
   if (P.dead) return;
   const h = HEAL[id]; if (!h || !h.lbl || !invCount(id)) return;
   if (h.need && !h.need()) { log(typeof h.no === 'function' ? h.no() : h.no, '#e0a46a'); return; }
   if (id === 'med' && P.hp >= P.mhp) { log('你沒有受傷。', '#e0a46a'); return; }
   const t = ICLS[id] === 'medical' ? +(ST.medT(h.t) * FT.workK()).toFixed(1) : h.t;   // 醫療用品的速度吃智力
-  closeBag(); P.healT = t; P.healMax = t; P.healId = id; play(h.snd, .8); log(h.msg ? h.msg(t) : `你停下來處理傷勢……（${t} 秒，不能移動）`);
+  closeBag(); P.healT = t; P.healMax = t; P.healId = id; if (WRAPPED.has(id)) { play('unwrap', .8); play(h.snd, .8, undefined, undefined, { delay: 1.1 }); } else play(h.snd, .8); log(h.msg ? h.msg(t) : `你停下來處理傷勢……（${t} 秒，不能移動）`);
 }
 bindBag({
   drop: it => { dropItem(it); },
@@ -1021,7 +1025,7 @@ $('bAct').onclick = async () => {
 };
 async function doAct(a) {
   if (a.k === 'rev') return startRev(a.R);
-  if (a.k === 'door' && a.d.o.locked) { play('door_locked', .9);   /* 鎖門聲：主人提供的 D_GACHA.WAV（2026-12-15） */ makeNoise(P.x, P.z, 1.2); log(a.d.o.lockText || `${a.d.o.name || '門'}鎖著。`, '#c8b898'); }
+  if (a.k === 'door' && a.d.o.locked) { play('door_locked', .9);   /* 鎖門聲：主人提供的 D_GACHA.WAV（2026-12-15） */ if (/鎖纏|鐵鍊|門鏈/.test(a.d.o.lockText || '')) play('chain', .7, undefined, undefined, { delay: .12 }); makeNoise(P.x, P.z, 1.2); log(a.d.o.lockText || `${a.d.o.name || '門'}鎖著。`, '#c8b898'); }
   else if (a.k === 'door') { const d = a.d; if (d.open && Math.hypot(P.x - d.x - .5, P.z - d.y - .5) < .45) return; d.open = !d.open; applyDoors();
     if (MP.client) { const i = DOORS.indexOf(d); MP.doorHold.set(i, performance.now() + 900); mpOut(['door', i, d.open ? 1 : 0]); } play(d.open ? 'door_open' : 'door_close', .9); log(d.open ? `你推開了${d.o.name || '門'}。` : `你把${d.o.name || '門'}關上。`); makeNoise(P.x, P.z, 2.5); }
   else if (a.k === 'spot') { if (P.srch || P.healT > 0) return; P.srch = { k: 'spot', s: a.s, f: F.id, i: SPOTS.indexOf(a.s), t: 0, dur: ST.searchT(SEARCH_T) * FT.workK() }; play(srchSnd(a.s.o), .8); makeNoise(P.x, P.z, 2); }
@@ -1389,7 +1393,7 @@ function updateCutaway(dt) {
 function frame(now) {
   requestAnimationFrame(frame);
   musicTick(Math.min(.1, (now - last) / 1000), started && Z.some(e => !e.dead && XV.ENEMY_TIER[e.type] === 'boss' && e.state === 'chase'));   // 背景音樂：Boss 在追你時換成戰鬥曲
-  if (started && !paused && !P.sleep) thunderTick(Math.max(0, Math.min(1, (now - last) / 1000)));
+  if (started && !paused && !P.sleep) { const s = Math.max(0, Math.min(1, (now - last) / 1000)); thunderTick(s); bodyTick(s); }
   let dt = Math.min(.05, (now - last) / 1000); last = now; if ((paused && !bagUp && !listUp && !P.sleep && !MP.started) || !started) dt = 0;
   { const ff = started && ffOn(); if (ff && !ffWas) saveGame(); ffWas = ff; }   // 躺下那一刻存檔（連線：全隊都躺下、開始快轉那一刻）
   // 睡覺快轉（T-024 第二個 PR，主人選「真的加速模擬」）：同一張畫面連跑很多步，世界照原本的規則走；每張畫面最多花 budget 毫秒，慢的手機就睡久一點

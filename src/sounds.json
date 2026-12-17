@@ -1,8 +1,8 @@
 {
-"glass": ["assets/sfx/glass_1.mp3","assets/sfx/glass_2.mp3","assets/sfx/glass_3.mp3"],
+"glass": ["assets/sfx/glass_1.mp3"],
 "glass_hit": ["assets/sfx/glass_hit_1.mp3","assets/sfx/glass_hit_2.mp3"],
 "wood_hit": ["assets/sfx/wood_hit_1.mp3","assets/sfx/wood_hit_2.mp3","assets/sfx/wood_hit_3.mp3","assets/sfx/wood_hit_4.mp3"],
-"crack": ["assets/sfx/crack_1.mp3","assets/sfx/crack_2.mp3"],
+"crack": ["assets/sfx/crack_1.mp3"],
 "door_bang": ["assets/sfx/door_bang_1.mp3","assets/sfx/door_bang_2.mp3","assets/sfx/door_bang_3.mp3"],
 "jam_crack": ["assets/sfx/jam_crack_1.mp3","assets/sfx/jam_crack_2.mp3","assets/sfx/jam_crack_3.mp3","assets/sfx/jam_crack_4.mp3"],
 "iron_hit": ["assets/sfx/iron_hit_1.mp3","assets/sfx/iron_hit_2.mp3","assets/sfx/iron_hit_3.mp3"],
@@ -17,6 +17,8 @@
 "eat": ["assets/sfx/eat_1.mp3","assets/sfx/eat_2.mp3","assets/sfx/eat_3.mp3"],
 "drink": ["assets/sfx/drink_1.mp3","assets/sfx/drink_2.mp3","assets/sfx/drink_3.mp3"],
 "water": ["assets/sfx/water_1.mp3"],
+"unwrap": ["assets/sfx/unwrap_1.mp3","assets/sfx/unwrap_2.mp3","assets/sfx/unwrap_3.mp3","assets/sfx/unwrap_4.mp3"],
+"search_box": ["assets/sfx/search_box_1.mp3","assets/sfx/search_box_2.mp3"],
 "bandage": ["assets/sfx/bandage_1.mp3"],
 "pills": ["assets/sfx/pills_1.mp3","assets/sfx/pills_2.mp3"],
 "blister": ["assets/sfx/blister_1.mp3","assets/sfx/blister_2.mp3"],
@@ -29,8 +31,10 @@
 "stab": ["assets/sfx/stab_1.mp3"],
 "axe": ["assets/sfx/axe_1.mp3"],
 "sg_pump": ["assets/sfx/sg_pump_1.mp3"],
-"m500_fire": ["assets/sfx/m500_fire_1.mp3"],
-"m500_reload": ["assets/sfx/m500_reload_1.mp3"],
+"sg_shell": ["assets/sfx/sg_shell_1.mp3"],
+"chain": ["assets/sfx/chain_1.mp3","assets/sfx/chain_2.mp3","assets/sfx/chain_3.mp3"],
+"cough": ["assets/sfx/cough_1.mp3"],
+"crow": ["assets/sfx/crow_1.mp3"],
 "rain_in": ["assets/sfx/rain_in_1.mp3"],
 "thunder": ["assets/sfx/thunder_1.mp3","assets/sfx/thunder_2.mp3"]
 }

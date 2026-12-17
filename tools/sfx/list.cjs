@@ -38,10 +38,10 @@ const iron = n => [[D('Environment/MetalCabinet1'), {}], [D('Tools/DesignedPicka
 // 遊戲用的：[代號, 名稱, 用在哪裡, 來源, 版本…]；same：蓋掉原本同代號的聲音（原本的還留著，音效錄可以比較）
 const G = (id, name, use, src, v, o) => ({ id, name, use, src, v, ...o });
 const GAME = [
-  G('glass', '玻璃碎掉', '窗戶、玻璃門打破', ['rango', 'dark'], [one(S('glassbreak.mp3'), { ss: .26 }), ...many('Destruction/LargeGlassMirrorSmash', 1, 2)], { same: 1, cat: '門窗' }),
+  G('glass', '玻璃碎掉', '窗戶、玻璃門打破', ['rango'], [one(S('glassbreak.mp3'), { ss: .26 })], { same: 1, cat: '門窗' }),
   G('glass_hit', '打在玻璃上（還沒破）', '玻璃門被打、被撞', ['dark'], many('Destruction/LargeGlassMirrorCrunch', 1, 2), { cat: '門窗' }),
   G('wood_hit', '砍在木門上', '你打木門，每一下', ['dark'], many('Tools/DesignedAxe', 1, 2, 3, 4), { cat: '門窗' }),
-  G('crack', '木門被打爛', '木門破掉', ['qubodup', 'dark'], [one(S('woodimpact.mp3')), one(D('Destruction/WoodSnap5'))], { same: 1, cat: '門窗' }),
+  G('crack', '木門被打爛', '木門破掉', ['qubodup'], [one(S('woodimpact.mp3'))], { same: 1, cat: '門窗' }),
   G('door_bang', '感染者撞門', '感染者撞木門，每一下', ['royal'], [[.83, .3], [1.12, .3], [1.43, .6]].map(([ss, t]) => one(S('woodknock.mp3'), { ss, t })), { cat: '門窗' }),
   G('jam_crack', '頂住的門裂開', '打 201、206 的門', ['dark'], many('Destruction/WoodSnap', 1, 2, 3, 4), { cat: '門窗' }),
   G('iron_hit', '打在鐵門上', '打鐵門、感染者撞鐵門、電梯門彈回去', ['dark'], [iron(1), iron(3), iron(4)], { cat: '門窗' }),
@@ -56,6 +56,8 @@ const GAME = [
   G('eat', '吃東西', '吃食物', ['dark'], many('Food/EatingFood', 1, 2, 3), { cat: '搜索與使用' }),
   G('drink', '拿起水瓶', '喝瓶裝飲料', ['dark'], many('Food/FoodPackagingWaterBottle', 1, 2, 3), { cat: '搜索與使用' }),
   G('water', '水龍頭', '喝自來水、裝水', ['hen'], [one(S('waterpipe.mp3'), { ss: 1, t: 2.4 })], { cat: '搜索與使用' }),
+  G('unwrap', '拆食物包裝', '吃營養棒、堅果、餅乾、泡麵、洋芋片之前', ['dark'], many('Food/FoodPackagingNoodles', 1, 2, 3, 4), { cat: '搜索與使用' }),
+  G('search_box', '翻找：撕開紙箱', '搜紙箱、裡面有紙箱的櫃子', ['dark'], many('Destruction/CardboardBoxRip', 1, 2), { cat: '搜索與使用' }),
   G('bandage', '包紮', '繃帶、急救敷料、急救隊友', ['dark'], [one(D('Medicine/Bandage1'))], { cat: '搜索與使用' }),
   G('pills', '藥罐', '止痛藥', ['dark'], many('Medicine/PillsBox', 1, 2), { cat: '搜索與使用' }),
   G('blister', '鋁箔藥片', '抗生素', ['dark'], many('Medicine/BlisterPack', 2, 3), { cat: '搜索與使用' }),
@@ -68,8 +70,10 @@ const GAME = [
   G('stab', '軍刀刺中', '野戰軍刀打中', ['george'], [one(S('piercehit.mp3'))], { cat: '戰鬥' }),
   G('axe', '消防斧劈中', '消防斧打中', ['impale'], [one(F('685363__silverillusionist__brutal-impalment-2.wav'))], { cat: '戰鬥' }),
   G('sg_pump', '霰彈槍拉泵', '雷明頓 870', ['philip'], [one(S('sgpump.mp3'))], { same: 1, cat: '槍械' }),
-  G('m500_fire', 'S&W 500 開槍', 'S&W 500', ['dcsimon'], [one(S('m500.mp3'))], { same: 1, cat: '槍械' }),
-  G('m500_reload', '左輪換彈（開巢、退殼、五發、合上）', 'S&W 500 換彈', ['rev'], [[[S('revopen.mp3'), {}], [S('reveject.mp3'), { at: .35 }], ...[1.3, 1.6, 1.9, 2.2, 2.5].map(at => [S('revshell.mp3'), { at }]), [S('revclose.mp3'), { at: 3.0 }]]], { same: 1, cat: '槍械' }),
+  G('sg_shell', '塞一發霰彈', '雷明頓 870、拿霰彈槍的敵人裝填', ['drink'], [one(S('sgshellbr.mp3'))], { same: 1, cat: '槍械' }),
+  G('chain', '鐵鍊、車鎖', '查看被腳踏車鎖纏住的門', ['dark'], many('Environment/GateWoodChain', 1, 2, 3), { cat: '門窗' }),
+  G('cough', '咳嗽', '你被感染時偶爾一次，越嚴重越常咳', ['dark'], [one(D('Human/HumanCough1'))], { cat: '人聲' }),
+  G('crow', '遠處的烏鴉', '白天在街區（循環，很小聲）', ['dark'], [one(D('Environment/BirdsCrowsDistantAmbienceLoop'))], { loop: 1, cat: '環境' }),
   G('rain_in', '室內聽到的雨聲', '在旅館裡（循環）', ['hch'], [one(S('rain_indoor_loop.ogg'))], { loop: 1, cat: '環境' }),
   G('thunder', '遠處打雷', '下雨時偶爾一次；室內比較小聲', ['nwk'], [one(S('thunder_distant_01.mp3')), one(S('thunder_distant_02.mp3'))], { long: 1, cat: '環境' }),
 ];
@@ -77,22 +81,25 @@ const GAME = [
 const C = (cat, src, ...rows) => rows.map(([id, name, use, f, o]) => ({ cat, src: [src], id, name, use, v: [one(f, o)] }));
 const num = (id, name, use, p, n, from = 1) => Array.from({ length: n }, (_, i) => [`${id}${from + i}`, `${name} ${from + i}`, use, D(p + (from + i))]);
 const CAND = [
-  ...C('門窗', 'dark', ['c_door_open', '老舊的門打開', '開門', D('Environment/OldDoorOpen')], ['c_door_close', '老舊的門關上', '關門', D('Environment/OldDoorClose')], ['c_door_creak', '門吱呀作響', '慢慢推開的門', D('Environment/OldDoorCreak')], ...num('c_chain', '木門加鐵鍊', '門鏈、腳踏車鎖', 'Environment/GateWoodChain', 3), ...num('c_hammer', '鐵鎚', '砸門、釘木板', 'Tools/Hammer', 3), ['c_nail', '釘釘子', '封窗', D('Tools/HammerNail1')], ['c_crowdrag', '鐵撬拖地', '撬門', D('Tools/CrowbarDrag1')], ['c_woodmove', '搬動木頭家具', '搬開頂門的家具', D('Tools/WoodMovement1')]),
+  ...C('門窗', 'dark', ['c_door_open', '老舊的門打開', '開門', D('Environment/OldDoorOpen')], ['c_door_close', '老舊的門關上', '關門', D('Environment/OldDoorClose')], ['c_door_creak', '門吱呀作響', '慢慢推開的門', D('Environment/OldDoorCreak')], ...num('c_hammer', '鐵鎚', '砸門、釘木板', 'Tools/Hammer', 3), ['c_nail', '釘釘子', '封窗', D('Tools/HammerNail1')], ['c_crowdrag', '鐵撬拖地', '撬門', D('Tools/CrowbarDrag1')], ['c_woodmove', '搬動木頭家具', '搬開頂門的家具', D('Tools/WoodMovement1')]),
   ...C('戰鬥', 'dark', ...num('c_punch', '出拳命中', '徒手、指虎', 'Combat/DesignedPunch', 4), ...num('c_clothrip', '布料撕裂', '被抓傷、撕布條', 'Destruction/ClothRip', 3), ...num('c_crash', '撞車巨響', '爆炸、巨噬者衝撞', 'Destruction/DesignedCarCrash', 2)),
   ...C('戰鬥', 'head1', ['c_headshot1', '爆頭（另一個版本）', '爆頭', F('470585__silverillusionist__headshot-1.wav')]),
   ...C('戰鬥', 'skull', ['c_skull1', '頭骨裂開 1', '斧頭、鐵撬打死', F('833639__silverillusionist__skull-split-1.wav')], ['c_skull2', '頭骨裂開 2', '斧頭、鐵撬打死', F('833640__silverillusionist__skull-split-2.wav')]),
   ...C('戰鬥', 'decap', ['c_decap1', '斷頭加噴血 1', '重擊打死', F('580233__silverillusionist__decapitation-earlier-blood-spurt.wav')], ['c_decap2', '斷頭加噴血 2（更血腥）', '重擊打死', F('580232__silverillusionist__decapitation-more-gory.wav')]),
   ...C('戰鬥', 'iho', ['c_sheath', '刀入鞘', '換上軍刀、開山刀', F('395371__ihitokage__sword-sheathing.ogg')]),
   ...C('槍械', 'dark', ...num('c_pistol', '手槍', '貝瑞塔', 'Combat/DesignedGunshot_Pistol', 4), ...[1, 2, 3, 4].map(i => [`c_pistolr${i}`, `手槍（有回音）${i}`, '貝瑞塔，室內', D(`Combat/DesignedGunshot_Pistol${i}_Reverb`)]), ...num('c_gunhand', '拿槍、擺弄槍', '換槍、改裝、檢查卡彈', 'Equipment/DesignedGunSoundHandling', 4), ...num('c_gunload', '裝填', '換彈匣、拉滑套', 'Equipment/DesignedGunSoundReload', 4)),
-  ...C('槍械', 'drink', ['c_shellbr', '塞一發霰彈（另一個版本）', '雷明頓 870 裝填', S('sgshellbr.mp3')]),
   ...C('槍械', 'sentry', ['c_sgopen', '單管霰彈槍折開', '鐵管霰彈槍（T-037）', S('sgopen.mp3')], ['c_sgclose', '單管霰彈槍合上', '鐵管霰彈槍（T-037）', S('sgclose.mp3')]),
   ...C('槍械', 'bow', ['c_bow', '拉弓、放箭', '弓（T-037）', S('bowdraw.mp3')]), ...C('槍械', 'erdie', ['c_xbow', '十字弓發射', '十字弓（T-037）', S('crossbowshot.wav')]),
-  ...C('人聲', 'dark', ...num('c_injured', '受傷悶哼', '你受傷', 'Human/HumanInjured', 5), ...num('c_breath', '吐氣', '跑累了、躲起來', 'Human/HumanBreathingOut', 4), ['c_exhaust', '上氣不接下氣', '體力用完', D('Human/HumanExhausted1')], ['c_cough', '咳嗽', '感染、煙霧', D('Human/HumanCough1')]),
+  ...C('人聲', 'dark', ...num('c_injured', '受傷悶哼', '你受傷', 'Human/HumanInjured', 5), ...num('c_breath', '吐氣', '跑累了、躲起來', 'Human/HumanBreathingOut', 4), ['c_exhaust', '上氣不接下氣', '體力用完', D('Human/HumanExhausted1')]),
   ...C('人聲', 'voice', ['c_radio02', '無線電台詞 02', 'A.C.R.U.（T-007）', S('radio02.mp3')], ['c_radio23', '無線電台詞 23', 'A.C.R.U.（T-007）', S('radio23.mp3')], ['c_radio24', '無線電台詞 24', 'A.C.R.U.（T-007）', S('radio24.mp3')]),
-  ...C('搜索與使用', 'dark', ...num('c_bagzip', '背包拉鍊', '開背包', 'Equipment/LargeBagZip', 2), ...num('c_plastic', '塑膠袋', '撿東西、丟東西', 'Equipment/PlasticBagHandling', 3), ...num('c_noodle', '拆食物包裝', '吃之前拆包裝', 'Food/FoodPackagingNoodles', 4), ...num('c_lfluid', '打火機油', '燃燒瓶、生火', 'Equipment/LighterFluid', 3), ...num('c_match', '劃火柴', '生火', 'Equipment/MatchStrike', 3), ...num('c_box', '撕紙箱', '搜紙箱', 'Destruction/CardboardBoxRip', 2)),
+  ...C('搜索與使用', 'dark', ...num('c_bagzip', '背包拉鍊', '開背包', 'Equipment/LargeBagZip', 2), ...num('c_plastic', '塑膠袋', '撿東西、丟東西', 'Equipment/PlasticBagHandling', 3), ...num('c_lfluid', '打火機油', '燃燒瓶、生火', 'Equipment/LighterFluid', 3), ...num('c_match', '劃火柴', '生火', 'Equipment/MatchStrike', 3),),
   ...C('腳步', 'dark', ...num('c_gravel', '腳步：濕碎石', '街區', 'Footsteps/FootstepsWetGravelStones', 4), ...num('c_twig', '腳步：枯枝', '街區、公園', 'Footsteps/FootstepsDryBeachTwigs', 4)),
   ...C('環境', 'james', ['c_genstart', '發電機發動', '恢復供電', S('genstart.mp3')], ['c_genloop', '發電機運轉', '恢復供電（循環）', S('genloop.ogg'), { t: 8 }]), ...C('環境', 'unfa', ['c_pump', '抽水機運轉', '送菜升降機的低鳴（循環）', S('waterpump.mp3'), { t: 8 }], ['c_pumpstop', '抽水機停下', '機器停掉', S('pumpstop.mp3')]),
   ...C('環境', 'simon', ['c_alarm', '火災警鈴', '城市事件、陷阱', S('firealarm.mp3')]), ...C('環境', 'harrison', ['c_static', '無線電雜訊', '撿到無線電', S('radiostatic.mp3')]),
-  ...C('環境', 'dark', ['c_crow', '遠處的烏鴉', '街區白天（循環）', D('Environment/BirdsCrowsDistantAmbienceLoop')], ...num('c_rock', '碎石掉落', '建築崩塌', 'Environment/Rockfall', 3)),
+  ...C('環境', 'dark', ...num('c_rock', '碎石掉落', '建築崩塌', 'Environment/Rockfall', 3)),
 ];
-module.exports = { SRC, GAME, CAND };
+// 主人選了要加（2026-12-17），但遊戲裡還沒有那個系統：先留著代號，做到那一項時照這裡接上
+const RESERVE = { c_nail: '封窗、釘木板', c_sgopen: '鐵管霰彈槍（T-037）', c_sgclose: '鐵管霰彈槍（T-037）', c_bow: '弓（T-037）', c_xbow: '十字弓（T-037）', c_radio: 'A.C.R.U. 陣營（T-007）', c_genstart: '恢復供電', c_genloop: '恢復供電', c_pump: '恢復供電後的送菜升降機', c_pumpstop: '恢復供電後的送菜升降機', c_alarm: '警鈴類的陷阱、事件', c_rock: '建築崩塌' };
+// 主人說不好、正在另外找的（遊戲先維持原本的）
+const FINDING = ['glass_hit', 'jam_crack', 'iron_hit', 'water', 'm70_fire', 'm70_bolt', 'casing9', 'hunt_fire', 'hunt_bolt', 'bang', 'boom', 'roar', 'trap'];
+module.exports = { SRC, GAME, CAND, RESERVE, FINDING };

@@ -3,7 +3,7 @@
 // 輸出 index.html ＋ sfx-*.json（音檔），放在主人專屬的 Claude 頁面，每次更新同一頁，不另外開新的
 const fs = require('fs'), path = require('path'), ROOT = path.resolve(__dirname, '../..'), OUT = process.argv[2] && path.resolve(process.argv[2]), ZC = process.env.ZC;
 if (!OUT || !path.relative(ROOT, OUT).startsWith('..')) { console.error('用法：ZC=<文字版資料夾> node tools/sfx/catalog.cjs <倉庫外的輸出資料夾>'); process.exit(1); }
-const { SRC, GAME, CAND } = require('./list.cjs'), { render } = require('./make.cjs'), NEW = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/sounds.json'))), OLD = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/gamedata.json'))).sfx;
+const { SRC, GAME, CAND, RESERVE, FINDING } = require('./list.cjs'), { render } = require('./make.cjs'), NEW = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/sounds.json'))), OLD = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/gamedata.json'))).sfx;
 // 戰術版來的聲音：代號 → [名稱, 用在哪裡, 分類]
 const NAME = {
   m70_fire: ['獵槍開槍', 'Model 70', '槍械'], m70_bolt: ['獵槍拉栓', 'Model 70 上膛', '槍械'], casing: ['步槍彈殼落地', 'Model 70、FAL', '槍械'], pistol_fire: ['手槍開槍', '貝瑞塔', '槍械'], pistol_reload: ['手槍換彈匣', '貝瑞塔', '槍械'], mp5_fire: ['衝鋒槍開槍', 'MP5', '槍械'], mp5_reload: ['衝鋒槍換彈匣', 'MP5', '槍械'], casing9: ['手槍彈殼落地', '貝瑞塔、MP5', '槍械'], fal_fire: ['戰鬥步槍開槍', 'FN FAL', '槍械'], fal_reload: ['戰鬥步槍換彈匣', 'FN FAL', '槍械'], m500_fire: ['S&W 500 開槍', '', '槍械'], m500_reload: ['S&W 500 換彈', '', '槍械'], sg_fire: ['霰彈槍開槍', '雷明頓 870', '槍械'], sg_pump: ['霰彈槍拉泵', '', '槍械'], sg_shell: ['塞一發霰彈', '雷明頓 870（這一個本來就是文字版的）', '槍械'], dryfire: ['空槍扣扳機', '沒子彈、卡彈（這一個本來就是文字版的）', '槍械'],
@@ -31,16 +31,16 @@ const total = fs.readdirSync(path.join(OUT, 'sfx')).length, take = f => f.starts
 for (const k of ['now', 'old', 'cand']) { const P = {}; for (const r of ROWS[k]) { for (const f of [...r.f, ...(r.o && !r.o.startsWith('syn:') ? [r.o] : [])]) P[take(f)] = fs.readFileSync(path.join(OUT, f)).toString('base64'); r.f = r.f.map(take); if (r.o) r.o = take(r.o); } fs.writeFileSync(path.join(OUT, `sfx-${k}.json`), JSON.stringify(P)); }
 fs.rmSync(path.join(OUT, 'sfx'), { recursive: true });
 // 遊戲裡的聲音 → 可以換成哪幾組候選（代號去掉最後的數字）；沒列在這裡的候選放「還沒用、可以加」
-const SWAP = { door_open: ['c_door_open', 'c_door_creak'], door_close: ['c_door_close'], wood_hit: ['c_hammer'], fist: ['c_punch'], headshot: ['c_headshot', 'c_skull', 'c_decap'], axe: ['c_skull', 'c_decap'], claw: ['c_clothrip'], boom: ['c_crash'], bang: ['c_crash'], pistol_fire: ['c_pistol', 'c_pistolr'], pistol_reload: ['c_gunload'], equip: ['c_gunhand', 'c_sheath'], sg_shell: ['c_shellbr'], zipper: ['c_bagzip'], rummage: ['c_plastic'], fire_on: ['c_match', 'c_lfluid'], radio: ['c_static'], step_dirt: ['c_gravel', 'c_twig'], step_hard: ['c_gravel'] };
+const SWAP = { door_open: ['c_door_open', 'c_door_creak'], door_close: ['c_door_close'], wood_hit: ['c_hammer'], fist: ['c_punch'], headshot: ['c_headshot', 'c_skull', 'c_decap'], axe: ['c_skull', 'c_decap'], claw: ['c_clothrip'], boom: ['c_crash'], bang: ['c_crash'], pistol_fire: ['c_pistol', 'c_pistolr'], pistol_reload: ['c_gunload'], equip: ['c_gunhand', 'c_sheath'], zipper: ['c_bagzip'], rummage: ['c_plastic'], fire_on: ['c_match', 'c_lfluid'], radio: ['c_static'], step_dirt: ['c_gravel', 'c_twig'], step_hard: ['c_gravel'] };
 const G = {}; for (const r of ROWS.cand) { const id = r.id.replace(/\d+$/, ''); (G[id] ||= { id, n: r.n.replace(/ ?\d+(（.*）)?$/, ''), u: r.u, c: r.c, k: 'cand', f: [] }).f.push(...r.f); }
 const used = new Set(), game = [];
 for (const k of ['now', 'old', 'syn']) for (const r of ROWS[k]) {
   if (r.id === 'pill') continue;   // 遊戲裡已經沒有用到
   const alt = r.o ? [{ id: 'old', n: '換回以前的', k: 'now', f: [r.o] }] : [];
   for (const g of ZC ? SWAP[r.id] || [] : []) { if (!G[g]) throw new Error('SWAP 寫了不存在的候選：' + g); used.add(g); alt.push({ id: g, n: G[g].n, k: 'cand', f: G[g].f }); }
-  game.push({ id: r.id, n: r.n, u: r.u, c: r.c, k, f: r.f, alt });
+  game.push({ ...(FINDING.includes(r.id) ? { w: 1 } : {}), id: r.id, n: r.n, u: r.u, c: r.c, k, f: r.f, alt });
 }
-const add = Object.values(G).filter(g => !used.has(g.id)), VIEW = { game, add };
+const add = Object.values(G).filter(g => !used.has(g.id)).map(g => RESERVE[g.id] ? { ...g, r: RESERVE[g.id] } : g), VIEW = { game, add };
 const html = fs.readFileSync(path.join(__dirname, 'catalog.html'), 'utf8').replace('/*ROWS*/null', () => JSON.stringify(VIEW).replace(/</g, '\\u003c')).replace('/*SYNTH*/', () => synth + groan);
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 console.log(`音效錄：${OUT}（遊戲裡 ${game.length} 種，其中 ${game.filter(g => g.alt.length).length} 種有現成的可以換；還沒用、可以加 ${add.length} 種）`);
