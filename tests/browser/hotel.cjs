@@ -1,5 +1,5 @@
 // 旅館第一次造訪的流程（2026-12-11 新旅館）：鐵撬的巨響引出 310 的感染者、調查可以再看一次、逃生梯可以來回走（T-030）、
-// 204 的子彈、健身房的貝瑞塔剩 7 發、主樓梯下 1 樓、讀卡鐵門看得到、西側門走到街區、從街區走回旅館（T-030）
+// 204 的子彈、健身房的貝瑞塔剩 7 發、2 樓的門打不打得破、主樓梯下 1 樓、讀卡鐵門看得到、西側門走到街區、從街區走回旅館（T-030）
 const { run, until, gameTime } = require('../helpers/game.cjs');
 run('旅館第一次造訪的流程', async t => {
   const p = await t.page(); await p.click('#ghome [data-cat="custom"]'); await p.click('#go'); await until(p, () => !document.getElementById('load') && __G.gt > .3, null, 60000);
@@ -69,6 +69,17 @@ run('旅館第一次造訪的流程', async t => {
   const t3 = await act('204 衣櫃'); t.check(/你找到.*×12/.test(t3), '204 拿到 12 發 9mm', t3);
   const t4 = await act('握著槍的男人'); t.check(/貝瑞塔/.test(t4), '健身房拿到貝瑞塔', t4);
   t.check(await p.evaluate(() => __G.INV.mags.pistol) === 7, '彈匣剩 7 發', await p.evaluate(() => __G.INV.mags.pistol));
+  // 2 樓的門（這批新做的，docs/DESIGN.md「打不打得破，看門就知道」）：感染者不去撞又鎖著又打不破的門（201 頂住了），一般木門照樣撞；
+  // 鐵門打不破、201 頂住的門打了只會裂開、一般木門打得破
+  { const r = await p.evaluate(() => { const G = __G, D = G.doors, by = n => D.find(d => d.o.name === n), iron = by('員工專用'), jam = by('201 房門'), wood = by('203 房門');
+      if (!iron || !jam || !wood) return { 找不到: { 員工專用: !!iron, 201: !!jam, 203: !!wood } };
+      const ahead = d => { const e = { x: d.x + .5, z: d.y + 1.1, path: [[d.x + .5, d.y - 1]] }; return G.doorAhead(e) === d; };   // 站在門外（南邊）要走進房間（北邊）
+      const out = { 感染者去撞_201: ahead(jam), 感染者去撞_203: ahead(wood) };
+      for (const d of [iron, jam, wood]) G.hitThing('d', D.indexOf(d), 9999);
+      Object.assign(out, { 鐵門破了: iron.broken || iron.open, 房間201破了: jam.broken || jam.open, 房間201裂開: !!jam.cracked, 房間203破了: !!wood.broken });
+      return out; });
+    t.check(r.感染者去撞_201 === false && r.感染者去撞_203 === true, '2 樓：感染者不去撞又鎖著又打不破的 201，一般木門（203）照樣會去撞', r);
+    t.check(r.鐵門破了 === false && r.房間201破了 === false && r.房間201裂開 === true && r.房間203破了 === true, '2 樓：鐵門（員工專用）打不破、201 頂住的門打了只裂開不會破、一般木門（203）打得破', r); }
   await p.evaluate(() => __G.tp(27.2, 8.7)); await until(p, () => __T.inc('1 樓'), null, 8000);
   await p.evaluate(() => __T.act());
   await until(p, () => __G.floor === 'hotel_1f' && !__G.switching, null, 60000); await p.evaluate(() => { const c = document.getElementById('card'); if (!c.hidden) document.getElementById('cx').click(); });
@@ -81,6 +92,11 @@ run('旅館第一次造訪的流程', async t => {
   // 查看鎖著的門：播鎖門聲（主人 2026-12-15 提供的音檔 D_GACHA.WAV），並出現門鎖著的訊息
   { const r = await p.evaluate(() => new Promise(res => { __G.PLAYED.length = 0; __T.act('查看'); const t0 = performance.now(), f = () => (__G.PLAYED.includes('door_locked') && __G.hasSnd('door_locked') || performance.now() - t0 > 8000) ? res({ 播了: __G.PLAYED.join(), 訊息: document.getElementById('msg').textContent, 有這段聲音: __G.hasSnd('door_locked') }) : requestAnimationFrame(f); f(); }));
     t.check(r.播了.split(',').includes('door_locked') && !r.播了.split(',').includes('click') && r.訊息.length > 0 && r.有這段聲音, '查看鎖著的門：播鎖門聲（不是一般的按鍵聲），音檔有載入，並顯示門鎖著的訊息', r); }
+  // 音效有好幾個版本的（這批新做的）：輪流播、不連續重複同一個；亂數固定時也不會卡住（98c2ed2 修過的漏洞）
+  { const loaded = await until(p, () => __G.hasSnd('wood_hit'), null, 30000); await new Promise(r => setTimeout(r, 1500));   // 等四個版本都載入
+    const r = await p.evaluate(() => { const R = Math.random, B = []; Math.random = () => 0; try { for (let k = 0; k < 6; k++) B.push(__G.play('wood_hit', .01)?.s.buffer || null); } finally { Math.random = R; }
+      return { 每次都有播: B.every(Boolean), 連續重複: B.some((b, i) => i && b === B[i - 1]), 不同版本: new Set(B).size }; });
+    t.check(loaded && r.每次都有播 && !r.連續重複 && r.不同版本 >= 2, '有好幾個版本的音效（打木門）：亂數固定時也照樣播、不連續重複同一個版本', { 載入: loaded, ...r }); }
   // 出口
   await p.evaluate(() => __G.tp(1.6, 22.5)); await until(p, () => __G.floor === 'district_street' || !document.getElementById('card').hidden, null, 30000);
   t.check(await p.evaluate(() => __G.floor) === 'district_street', '走出西側門就到街區', await p.evaluate(() => __G.floor));

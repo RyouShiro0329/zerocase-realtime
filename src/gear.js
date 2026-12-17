@@ -1,5 +1,6 @@
 // 舊版遊戲的道具、武器、背包與音效（資料由 prep.cjs 從 zerocase-tactics 取出）
 import DATA from './gamedata.json';
+import SOUNDS from './sounds.json';   // 從文字版搬來的音效（tools/sfx/list.cjs 產生）：代號 → 好幾個版本，隨機播
 import { WCLS, ICLS_NAME, short as strShort, pt as attrPt } from './stats.js';
 import { MALF, JAM, condWord, condColor } from './jam.js';
 export const ITEMS = DATA.items;
@@ -14,11 +15,13 @@ const $ = id => document.getElementById(id);
 
 /* ================= 音效：解碼成 WebAudio 緩衝，有距離衰減與左右聲道 ================= */
 let AC = null, loading = false, master = 1;
-const BUF = {};
+const BUF = {}, ALT = {};   // ALT：有好幾個版本的聲音，播的時候隨機挑、不連續重複同一個
 export function initAudio() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
   if (AC.state === 'suspended') AC.resume();
-  if (!loading) { synthAll(); loading = true; for (const [k, u] of Object.entries(DATA.sfx)) fetch(u).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { BUF[k] = buf; if (k === 'rain' && rainWanted) rain(true); }).catch(() => { }); }
+  if (!loading) { synthAll(); loading = true; const load = (k, u, put) => fetch(u).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { put(buf); if ((k === 'rain' || k === 'rain_in') && rainWanted) rain(true, rainIn); }).catch(() => { });
+    for (const [k, u] of Object.entries(DATA.sfx)) if (!SOUNDS[k]) load(k, u, b => BUF[k] = b);
+    for (const [k, L] of Object.entries(SOUNDS)) for (const u of L) load(k, u, b => { (ALT[k] ||= []).push(b); BUF[k] = b; }); }
   return AC;
 }
 // 切到別的程式、關掉網頁的那一刻就停掉所有聲音（雨聲、音效），不會被切斷成爆音，也不會在背景繼續響；回來再接著播（主人 2026-12-17）
@@ -63,15 +66,20 @@ export function play(k, vol = 1, x, z, opt = {}) {
   PLAYED.push(k); if (PLAYED.length > 40) PLAYED.shift();
   if (!AC || !BUF[k] || document.hidden) return null;
   if (x !== undefined) { const d = Math.hypot(x - L.x, z - L.z), R = opt.range || 18; vol *= Math.max(0, 1 - d / R) ** 1.3; if (vol < .01) return null; }
-  const s = AC.createBufferSource(); s.buffer = BUF[k]; s.loop = !!opt.loop;
+  let b = BUF[k]; const A = ALT[k]; if (A && A.length > 1) { const l = A.indexOf(A.last); let i = Math.random() * (A.length - (l >= 0)) | 0; if (l >= 0 && i >= l) i++; b = A.last = A[i]; }   /* 一次就挑好、跳過上一個；不要用「重抽到不一樣」，亂數固定時會卡死 */
+  const s = AC.createBufferSource(); s.buffer = b; s.loop = !!opt.loop;
   s.playbackRate.value = opt.rate || (1 + (Math.random() - .5) * (opt.jit ?? .08));
   const g = AC.createGain(); g.gain.value = vol * master; s.connect(g);
   if (x !== undefined && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, ((x - L.x) - (z - L.z)) * .07)); g.connect(p); p.connect(out()); }
   else g.connect(out());
   s.start(AC.currentTime + (opt.delay || 0), opt.from || 0); return { s, g };
 }
-let rainNode = null, rainWanted = false;
-export function rain(on) { rainWanted = on; if (on && !rainNode && BUF.rain) rainNode = play('rain', .12, undefined, undefined, { loop: true, rate: 1 }); else if (!on && rainNode) { try { rainNode.s.stop(); } catch (e) { } rainNode = null; } }
+let rainNode = null, rainWanted = false, rainIn = false, rainKey = '';
+// 雨聲：inside＝在室內（悶的、小聲的雨聲），走出去換成街上的雨聲
+export function rain(on, inside = false) { rainWanted = on; rainIn = !!inside; const k = !on ? '' : rainIn ? (BUF.rain_in ? 'rain_in' : '') : BUF.rain ? 'rain' : ''; if (rainNode && k !== rainKey) { try { rainNode.s.stop(); } catch (e) { } rainNode = null; } if (k && !rainNode) { rainNode = play(k, k === 'rain' ? .12 : .09, undefined, undefined, { loop: true, rate: 1 }); rainKey = k; } }
+// 遠處的烏鴉（白天在街區，很小聲地循環）
+let crowNode = null;
+export function crow(on) { if (!on && crowNode) { try { crowNode.s.stop(); } catch (e) { } crowNode = null; } else if (on && !crowNode) crowNode = play('crow', .07, undefined, undefined, { loop: true, rate: 1 }); }
 // 沒有素材的聲音（感染者低吼）用合成
 export function groan(vol, x, z) {
   if (!AC) return; const d = Math.hypot(x - L.x, z - L.z); vol *= Math.max(0, 1 - d / 16); if (vol < .02) return;
@@ -122,9 +130,9 @@ export const MELEE = {
   fists: { cls: 'unarmed', dmg: [12, 18], cd: .5, reach: .7, arc: 30, fall: [1, .6, .35], snd: 'fist', stag: .6, st: 7, verb: '你一拳打在', name: '徒手' },
   championKnuckles: { cls: 'unarmed', dmg: [30, 45], cd: .55, reach: .75, arc: 30, fall: [1, .6, .35], snd: 'fist', stag: .9, st: 8, verb: '冠軍指虎打在' },
   // 消防斧：很重，一下就能劈開骨頭，揮得慢、耗體力；鐵撬：沉重耐用（數值依文字版的傷害骰換算）
-  fireaxe: { cls: 'heavyMelee', str: 3, dmg: [55, 75], cd: .95, reach: 1.2, arc: 70, fall: [1, .6, .35], snd: 'knife', stag: 1, st: 14, verb: '消防斧劈進' },
+  fireaxe: { cls: 'heavyMelee', str: 3, dmg: [55, 75], cd: .95, reach: 1.2, arc: 70, fall: [1, .6, .35], snd: 'axe', stag: 1, st: 14, verb: '消防斧劈進' },
   crowbar: { cls: 'heavyMelee', str: 2, dmg: [35, 50], cd: .7, reach: 1, arc: 60, fall: [1, .6, .35], snd: 'fist', stag: 1, st: 10, verb: '鐵撬砸在' },
-  fieldKnife: { cls: 'lightMelee', dmg: [38, 55], cd: .6, reach: .9, arc: 12, fall: [1, 0], snd: 'knife', stag: .45, st: 7, verb: '野戰軍刀刺進' },
+  fieldKnife: { cls: 'lightMelee', dmg: [38, 55], cd: .6, reach: .9, arc: 12, fall: [1, 0], snd: 'stab', stag: .45, st: 7, verb: '野戰軍刀刺進' },
 };
 
 // 一揮打到哪些敵人（T-027）：身體（半徑 r）碰到扇形（距離 reach、半角 arc）就算，牆後的不算（see＝看不看得到）；

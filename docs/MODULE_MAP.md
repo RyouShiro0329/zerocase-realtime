@@ -5,8 +5,8 @@
 | 檔案 | 用途 | 主要函式、資料 |
 |---|---|---|
 | `src/main.js` | 主程式：渲染（three.js、迷霧、雨、切開牆面）、玩家移動與碰撞、雙搖桿與鍵盤滑鼠、開槍與近戰、背包使用、搜刮與地上物品、樓層切換、介面 | `update`、`frame`、`moveUnit`、`collide`、`vision`、`fire`、`shoot`、`damage`、`punch`、`reload`、`equip`、`useItem`、`swapHand`、`meleeAim`、`unequip`、`enterFull`、`toMenu`、`hurt`、`enterFloor`、`floorState`、`startGame`、`card`、`log`、`makeNoise`、`astar`、`mouseDown`、`mouseUp`、`mouseAim`、`aimLine`、`aimMarks`、`spread`、`aimSlope`、`aimLo`、`retarget`、`aimOff`、`tracer`、`pcMode`、`touchMode`、`spotDone`、`grantSpot`、`giAdd`、`giRm`、`dropRaw`、`dropItem`、`takeGround`、`finishSrch`、`srchUpdate`、`hostLoot`、`clientLoot`、`lootSync`、`applyLootSync`、`dropAllOnDeath`、`applyAttrs`、`setJam`、`fixJam`、`fixDone`、`ffOn`、`restPlace`、`choice`、`restMenu`、`startRest`、`wakeUp`、`campSet`、`campBuild`、`campFeed`、`hostCamp`、`campTick`、`tileLit`、`chased`、`actMenu`、`actLabel`、`doAct`、`serviceGun`、`setGunSt`、`forgetGun`、`modJob`、`modDone`、`hipK`、`hear`、`senseDraw`、`litAt`、`startRev`、`revUpdate`、`hostRevive`、`revDone`、`revivedBy`、`dieOut`、`teamWipe`、`xpGive`、`xpGot`、`xpHud`、`startPick`、`nearGi`、`statusDD`、`skyLight`、`tiredMsg`、`saveGame`、`loadWorld`、`packChar`、`loadChar`、`packFloor`、`restoreFloor`、`restoreEnemies`、`teamChar`、`claimFor`、`askSave`、`dream`、`drawDream`、`hearAsleep`、`eat`、`starve`、`downed`、`needMsg`、`sinkNear`、`sinkDrink`、`sinkFill` |
-| `src/world.js` | 地圖：格子規則、薄牆形狀、門、視線、建築與家具模型、地面分塊烘焙、光源、樓層快取 | `setFloor`、`cacheOf`、`levelOf`、`buildings`、`buildShapes`、`wallShape`、`opaqueP`、`opaqueAt`、`solidAt`、`los`、`applyDoors`、`animateDoors`、`buildBuilding`、`buildObjects`、`indoorObj`、`spotFor`、`bakeChunk`、`paintChunk`、`computeLit`、`M`、`furn`、`buildWindows`、`glassOn`、`paneBroken`、`doorWreck`、`settle`、`flush`、`measure`、`bakeSolids`、`RECT`、`FRN` |
-| `src/enemies.js` | 11 種感染者與人類敵人：察覺、追擊、近戰、槍械、投擲、火焰與腐殖地面、撞門破門、技能（每種 3 招）、模型與血條 | `spawnEnemy`、`updateEnemies`、`renderEnemies`、`think`、`tick`、`hearNoise`、`provoke`、`breakDoor`、`breakPane`、`hitThing`、`doorTough`、`trySkill`、`runSkill`、`endSkill`、`landFire`、`landGoo`、`addFire`、`addTrap`、`nadeAdd`、`updateHazards`、`updateHazardsOnly`、`dropEnemy`、`skillDef`、`EDEF` |
+| `src/world.js` | 地圖：格子規則、薄牆形狀、門、視線、建築與家具模型、地面分塊烘焙、光源、樓層快取 | `setFloor`、`cacheOf`、`levelOf`、`buildings`、`buildShapes`、`wallShape`、`opaqueP`、`opaqueAt`、`solidAt`、`los`、`applyDoors`、`animateDoors`、`buildBuilding`、`buildObjects`、`indoorObj`、`spotFor`、`bakeChunk`、`paintChunk`、`computeLit`、`M`、`furn`、`buildWindows`、`glassOn`、`paneBroken`、`doorWreck`、`doorKind`、`doorLook`、`settle`、`flush`、`measure`、`bakeSolids`、`RECT`、`FRN` |
+| `src/enemies.js` | 11 種感染者與人類敵人：察覺、追擊、近戰、槍械、投擲、火焰與腐殖地面、撞門破門、技能（每種 3 招）、模型與血條 | `spawnEnemy`、`updateEnemies`、`renderEnemies`、`think`、`tick`、`hearNoise`、`provoke`、`breakDoor`、`breakPane`、`hitThing`、`doorTough`、`toughHit`、`FORCED`、`trySkill`、`runSkill`、`endSkill`、`landFire`、`landGoo`、`addFire`、`addTrap`、`nadeAdd`、`updateHazards`、`updateHazardsOnly`、`dropEnemy`、`skillDef`、`EDEF` |
 | `src/gear.js` | 道具與武器數值、背包格子與介面、音效播放（距離衰減、左右聲道、合成音） | `WPN`、`MELEE`、`INV`、`ITEMS`、`add`、`take`、`count`、`layout`、`renderEquip`、`openMod`、`SLOTS`、`renderBag`、`renderDetail`、`openBag`、`closeBag`、`play`、`groan`、`initAudio`、`ICLS`、`clsLine`、`setRows`、`meleeTargets`、`condHtml`、`SLOT`、`PART`、`fits`、`modsOf`、`partIn`、`renderMod`、`modLine` |
 | `src/stats.js` | 五項屬性的底層：目前角色的屬性、武器與道具類別名稱、屬性換算成倍率（換彈、拉栓、近戰、瞄準、後座力、生命、背包排數、搜索、醫療、掙脫、力量需求） | `CHAR`、`ATTRS`、`ATTR_NAME`、`WCLS`、`ICLS_NAME`、`pt`、`up`、`quick`、`short`、`lack`、`weak`、`meleeDmg`、`meleeCd`、`meleePush`、`reloadT`、`swapGunT`、`cycleT`、`aimT`、`REC`、`recoilCtl`、`recoil`、`maxHp`、`bagRows`、`searchT`、`medT`、`medAmt`、`escape` |
 | `src/sense.js` | 感知（T-021）：前方視野的角度與距離、紅色箭頭的條件與感知範圍（暗處、不動打折）、隔牆聲音聽得到的距離與灰色箭頭的方向偏差（畫面在 main.js 的 `senseDraw`） | `VIEW`、`SENSE`、`inCone`、`arrowRange`、`arrowOn`、`hearRange`、`arcHalf`、`cueAngle`、`hearOn`、`STEP`、`stepRange` |
@@ -45,9 +45,14 @@
 | `tools/blender/maggie/gen.py` | 照主人的三視圖產生麥琪的模型與兩張貼圖（同資料夾的 `lib.py`、`heads.py`、`drape.py`、`ref.webp`）；說明在 `tools/blender/README.md` | — |
 | `tools/blender/hotel.py` | 產生旅館的家具、門窗、樓梯（`data/furn.json`，單位公尺、頂點色已含陰影）；可以只重做指定的幾個零件 | — |
 | `tools/build.cjs` | 建置 `dist/` | — |
+| `src/sounds.json` | 從文字版搬來的音效：代號 → 檔案（好幾個版本隨機播）。由 `tools/sfx/make.cjs` 產生，不手改 | — |
+| `tools/sfx/list.cjs` | 音效清單的正本：名稱、用在哪裡、來源與授權、取哪一段；還沒用的候選也在這裡 | — |
+| `tools/sfx/make.cjs` | 照清單把文字版的音效轉成 `assets/sfx/`、統一音量 | — |
+| `tools/sfx/catalog.cjs` | 產生音效錄網頁（主人試聽、挑要換的；放在主人專屬的 Claude 頁面，不進倉庫） | — |
 | `tools/trial/build.cjs` | 產生試玩版（RULES 第一節第 4 條）：建置到別的資料夾、把動作庫嵌進網頁、加上跟著畫面轉的試玩工具；遊戲檔案有還沒 commit 的修改時不做 | — |
 | `tools/trial/same.cjs` | 試玩版對得上 commit（RULES 第六節第 1 步）：遊戲檔案有沒有還沒 commit 的修改、從主人看過的那個 commit 到現在遊戲檔案差在哪（版本號不算） | — |
 | `tools/trial/time.cjs` | 試玩工具設定範例：時間與疲勞（跳時間、加疲勞、去街區） | — |
 | `tools/trial/rest.cjs` | 試玩工具設定：休息、短暫失神、營火（調疲勞、跳時間、給木柴和打火機、放一隻感染者、去街區） | — |
 | `tools/trial/hotel.cjs` | 試玩工具設定：旅館 3 樓重做、打破門窗（給武器、移到各個地點、放一隻感染者） | — |
+| `tools/trial/hotel2.cjs` | 試玩工具設定：旅館 2 樓重做、打不破的門（移到各個房間、給武器、放一隻感染者） | — |
 | `tools/trial/maggie.cjs` | 試玩工具設定：看麥琪的模型（中午／晚上、去街區、鏡頭拉近） | — |

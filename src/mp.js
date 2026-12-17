@@ -111,7 +111,7 @@ function snapshot() {
       sk: e.sk ? [e.sk.def.id, e.sk.ph, r2(e.sk.t)] : 0, at: r2(e.aimT || 0), sq: e.shotQ || 0, lk: r2(e.lockT || 0), ba: r2(e.bashAnim || 0), sg: r2(e.stag || 0), iv: e.inv ? 1 : 0, v: e.variant, ar: e.armor || 0 });
   }
   const lt = (MP.syncT -= RATE) <= 0 ? (MP.syncT = 1, H.lootSync()) : 0;
-  return { k: 'sn', gt: Math.round(H.FT.NOW.s), ff: H.ff() ? 1 : 0, f: H.floor(), ps, es, lt, dr: H.DOORS().map(d => d.broken ? 2 : d.open ? 1 : 0).join(''), pn: H.PANES().some(p => p.broken) ? H.PANES().map(p => p.broken ? 1 : 0).join('') : '', mk: markerList(near) };
+  return { k: 'sn', gt: Math.round(H.FT.NOW.s), ff: H.ff() ? 1 : 0, f: H.floor(), ps, es, lt, dr: H.DOORS().map(d => d.broken ? 2 : d.open ? 1 : d.cracked ? 3 : 0).join(''), pn: H.PANES().some(p => p.broken) ? H.PANES().map(p => p.broken ? 1 : 0).join('') : '', mk: markerList(near) };
 }
 
 /* ---------- 隊友端：套用房主的畫面 ---------- */
@@ -140,6 +140,7 @@ function applySnap(s) {
   // 門
   const D = H.DOORS(); let ch = false;
   for (let i = 0; i < D.length && i < s.dr.length; i++) { const d = D[i], v = +s.dr[i]; if ((MP.doorHold.get(i) || 0) > now) continue;
+    if (v === 3 && !d.cracked) { d.cracked = true; H.doorLook(d); }   // 頂住的門被打裂了
     if (v === 2 && !d.broken) breakDoor(d, null, true); else if (v !== 2 && (v === 1) !== !!d.open) { d.open = v === 1; ch = true; } }
   if (ch) H.applyDoors();
   for (let i = 0; i < (s.pn || '').length; i++) if (s.pn[i] === '1') { const p = H.PANES()[i]; if (p && !p.broken) breakPane(p, true); }

@@ -30,6 +30,37 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 ## 鎖門聲
 - **鎖門聲**（`assets/sfx/door_locked.mp3`）：主人自己合成的音效 `D_GACHA.WAV`，主人擁有（主人 2026-12-15 在對話中提供檔案並說明「那個是我自己合成的」；SHA-256 2d727cf9…3522b9，0.70 秒、22050 Hz 單聲道）。轉成 44.1 kHz 單聲道 MP3，沒有裁切、沒有調音量。文字版的授權紀錄（`docs/audio/LICENSES_AND_ORIGINS.md`）還寫著「尚未確認」，那邊之後可以照這個說明更新。
 
+## 從文字版搬來的音效（主人 2026-12-17 指示）
+取自文字版（RyouShiro0329/zerocase）的 `sfx/` 與 `audio-library/files/`，檔名與用途的對照在 `tools/sfx/list.cjs`。修改：裁切、幾段接在一起或疊在一起、轉單聲道、統一音量、轉成 MP3。授權照文字版的紀錄（`docs/audio/LICENSES_AND_ORIGINS.md`、`audio-library/`），2026-12-17 逐一打開下面列出網址的每個原頁（Darkworld 是下載音效包、讀裡面的 License Agreement.pdf）核對過授權與作者，都跟這裡寫的一致；文字版標「待查核」的一律沒有搬。CC BY 3.0：https://creativecommons.org/licenses/by/3.0/ ；CC BY 4.0：https://creativecommons.org/licenses/by/4.0/ 。作者未參與或替本遊戲背書。
+- **RangoAnimations**〈window breaking〉，CC0，https://freesound.org/people/RangoAnimations/sounds/613879/。用在：玻璃碎掉。
+- **Darkworld Audio**〈Darkworld Survival 音效包〉，Darkworld Audio 自訂授權（音效包裡的 License Agreement.pdf：可用在遊戲、可修改、不用署名；不可單獨販售音效、不可冒稱自己做的），https://darkworldaudio.itch.io/sound-effects-survival-i 。用在：砍在木門上、腳步：磁磚、水泥、腳步：泥土、草地、翻找：行李、屍體、翻找：紙張、翻找：衣物、翻找：瓶罐、翻找：鐵櫃、吃東西、拿起水瓶、拆食物包裝、翻找：撕開紙箱、補血完成、藥罐、鋁箔藥片、堆木柴、點著火、手電筒：開、手電筒：關、鐵鍊、車鎖、咳嗽、遠處的烏鴉。
+- **qubodup**〈Kicking/Forcing/Breaking Wooden Door〉，CC0，https://freesound.org/people/qubodup/sounds/160213/。用在：木門被打爛。
+- **RoyalRose**〈Echo Bang〉，CC0，https://freesound.org/people/RoyalRose/sounds/560295/。用在：感染者撞門。
+- **LukaCafuka**〈踩碎玻璃（757830）〉，CC0，https://freesound.org/people/LukaCafuka/sounds/757830/。用在：踩到碎玻璃。
+- **戰術版**〈處理傷口（heal.mp3）〉，見下面「音效、圖示」。用在：包紮。
+- **qubodup**〈Swish - bamboo stick weapon swhoshes〉，CC0，https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes。用在：揮空、閃過。
+- **Dylan Kelk/SilverIllusionist**〈Heavy Impact〉，CC BY 4.0，https://freesound.org/people/SilverIllusionist/sounds/470587/。用在：重重摔倒。
+- **-GeorgeDiamond-**〈Sword Stab Body Hit〉，CC BY 4.0，https://freesound.org/people/-GeorgeDiamond-/sounds/718259/。用在：軍刀刺中。
+- **SilverIllusionist**〈Brutal Impalement 2〉，CC BY 4.0，https://freesound.org/people/SilverIllusionist/sounds/685363/。用在：消防斧劈中。
+- **TotallyPhilip**〈雷明頓 870 拉機（755495）〉，CC0，https://freesound.org/people/TotallyPhilip/sounds/755495/。用在：霰彈槍拉泵。
+- **DrinkingWindGames**〈Load Shotgun 1〉，CC BY 4.0，https://freesound.org/people/DrinkingWindGames/sounds/789642/。用在：塞一發霰彈。
+- **hchiurciu**〈rainy day in sao paulo brazil〉，CC0 1.0，https://freesound.org/people/hchiurciu/sounds/147911/。用在：室內聽到的雨聲。
+- **nwkstudios**〈city night rain and thunder〉，CC0 1.0，https://freesound.org/people/nwkstudios/sounds/564464/。用在：遠處打雷。
+
+## 主人下載上傳的音效（freesound，2026-12-17）
+主人從 freesound 下載後上傳；2026-12-17 逐一打開原頁核對過，都是 CC0。修改：裁切、轉單聲道、統一音量、轉成 MP3。作者未參與或替本遊戲背書。
+- **Soundkrampf**〈Window hit without breaking〉，CC0，https://freesound.org/people/Soundkrampf/sounds/376607/。用在：打在玻璃上（還沒破）。
+- **kyles**〈door wood kick open rattle creak〉，CC0，https://freesound.org/people/kyles/sounds/452600/。用在：頂住的門裂開。
+- **LPA134**〈Big stereo metal hit〉，CC0，https://freesound.org/people/LPA134/sounds/329515/。用在：打在鐵門上。
+- **vmgraw**〈Water Out of Faucet Into Sink〉，CC0，https://freesound.org/people/vmgraw/sounds/235618/。用在：水龍頭。
+- **SuperPhat**〈Sniper Rifle〉，CC0，https://freesound.org/people/SuperPhat/sounds/514228/。用在：獵槍開槍。
+- **Walking.With.Microphones**〈Mauser 98k - bolt-action mechanism sound〉，CC0，https://freesound.org/people/Walking.With.Microphones/sounds/802673/。用在：獵槍拉栓、老獵人拉栓。
+- **LilMati**〈Centerfire Rifle Gun Shot 01〉，CC0，https://freesound.org/people/LilMati/sounds/411567/。用在：老獵人開槍。
+- **Wakerone**〈Zombie Demon Scream〉，CC0，https://freesound.org/people/Wakerone/sounds/435651/。用在：嘶吼。
+- **GryffDavid**〈Bouncing Shell Casings (Various Sizes)〉，CC0，https://freesound.org/people/GryffDavid/sounds/318964/。用在：手槍彈殼落地。
+- **Project_Trident**〈Wooden floor body slams〉，CC0，https://freesound.org/people/Project_Trident/sounds/128103/。用在：悶響。
+- **unfa**〈Grenade Explosion SFX (medium-sized, meaty, realistic)〉，CC0，https://freesound.org/people/unfa/sounds/609587/。用在：爆炸。
+
 ## 音效、圖示
 音效與道具圖示取自主人的《零號病例》戰術版（RyouShiro0329/zerocase-tactics），用 `tools/prep-from-tactics.cjs` 轉檔。以下授權說明原文照抄自該倉庫的 `THIRD_PARTY_AUDIO_CREDITS.md`（即時版只用到其中一部分）：
 
