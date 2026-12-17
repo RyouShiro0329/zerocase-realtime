@@ -1,12 +1,13 @@
 class_name ShadowPanel
 extends PanelContainer
 # 陰影調整面板（主人 2026-12-18 要的）：手機上即時調整手電筒陰影，畫面直接顯示實際用到的值，截圖就能回報。
-# 建議 1 提高精度（24 位元＋2048＋稍小偏移）、建議 2 只靠精度（24 位元，偏移維持原本會出點點的小值：看是不是精度問題）、建議 3 加大偏移；三組都把柔化品質設成 2。
+# 建議 1（24 位元＋2048＋稍小偏移）、建議 2（24 位元＋2048＋偏移維持小值）、建議 3 加大偏移；三組都把柔化品質設成 2。
 # 「只畫背面」單獨一個開關：雲端試過會在遠牆上做出網狀點點（房間的牆只有一層面），留著讓主人在手機上比較。
 # 也顯示手機 GPU 的資訊、陰影圖的深度位元數、柔化品質（引擎對手機另有一組預設值）與著色器浮點精度的實測結果。
 
 # 預設＝主人手機實測乾淨的「建議 2」（2026-12-18）：24 位元深度、陰影圖 2048、偏移維持小值、柔化品質 2。
-# 16 位元深度在主人的手機（三星 Xclipse 940，Godot 透過 ANGLE 跑在 Vulkan 上）會整面斜紋點點；只把深度改成 24 位元就乾淨
+# 舊設定（16 位元・1024・柔化品質 0）在主人的手機（三星 Xclipse 940，Godot 透過 ANGLE 跑在 Vulkan 上）會整面斜紋點點；建議 1、2 都乾淨。
+# 但建議 1、2 同時改了深度、陰影圖大小、柔化品質三項，還不知道是哪一項（或哪幾項）解決的。「只改深度」按鈕用來分開確認（主人 2026-12-18 更正）
 const DEF_BIAS := 0.008
 const DEF_NBIAS := 0.05
 const DEF_SIZE := 2048
@@ -42,11 +43,13 @@ func _ready() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", int(6 * k)); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(v)
 	var h1 := HBoxContainer.new(); h1.add_theme_constant_override("separation", int(6 * k)); v.add_child(h1)
 	h1.add_child(btn("建議 1 提高精度", func(): preset({"bits16": false, "size": 2048, "bias": 0.02, "nbias": 0.3, "q": 2})))
-	h1.add_child(btn("建議 2 只靠精度", func(): preset({"bits16": false, "size": 2048, "bias": 0.008, "nbias": 0.05, "q": 2})))
+	h1.add_child(btn("建議 2 精度＋小偏移", func(): preset({"bits16": false, "size": 2048, "bias": 0.008, "nbias": 0.05, "q": 2})))
 	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", int(6 * k)); v.add_child(h2)
 	h2.add_child(btn("建議 3 加大偏移", func(): preset({"bias": 0.08, "nbias": 1.5, "q": 2})))
 	h2.add_child(btn("還原預設", func(): vals = defaults(); shadow_off = false; apply()))
-	h2.add_child(btn("舊設定（16 位元）", func(): preset({"bits16": true, "size": 1024, "bias": 0.03, "nbias": 0.5, "q": 0})))   # ce976a8～2a179ec 在手機上的實際設定
+	var h4 := HBoxContainer.new(); h4.add_theme_constant_override("separation", int(6 * k)); v.add_child(h4); v.move_child(h4, 3)
+	h4.add_child(btn("只改深度（其餘同舊設定）", func(): preset({"bits16": false, "size": 1024, "bias": 0.03, "nbias": 0.5, "q": 0})))
+	h4.add_child(btn("舊設定（16 位元）", func(): preset({"bits16": true, "size": 1024, "bias": 0.03, "nbias": 0.5, "q": 0})))   # ce976a8～2a179ec 在手機上的實際設定
 	var h3 := HBoxContainer.new(); h3.add_theme_constant_override("separation", int(6 * k)); v.add_child(h3)
 	labels["off"] = btn("關閉手電筒陰影", func(): shadow_off = not shadow_off; apply()); h3.add_child(labels.off)
 	labels["fix"] = btn("固定照遠牆", func(): g.set_fixed(not g.fixed); refresh()); h3.add_child(labels.fix)
