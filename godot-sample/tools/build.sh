@@ -5,6 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bash tools/fetch_addons.sh
+[ -f pack/room.json ] && [ -z "${ZC_REBAKE:-}" ] || node tools/pack/bake.cjs pack   # 素材包（從即時版取出早餐廳與人物）；ZC_REBAKE=1 強制重做
 GODOT="${GODOT:-/opt/godot/Godot_v4.8-stable_linux.x86_64}"
 KS="${ZC_KEYSTORE:-/opt/zc-keys/zc-godot-sample.keystore}"
 ANDROID_HOME_DIR="${ANDROID_HOME:-/opt/android}"
@@ -27,6 +28,7 @@ p, extra = sys.argv[1], open(sys.argv[2], encoding='utf8').read()
 s = open(p, encoding='utf8').read()
 for a, b in [('<html lang="en">', '<html lang="zh-Hant-TW" translate="no">'),
              ('<meta charset="utf-8">', '<meta charset="utf-8">\n\t\t<meta name="google" content="notranslate">'),
+             ('<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">', '<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">'),
              ('</body>', extra + '\n\t</body>')]:
     assert s.count(a) == 1, '網頁外殼找不到：' + a
     s = s.replace(a, b)

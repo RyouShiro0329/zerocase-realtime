@@ -35,17 +35,25 @@ var buttons := {}
 var acc := 0.0
 var view_h := 7.5
 var booted := false
+var freeze := 0.0     # 對照截圖用：規則跑到第幾秒就停住（兩邊停在同一刻）
 var my_input := {"mx": 0.0, "mz": 0.0, "fx": 1.0, "fz": 0.0, "aim": false}
 
 func now_ms() -> float:
 	if OS.has_feature("web"): return float(JavaScriptBridge.eval("performance.now()"))
 	return Time.get_ticks_usec() / 1000.0
 
-func lin(c: Array, k := 1.0) -> Color: return Color(c[0] * k, c[1] * k, c[2] * k).linear_to_srgb()
+# 貼圖：補上縮小時用的小圖（mipmap），跟 three.js 的預設相同；不然低解析度下地板花紋會閃
+func tex(path: String) -> Texture2D:
+	var img: Image = (load(path) as Texture2D).get_image()
+	if img.is_compressed(): img.decompress()
+	img.generate_mipmaps(); return ImageTexture.create_from_image(img)
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	stats.name = "Godot 網頁版" if OS.has_feature("web") else ("Godot APK" if OS.get_name() == "Android" else "Godot 電腦版")
+	if FileAccess.file_exists("res://build_info.json"):
+		var bi = JSON.parse_string(FileAccess.get_file_as_string("res://build_info.json"))
+		if bi is Dictionary: stats.name += "・建置 " + str(bi.get("commit", ""))
 	room = JSON.parse_string(FileAccess.get_file_as_string("res://pack/room.json"))
 	chars = JSON.parse_string(FileAccess.get_file_as_string("res://pack/chars.json"))
 	view_h = float(room.viewH)
@@ -56,6 +64,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--n="): n = int(a.substr(4))
 		if a == "--auto": sim.auto = true
+		if a.begins_with("--freeze="): freeze = float(a.substr(9))
 		if a == "--dbg": post_mat.set_shader_parameter("u_dbg", true)
 		if a.begins_with("--only="):   # 校正用：只開一盞燈
 			var o := a.substr(7)
@@ -66,6 +75,8 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		var q := str(JavaScriptBridge.eval("location.search"))
 		if q.contains("auto=1"): sim.auto = true
+		var rf := RegEx.new(); rf.compile("[?&]freeze=([0-9.]+)"); var mf := rf.search(q)
+		if mf: freeze = float(mf.get_string(1))
 		var rx := RegEx.new(); rx.compile("[?&]n=(\\d+)"); var m := rx.search(q)
 		if m: n = int(m.get_string(1))
 	set_count(n)
@@ -91,7 +102,7 @@ func resize() -> void:
 	var pw := int(w.x / k); var ph := int(w.y / k)
 	vp.size = Vector2i(pw, ph); view.position = Vector2.ZERO; view.size = Vector2(pw * k, ph * k)
 	post_mat.set_shader_parameter("u_res", Vector2(pw, ph))
-	stats.res = "%d×%d（放大 %d 倍，螢幕 %d×%d）" % [pw, ph, k, int(w.x), int(w.y)]
+	stats.res = "%d x %d（放大 %d 倍，螢幕 %d x %d）" % [pw, ph, k, int(w.x), int(w.y)]
 	if hud: layout_hud()
 
 # ---------------- 燈（照即時版室內、停電的設定；亮度公式寫在 shaders/lit.gdshaderinc） ----------------
@@ -140,7 +151,7 @@ func build_room() -> void:
 		a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
 		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		var mi := MeshInstance3D.new(); mi.mesh = m; var mat := ShaderMaterial.new(); mat.shader = preload("res://shaders/ground.gdshader")
-		mat.set_shader_parameter("tex", load("res://pack/" + gd.tex)); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; vp.add_child(mi)
+		mat.set_shader_parameter("tex", tex("res://pack/" + gd.tex)); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; vp.add_child(mi)
 
 # ---------------- 人物 ----------------
 func build_chars() -> void:
@@ -154,7 +165,7 @@ func build_chars() -> void:
 			if ty == Animation.TYPE_SCALE_3D or (ty == Animation.TYPE_POSITION_3D and bone != "root" and bone != "pelvis"): an.remove_track(i)
 		an.loop_mode = Animation.LOOP_NONE if nm == "Death01" else Animation.LOOP_LINEAR
 	tmp.free()
-	var hm := ShaderMaterial.new(); hm.shader = preload("res://shaders/hero.gdshader"); hm.set_shader_parameter("u_face", load("res://pack/maggie-face.webp")); hm.set_shader_parameter("u_cloth", load("res://pack/maggie-cloth.webp"))
+	var hm := ShaderMaterial.new(); hm.shader = preload("res://shaders/hero.gdshader"); hm.set_shader_parameter("u_face", tex("res://pack/maggie-face.webp")); hm.set_shader_parameter("u_cloth", tex("res://pack/maggie-cloth.webp"))
 	maggie = CharRig.new(); vp.add_child(maggie); maggie.setup(chars.maggie, anim, CharRig.build_mesh(chars.maggie, true), hm, true)
 	body_mat = ShaderMaterial.new(); body_mat.shader = preload("res://shaders/vc.gdshader")
 
@@ -198,15 +209,18 @@ func _process(dt: float) -> void:
 		pad.apply(my_input)
 		send_input.rpc_id(1, my_input.mx, my_input.mz, my_input.fx, my_input.fz, my_input.aim)
 	if multiplayer.is_server():
-		acc += dt; var n := 0
-		while acc >= Sim.TICK and n < 5:
+		acc += dt; var n := 0; var t0 := Time.get_ticks_usec()
+		while acc >= Sim.TICK and n < 5 and (freeze <= 0.0 or sim.t < freeze):
 			sim.step(); acc -= Sim.TICK; n += 1
 			for ev: Dictionary in sim.events:
 				if ev.k == "fire": on_fire.rpc(ev.x, ev.z, ev.fx, ev.fz, ev.len)
 		if n == 5: acc = 0.0
+		stats.sim_ms += ((Time.get_ticks_usec() - t0) / 1000.0 - stats.sim_ms) * 0.05
 	var p: Dictionary = sim.players[1]
 	maggie.update(p)
 	for i in infected.size(): infected[i].update(sim.inf[i])
+	if freeze > 0.0 and sim.t >= freeze:   # 對照截圖：動作也停在同一格
+		for r: CharRig in [maggie] + infected: r.freeze_pose()
 	for t: Dictionary in tracers:
 		if t.t > 0.0:
 			t.t -= dt

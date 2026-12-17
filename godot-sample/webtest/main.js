@@ -13,7 +13,7 @@ const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: f
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 200);
 const CAMDIR = new THREE.Vector3(1, 1.25, 1).normalize(), camT = new THREE.Vector3(); let viewH = 7.5;
-const PIXN = +(Q.get('px') || 340);   // 短邊幾個像素點（即時版畫質「高」是 340）
+const PIXN = +(Q.get('px') || 340), FREEZE = +(Q.get('freeze') || 0);   // freeze：對照截圖用，規則跑到第幾秒就停住   // 短邊幾個像素點（即時版畫質「高」是 340）
 
 /* ---------------- 細像素後製（從 src/main.js 的 post 抄來，拿掉迷霧、雨、受傷紅邊） ---------------- */
 const post = new THREE.ShaderMaterial({
@@ -54,7 +54,7 @@ function resize() {
   rt.depthTexture = new THREE.DepthTexture(pw, ph); rt.depthTexture.type = THREE.UnsignedIntType;
   post.uniforms.tC.value = rt.texture; post.uniforms.tD.value = rt.depthTexture; post.uniforms.uRes.value.set(pw, ph);
   const a = w / h; cam.left = -viewH * a / 2; cam.right = viewH * a / 2; cam.top = viewH / 2; cam.bottom = -viewH / 2; cam.updateProjectionMatrix();
-  stats.res = `${pw}×${ph}（放大 ${k} 倍，螢幕 ${Math.round(w * real)}×${Math.round(h * real)}）`;
+  stats.res = `${pw} x ${ph}（放大 ${k} 倍，螢幕 ${Math.round(w * real)} x ${Math.round(h * real)}）`;
 }
 
 /* ---------------- 燈（照即時版室內、停電的設定） ---------------- */
@@ -153,8 +153,11 @@ function makeGun(r) {
 function updateMaggie(r, p, dt) {
   r.root.position.set(p.x, 0, p.z); r.root.rotation.y = Math.atan2(p.fx, p.fz);
   play(r, p.moving ? 'Jog_Fwd_Loop' : p.aim ? 'Pistol_Aim_Neutral' : 'Idle_Loop'); r.mixer.update(dt);
+  updateMaggiePose(r, p, 1 - Math.exp(-dt * 14));
+}
+function updateMaggiePose(r, p, k) {
   r.root.updateMatrixWorld(true); r.m.getWorldQuaternion(qM);
-  const h = r.H[p.aim ? 'aim' : 'low'], k = 1 - Math.exp(-dt * 14); r.hold.position.lerp(h.p, k); r.hold.quaternion.slerp(h.q, k); r.hold.updateWorldMatrix(true, true);
+  const h = r.H[p.aim ? 'aim' : 'low']; r.hold.position.lerp(h.p, k); r.hold.quaternion.slerp(h.q, k); r.hold.updateWorldMatrix(true, true);
   const b = r.b, gm = r.gun;
   armIK(b.upperarm_r, b.lowerarm_r, b.hand_r, gm.localToWorld(vT.set(0, -.03, -.07)), vX.set(-.5, -1, -.4).applyQuaternion(qM));
   armIK(b.upperarm_l, b.lowerarm_l, b.hand_l, gm.localToWorld(vT.set(FORE[0] + .02, FORE[1] - .02, FORE[2] - .07)), vX.set(.5, -1, -.3).applyQuaternion(qM));
@@ -164,6 +167,9 @@ function updateInfected(r, e, dt) {
   if (e.dead) { if (!r.wasDead) { r.wasDead = true; play(r, 'Death01'); } if (e.dead < 2.4) r.mixer.update(dt); return; }
   if (r.wasDead) { r.wasDead = false; r.cur = null; r.mixer.stopAllAction(); }
   const act = play(r, e.moving ? 'Walk_Loop' : 'Idle_Loop'); act.timeScale = e.moving ? Math.min(1.8, Math.max(.5, e.sp / .55)) : 1; r.mixer.update(dt);
+  updateInfectedPose(r, e);
+}
+function updateInfectedPose(r, e) {
   r.root.updateMatrixWorld(true); r.m.getWorldQuaternion(qM); const b = r.b;
   rotWorld(b.spine_02, qR.setFromAxisAngle(vX.set(1, 0, 0).applyQuaternion(qM), .3));
   rotWorld(b.Head, qR.setFromAxisAngle(vX.set(.5, 0, 1).normalize().applyQuaternion(qM), .3));
@@ -186,8 +192,9 @@ function frame(now) {
   const dt = Math.min(.25, (now - last) / 1000); last = now; stats.frame(now);
   if (!stats.running && sim.auto && stats.done) { sim.auto = false; ui(); }
   if (!sim.auto) input.apply(sim.p);
-  acc += dt; let n = 0; while (acc >= TICK && n < 5) { sim.step(); acc -= TICK; n++; for (const ev of sim.events) if (ev.k === 'fire') { tracer(ev); muzzle.position.set(ev.x + ev.fx * .4, .8, ev.z + ev.fz * .4); muzzle.intensity = 34; } } if (n === 5) acc = 0;
+  acc += dt; let n = 0; const ts = performance.now(); while (acc >= TICK && n < 5 && (!FREEZE || sim.t < FREEZE)) { sim.step(); acc -= TICK; n++; for (const ev of sim.events) if (ev.k === 'fire') { tracer(ev); muzzle.position.set(ev.x + ev.fx * .4, .8, ev.z + ev.fz * .4); muzzle.intensity = 34; } } if (n === 5) acc = 0; stats.simMs += (performance.now() - ts - stats.simMs) * .05;
   const p = sim.p; updateMaggie(maggie, p, dt); for (let i = 0; i < infected.length; i++) updateInfected(infected[i], sim.inf[i], dt);
+  if (FREEZE && sim.t >= FREEZE) for (const r of [maggie, ...infected]) if (r.cur && r.cur.getClip().name !== 'Death01') { r.mixer.stopAllAction(); r.cur.reset().play(); r.cur.time = .4; r.mixer.update(0); if (r === maggie) { r.root.updateMatrixWorld(true); updateMaggiePose(r, p, 1); } else updateInfectedPose(r, sim.inf[infected.indexOf(r)]); }   // 對照截圖：動作也停在同一格
   for (const t of tracers) if (t.t > 0) { t.t -= dt; if (t.t <= 0) t.m.visible = false; }
   muzzle.intensity *= Math.exp(-dt * 30);
   camT.set(p.x, 0, p.z); cam.position.copy(camT).addScaledVector(CAMDIR, 60); cam.lookAt(camT); cam.updateMatrixWorld();

@@ -17,6 +17,7 @@ var hold := Transform3D.IDENTITY
 var hero := false
 var st: Dictionary = {}               # 這個人物目前的狀態（Sim 裡的那一筆）
 var was_dead := false
+var frozen := false
 
 class Mod extends SkeletonModifier3D:
 	var rig: CharRig
@@ -84,6 +85,7 @@ func setup(dd: Dictionary, anim: PackedScene, mesh: ArrayMesh, mat: Material, is
 		hold = holds.low
 
 func play(anim: String, speed := 1.0) -> void:
+	if frozen: return
 	if cur != anim: cur = anim; ap.play(anim, 0.15)
 	ap.speed_scale = speed
 
@@ -100,6 +102,10 @@ func update(s: Dictionary) -> void:
 	if was_dead: was_dead = false; cur = ""
 	if s.moving: play("Walk", clampf(s.sp / 0.55, 0.5, 1.8))
 	else: play("Idle")
+
+func freeze_pose() -> void:
+	if cur == "" or cur == "Death01": return
+	ap.play(cur, 0.0); ap.seek(0.4, true); ap.speed_scale = 0.0; frozen = true
 
 func gp(i: int) -> Vector3: return skel.get_bone_global_pose(i).origin
 
@@ -126,7 +132,7 @@ func modify(dt: float) -> void:
 	var sb := s_inv.basis
 	if hero:
 		if gun == null: return
-		var k := 1.0 - exp(-dt * 14.0); hold = hold.interpolate_with(holds["aim" if st.aim else "low"], k)
+		var k := 1.0 if frozen else 1.0 - exp(-dt * 14.0); hold = hold.interpolate_with(holds["aim" if st.aim else "low"], k)
 		var gx := skel.get_bone_global_pose(B.spine_03) * hold * Transform3D(Basis.from_scale(gun.get_meta("scale")), Vector3.ZERO)
 		gun.transform = gx
 		arm_ik(B.upperarm_r, B.lowerarm_r, B.hand_r, gx * Vector3(0.0, -0.03, -0.07), sb * Vector3(-0.5, -1.0, -0.4))

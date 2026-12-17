@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 匯出並發布到成品倉庫 RyouShiro0329/zerocase-godot-sample（只放成品）：
-#   網頁版 → main 分支（GitHub Pages），每次只留最新一個 commit（強制覆蓋，主人 2026-12-18 指定只保留最新一版）
+#   Godot 網頁版（play/）與現有網頁技術的對照場景（web/）→ main 分支（GitHub Pages），每次只留最新一個 commit（強制覆蓋，主人 2026-12-18 指定只保留最新一版）
 #   APK、Windows 版（zip）→ 同一個 Pages 網站的根目錄，下載連結永遠相同（主人 2026-12-18 改定；這個環境不准建立 Release）
 #   單檔超過 80 MB 會停下來，不發布
 # 用法：bash tools/publish.sh    需要先 commit（成品上會標 commit）
@@ -20,7 +20,9 @@ WEBMB="$(du -sb "$OUT/web" | awk '{printf "%.1f", $1/1048576}')"
 
 # --- 網頁（Pages）---
 SITE="$(mktemp -d)"; mkdir -p "$SITE/play"; cp -r "$OUT/web/." "$SITE/play/"; touch "$SITE/.nojekyll"
-sed -e "s/@COMMIT@/$COMMIT/g" -e "s/@CODE@/$CODE/g" -e "s/@NOW@/$NOW/g" -e "s/@WEBMB@/$WEBMB/g" \
+ZC_COMMIT="$COMMIT" node tools/webtest-build.cjs "$SITE/web" >/dev/null   # 現有網頁技術的對照場景
+WTMB="$(du -sb "$SITE/web" | awk '{printf "%.1f", $1/1048576}')"
+sed -e "s/@COMMIT@/$COMMIT/g" -e "s/@CODE@/$CODE/g" -e "s/@NOW@/$NOW/g" -e "s/@WEBMB@/$WEBMB/g" -e "s/@WTMB@/$WTMB/g" \
     -e "s/@APKMB@/$(mb "$APK")/g" -e "s/@WINMB@/$(mb "$WIN")/g" tools/site/index.html > "$SITE/index.html"
 cp tools/site/README.md "$SITE/README.md"
 cp "$APK" "$WIN" "$SITE/"

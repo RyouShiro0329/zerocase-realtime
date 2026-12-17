@@ -37,6 +37,9 @@ var events: Array[Dictionary] = []   # 這一步發生的事（開槍），畫�
 var auto := false
 var wp := 0
 var path: Array = []
+var xs := PackedFloat64Array()
+var zs := PackedFloat64Array()
+var live := PackedByteArray()
 
 func _init(room_: Dictionary) -> void:
 	room = room_
@@ -146,15 +149,17 @@ func step() -> void:
 		if d < REACH and e.cd <= 0.0: e.wind = WINDUP; e.moving = false; continue
 		e.moving = d > REACH * 0.8
 		if e.moving: move(e, e.fx * e.sp * dt, e.fz * e.sp * dt)
-	# 互相推開，不要疊在一起
-	var n := inf.size()
+	# 互相推開，不要疊在一起。結果跟 sim.js 那個雙層迴圈相同；GDScript 讀字典比較慢，所以先把座標抄到陣列裡再比
+	var n := inf.size(); var r2 := INF_R * INF_R
+	if xs.size() != n: xs.resize(n); zs.resize(n); live.resize(n)
+	for i in n: var e := inf[i]; xs[i] = e.x; zs[i] = e.z; live[i] = 0 if e.dead > 0.0 else 1
 	for i in n:
-		var a := inf[i]
-		if a.dead > 0.0: continue
+		if live[i] == 0: continue
+		var ax := xs[i]; var az := zs[i]
 		for j in range(i + 1, n):
-			var b := inf[j]
-			if b.dead > 0.0: continue
-			var dx: float = b.x - a.x; var dz: float = b.z - a.z; var q := dx * dx + dz * dz
-			if q >= INF_R * INF_R or q < 1e-8: continue
-			var d := sqrt(q); var k := (INF_R - d) * 0.5 / d
+			if live[j] == 0: continue
+			var dx := xs[j] - ax; var dz := zs[j] - az; var q := dx * dx + dz * dz
+			if q >= r2 or q < 1e-8: continue
+			var d := sqrt(q); var k := (INF_R - d) * 0.5 / d; var a := inf[i]; var b := inf[j]
 			move(a, -dx * k, -dz * k); move(b, dx * k, dz * k)
+			ax = a.x; az = a.z; xs[i] = ax; zs[i] = az; xs[j] = b.x; zs[j] = b.z

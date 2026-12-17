@@ -9,34 +9,57 @@
 <style>
 :root{color-scheme:dark}
 body{margin:0;background:#101216;color:#e4e1da;font-family:"Noto Serif TC","Noto Serif CJK TC",serif;line-height:1.7}
-main{max-width:34rem;margin:0 auto;padding:2.2rem 1.2rem 3rem}
+main{max-width:36rem;margin:0 auto;padding:2.2rem 1.2rem 3rem}
 h1{font-size:1.5rem;margin:0 0 .2rem;letter-spacing:.06em}
-.tag{color:#b4322b;font-size:.9rem;margin:0 0 1.6rem}
+h2{font-size:1.1rem;margin:2.2rem 0 .4rem;color:#d8b060}
+.tag{color:#b4322b;font-size:.9rem;margin:0 0 1.2rem}
 a.btn{display:block;margin:.8rem 0;padding:1rem 1.1rem;border:1px solid #3a3d45;border-radius:6px;background:#181b21;color:inherit;text-decoration:none}
 a.btn:active,a.btn:hover{border-color:#b4322b}
 a.btn b{display:block;font-size:1.1rem}
 a.btn span{color:#9a968c;font-size:.85rem}
 a.main{border-color:#b4322b;background:#231517}
-dl{margin:1.8rem 0 0;font-size:.9rem;color:#9a968c;display:grid;grid-template-columns:auto 1fr;gap:.1rem 1rem}
+dl{margin:1.4rem 0 0;font-size:.9rem;color:#9a968c;display:grid;grid-template-columns:auto 1fr;gap:.1rem 1rem}
 dt{white-space:nowrap}dd{margin:0;color:#cfcbc2;font-variant-numeric:tabular-nums}
-p.note{font-size:.85rem;color:#9a968c;margin-top:1.6rem}
+ol{padding-left:1.3rem;font-size:.95rem}li{margin:.35rem 0}
+p.note{font-size:.85rem;color:#9a968c;margin-top:1.2rem}
+img{max-width:100%;border:1px solid #3a3d45;border-radius:4px}
 </style>
 </head>
 <body>
 <main>
 <h1>零號病例 Godot 樣品</h1>
-<p class="tag">評估用・尚未定案</p>
-<a class="btn main" href="play/"><b>開始試玩（網頁版）</b><span>約 @WEBMB@ MB，第一次開要等下載</span></a>
-<a class="btn" href="zerocase-godot-sample.apk"><b>下載 Android APK</b><span>@APKMB@ MB，直接覆蓋安裝，不用先解除</span></a>
-<a class="btn" href="zerocase-godot-sample-windows.zip"><b>下載 Windows 版</b><span>@WINMB@ MB，解壓縮後執行</span></a>
+<p class="tag">評估用・尚未定案・2 樓早餐廳＋麥琪＋FN FAL＋感染者</p>
+<a class="btn main" href="play/"><b>① Godot 網頁版</b><span>約 @WEBMB@ MB，第一次開要等下載</span></a>
+<a class="btn" href="web/"><b>② 現有網頁技術（對照用）</b><span>約 @WTMB@ MB，three.js，跟即時版同一套畫法</span></a>
+<a class="btn" href="zerocase-godot-sample.apk"><b>③ Godot APK（Android）</b><span>@APKMB@ MB，直接覆蓋安裝，不用先解除</span></a>
+<a class="btn" href="zerocase-godot-sample-windows.zip"><b>Godot Windows 版</b><span>@WINMB@ MB，解壓縮後執行（鍵盤 WASD、滑鼠瞄準、按住左鍵開槍）</span></a>
 <dl>
 <dt>這一版</dt><dd>@COMMIT@</dd>
 <dt>版本代碼</dt><dd>@CODE@</dd>
 <dt>建置時間</dt><dd>@NOW@（臺北）</dd>
 <dt>瀏覽器更新率</dt><dd id="hz">測量中…</dd>
 </dl>
-<p class="note">三個版本都是同一個 commit 匯出的。遊戲畫面左上角的「建置」和這裡的「這一版」相同，就是最新版。</p>
-<p class="note">「瀏覽器更新率」是這個瀏覽器每秒最多能畫幾張（不經過遊戲引擎，直接量）。網頁版的每秒張數不會超過這個數字。</p>
+<h2>怎麼操作</h2>
+<ol>
+<li>手機橫拿。螢幕左半邊拖曳＝移動，右半邊拖曳＝瞄準，推出去就開槍。</li>
+<li>右上角的「20 隻／50 隻／100 隻」切換感染者數量。感染者被打倒後會在別處重新出現，數量維持不變。</li>
+<li>左上角的字就是測試數字，截圖就能回報。</li>
+</ol>
+<h2>怎麼量（三個版本都照這個做）</h2>
+<ol>
+<li>先關掉其他 App，手機不要接著充電，螢幕亮度固定。三個版本之間休息幾分鐘，讓手機降溫。</li>
+<li>網頁版先按「全螢幕」，確認是橫式。APK 本來就是全螢幕。</li>
+<li>選好隻數，按「開始 5 分鐘測試」。之後不用碰螢幕：麥琪會自己繞圈開槍，三個版本走的路線、感染者出現的位置都一樣。</li>
+<li>5 分鐘到了會多出「測試結果」那幾行，截圖。</li>
+<li>20、50、100 隻各做一次。時間不夠的話，先做 20 隻，再做 100 隻。</li>
+</ol>
+<p class="note">「平均」是每一秒的張數取平均；「最低」是最慢的那一秒；「第 1 分鐘平均」和「最後 1 分鐘平均」差很多，就是手機發燙在降速。「規則」是每張畫面花在遊戲規則上的時間（不含畫圖）。</p>
+<h2>怎麼量載入時間</h2>
+<ol>
+<li>網頁版：左上角的「載入 x 秒」是從打開網址到第一張畫面的時間。第一次：先在瀏覽器設定清掉這個網站的資料再開。第二次：直接重新整理。兩次各記一個數字。</li>
+<li>APK：左上角的「載入」只算引擎啟動之後；從點圖示到看到畫面的時間，請用碼表另外量一次。</li>
+</ol>
+<p class="note">三個版本都是同一個 commit 匯出的；畫面左上角的「建置」和上面的「這一版」相同，就是最新版。</p>
 </main>
 <script>
 (function () {
@@ -44,7 +67,7 @@ p.note{font-size:.85rem;color:#9a968c;margin-top:1.6rem}
 	function f(t) {
 		if (!t0) { t0 = t; }
 		n++;
-		if (t - t0 >= 2000) { document.getElementById('hz').textContent = '每秒約 ' + Math.round((n - 1) * 1000 / (t - t0)) + ' 張'; return; }
+		if (t - t0 >= 2000) { document.getElementById('hz').textContent = '每秒約 ' + Math.round((n - 1) * 1000 / (t - t0)) + ' 張（這個瀏覽器目前最多畫幾張；網頁版不會超過這個數字）'; return; }
 		requestAnimationFrame(f);
 	}
 	requestAnimationFrame(f);

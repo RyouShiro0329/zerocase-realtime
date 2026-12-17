@@ -5,6 +5,6 @@ const out = path.resolve(process.argv[2]), pack = path.resolve(process.argv[3] |
 const esbuild = require(path.join(ROOT, 'node_modules/esbuild'));
 fs.mkdirSync(path.join(out, 'pack'), { recursive: true });
 esbuild.buildSync({ entryPoints: [path.join(SRC, 'main.js')], bundle: true, minify: true, format: 'esm', outfile: path.join(out, 'main.js'), nodePaths: [path.join(ROOT, 'node_modules')], logLevel: 'warning' });
-fs.copyFileSync(path.join(SRC, 'index.html'), path.join(out, 'index.html'));
+fs.writeFileSync(path.join(out, 'index.html'), fs.readFileSync(path.join(SRC, 'index.html'), 'utf8').replace('@COMMIT@', process.env.ZC_COMMIT || ''));
 for (const f of fs.readdirSync(pack)) if (/\.(json|png|webp|glb)$/.test(f)) fs.copyFileSync(path.join(pack, f), path.join(out, 'pack', f));
 console.log('網頁測試場景：', out, fs.readdirSync(out).map(f => f).join(' '));
