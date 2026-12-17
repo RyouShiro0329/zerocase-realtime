@@ -15,7 +15,7 @@ global uniform vec3 zc_muz_col;
 varying vec3 l_wp;    // 世界座標
 varying vec3 l_wn;    // 世界法線
 varying vec3 l_alb;   // 線性的反射率
-const float FLASH_RANGE = 15.0;   // 要跟 game.gd 的 flash.spot_range 相同
+global uniform float zc_flash_range;   // 手電筒在引擎裡的照射範圍（flash.spot_range；陰影面板可以改）
 float dist_att(float d, float cutoff, float decay) { float f = 1.0 / max(pow(d, decay), 0.01); float w = clamp(1.0 - pow(d / cutoff, 4.0), 0.0, 1.0); return f * w * w; }
 void light() {
 	vec3 n = normalize(l_wn); vec3 L;
@@ -29,7 +29,7 @@ void light() {
 		vec3 df = zc_flash_pos - l_wp; float d = length(df); vec3 ld = df / d;
 		float sp = smoothstep(zc_flash_par.x, zc_flash_par.y, dot(-ld, zc_flash_dir));
 		// 引擎給的 ATTENUATION ＝ 陰影 × 它自己的距離衰減（範圍 15、次方 0，也就是 (1 − (d/15)^4)²）。把後者除掉，只留陰影
-		float ew = clamp(1.0 - pow(d / FLASH_RANGE, 4.0), 0.0, 1.0); ew *= ew;
+		float ew = clamp(1.0 - pow(d / zc_flash_range, 4.0), 0.0, 1.0); ew *= ew;
 		L = l_alb * zc_flash_col * max(dot(n, ld), 0.0) * sp * dist_att(d, zc_flash_par.z, zc_flash_par.w) * (ATTENUATION / max(ew, 0.02)) / PI;
 	}
 	DIFFUSE_LIGHT += inv_enc(L);

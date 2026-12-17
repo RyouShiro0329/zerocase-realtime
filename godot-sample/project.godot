@@ -53,6 +53,10 @@ zc_muz_col={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+zc_flash_range={
+"type": "float",
+"value": 15.0
+}
 zc_flash_par={
 "type": "vec4",
 "value": Vector4(0, 0, 1, 1)

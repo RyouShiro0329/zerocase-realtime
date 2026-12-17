@@ -35,7 +35,13 @@ var buttons := {}
 var acc := 0.0
 var view_h := 7.5
 var booted := false
+var pending_sp := ""
 var freeze := 0.0     # 對照截圖用：規則跑到第幾秒就停住（兩邊停在同一刻）
+var shadow_panel: ShadowPanel
+var fixed := false            # 陰影面板的「固定照遠牆」：麥琪站著不動、燈固定照牆、規則停住
+var fixed_saved := 20
+const FIX_POS := Vector2(31.0, 21.5)   # 從這裡照向約 6.6 格外的北牆（碰撞圖上挑的，中間沒有東西擋，光錐兩側照到的也是牆）
+const FIX_DIR := Vector2(0.5735764, -0.8191520)   # 305 度：在畫面上往右偏上
 var build_commit := ""
 var build_code := 0
 var updater: Updater
@@ -94,6 +100,7 @@ func _ready() -> void:
 		if a == "--auto": sim.auto = true
 		if a == "--touchtest": var tt := TouchTest.new(); tt.g = self; add_child(tt)
 		if a == "--uptest": var ut := UpdateTest.new(); ut.g = self; add_child(ut)
+		if a == "--paneltest": var pt := PanelTest.new(); pt.g = self; add_child(pt)
 		if a.begins_with("--freeze="): freeze = float(a.substr(9))
 		if a == "--dbg": post_mat.set_shader_parameter("u_dbg", true)
 		if a.begins_with("--only="):   # 校正用：只開一盞燈
@@ -101,7 +108,8 @@ func _ready() -> void:
 			if o != "hemi": gset("zc_sky", Vector3.ZERO); gset("zc_gnd", Vector3.ZERO)
 			if o != "moon": gset("zc_moon", Vector3.ZERO)
 			if o != "flash": gset("zc_flash_col", Vector3.ZERO)
-		if a == "--noflashshadow": flash.shadow_enabled = false   # 校正用
+		if a == "--noflashshadow": flash.shadow_opacity = 0.0   # 校正用（不能用 shadow_enabled = false，原因見 shadow_panel.gd 的 apply）
+		if a.begins_with("--sp="): pending_sp = a.substr(5)   # 雲端截圖用：--sp=fix,panel,preset1,q0 …
 		if a.begins_with("--sq="): RenderingServer.positional_soft_shadow_filter_set_quality(int(a.substr(5)) as RenderingServer.ShadowQuality)   # 校正用：陰影柔化品質 0～5
 		if a.begins_with("--fb="): var q := a.substr(5).split(","); flash.shadow_bias = float(q[0]); flash.shadow_normal_bias = float(q[1]); flash.shadow_blur = float(q[2])   # 校正用：手電筒陰影的偏移、法線偏移、模糊
 	if OS.has_feature("web"):
@@ -115,6 +123,17 @@ func _ready() -> void:
 	for L in [base, moon, flash]: assert(L.is_inside_tree(), "燈沒有放進場景：%s" % L)
 	if not flash.is_inside_tree(): push_error("手電筒沒有放進場景")
 	updater = Updater.new(); updater.my_code = build_code; updater.my_commit = build_commit; add_child(updater)
+	shadow_panel = ShadowPanel.new(); shadow_panel.g = self; add_child(shadow_panel); layout_hud()
+	for c in pending_sp.split(",", false):
+		match c:
+			"panel": shadow_panel.visible = true; layout_hud()
+			"fix": set_fixed(true)
+			"p1": shadow_panel.preset({"bits16": false, "size": 2048, "bias": 0.02, "nbias": 0.3, "q": 2})
+			"p2": shadow_panel.preset({"bits16": false, "size": 2048, "bias": 0.008, "nbias": 0.05, "q": 2})
+			"back": shadow_panel.vals.back = true; shadow_panel.apply()
+			"p3": shadow_panel.preset({"bias": 0.08, "nbias": 1.5, "q": 2})
+			"q0": shadow_panel.vals.q = 0; shadow_panel.apply()
+			"off": shadow_panel.shadow_off = true; shadow_panel.apply()
 
 # ---------------- 畫面：低解析度的子視窗 → 整數倍放大 ----------------
 func build_view() -> void:
@@ -241,7 +260,7 @@ func on_fire(x: float, z: float, fx: float, fz: float, ln: float) -> void:
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.25); stats.frame(now_ms())
 	if not stats.running and sim.auto and stats.done: sim.auto = false; update_buttons()
-	var hold := updater != null and updater.is_open()   # 更新視窗開著：暫停遊戲，不收搖桿
+	var hold := (updater != null and updater.is_open()) or fixed   # 更新視窗開著、陰影面板固定照牆：暫停遊戲，不收搖桿
 	if hold: pad.l = {}; pad.r = {}; my_input.mx = 0.0; my_input.mz = 0.0; my_input.aim = false
 	if not sim.auto and not hold:
 		pad.apply(my_input)
@@ -256,6 +275,7 @@ func _process(dt: float) -> void:
 		if n == 5: acc = 0.0
 		stats.sim_ms += ((Time.get_ticks_usec() - t0) / 1000.0 - stats.sim_ms) * 0.05
 	var p: Dictionary = sim.players[1]
+	if fixed: p.x = FIX_POS.x; p.z = FIX_POS.y; p.fx = FIX_DIR.x; p.fz = FIX_DIR.y; p.aim = false; p.moving = false
 	maggie.update(p)
 	for i in infected.size(): infected[i].update(sim.inf[i])
 	if freeze > 0.0 and sim.t >= freeze:   # 對照截圖：動作也停在同一格
@@ -266,6 +286,7 @@ func _process(dt: float) -> void:
 			if t.t <= 0.0: t.m.visible = false
 	muzzle_e *= exp(-dt * 30.0); gset("zc_muz_pos", muzzle_pos); gset("zc_muz_col", Vector3(1.0, 0.6308, 0.2542) * muzzle_e)   # 0xffd08a 的線性值
 	var ct := Vector3(p.x, 0.0, p.z)
+	if fixed: ct += Vector3(0.7071, 0.0, -0.7071) * 1.15   # 固定照牆時鏡頭往右移一點：麥琪在面板右邊、被照的牆整面在畫面裡
 	cam.position = ct + CAMDIR.normalized() * 60.0; cam.look_at(ct, Vector3.UP)
 	moon.position = ct + Vector3(-10, 25, 6); moon.look_at(ct, Vector3.UP)
 	var fp := Vector3(p.x + p.fx * 0.35, 0.78, p.z + p.fz * 0.35); var ft := Vector3(p.x + p.fx * 4.0, 0.2, p.z + p.fz * 4.0)
@@ -274,13 +295,24 @@ func _process(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("zc_me", Vector2(p.x, p.z))
 	stats.kills = sim.kills; stats.bites = p.bites
 	if Engine.get_frames_drawn() % 15 == 0 or not booted:
-		stats.update_line = ("版本代碼 %d・更新檢查：%s" % [build_code, updater.status]) if updater else ""
+		stats.update_line = (("版本代碼 %d・更新檢查：%s" % [build_code, updater.status]) if updater else "") + (("\n" + shadow_panel.gpu_line() + "\n" + shadow_panel.summary()) if shadow_panel else "")
 		label.text = stats.text()
+		if shadow_panel and shadow_panel.visible: layout_hud.call_deferred()
 	if not booted and Engine.get_frames_drawn() > 2:
 		booted = true; stats.load_ms = now_ms()
 		if OS.has_feature("web"): JavaScriptBridge.eval("window.__READY = true")
 		for a in args():
 			if a.begins_with("--shot="): shot(a.substr(7))
+
+# 陰影面板的「固定照遠牆」：只留一隻感染者站在光裡（看腳底的影子有沒有接上），規則停住
+func set_fixed(on: bool) -> void:
+	if on == fixed: return
+	fixed = on
+	if on:
+		fixed_saved = stats.count; set_count(1)
+		var e: Dictionary = sim.inf[0]; e.x = FIX_POS.x + FIX_DIR.x * 3.0 + 0.3; e.z = FIX_POS.y + FIX_DIR.y * 3.0 + 0.3; e.dead = 0.0; e.wind = 0.0; e.moving = false; e.fx = -FIX_DIR.x; e.fz = -FIX_DIR.y
+	else:
+		set_count(fixed_saved)
 
 func shot(path: String) -> void:   # 雲端自動截圖用：godot -- --shot=檔名 [--wait=秒]
 	var w := 6.0
@@ -300,6 +332,8 @@ func build_hud() -> void:
 	var box := HBoxContainer.new(); box.add_theme_constant_override("separation", 8); hud.add_child(box); set_meta("box", box)
 	for n: int in [20, 50, 100]:
 		var b := Button.new(); b.text = "%d 隻" % n; b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(set_count.bind(n)); box.add_child(b); buttons[n] = b
+	var sp := Button.new(); sp.text = "陰影調整"; sp.focus_mode = Control.FOCUS_NONE; box.add_child(sp); buttons["shadow"] = sp
+	sp.pressed.connect(func(): shadow_panel.visible = not shadow_panel.visible; layout_hud(); update_buttons())
 	var run := Button.new(); run.focus_mode = Control.FOCUS_NONE; box.add_child(run); buttons["run"] = run
 	run.pressed.connect(func():
 		if stats.running: stats.stop(); sim.auto = false
@@ -326,9 +360,13 @@ func layout_hud() -> void:
 	var box: HBoxContainer = get_meta("box")
 	for b: Button in box.get_children(): b.add_theme_font_size_override("font_size", int(19 * k)); b.custom_minimum_size = Vector2(0, 40 * k)
 	box.reset_size(); box.position = Vector2(w.x - s.z - 10 * k - box.get_combined_minimum_size().x, s.y + 8 * k)
+	if shadow_panel:   # 陰影面板：左邊、左上角數字的下面（麥琪在畫面正中，手電筒照向右上，右半邊留給被照的牆）
+		var top := label.position.y + label.get_combined_minimum_size().y + 6 * k
+		shadow_panel.position = Vector2(s.x + 10 * k, top); shadow_panel.size = Vector2(w.x * 0.40 - s.x - 10 * k, w.y - top - s.w - 8 * k)
 
 func update_buttons() -> void:
 	if buttons.is_empty(): return
 	for n: int in [20, 50, 100]: buttons[n].modulate = Color(1.0, 0.55, 0.5) if stats.count == n else Color.WHITE
 	buttons.run.text = "停止測試" if stats.running else "開始 5 分鐘測試"
+	if buttons.has("shadow") and shadow_panel: buttons.shadow.modulate = Color(1.0, 0.55, 0.5) if shadow_panel.visible else Color.WHITE
 	layout_hud()
