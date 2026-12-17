@@ -45,6 +45,10 @@
 | `tools/blender/maggie/gen.py` | 照主人的三視圖產生麥琪的模型與兩張貼圖（同資料夾的 `lib.py`、`heads.py`、`drape.py`、`ref.webp`）；說明在 `tools/blender/README.md` | — |
 | `tools/blender/hotel.py` | 產生旅館的家具、門窗、樓梯（`data/furn.json`，單位公尺、頂點色已含陰影）；可以只重做指定的幾個零件 | — |
 | `tools/build.cjs` | 建置 `dist/` | — |
+| `src/sounds.json` | 從文字版搬來的音效：代號 → 檔案（好幾個版本隨機播）。由 `tools/sfx/make.cjs` 產生，不手改 | — |
+| `tools/sfx/list.cjs` | 音效清單的正本：名稱、用在哪裡、來源與授權、取哪一段；還沒用的候選也在這裡 | — |
+| `tools/sfx/make.cjs` | 照清單把文字版的音效轉成 `assets/sfx/`、統一音量 | — |
+| `tools/sfx/catalog.cjs` | 產生音效錄網頁（主人試聽、挑要換的；放在主人專屬的 Claude 頁面，不進倉庫） | — |
 | `tools/trial/build.cjs` | 產生試玩版（RULES 第一節第 4 條）：建置到別的資料夾、把動作庫嵌進網頁、加上跟著畫面轉的試玩工具；遊戲檔案有還沒 commit 的修改時不做 | — |
 | `tools/trial/same.cjs` | 試玩版對得上 commit（RULES 第六節第 1 步）：遊戲檔案有沒有還沒 commit 的修改、從主人看過的那個 commit 到現在遊戲檔案差在哪（版本號不算） | — |
 | `tools/trial/time.cjs` | 試玩工具設定範例：時間與疲勞（跳時間、加疲勞、去街區） | — |

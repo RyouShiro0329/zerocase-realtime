@@ -298,12 +298,14 @@ export function toughHit(d) {
   const now = performance.now(); if (d.o.tough === 'jam' && !d.cracked) { d.cracked = true; G.doorLook(d); d.toughAt = 0; }
   if (now - (d.toughAt || -1e9) > 6000 && Math.hypot(G.P.x - d.x - .5, G.P.z - d.y - .5) < 12) { d.toughAt = now; G.log(d.o.toughText || TOUGH[d.o.tough] || TOUGH.iron, '#e0a46a'); }
 }
+// 打在門上是什麼聲音：玻璃、鐵、被家具頂住的木門、一般木門
+const hitSnd = d => d.o.variant === 'auto' ? 'glass_hit' : d.o.tough === 'iron' || d.o.variant === 'shutter' ? 'iron_hit' : d.o.tough === 'jam' ? 'jam_crack' : 'wood_hit';
 // 打中窗戶（'p'）或門（'d'）：i 是 PANES、DOORS 裡的第幾個；只在房主（單人就是自己）處理，隊友送 ['brk', …] 過來
 export function hitThing(k, i, dmg) {
-  if (k === 'p') { const p = G.PANES[i]; if (!p || p.broken) return; p.hp -= dmg; if (p.hp <= 0) breakPane(p); else G.play('bang', .4, p.x + .5, p.y + .5, { range: 14, rate: 1.9 }); return; }
+  if (k === 'p') { const p = G.PANES[i]; if (!p || p.broken) return; p.hp -= dmg; if (p.hp <= 0) breakPane(p); else G.play('glass_hit', .5, p.x + .5, p.y + .5, { range: 14 }); return; }
   const d = G.DOORS[i]; if (!d || d.open || d.broken) return; const cx = d.x + .5, cz = d.y + .5, glass = d.o.variant === 'auto';
-  if (doorTough(d)) { G.play('bang', .6, cx, cz, { range: 20, rate: 1.25 }); G.makeNoise(cx, cz, 7, null); toughHit(d); return; }
-  d.hp ??= DOOR_HP[d.o.variant] ?? 110; d.hp -= dmg; d.shakeT = .3; G.play('bang', glass ? .5 : .9, cx, cz, { range: 24, rate: glass ? 1.7 : rnd(.9, 1.15) }); G.makeNoise(cx, cz, 7, null);
+  if (doorTough(d)) { G.play(hitSnd(d), .9, cx, cz, { range: 24 }); G.makeNoise(cx, cz, 7, null); toughHit(d); return; }
+  d.hp ??= DOOR_HP[d.o.variant] ?? 110; d.hp -= dmg; d.shakeT = .3; G.play(hitSnd(d), .9, cx, cz, { range: 24 }); G.makeNoise(cx, cz, 7, null);
   if (d.hp <= 0) breakDoor(d, null);
 }
 export function breakPane(p, vis) {
@@ -325,7 +327,7 @@ export function doorAhead(e) {
   for (const k of [.35, .7]) { const d = closedDoorAt(Math.floor(e.x + dx * k), Math.floor(e.z + dz * k)); if (d) return doorHeld(d) ? null : d; }   // 鎖著的鐵門、頂住的門：撞不開，不去撞
   return null;
 }
-const pushOpen = (d, e) => { d.hp = null; d.open = true; d.a = d.a || 0; G.applyDoors(); G.play('door_open', 1, d.x + .5, d.y + .5, { range: 20 }); G.makeNoise(d.x + .5, d.y + .5, 7, e); if (Math.hypot(G.P.x - d.x - .5, G.P.z - d.y - .5) < 12) G.log(`${d.o.name || '門'}被推開了！`, '#e06a5a'); };   // 沒鎖的鐵門：撞不破，但是會被推開
+const pushOpen = (d, e) => { d.hp = null; d.open = true; d.a = d.a || 0; G.applyDoors(); G.play('iron_hit', 1, d.x + .5, d.y + .5, { range: 24 }); G.play('door_open', 1, d.x + .5, d.y + .5, { range: 20 }); G.makeNoise(d.x + .5, d.y + .5, 7, e); if (Math.hypot(G.P.x - d.x - .5, G.P.z - d.y - .5) < 12) G.log(`${d.o.name || '門'}被推開了！`, '#e06a5a'); };   // 沒鎖的鐵門：撞不破，但是會被推開
 function doorWork(e, d, dt) {
   const cx = d.x + .5, cz = d.y + .5; e.fx = cx - e.x; e.fz = cz - e.z;
   if (e.t.human) {
@@ -336,7 +338,7 @@ function doorWork(e, d, dt) {
   e.bashAnim = .3; e.bashT = (e.bashT ?? .3) - dt; if (e.bashT > 0) return;
   const B = BASH[e.type] || BASH.infected, glass = d.o.variant === 'auto'; e.bashT = B.cd;
   d.hp ??= DOOR_HP[d.o.variant] ?? 110; d.hp -= B.dmg; d.shakeT = .3;
-  G.play('bang', glass ? .55 : 1, cx, cz, { range: 24, rate: glass ? 1.7 : rnd(.85, 1.1) }); G.makeNoise(cx, cz, 7, e);
+  G.play(glass || d.o.tough ? hitSnd(d) : 'door_bang', 1, cx, cz, { range: 24 }); G.makeNoise(cx, cz, 7, e);
   if (!d.warned && Math.hypot(G.P.x - cx, G.P.z - cz) < 10) { d.warned = true; G.log(`有東西在撞${d.o.name || '門'}……`, '#e0a46a'); }
   if (d.hp <= 0) doorTough(d) ? pushOpen(d, e) : breakDoor(d, e);
 }

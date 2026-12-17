@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>零號病例即時版：音效錄</title>
+<meta name="claude:search" content="零號病例即時版的音效試聽清單。遊戲裡每一個聲音一顆播放鍵，標出名稱、代號、用在哪裡和來源；換掉的原本聲音與還沒用的候選也能聽。勾選要換或想用的，複製成一段文字。深色底、暗紅地毯與黃銅色的手機版清單。">
+<style>
+:root{color-scheme:dark;--bg:#15100e;--pn:#221a16;--ln:#43342b;--ink:#eee4d2;--dim:#b3a38e;--br:#d9ad5b;--rd:#7a1f22;--hot:#ff8f7a}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:120px}
+body{margin:0 auto;max-width:860px;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","PingFang TC",sans-serif;padding-bottom:120px;overflow-x:clip}
+header{background:var(--rd);padding:22px 16px 18px}h1{font-size:1.7rem;line-height:1.2;margin:0 0 8px}header p{margin:4px 0;color:#f6dfd2}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--ln);display:flex;gap:8px;overflow-x:auto;padding:10px 16px}
+nav button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--ln);background:var(--pn);color:var(--ink);border-radius:22px;font:inherit;font-size:.95rem}nav button[aria-pressed=true]{background:var(--br);color:#1b1208;border-color:var(--br);font-weight:700}
+h2{font-size:1.2rem;color:var(--br);margin:26px 16px 2px}h2+p{margin:0 16px 8px;color:var(--dim);font-size:.93rem}h3{font-size:1rem;margin:16px 16px 6px;color:var(--dim);font-weight:600}
+ul{list-style:none;margin:0;padding:0 12px;display:grid;gap:8px}li{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:10px;display:grid;grid-template-columns:56px minmax(0,1fr);gap:4px 12px;align-items:center}li.on{border-color:var(--hot)}
+.p{width:56px;height:56px;border-radius:50%;border:0;background:#4b382b;color:var(--ink);display:grid;place-items:center}.p svg{width:24px;height:24px;fill:currentColor}.p.go{background:var(--br);color:#1b1208}
+b{display:block;font-weight:650}small{display:block;color:var(--dim);font-size:.87rem;overflow-wrap:anywhere}code{font:inherit;color:var(--br)}
+.x{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.x button{min-height:44px;min-width:48px;padding:0 12px;border-radius:8px;border:1px solid var(--ln);background:transparent;color:var(--ink);font:inherit;font-size:.93rem}.x .go{background:var(--br);color:#1b1208}.x .m{margin-left:auto}.x .m[aria-pressed=true]{background:var(--hot);color:#2a0d07;border-color:var(--hot);font-weight:700}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#2b201a;border-top:2px solid var(--br);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;justify-content:center}#bar[hidden]{display:none}#bar span{flex:1;max-width:560px}#bar button{min-height:48px;padding:0 16px;border-radius:8px;border:0;background:var(--br);color:#1b1208;font:inherit;font-weight:700}#bar .c{background:transparent;color:var(--ink);border:1px solid var(--ln);font-weight:400}
+textarea{display:block;width:calc(100% - 32px);margin:12px 16px;height:120px;background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:8px;padding:10px;font:inherit}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><h1>零號病例即時版：音效錄</h1><p>按圓鈕試聽。遊戲裡的聲音不適合就按「要換」，候選喜歡就按「想用」，最後按下面的「複製清單」貼給露涅希亞。</p><p id="sum"></p></header>
+<nav aria-label="分類" id="nav"></nav><main id="main"></main>
+<textarea id="out" aria-label="要換的清單" readonly hidden></textarea>
+<div id="bar" hidden><span id="cnt"></span><button class="c" id="clr">清除</button><button id="cp">複製清單</button></div>
+<script>{
+const R=/*ROWS*/null;
+const $=i=>document.getElementById(i),SEC=[['now','這次從文字版換上的','已經放進試玩版。有數字的是同一個聲音的不同版本，遊戲會隨機播。'],['old','原本就有的','戰術版搬來的，這次沒有動。'],['syn','還是程式合成的','素材庫裡找不到適合又查得到授權的，先照舊。'],['cand','候選：還沒用','文字版有、授權查得到，遊戲裡還沒用到。']],CAT=['全部','門窗','腳步','搜索與使用','戰鬥','槍械','敵人','人聲','環境','介面'];
+const KEY='zc-sfx-pick';let pick={};try{pick=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+let cat='全部';try{const c=sessionStorage.getItem('zc-cat');if(CAT.includes(c))cat=c}catch(e){}
+const ALL={};for(const k in R)for(const r of R[k]){r.k=k;ALL[r.id]=r}for(const i in pick)if(!ALL[i])delete pick[i];
+/* 聲音 */
+let AC=null,cur=null;const BUF={},FB={};const L={x:0,z:0},out=()=>AC.destination;
+/*SYNTH*/
+const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l14 8-14 8z"/></svg>',STOP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>';
+function stop(){if(!cur)return;const c=cur;cur=null;try{c.s&&c.s.stop()}catch(e){}c.b.classList.remove('go');if(c.b.classList.contains('p'))c.b.innerHTML=PLAY}
+async function play(f,b){
+  const same=cur&&cur.b===b;stop();if(same)return;
+  if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();synthAll()}AC.resume();
+  const me=cur={b};b.classList.add('go');if(b.classList.contains('p'))b.innerHTML=STOP;
+  if(f==='syn:groan'){groan(1,0,0);setTimeout(()=>{if(cur===me)stop()},1400);return}
+  let buf;try{buf=f.startsWith('syn:')?BUF[f.slice(4)]:FB[f]||(FB[f]=await AC.decodeAudioData(await(await fetch(f)).arrayBuffer()))}catch(e){}
+  if(cur!==me)return;if(!buf){stop();$('sum').textContent='這個聲音載入失敗，請重新整理再試。';return}
+  const s=me.s=AC.createBufferSource(),g=AC.createGain();g.gain.value=.8;s.buffer=buf;s.connect(g);g.connect(AC.destination);s.onended=()=>{if(cur===me)stop()};s.start()
+}
+/* 畫面 */
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function row(r){
+  const li=el('li',pick[r.id]?'on':''),p=el('button','p');p.innerHTML=PLAY;p.setAttribute('aria-label','播放 '+r.n);let i=0;
+  const t=el('div'),cd=el('small');t.append(el('b','',r.n),el('small','',(r.k==='cand'?'可以用在：':'用在：')+(r.u||'—')));cd.append('代號 ',el('code','',r.id),'　來源：'+r.s);t.append(cd);
+  const x=el('div','x');if(r.f.length>1)r.f.forEach((f,n)=>{const b=el('button','',n+1);b.setAttribute('aria-label',r.n+' 第 '+(n+1)+' 個版本');b.onclick=()=>play(f,b);x.append(b)});
+  p.onclick=()=>{play(r.f[i],p);i=(i+1)%r.f.length};
+  if(r.o){const b=el('button','','聽原本的');b.onclick=()=>play(r.o,b);x.append(b)}
+  const m=el('button','m',r.k==='cand'?'想用':'要換');const on=()=>{m.setAttribute('aria-pressed',!!pick[r.id]);li.className=pick[r.id]?'on':''};on();m.onclick=()=>{pick[r.id]?delete pick[r.id]:pick[r.id]=1;on();save()};x.append(m);
+  li.append(p,t,x);return li
+}
+function draw(){
+  stop();const M=$('main');M.textContent='';
+  for(const[k,h,d]of SEC){const L=R[k].filter(r=>cat==='全部'||r.c===cat);if(!L.length)continue;M.append(el('h2','',h+'（'+L.length+'）'),el('p','',d));
+    for(const c of CAT.slice(1)){const Q=L.filter(r=>r.c===c);if(!Q.length)continue;if(cat==='全部')M.append(el('h3','',c));const u=el('ul');Q.forEach(r=>u.append(row(r)));M.append(u)}}
+}
+for(const c of CAT){if(c!=='全部'&&!Object.values(ALL).some(r=>r.c===c))continue;const b=el('button','',c);b.setAttribute('aria-pressed',c===cat);b.onclick=()=>{cat=c;try{sessionStorage.setItem('zc-cat',c)}catch(e){}for(const x of $('nav').children)x.setAttribute('aria-pressed',x===b);draw();scrollTo(0,0)};$('nav').append(b)}
+const list=()=>{const f=q=>Object.keys(pick).filter(i=>(ALL[i].k==='cand')===q).map(i=>i+'（'+ALL[i].n+'）').join('、'),a=f(false),b=f(true);return'零號病例即時版音效\n'+(a?'要換：'+a+'\n':'')+(b?'想用：'+b+'\n':'')};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(pick))}catch(e){}const n=Object.keys(pick).length;$('bar').hidden=!n;$('cnt').textContent='已勾 '+n+' 個';$('out').hidden=true;$('cp').textContent='複製清單'}
+$('clr').onclick=()=>{pick={};save();draw()};
+$('cp').onclick=async()=>{const t=list();try{await navigator.clipboard.writeText(t);$('cp').textContent='已複製'}catch(e){$('out').value=t;$('out').hidden=false;$('out').focus();$('out').select();$('cp').textContent='請長按複製'}};
+$('sum').textContent='遊戲中 '+(R.now.length+R.old.length+R.syn.length)+' 種，候選 '+R.cand.length+' 種。';
+draw();save();
+}</script></body></html>

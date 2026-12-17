@@ -30,6 +30,24 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 ## 鎖門聲
 - **鎖門聲**（`assets/sfx/door_locked.mp3`）：主人自己合成的音效 `D_GACHA.WAV`，主人擁有（主人 2026-12-15 在對話中提供檔案並說明「那個是我自己合成的」；SHA-256 2d727cf9…3522b9，0.70 秒、22050 Hz 單聲道）。轉成 44.1 kHz 單聲道 MP3，沒有裁切、沒有調音量。文字版的授權紀錄（`docs/audio/LICENSES_AND_ORIGINS.md`）還寫著「尚未確認」，那邊之後可以照這個說明更新。
 
+## 從文字版搬來的音效（主人 2026-12-17 指示）
+取自文字版（RyouShiro0329/zerocase）的 `sfx/` 與 `audio-library/files/`，檔名與用途的對照在 `tools/sfx/list.cjs`。修改：裁切、幾段接在一起或疊在一起、轉單聲道、統一音量、轉成 MP3。授權照文字版的紀錄（`docs/audio/LICENSES_AND_ORIGINS.md`、`audio-library/`），這次沒有重新查核原頁；文字版標「待查核」的一律沒有搬。CC BY 3.0：https://creativecommons.org/licenses/by/3.0/ ；CC BY 4.0：https://creativecommons.org/licenses/by/4.0/ 。作者未參與或替本遊戲背書。
+- **RangoAnimations**〈window breaking〉，CC0，https://freesound.org/people/RangoAnimations/sounds/613879/。用在：玻璃碎掉。
+- **Darkworld Audio**〈Darkworld Survival 音效包〉，Darkworld Audio 自訂授權（可用在遊戲、可修改、不用署名；不可單獨販售音效、不可冒稱自己做的）。用在：玻璃碎掉、打在玻璃上（還沒破）、砍在木門上、木門被打爛、頂住的門裂開、打在鐵門上、腳步：磁磚、水泥、腳步：泥土、草地、翻找：行李、屍體、翻找：紙張、翻找：衣物、翻找：瓶罐、翻找：鐵櫃、吃東西、拿起水瓶、包紮、藥罐、鋁箔藥片、堆木柴、點著火、手電筒：開、手電筒：關。
+- **qubodup**〈Kicking/Forcing/Breaking Wooden Door〉，CC0，https://freesound.org/people/qubodup/sounds/160213/。用在：木門被打爛。
+- **RoyalRose**〈Echo Bang〉，CC0，https://freesound.org/people/RoyalRose/sounds/560295/。用在：感染者撞門。
+- **LukaCafuka**〈踩碎玻璃（757830）〉，CC0，https://freesound.org/people/LukaCafuka/sounds/757830/。用在：踩到碎玻璃。
+- **HenKonen**〈水管（797674）〉，CC0，https://freesound.org/people/HenKonen/sounds/797674/。用在：水龍頭。
+- **qubodup**〈Swish - bamboo stick weapon swhoshes〉，CC0，https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes。用在：揮空、閃過。
+- **Dylan Kelk/SilverIllusionist**〈Heavy Impact〉，CC BY 4.0，https://freesound.org/people/SilverIllusionist/sounds/470587/。用在：重重摔倒。
+- **-GeorgeDiamond-**〈Sword Stab Body Hit〉，CC BY 4.0，https://freesound.org/people/-GeorgeDiamond-/sounds/718259/。用在：軍刀刺中。
+- **SilverIllusionist**〈Brutal Impalement 2〉，CC BY 4.0，https://freesound.org/people/SilverIllusionist/sounds/685363/。用在：消防斧劈中。
+- **TotallyPhilip**〈雷明頓 870 拉機（755495）〉，CC0，https://freesound.org/people/TotallyPhilip/sounds/755495/。用在：霰彈槍拉泵。
+- **dcsimon**〈44 Magnum.wav〉，CC BY 3.0，https://freesound.org/people/dcsimon/sounds/139979/。用在：S&W 500 開槍。
+- **o_ciz、Yin_Yang_Jake007、Guy_Personface、AugustSandberg**〈Revolver reloading_2、Bullet Shells、Revolver Loading、Revolver Reload〉，CC0，https://freesound.org/people/o_ciz/sounds/475420/ 、https://freesound.org/people/Yin_Yang_Jake007/sounds/406091/ 、https://freesound.org/people/Guy_Personface/sounds/795317/ 、https://freesound.org/people/AugustSandberg/sounds/508744/。用在：左輪換彈（開巢、退殼、五發、合上）。
+- **hchiurciu**〈rainy day in sao paulo brazil〉，CC0 1.0，https://freesound.org/people/hchiurciu/sounds/147911/。用在：室內聽到的雨聲。
+- **nwkstudios**〈city night rain and thunder〉，CC0 1.0，https://freesound.org/people/nwkstudios/sounds/564464/。用在：遠處打雷。
+
 ## 音效、圖示
 音效與道具圖示取自主人的《零號病例》戰術版（RyouShiro0329/zerocase-tactics），用 `tools/prep-from-tactics.cjs` 轉檔。以下授權說明原文照抄自該倉庫的 `THIRD_PARTY_AUDIO_CREDITS.md`（即時版只用到其中一部分）：
 
