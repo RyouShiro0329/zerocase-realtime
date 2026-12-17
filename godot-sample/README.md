@@ -21,3 +21,12 @@ APK 每一版都要用同一把簽章，手機才能直接覆蓋安裝、保留�
 - 檢查：`rtc_check.gd` 在同一臺機器裡建兩個連線端互連、來回送一次訊息，結果顯示在畫面上；雲端 Linux 用 `timeout 60 godot --headless -- --check` 跑（結果印在 `CHECK` 那一行；結束時程序不會自己退出，靠 timeout）。
 - 授權：外掛本身 MIT，內含 libdatachannel（MPL-2.0）、mbedTLS、libjuice、usrsctp、libsrtp、plog；授權檔在下載下來的 `addons/webrtc_native/LICENSE.*`。正式採用時要補進 `docs/CREDITS.md`，並隨成品附上。
 - Windows 版的 DLL 要和執行檔放在同一個資料夾（zip 裡已經放在一起）。
+
+## 第二關第 2 段：單人樣品與對照場景
+- 內容：旅館 2 樓早餐廳、麥琪、FN FAL、感染者 20／50／100 隻（打倒後在別處重新出現，數量固定）、雙搖桿（電腦 WASD＋滑鼠）、細像素畫風、畫面上顯示測試數字、5 分鐘自動測試。
+- **素材包**（`tools/pack/bake.cjs` → `pack/`，不進倉庫）：建置即時版、用無頭瀏覽器走到早餐廳，把場景裡已經擺好、上好色的模型原樣讀出來；麥琪與感染者也是直接拿遊戲裡的模型。Godot 和對照場景讀同一包。動作檔只補上「這些骨頭是一副骨架」的宣告（Godot 需要），動作資料沒動。
+- **對照場景**（`webtest/`，`tools/webtest-build.cjs` 建置）：three.js 0.160、跟即時版同一段細像素後製與人物做法，發布在成品網站的 `web/`。
+- **同一套規則**：`sim.gd` 與 `webtest/sim.js` 逐行對照，每秒固定 60 步、同一個亂數種子、同一張碰撞格子圖（從即時版的碰撞問出來的）。`godot --headless -s bench.gd` 可以量規則本身的速度並核對兩邊跑出來的結果。
+- **多人介面**：`game.gd` 的輸入用 RPC（`send_input`）送給房主、只有房主跑 `Sim`、開槍事件用 RPC（`on_fire`）發給所有人；單人時引擎預設的離線連線讓自己就是房主。
+- **相容模式要注意的事**（細節寫在 `shaders/common.gdshaderinc`）：著色器輸出的顏色會被引擎當成 sRGB；有陰影的燈是分次疊加，而且疊加的是編碼後的值，兩盞一起開會偏亮。樣品把打光公式自己寫在 `shaders/lit.gdshaderinc`，讓畫面存線性亮度，後製再讀。
+- 校正與對照用的參數（網頁版加在網址後面、Godot 加在 `--` 後面）：`n=隻數`、`auto=1` 自動操作、`freeze=秒` 規則和動作停在同一刻（拍並排對照圖用）、`dbg` 輸出後製前的亮度、`only=hemi|moon|flash` 只開一盞燈。雲端截圖：`xvfb-run godot --rendering-driver opengl3 --path . -- --n=20 --auto --freeze=6 --shot=檔名 --wait=9`。
