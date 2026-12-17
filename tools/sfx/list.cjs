@@ -6,6 +6,7 @@ const O = f => 'own:' + f + '.wav';   // 主人從 freesound 下載上傳的
 const one = (f, o) => [[f, o || {}]], many = (p, ...n) => n.map(i => one(D(p + i)));
 const FS = 'https://freesound.org/people/';
 const SRC = {
+  tac: { who: '戰術版', what: '處理傷口（heal.mp3）', lic: '見下面「音效、圖示」', url: '' },
   dark: { who: 'Darkworld Audio', what: 'Darkworld Survival 音效包', lic: 'Darkworld Audio 自訂授權（可用在遊戲、可修改、不用署名；不可單獨販售音效、不可冒稱自己做的）', url: '' },
   rango: { who: 'RangoAnimations', what: 'window breaking', lic: 'CC0', url: FS + 'RangoAnimations/sounds/613879/' },
   qubodup: { who: 'qubodup', what: 'Kicking/Forcing/Breaking Wooden Door', lic: 'CC0', url: FS + 'qubodup/sounds/160213/' },
@@ -66,7 +67,9 @@ const GAME = [
   G('water', '水龍頭', '喝自來水、裝水', ['vmgraw'], [one(O('235618__vmgraw__water-out-of-faucet-into-sink'), { ss: .3, t: 3 })], { cat: '搜索與使用' }),
   G('unwrap', '拆食物包裝', '吃營養棒、堅果、餅乾、泡麵、洋芋片之前', ['dark'], many('Food/FoodPackagingNoodles', 1, 2, 3, 4), { cat: '搜索與使用' }),
   G('search_box', '翻找：撕開紙箱', '搜紙箱、裡面有紙箱的櫃子', ['dark'], many('Destruction/CardboardBoxRip', 1, 2), { cat: '搜索與使用' }),
-  G('bandage', '包紮', '繃帶、急救敷料、急救隊友', ['dark'], [one(D('Medicine/Bandage1'))], { cat: '搜索與使用' }),
+  // 主人聽了說這兩個反過來（2026-12-17）：包紮用戰術版的 heal.mp3，補血完成用 Darkworld 的 Bandage1
+  G('bandage', '包紮', '繃帶、夾板、急救隊友，讀條的時候一直有', ['tac'], [one('repo:assets/sfx/heal.mp3')], { cat: '搜索與使用' }),
+  G('heal', '補血完成', '急救敷料包用完、隊友被救起來，跑條結束的時候', ['dark'], [one(D('Medicine/Bandage1'))], { same: 1, cat: '搜索與使用' }),
   G('pills', '藥罐', '止痛藥', ['dark'], many('Medicine/PillsBox', 1, 2), { cat: '搜索與使用' }),
   G('blister', '鋁箔藥片', '抗生素', ['dark'], many('Medicine/BlisterPack', 2, 3), { cat: '搜索與使用' }),
   G('wood_add', '堆木柴', '生火、添柴', ['dark'], [[[D('Environment/WoodLogHandling1'), {}], [D('Environment/WoodLogHandling2'), { at: .25 }], [D('Environment/WoodLogHandling3'), { at: .6 }]]], { cat: '搜索與使用' }),

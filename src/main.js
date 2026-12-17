@@ -612,10 +612,10 @@ function equip(id) {
 }
 // 治療：在背包按「使用」後關上背包，開始倒數（期間不能動）
 const HEAL = {
-  med: { t: 3, lbl: '使用', run() { const n = ST.medAmt(45); P.hp = Math.min(P.mhp, P.hp + n); return `你用急救敷料包處理好傷口。（+${n}）`; }, snd: 'bandage' },
-  bandage: { t: 2, lbl: '包紮', run() { const b = P.bleed; P.bleed = 0; P.hp = Math.min(P.mhp, P.hp + ST.medAmt(5)); return b ? '你用繃帶壓住傷口，止住了血。' : '你把繃帶纏緊。'; }, snd: 'bandage' },
+  med: { t: 3, lbl: '使用', run() { const n = ST.medAmt(45); P.hp = Math.min(P.mhp, P.hp + n); return `你用急救敷料包處理好傷口。（+${n}）`; }, done: 'heal' },
+  bandage: { t: 2, lbl: '包紮', run() { const b = P.bleed; P.bleed = 0; P.hp = Math.min(P.mhp, P.hp + ST.medAmt(5)); return b ? '你用繃帶壓住傷口，止住了血。' : '你把繃帶纏緊。'; }, wrap: 1 },
   painkiller: { t: 1, lbl: '服用', run() { P.painT = 90; return '你乾吞了一顆止痛藥。疼痛慢慢退下去。（90 秒內體力恢復較快）'; }, snd: 'pills' },
-  splint: { t: 3, lbl: '使用', need: () => P.hurtLimb, run() { P.hurtLimb = 0; return '你用夾板固定受傷的地方。'; }, snd: 'heal', no: '目前沒有需要固定的傷。' },
+  splint: { t: 3, lbl: '使用', need: () => P.hurtLimb, run() { P.hurtLimb = 0; return '你用夾板固定受傷的地方。'; }, wrap: 1, no: '目前沒有需要固定的傷。' },
   // 槍械保養組（T-020）：不在背包直接「使用」，要點槍按「保養」（serviceGun）
   gunkit: { t: 8, run() { const id = P.svcGun, c = condOf(id), was = c[0]; c[1] = Math.max(0, c[1] - JM.serviceLoss()); c[0] = c[1]; delete INV.jam[id]; INV.heat[id] = 0; return `你把${ITEMS[id]?.name || '槍'}擦乾淨、上好油。狀態 ${Math.round(was)}% → ${Math.round(c[0])}%（最大狀態降到 ${Math.round(c[1])}%）。`; }, snd: 'rummage' },
   // 木柴（T-024 第二個 PR）：身上有打火機時在腳邊生一堆營火
@@ -649,6 +649,9 @@ function eat(id) {
   if (f.leaves && !invAdd(f.leaves, 1)) dropRaw(f.leaves, 1, 0);   // 背包滿了：空瓶放在腳邊
   return `你${f.verb}了${ITEMS[id].name}。${FD.sumLine(d, f.inf)}${f.leaves ? `（留下${ITEMS[f.leaves].name}）` : ''}`;
 }
+// 包紮（繃帶、夾板、急救隊友）：讀條的時候一直有聲音；補血（急救敷料包）：跑條完才響，玩家才知道補好了（主人 2026-12-17）
+let wrapT = 0;
+function wrapTick(dt) { const left = P.healT > 0 ? (HEAL[P.healId]?.wrap ? P.healT : 0) : P.rev ? P.rev.dur - P.rev.t : 0; if (left <= 0) return; if ((wrapT -= dt) <= 0 && left > .35) { wrapT = .95; play('bandage', .8); } }
 const WRAPPED = new Set(['bar', 'nuts', 'cookie', 'noodle', 'chips']);   // 有包裝的食物：先拆包裝再吃
 function useItem(id) {
   if (P.dead) return;
@@ -656,7 +659,7 @@ function useItem(id) {
   if (h.need && !h.need()) { log(typeof h.no === 'function' ? h.no() : h.no, '#e0a46a'); return; }
   if (id === 'med' && P.hp >= P.mhp) { log('你沒有受傷。', '#e0a46a'); return; }
   const t = ICLS[id] === 'medical' ? +(ST.medT(h.t) * FT.workK()).toFixed(1) : h.t;   // 醫療用品的速度吃智力
-  closeBag(); P.healT = t; P.healMax = t; P.healId = id; if (WRAPPED.has(id)) { play('unwrap', .8); play(h.snd, .8, undefined, undefined, { delay: 1.1 }); } else play(h.snd, .8); log(h.msg ? h.msg(t) : `你停下來處理傷勢……（${t} 秒，不能移動）`);
+  closeBag(); P.healT = t; P.healMax = t; P.healId = id; if (WRAPPED.has(id)) { play('unwrap', .8); play(h.snd, .8, undefined, undefined, { delay: 1.1 }); } else if (h.snd) play(h.snd, .8); wrapT = 0; log(h.msg ? h.msg(t) : `你停下來處理傷勢……（${t} 秒，不能移動）`);
 }
 bindBag({
   drop: it => { dropItem(it); },
@@ -958,7 +961,7 @@ function startRev(R) {
   if (!invCount(RS.REV.item)) return log(`你沒有${ITEMS[RS.REV.item].name}，救不起${R.name}。`, '#e0a46a');
   if (!RS.canStart(P, R, F.id)) return;
   if (pendRev) return;
-  const dur = RS.reviveT() * FT.workK(); P.rev = { id: R.id, t: 0, dur }; aim.on = false; play('bandage', .8);
+  const dur = RS.reviveT() * FT.workK(); P.rev = { id: R.id, t: 0, dur }; aim.on = false; wrapT = 0;
   log(`你蹲到${R.name}旁邊，打開單兵急救包……（${dur} 秒，不能移動）`);
 }
 function revUpdate(dt, moving) {
@@ -984,14 +987,14 @@ function hostRevive(from, to) {
 // 動手的人：房主說成功才用掉急救包
 function revDone(ok, name) {
   pendRev = null;
-  if (ok) { invTake(RS.REV.item, 1); log(`你把${name}救起來了。單兵急救包用掉一份。`, '#9fc79a'); }
+  if (ok) { invTake(RS.REV.item, 1); log(`你把${name}救起來了。單兵急救包用掉一份。`, '#9fc79a'); play('heal', .9); }
   else log(`${name}已經被救起來了，急救包沒有用掉。`, '#e0a46a');
 }
 // 被救的人
 function revivedBy(who) {
   const hp = RS.revive(P, P.mhp);
   if (downCard && !$('card').hidden) $('cx').click();
-  log(`${who}用單兵急救包把你救了起來：止血帶勒緊、傷口塞進止血紗布。你站起來了。（生命 ${hp}/${P.mhp}）`, '#9fc79a');
+  log(`${who}用單兵急救包把你救了起來：止血帶勒緊、傷口塞進止血紗布。你站起來了。（生命 ${hp}/${P.mhp}）`, '#9fc79a'); play('heal', .9);
 }
 // 隊友端：瀕死時房主換了樓層 → 死亡，不能再救，改成觀戰
 function dieOut() {
@@ -1306,7 +1309,8 @@ function update(dt, now) {
       if (w.reload === 'mag') { if (P.relT >= rt) { const n = invTake(w.ammo, Math.min(w.cap - magOf(), invCount(w.ammo))); INV.mags[INV.firearm] += n; P.relT = 0; } }
       else if (P.relT >= rt) { P.relT = .001; if (magOf() < w.cap && invCount(w.ammo)) { invTake(w.ammo, 1); INV.mags[INV.firearm]++; play(w.rlEach, .75); } if (magOf() >= w.cap || !invCount(w.ammo)) { P.relT = 0; if (w.rlEnd) play(w.rlEnd, .7); else if (w.cyc) play(w.cyc, .7); } } } }
   if (P.bleed && !P.dead) { P.bleedT -= dt; if (P.bleedT <= 0) { P.bleedT = 1.5; P.hp = Math.max(1, P.hp - 1); if (Math.random() < .25) { extraDecals.push({ k: 'blood', x: P.x, y: P.z, s: Math.random() * 1e9 }); rebakeAround(P.x, P.z); } } }
-  if (P.healT > 0) { P.healT -= dt; $('prog').style.display = 'block'; $('prog').firstChild.style.width = (1 - P.healT / P.healMax) * 100 + '%'; if (P.healT <= 0) { const id = P.healId; if (id === 'mod') modDone(); else if (id === 'cook') cookDone(); else if (id === 'sink') { const d = FD.gain(FD.SINK.thi, 0); P.infect = Math.min(100, (P.infect || 0) + FD.SINK.inf); log(`你喝了幾口自來水，有一股鐵鏽味。${FD.sumLine(d, FD.SINK.inf)}`, '#9fc79a'); } else if (id === 'gunkit' && !invCount(P.svcGun)) log('那把槍已經不在背包裡，保養中斷了（保養組沒有用掉）。', '#e0a46a'); else if (invTake(id, 1)) { log(HEAL[id].run(), '#9fc79a'); if (id === 'gunkit') xpGive('service'); } $('prog').style.display = 'none'; } }
+  wrapTick(dt);
+  if (P.healT > 0) { P.healT -= dt; $('prog').style.display = 'block'; $('prog').firstChild.style.width = (1 - P.healT / P.healMax) * 100 + '%'; if (P.healT <= 0) { const id = P.healId; if (id === 'mod') modDone(); else if (id === 'cook') cookDone(); else if (id === 'sink') { const d = FD.gain(FD.SINK.thi, 0); P.infect = Math.min(100, (P.infect || 0) + FD.SINK.inf); log(`你喝了幾口自來水，有一股鐵鏽味。${FD.sumLine(d, FD.SINK.inf)}`, '#9fc79a'); } else if (id === 'gunkit' && !invCount(P.svcGun)) log('那把槍已經不在背包裡，保養中斷了（保養組沒有用掉）。', '#e0a46a'); else if (invTake(id, 1)) { log(HEAL[id].run(), '#9fc79a'); if (HEAL[id].done) play(HEAL[id].done, .9); if (id === 'gunkit') xpGive('service'); } $('prog').style.display = 'none'; } }
   else if (P.srch) { $('prog').style.display = 'block'; $('prog').firstChild.style.width = Math.min(1, P.srch.t / P.srch.dur) * 100 + '%'; }
   else if (P.rev) { $('prog').style.display = 'block'; $('prog').firstChild.style.width = Math.min(1, P.rev.t / P.rev.dur) * 100 + '%'; }
   else if (P.fixT > 0) { $('prog').style.display = 'block'; $('prog').firstChild.style.width = (1 - P.fixT / P.fixMax) * 100 + '%'; }

@@ -20,6 +20,7 @@
 "unwrap": ["assets/sfx/unwrap_1.mp3","assets/sfx/unwrap_2.mp3","assets/sfx/unwrap_3.mp3","assets/sfx/unwrap_4.mp3"],
 "search_box": ["assets/sfx/search_box_1.mp3","assets/sfx/search_box_2.mp3"],
 "bandage": ["assets/sfx/bandage_1.mp3"],
+"heal": ["assets/sfx/heal_1.mp3"],
 "pills": ["assets/sfx/pills_1.mp3","assets/sfx/pills_2.mp3"],
 "blister": ["assets/sfx/blister_1.mp3","assets/sfx/blister_2.mp3"],
 "wood_add": ["assets/sfx/wood_add_1.mp3"],

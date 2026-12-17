@@ -14,7 +14,7 @@ function level(f) {   // [最響 400 毫秒, 峰值]
 // segs：同時或先後疊在一起的幾段；out：輸出檔
 function render(ZC, segs, out, o = {}) {
   const tmp = path.join(require('os').tmpdir(), `zcsfx-${process.pid}.wav`), args = [], fl = [];
-  segs.forEach(([f, q], i) => { const p = f.startsWith('own:') ? path.join(process.env.OWN || '（沒有設定 OWN）', f.slice(4)) : path.join(ZC, f); if (!fs.existsSync(p)) throw new Error('找不到原始檔：' + f); if (q.ss) args.push('-ss', String(q.ss)); if (q.t) args.push('-t', String(q.t)); args.push('-i', p);
+  segs.forEach(([f, q], i) => { const p = f.startsWith('repo:') ? path.join(ROOT, f.slice(5)) : f.startsWith('own:') ? path.join(process.env.OWN || '（沒有設定 OWN）', f.slice(4)) : path.join(ZC, f); if (!fs.existsSync(p)) throw new Error('找不到原始檔：' + f); if (q.ss) args.push('-ss', String(q.ss)); if (q.t) args.push('-t', String(q.t)); args.push('-i', p);
     const fade = q.t && q.t > .25 ? `,afade=in:d=0.004,afade=out:st=${(q.t - Math.min(.35, q.t * .3)).toFixed(3)}:d=${Math.min(.35, q.t * .3).toFixed(3)}` : '';
     fl.push(`[${i}:a]aformat=sample_rates=44100:channel_layouts=mono,volume=${q.v ?? 1}${fade},adelay=${Math.round((q.at || 0) * 1000)}[s${i}]`); });
   ff([...args, '-filter_complex', fl.join(';') + ';' + segs.map((_, i) => `[s${i}]`).join('') + `amix=inputs=${segs.length}:normalize=0:duration=longest[m]`, '-map', '[m]', '-c:a', 'pcm_f32le', tmp]);
