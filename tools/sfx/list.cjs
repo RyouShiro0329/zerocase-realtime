@@ -7,7 +7,7 @@ const one = (f, o) => [[f, o || {}]], many = (p, ...n) => n.map(i => one(D(p + i
 const FS = 'https://freesound.org/people/';
 const SRC = {
   tac: { who: '戰術版', what: '處理傷口（heal.mp3）', lic: '見下面「音效、圖示」', url: '' },
-  dark: { who: 'Darkworld Audio', what: 'Darkworld Survival 音效包', lic: 'Darkworld Audio 自訂授權（可用在遊戲、可修改、不用署名；不可單獨販售音效、不可冒稱自己做的）', url: '' },
+  dark: { who: 'Darkworld Audio', what: 'Darkworld Survival 音效包', lic: 'Darkworld Audio 自訂授權（可用在遊戲、可修改、不用署名；不可單獨販售音效、不可冒稱自己做的）', url: 'https://darkworldaudio.itch.io/sound-effects-survival-i' },
   rango: { who: 'RangoAnimations', what: 'window breaking', lic: 'CC0', url: FS + 'RangoAnimations/sounds/613879/' },
   qubodup: { who: 'qubodup', what: 'Kicking/Forcing/Breaking Wooden Door', lic: 'CC0', url: FS + 'qubodup/sounds/160213/' },
   qubodup2: { who: 'qubodup', what: 'Swish - bamboo stick weapon swhoshes', lic: 'CC0', url: 'https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes' },
