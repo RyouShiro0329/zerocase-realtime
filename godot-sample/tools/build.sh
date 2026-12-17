@@ -4,6 +4,7 @@
 # 用法：bash tools/build.sh [輸出資料夾]   預設 ../../zc-godot-out
 set -euo pipefail
 cd "$(dirname "$0")/.."
+bash tools/fetch_addons.sh
 GODOT="${GODOT:-/opt/godot/Godot_v4.8-stable_linux.x86_64}"
 KS="${ZC_KEYSTORE:-/opt/zc-keys/zc-godot-sample.keystore}"
 OUT="$(realpath -m "${1:-../../zc-godot-out}")"

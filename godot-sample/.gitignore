@@ -2,3 +2,4 @@
 build_info.json
 *.keystore
 *.jks
+addons/webrtc_native/

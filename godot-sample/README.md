@@ -15,3 +15,9 @@
 
 ## 簽章（不進倉庫）
 APK 每一版都要用同一把簽章，手機才能直接覆蓋安裝、保留存檔。簽章檔不在倉庫裡；找不到時 `tools/build.sh` 會停下來，**不准另外產生新的**（換了簽章，主人就得先解除安裝，存檔會消失）。保存位置：主人的 Google 雲端硬碟，檔名 `zerocase-godot-sample-keystore.tar.gz`（裡面是簽章檔和記 alias、密碼的文字檔）。新的工作階段用 Google Drive 連接器搜尋這個檔名、下載，解到 `/opt/zc-keys/`（或用 `ZC_KEYSTORE` 指定路徑）。憑證 SHA-256 開頭 `364dcd67`，匯出後用 `apksigner verify --print-certs` 核對。
+
+## WebRTC 外掛（webrtc-native）
+- 網頁版用瀏覽器內建的 WebRTC；APK、Windows、Linux 要 Godot 官方的 `webrtc-native` 外掛（固定 1.2.2-stable）。二進位檔不進倉庫，`tools/fetch_addons.sh` 下載並核對雜湊，`tools/build.sh` 會自動呼叫。
+- 檢查：`rtc_check.gd` 在同一臺機器裡建兩個連線端互連、來回送一次訊息，結果顯示在畫面上；雲端 Linux 用 `timeout 60 godot --headless -- --check` 跑（結果印在 `CHECK` 那一行；結束時程序不會自己退出，靠 timeout）。
+- 授權：外掛本身 MIT，內含 libdatachannel（MPL-2.0）、mbedTLS、libjuice、usrsctp、libsrtp、plog；授權檔在下載下來的 `addons/webrtc_native/LICENSE.*`。正式採用時要補進 `docs/CREDITS.md`，並隨成品附上。
+- Windows 版的 DLL 要和執行檔放在同一個資料夾（zip 裡已經放在一起）。

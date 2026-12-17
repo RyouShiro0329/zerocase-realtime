@@ -14,7 +14,7 @@ git diff --quiet HEAD -- . || { echo "godot-sample/ 有還沒 commit 的修改�
 bash tools/build.sh "$OUT"
 COMMIT="$(git rev-parse --short=7 HEAD)"; CODE="$(git rev-list --count HEAD)"; NOW="$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')"
 APK="$OUT/zerocase-godot-sample.apk"; WIN="$OUT/zerocase-godot-sample-windows.zip"
-(cd "$OUT/windows" && zip -q -j "$WIN" zerocase-godot-sample.exe)
+rm -f "$WIN"; (cd "$OUT/windows" && zip -q -j "$WIN" ./*)   # 執行檔和外掛的 DLL 要放在一起
 mb() { awk -v b="$(stat -c %s "$1")" 'BEGIN{printf "%.1f", b/1048576}'; }
 WEBMB="$(du -sb "$OUT/web" | awk '{printf "%.1f", $1/1048576}')"
 
