@@ -22,7 +22,7 @@ func _process(dt: float) -> void:
 		step = 2; res.append("面板打開 %s" % sp.visible)
 		tap_btn(func(b): return b.text.begins_with("建議 1"))
 	elif step == 2 and t > 3.2:
-		step = 3; res.append("建議 1 生效 %s" % (not sp.vals.bits16 and sp.vals.size == 2048 and g.vp.positional_shadow_atlas_16_bits == false))
+		step = 3; res.append("建議 1 生效 %s" % (absf(sp.vals.bias - 0.02) < 0.0001 and absf(g.flash.shadow_bias - 0.02) < 0.0001))
 		var b0: float = sp.vals.bias
 		var rows := sp.find_children("*", "HBoxContainer", true, false)
 		for r in rows:
@@ -40,7 +40,7 @@ func _process(dt: float) -> void:
 		step = 5; res.append("固定照遠牆 %s" % g.fixed)
 		tap_btn(func(b): return b.text == "還原預設")
 	elif step == 5 and t > 5.0:
-		res.append("還原預設 %s" % (sp.vals.bits16 and absf(sp.vals.bias - 0.03) < 0.0001))
+		res.append("還原預設 %s" % (not sp.vals.bits16 and g.vp.positional_shadow_atlas_size == 2048 and absf(sp.vals.bias - 0.008) < 0.0001 and sp.vals.q == 2))
 		var ok := not res.any(func(x: String): return x.ends_with("false"))
 		print("PANEL %s ｜ %s" % ["通過" if ok else "失敗", "・".join(res)])
 		get_tree().quit(0 if ok else 1)

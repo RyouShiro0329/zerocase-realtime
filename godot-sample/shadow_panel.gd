@@ -5,9 +5,13 @@ extends PanelContainer
 # 「只畫背面」單獨一個開關：雲端試過會在遠牆上做出網狀點點（房間的牆只有一層面），留著讓主人在手機上比較。
 # 也顯示手機 GPU 的資訊、陰影圖的深度位元數、柔化品質（引擎對手機另有一組預設值）與著色器浮點精度的實測結果。
 
-const DEF_BIAS := 0.03
-const DEF_NBIAS := 0.5
-const DEF_SIZE := 1024
+# 預設＝主人手機實測乾淨的「建議 2」（2026-12-18）：24 位元深度、陰影圖 2048、偏移維持小值、柔化品質 2。
+# 16 位元深度在主人的手機（三星 Xclipse 940，Godot 透過 ANGLE 跑在 Vulkan 上）會整面斜紋點點；只把深度改成 24 位元就乾淨
+const DEF_BIAS := 0.008
+const DEF_NBIAS := 0.05
+const DEF_SIZE := 2048
+const DEF_BITS16 := false
+const DEF_Q := 2
 const DEF_RANGE := 15.0
 const DEF_BLUR := 0.1
 const SIZES := [512, 1024, 2048, 4096]
@@ -26,7 +30,7 @@ func q_default() -> int:   # 引擎對這個平臺的預設柔化品質（手機
 	return int(ProjectSettings.get_setting_with_override("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality"))
 
 func defaults() -> Dictionary:
-	return {"bias": DEF_BIAS, "nbias": DEF_NBIAS, "size": DEF_SIZE, "bits16": true, "range": DEF_RANGE, "blur": DEF_BLUR, "q": def_q, "back": false, "moon": true}
+	return {"bias": DEF_BIAS, "nbias": DEF_NBIAS, "size": DEF_SIZE, "bits16": DEF_BITS16, "range": DEF_RANGE, "blur": DEF_BLUR, "q": DEF_Q, "back": false, "moon": true}
 
 func _ready() -> void:
 	def_q = q_default(); vals = defaults()
@@ -42,6 +46,7 @@ func _ready() -> void:
 	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", int(6 * k)); v.add_child(h2)
 	h2.add_child(btn("建議 3 加大偏移", func(): preset({"bias": 0.08, "nbias": 1.5, "q": 2})))
 	h2.add_child(btn("還原預設", func(): vals = defaults(); shadow_off = false; apply()))
+	h2.add_child(btn("舊設定（16 位元）", func(): preset({"bits16": true, "size": 1024, "bias": 0.03, "nbias": 0.5, "q": 0})))   # ce976a8～2a179ec 在手機上的實際設定
 	var h3 := HBoxContainer.new(); h3.add_theme_constant_override("separation", int(6 * k)); v.add_child(h3)
 	labels["off"] = btn("關閉手電筒陰影", func(): shadow_off = not shadow_off; apply()); h3.add_child(labels.off)
 	labels["fix"] = btn("固定照遠牆", func(): g.set_fixed(not g.fixed); refresh()); h3.add_child(labels.fix)

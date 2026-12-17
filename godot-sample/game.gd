@@ -130,6 +130,7 @@ func _ready() -> void:
 			"fix": set_fixed(true)
 			"p1": shadow_panel.preset({"bits16": false, "size": 2048, "bias": 0.02, "nbias": 0.3, "q": 2})
 			"p2": shadow_panel.preset({"bits16": false, "size": 2048, "bias": 0.008, "nbias": 0.05, "q": 2})
+			"old": shadow_panel.preset({"bits16": true, "size": 1024, "bias": 0.03, "nbias": 0.5, "q": 0})
 			"back": shadow_panel.vals.back = true; shadow_panel.apply()
 			"p3": shadow_panel.preset({"bias": 0.08, "nbias": 1.5, "q": 2})
 			"q0": shadow_panel.vals.q = 0; shadow_panel.apply()
@@ -138,7 +139,7 @@ func _ready() -> void:
 # ---------------- 畫面：低解析度的子視窗 → 整數倍放大 ----------------
 func build_view() -> void:
 	vp = SubViewport.new(); vp.use_hdr_2d = true; vp.msaa_3d = Viewport.MSAA_DISABLED; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vp.positional_shadow_atlas_size = 1024; vp.positional_shadow_atlas_quad_0 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1   # 手電筒的陰影圖 512×512，跟 three.js 相同
+	vp.positional_shadow_atlas_size = 2048; vp.positional_shadow_atlas_16_bits = false; vp.positional_shadow_atlas_quad_0 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1   # 手電筒的陰影圖 2048、24 位元深度（16 位元在主人手機上整面點點，2026-12-18 實測）
 	add_child(vp)
 	var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color.BLACK; env.ambient_light_energy = 0.0; env.ambient_light_sky_contribution = 0.0; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
@@ -177,8 +178,8 @@ func build_lights() -> void:
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; moon.directional_shadow_max_distance = 90.0; moon.shadow_bias = 0.05; moon.shadow_normal_bias = 1.0; vp.add_child(moon)
 	# 手電筒：引擎只負責陰影。衰減次方設 0、光錐邊緣的衰減設成幾乎沒有；引擎自己的距離衰減在著色器裡除掉，實際的衰減和光錐由著色器算
 	flash = SpotLight3D.new(); flash.light_color = Color.WHITE; flash.light_energy = 1.0; flash.spot_range = 15.0; flash.spot_attenuation = 0.0
-	flash.spot_angle = rad_to_deg(sl.angle) + 2.0; flash.spot_angle_attenuation = 0.02; flash.shadow_enabled = true; flash.shadow_bias = 0.03; flash.shadow_normal_bias = 0.5; flash.shadow_blur = 0.1; vp.add_child(flash)
-	# 陰影偏移：太小（0.008／0.05）會自我遮蔽，牆上、家具上一片點點（2026-12-18 實測）；0.03／0.5 點點消失，影子仍貼著腳和家具
+	flash.spot_angle = rad_to_deg(sl.angle) + 2.0; flash.spot_angle_attenuation = 0.02; flash.shadow_enabled = true; flash.shadow_bias = 0.008; flash.shadow_normal_bias = 0.05; flash.shadow_blur = 0.1; vp.add_child(flash)
+	# 陰影偏移維持小值（影子才貼得住腳和家具）；點點靠 24 位元深度解決（2026-12-18 主人手機實測，見 shadow_panel.gd）
 
 # ---------------- 房間 ----------------
 func build_room() -> void:
