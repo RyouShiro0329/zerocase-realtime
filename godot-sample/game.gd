@@ -279,12 +279,12 @@ func safe_insets() -> Vector4:   # 左、上、右、下（實際像素）
 	return Vector4(maxf(0.0, sa.position.x), maxf(0.0, sa.position.y), maxf(0.0, ss.x - sa.end.x), maxf(0.0, ss.y - sa.end.y)) * (w.x / float(ss.x))
 
 func layout_hud() -> void:
-	var w := get_viewport().get_visible_rect().size; var k := clampf(w.y / 720.0, 0.6, 3.0); var s := safe_insets()
+	var w := get_viewport().get_visible_rect().size; var k := clampf(w.y / 720.0 * 1.15, 0.6, 3.5); var s := safe_insets()
 	pad.R = 56.0 * k
 	label.add_theme_font_size_override("font_size", int(19 * k)); label.position = Vector2(s.x + 10 * k, s.y + 8 * k)
 	var box: HBoxContainer = get_meta("box")
-	for b: Button in box.get_children(): b.add_theme_font_size_override("font_size", int(19 * k))
-	box.reset_size(); box.position = Vector2(w.x - s.z - 10 * k - box.get_combined_minimum_size().x, s.y + 8 * k + (46 * k if OS.has_feature("web") else 0.0))
+	for b: Button in box.get_children(): b.add_theme_font_size_override("font_size", int(19 * k)); b.custom_minimum_size = Vector2(0, 40 * k)
+	box.reset_size(); box.position = Vector2(w.x - s.z - 10 * k - box.get_combined_minimum_size().x, s.y + 8 * k)
 
 func update_buttons() -> void:
 	if buttons.is_empty(): return
