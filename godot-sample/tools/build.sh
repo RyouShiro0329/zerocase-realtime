@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 bash tools/fetch_addons.sh
 GODOT="${GODOT:-/opt/godot/Godot_v4.8-stable_linux.x86_64}"
 KS="${ZC_KEYSTORE:-/opt/zc-keys/zc-godot-sample.keystore}"
+ANDROID_HOME_DIR="${ANDROID_HOME:-/opt/android}"
 OUT="$(realpath -m "${1:-../../zc-godot-out}")"
 [ -f "$KS" ] || { echo "找不到簽章檔 $KS：不准另外產生新的，先把原本那一把放回來（見 README）"; exit 1; }
 . "${KS%.keystore}.txt"
@@ -32,6 +33,11 @@ for a, b in [('<html lang="en">', '<html lang="zh-Hant-TW" translate="no">'),
 open(p, 'w', encoding='utf8').write(s)
 PY
 "$GODOT" --headless --export-debug Android "$OUT/zerocase-godot-sample.apk"
+# 直接看 APK 的 manifest：沒有網路權限就連不了線（匯出設定寫了不代表真的有）
+PERMS="$("$ANDROID_HOME_DIR"/build-tools/36.1.0/aapt2 dump permissions "$OUT/zerocase-godot-sample.apk" 2>/dev/null)"
+for P in android.permission.INTERNET android.permission.ACCESS_NETWORK_STATE; do
+  echo "$PERMS" | grep -q "name='$P'" || { echo "APK 的 manifest 沒有 $P"; exit 1; }
+done
 "$GODOT" --headless --export-release Windows "$OUT/windows/zerocase-godot-sample.exe"
 git checkout -- export_presets.cfg 2>/dev/null || true
 echo "完成：$OUT（版本代碼 $CODE，$COMMIT）"

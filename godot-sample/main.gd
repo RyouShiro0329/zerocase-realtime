@@ -47,6 +47,6 @@ func _process(dt: float) -> void:
 
 # 自動檢查用：加 --check 參數時，檢查結束就把結果印出來並結束（給雲端的 Linux 跑）
 func _physics_process(_dt: float) -> void:
-	if "--check" in OS.get_cmdline_user_args() and rtc.done and rtc.stun != "查詢中":
+	if "--check" in OS.get_cmdline_user_args() and rtc.done and rtc.stun != "查詢中" and rtc.https != "測試中":
 		print("CHECK ", rtc.report().replace("\n", " | "))
 		get_tree().quit(0 if rtc.state == "通過" else 1)
