@@ -1,6 +1,6 @@
 // 產生音效錄網頁：遊戲裡每一個聲音都能試聽，換掉的原本聲音和還沒用的候選也放進去，主人勾好再複製清單給 AI 換
 // 用法：ZC=<文字版資料夾> node tools/sfx/catalog.cjs <倉庫外的輸出資料夾>   （ZC 沒給就不放候選）
-// 輸出 index.html ＋ sfx/*.mp3，放在主人專屬的 Claude 頁面，每次更新同一頁，不另外開新的
+// 輸出 index.html ＋ sfx-*.json（音檔），放在主人專屬的 Claude 頁面，每次更新同一頁，不另外開新的
 const fs = require('fs'), path = require('path'), ROOT = path.resolve(__dirname, '../..'), OUT = process.argv[2] && path.resolve(process.argv[2]), ZC = process.env.ZC;
 if (!OUT || !path.relative(ROOT, OUT).startsWith('..')) { console.error('用法：ZC=<文字版資料夾> node tools/sfx/catalog.cjs <倉庫外的輸出資料夾>'); process.exit(1); }
 const { SRC, GAME, CAND } = require('./list.cjs'), { render } = require('./make.cjs'), NEW = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/sounds.json'))), OLD = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/gamedata.json'))).sfx;
@@ -26,7 +26,10 @@ for (const g of GAME) ROWS.now.push({ id: g.id, n: g.name, u: g.use, c: g.cat, s
 for (const k in OLD) if (!NEW[k]) ROWS.old.push({ id: k, n: NAME[k][0], u: NAME[k][1], c: NAME[k][2], s: '戰術版', f: [put(OLD[k])] });
 for (const [id, n, u, c] of SYN) ROWS.syn.push({ id, n, u, c, s: '程式合成', f: ['syn:' + id] });
 if (ZC) for (const c of CAND) { const f = path.join(CACHE, c.id + '.mp3'); if (!fs.existsSync(f)) render(ZC, c.v[0], f, { long: 1 }); fs.copyFileSync(f, path.join(OUT, 'sfx', c.id + '.mp3')); ROWS.cand.push({ id: c.id, n: c.name, u: c.use, c: c.cat, s: src(c.src), f: ['sfx/' + c.id + '.mp3'] }); }
-const total = fs.readdirSync(path.join(OUT, 'sfx')).length; if (total > 250) throw new Error(`檔案太多（${total}），Claude 頁面一次最多 256 個`);
+// 音檔打包成三包（這次換的、原本的、候選），更新頁面時只要送四個檔；網頁要播到那一包才下載
+const total = fs.readdirSync(path.join(OUT, 'sfx')).length, take = f => f.startsWith('syn:') ? f : path.basename(f, '.mp3');
+for (const k of ['now', 'old', 'cand']) { const P = {}; for (const r of ROWS[k]) { for (const f of [...r.f, ...(r.o && !r.o.startsWith('syn:') ? [r.o] : [])]) P[take(f)] = fs.readFileSync(path.join(OUT, f)).toString('base64'); r.f = r.f.map(take); if (r.o) r.o = take(r.o); } fs.writeFileSync(path.join(OUT, `sfx-${k}.json`), JSON.stringify(P)); }
+fs.rmSync(path.join(OUT, 'sfx'), { recursive: true });
 const html = fs.readFileSync(path.join(__dirname, 'catalog.html'), 'utf8').replace('/*ROWS*/null', () => JSON.stringify(ROWS).replace(/</g, '\\u003c')).replace('/*SYNTH*/', () => synth + groan);
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 console.log(`音效錄：${OUT}（${total} 個音檔；遊戲中 ${ROWS.now.length + ROWS.old.length + ROWS.syn.length} 種、候選 ${ROWS.cand.length} 種）`);

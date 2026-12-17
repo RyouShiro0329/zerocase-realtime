@@ -30,16 +30,18 @@ const KEY='zc-sfx-pick';let pick={};try{pick=JSON.parse(localStorage.getItem(KEY
 let cat='全部';try{const c=sessionStorage.getItem('zc-cat');if(CAT.includes(c))cat=c}catch(e){}
 const ALL={};for(const k in R)for(const r of R[k]){r.k=k;ALL[r.id]=r}for(const i in pick)if(!ALL[i])delete pick[i];
 /* 聲音 */
-let AC=null,cur=null;const BUF={},FB={};const L={x:0,z:0},out=()=>AC.destination;
+let AC=null,cur=null;const BUF={},FB={},PK={};
+const pack=k=>PK[k]||(PK[k]=fetch('sfx-'+k+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).catch(e=>{delete PK[k];throw e}));
+const bytes=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer;const L={x:0,z:0},out=()=>AC.destination;
 /*SYNTH*/
 const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l14 8-14 8z"/></svg>',STOP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>';
 function stop(){if(!cur)return;const c=cur;cur=null;try{c.s&&c.s.stop()}catch(e){}c.b.classList.remove('go');if(c.b.classList.contains('p'))c.b.innerHTML=PLAY}
-async function play(f,b){
+async function play(f,b,k){
   const same=cur&&cur.b===b;stop();if(same)return;
   if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();synthAll()}AC.resume();
   const me=cur={b};b.classList.add('go');if(b.classList.contains('p'))b.innerHTML=STOP;
   if(f==='syn:groan'){groan(1,0,0);setTimeout(()=>{if(cur===me)stop()},1400);return}
-  let buf;try{buf=f.startsWith('syn:')?BUF[f.slice(4)]:FB[f]||(FB[f]=await AC.decodeAudioData(await(await fetch(f)).arrayBuffer()))}catch(e){}
+  let buf;try{buf=f.startsWith('syn:')?BUF[f.slice(4)]:FB[f]||(FB[f]=await AC.decodeAudioData(bytes((await pack(k))[f])))}catch(e){}
   if(cur!==me)return;if(!buf){stop();$('sum').textContent='這個聲音載入失敗，請重新整理再試。';return}
   const s=me.s=AC.createBufferSource(),g=AC.createGain();g.gain.value=.8;s.buffer=buf;s.connect(g);g.connect(AC.destination);s.onended=()=>{if(cur===me)stop()};s.start()
 }
@@ -48,9 +50,9 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 function row(r){
   const li=el('li',pick[r.id]?'on':''),p=el('button','p');p.innerHTML=PLAY;p.setAttribute('aria-label','播放 '+r.n);let i=0;
   const t=el('div'),cd=el('small');t.append(el('b','',r.n),el('small','',(r.k==='cand'?'可以用在：':'用在：')+(r.u||'—')));cd.append('代號 ',el('code','',r.id),'　來源：'+r.s);t.append(cd);
-  const x=el('div','x');if(r.f.length>1)r.f.forEach((f,n)=>{const b=el('button','',n+1);b.setAttribute('aria-label',r.n+' 第 '+(n+1)+' 個版本');b.onclick=()=>play(f,b);x.append(b)});
-  p.onclick=()=>{play(r.f[i],p);i=(i+1)%r.f.length};
-  if(r.o){const b=el('button','','聽原本的');b.onclick=()=>play(r.o,b);x.append(b)}
+  const x=el('div','x');if(r.f.length>1)r.f.forEach((f,n)=>{const b=el('button','',n+1);b.setAttribute('aria-label',r.n+' 第 '+(n+1)+' 個版本');b.onclick=()=>play(f,b,r.k);x.append(b)});
+  p.onclick=()=>{play(r.f[i],p,r.k);i=(i+1)%r.f.length};
+  if(r.o){const b=el('button','','聽原本的');b.onclick=()=>play(r.o,b,r.k);x.append(b)}
   const m=el('button','m',r.k==='cand'?'想用':'要換');const on=()=>{m.setAttribute('aria-pressed',!!pick[r.id]);li.className=pick[r.id]?'on':''};on();m.onclick=()=>{pick[r.id]?delete pick[r.id]:pick[r.id]=1;on();save()};x.append(m);
   li.append(p,t,x);return li
 }
