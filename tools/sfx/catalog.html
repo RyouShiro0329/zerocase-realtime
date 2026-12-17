@@ -38,11 +38,11 @@ textarea[hidden],.u[hidden]{display:none!important}textarea{display:block;width:
 const R=/*ROWS*/null;
 const $=i=>document.getElementById(i),CAT=['全部','門窗','腳步','搜索與使用','戰鬥','槍械','敵人','人聲','環境','介面'],SWAPPABLE='有得換的';
 const TIP={game:'綠字是遊戲現在用的。不用動的就不要按，會照舊。有 1、2、3 的會隨機播，難聽的按它下面的「拿掉」。',add:'這些現在遊戲裡都沒有。想要的按「加進遊戲」，不按就是不加。有 1、2、3 的，難聽的按它下面的「拿掉」。'};
-const KEY='zc-sfx-pick2';let pick={};try{pick=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const KEY='zc-sfx-pick3';let pick={};try{pick=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 const GM=Object.fromEntries(R.game.map(r=>[r.id,r])),AD=Object.fromEntries(R.add.map(r=>[r.id,r]));
 for(const i in pick)if(!(AD[i]?pick[i]==='add':GM[i]&&(pick[i]==='find'||pick[i]==='no'||GM[i].alt.some(a=>a.id===pick[i]))))delete pick[i];
 /* 拿掉的版本：「遊戲代號|選項代號」→ 音檔代號的清單；至少留一個 */
-const DK='zc-sfx-drop';let drop={};try{drop=JSON.parse(localStorage.getItem(DK))||{}}catch(e){}
+const DK='zc-sfx-drop3';let drop={};try{drop=JSON.parse(localStorage.getItem(DK))||{}}catch(e){}
 for(const k in drop){const[g,o]=k.split('|'),x=AD[g]||(o==='cur'?GM[g]:GM[g]&&GM[g].alt.find(a=>a.id===o));drop[k]=x?drop[k].filter(f=>x.f.includes(f)):[];if(!drop[k].length||drop[k].length>=x.f.length)delete drop[k]}
 const gone=(g,o)=>drop[g+'|'+o]||[];
 let tab='game',cat='全部';
