@@ -66,7 +66,7 @@ export function play(k, vol = 1, x, z, opt = {}) {
   PLAYED.push(k); if (PLAYED.length > 40) PLAYED.shift();
   if (!AC || !BUF[k] || document.hidden) return null;
   if (x !== undefined) { const d = Math.hypot(x - L.x, z - L.z), R = opt.range || 18; vol *= Math.max(0, 1 - d / R) ** 1.3; if (vol < .01) return null; }
-  let b = BUF[k]; const A = ALT[k]; if (A && A.length > 1) { do b = A[Math.random() * A.length | 0]; while (b === A.last); A.last = b; }
+  let b = BUF[k]; const A = ALT[k]; if (A && A.length > 1) { const l = A.indexOf(A.last); let i = Math.random() * (A.length - (l >= 0)) | 0; if (l >= 0 && i >= l) i++; b = A.last = A[i]; }   /* 一次就挑好、跳過上一個；不要用「重抽到不一樣」，亂數固定時會卡死 */
   const s = AC.createBufferSource(); s.buffer = b; s.loop = !!opt.loop;
   s.playbackRate.value = opt.rate || (1 + (Math.random() - .5) * (opt.jit ?? .08));
   const g = AC.createGain(); g.gain.value = vol * master; s.connect(g);
