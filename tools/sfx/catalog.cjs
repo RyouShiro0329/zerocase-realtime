@@ -1,4 +1,4 @@
-// 產生音效錄網頁：遊戲裡每一個聲音都能試聽，換掉的原本聲音和還沒用的候選也放進去，主人勾好再複製清單給 AI 換
+// 產生音效錄網頁：遊戲裡每一個聲音一張卡片，寫明現在用的、可以換成哪些、或不要這個聲音；還沒用到的另外一頁。主人選好再複製清單給 AI 換
 // 用法：ZC=<文字版資料夾> node tools/sfx/catalog.cjs <倉庫外的輸出資料夾>   （ZC 沒給就不放候選）
 // 輸出 index.html ＋ sfx-*.json（音檔），放在主人專屬的 Claude 頁面，每次更新同一頁，不另外開新的
 const fs = require('fs'), path = require('path'), ROOT = path.resolve(__dirname, '../..'), OUT = process.argv[2] && path.resolve(process.argv[2]), ZC = process.env.ZC;
@@ -30,6 +30,17 @@ if (ZC) for (const c of CAND) { const f = path.join(CACHE, c.id + '.mp3'); if (!
 const total = fs.readdirSync(path.join(OUT, 'sfx')).length, take = f => f.startsWith('syn:') ? f : path.basename(f, '.mp3');
 for (const k of ['now', 'old', 'cand']) { const P = {}; for (const r of ROWS[k]) { for (const f of [...r.f, ...(r.o && !r.o.startsWith('syn:') ? [r.o] : [])]) P[take(f)] = fs.readFileSync(path.join(OUT, f)).toString('base64'); r.f = r.f.map(take); if (r.o) r.o = take(r.o); } fs.writeFileSync(path.join(OUT, `sfx-${k}.json`), JSON.stringify(P)); }
 fs.rmSync(path.join(OUT, 'sfx'), { recursive: true });
-const html = fs.readFileSync(path.join(__dirname, 'catalog.html'), 'utf8').replace('/*ROWS*/null', () => JSON.stringify(ROWS).replace(/</g, '\\u003c')).replace('/*SYNTH*/', () => synth + groan);
+// 遊戲裡的聲音 → 可以換成哪幾組候選（代號去掉最後的數字）；沒列在這裡的候選放「還沒用、可以加」
+const SWAP = { door_open: ['c_door_open', 'c_door_creak'], door_close: ['c_door_close'], wood_hit: ['c_hammer'], fist: ['c_punch'], headshot: ['c_headshot', 'c_skull', 'c_decap'], axe: ['c_skull', 'c_decap'], claw: ['c_clothrip'], boom: ['c_crash'], bang: ['c_crash'], pistol_fire: ['c_pistol', 'c_pistolr'], pistol_reload: ['c_gunload'], equip: ['c_gunhand', 'c_sheath'], sg_shell: ['c_shellbr'], zipper: ['c_bagzip'], rummage: ['c_plastic'], fire_on: ['c_match', 'c_lfluid'], radio: ['c_static'], step_dirt: ['c_gravel', 'c_twig'], step_hard: ['c_gravel'] };
+const G = {}; for (const r of ROWS.cand) { const id = r.id.replace(/\d+$/, ''); (G[id] ||= { id, n: r.n.replace(/ ?\d+(（.*）)?$/, ''), u: r.u, c: r.c, k: 'cand', f: [] }).f.push(...r.f); }
+const used = new Set(), game = [];
+for (const k of ['now', 'old', 'syn']) for (const r of ROWS[k]) {
+  if (r.id === 'pill') continue;   // 遊戲裡已經沒有用到
+  const alt = r.o ? [{ id: 'old', n: '換回以前的', k: 'now', f: [r.o] }] : [];
+  for (const g of ZC ? SWAP[r.id] || [] : []) { if (!G[g]) throw new Error('SWAP 寫了不存在的候選：' + g); used.add(g); alt.push({ id: g, n: G[g].n, k: 'cand', f: G[g].f }); }
+  game.push({ id: r.id, n: r.n, u: r.u, c: r.c, k, f: r.f, alt });
+}
+const add = Object.values(G).filter(g => !used.has(g.id)), VIEW = { game, add };
+const html = fs.readFileSync(path.join(__dirname, 'catalog.html'), 'utf8').replace('/*ROWS*/null', () => JSON.stringify(VIEW).replace(/</g, '\\u003c')).replace('/*SYNTH*/', () => synth + groan);
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
-console.log(`音效錄：${OUT}（${total} 個音檔；遊戲中 ${ROWS.now.length + ROWS.old.length + ROWS.syn.length} 種、候選 ${ROWS.cand.length} 種）`);
+console.log(`音效錄：${OUT}（遊戲裡 ${game.length} 種，其中 ${game.filter(g => g.alt.length).length} 種有現成的可以換；還沒用、可以加 ${add.length} 種）`);

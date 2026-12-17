@@ -1,71 +1,88 @@
 <!DOCTYPE html>
 <html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>零號病例即時版：音效錄</title>
-<meta name="claude:search" content="零號病例即時版的音效試聽清單。遊戲裡每一個聲音一顆播放鍵，標出名稱、代號、用在哪裡和來源；換掉的原本聲音與還沒用的候選也能聽。勾選要換或想用的，複製成一段文字。深色底、暗紅地毯與黃銅色的手機版清單。">
+<meta name="claude:search" content="零號病例即時版的音效錄。第一頁是遊戲裡現在的每一個聲音，一張卡片寫明現在用的、可以換成哪些、要不要這個聲音；第二頁是還沒用到、可以加進遊戲的聲音。選好後複製成一段文字。深色底、黃銅色的手機版清單。">
 <style>
-:root{color-scheme:dark;--bg:#15100e;--pn:#221a16;--ln:#43342b;--ink:#eee4d2;--dim:#b3a38e;--br:#d9ad5b;--rd:#7a1f22;--hot:#ff8f7a}
-*{box-sizing:border-box;min-width:0}html{scroll-padding-top:120px}
-body{margin:0 auto;max-width:860px;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","PingFang TC",sans-serif;padding-bottom:120px;overflow-x:clip}
-header{background:var(--rd);padding:22px 16px 18px}h1{font-size:1.7rem;line-height:1.2;margin:0 0 8px}header p{margin:4px 0;color:#f6dfd2}
-nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--ln);display:flex;gap:8px;overflow-x:auto;padding:10px 16px}
-nav button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--ln);background:var(--pn);color:var(--ink);border-radius:22px;font:inherit;font-size:.95rem}nav button[aria-pressed=true]{background:var(--br);color:#1b1208;border-color:var(--br);font-weight:700}
-h2{font-size:1.2rem;color:var(--br);margin:26px 16px 2px}h2+p{margin:0 16px 8px;color:var(--dim);font-size:.93rem}h3{font-size:1rem;margin:16px 16px 6px;color:var(--dim);font-weight:600}
-ul{list-style:none;margin:0;padding:0 12px;display:grid;gap:8px}li{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:10px;display:grid;grid-template-columns:56px minmax(0,1fr);gap:4px 12px;align-items:center}li.on{border-color:var(--hot)}
-.p{width:56px;height:56px;border-radius:50%;border:0;background:#4b382b;color:var(--ink);display:grid;place-items:center}.p svg{width:24px;height:24px;fill:currentColor}.p.go{background:var(--br);color:#1b1208}
-b{display:block;font-weight:650}small{display:block;color:var(--dim);font-size:.87rem;overflow-wrap:anywhere}code{font:inherit;color:var(--br)}
-.x{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.x button{min-height:44px;min-width:48px;padding:0 12px;border-radius:8px;border:1px solid var(--ln);background:transparent;color:var(--ink);font:inherit;font-size:.93rem}.x .go{background:var(--br);color:#1b1208}.x .m{margin-left:auto}.x .m[aria-pressed=true]{background:var(--hot);color:#2a0d07;border-color:var(--hot);font-weight:700}
-button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#bar{position:fixed;left:0;right:0;bottom:0;background:#2b201a;border-top:2px solid var(--br);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;justify-content:center}#bar[hidden]{display:none}#bar span{flex:1;max-width:560px}#bar button{min-height:48px;padding:0 16px;border-radius:8px;border:0;background:var(--br);color:#1b1208;font:inherit;font-weight:700}#bar .c{background:transparent;color:var(--ink);border:1px solid var(--ln);font-weight:400}
-textarea{display:block;width:calc(100% - 32px);margin:12px 16px;height:120px;background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:8px;padding:10px;font:inherit}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+:root{color-scheme:dark;--bg:#15100e;--pn:#221a16;--in:#2e241e;--ln:#4a3a30;--ink:#eee4d2;--dim:#b9a994;--br:#d9ad5b;--ok:#8fc98a;--hot:#ff8f7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;max-width:760px;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC",sans-serif;padding-bottom:130px;overflow-x:clip}
+h1{font-size:1.35rem;line-height:1.25;margin:0;padding:16px 16px 10px}
+button{font:inherit;color:var(--ink);cursor:pointer}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#top{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--ln);padding-bottom:10px}
+#tab{display:grid;grid-template-columns:1fr 1fr;padding:0 16px;gap:8px;padding-top:8px}
+#tab button{min-height:52px;border-radius:10px;border:1px solid var(--ln);background:var(--pn);font-weight:650;line-height:1.25;padding:6px}
+#tab button[aria-pressed=true]{background:var(--br);border-color:var(--br);color:#1b1208}
+#nav{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 0}
+#nav button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--ln);background:transparent;border-radius:22px;font-size:.95rem}
+#nav button[aria-pressed=true]{border-color:var(--br);color:var(--br);font-weight:700}
+#tip{margin:14px 16px 4px;color:var(--dim)}#tip.err{color:var(--hot)}
+ul{list-style:none;margin:0;padding:10px 12px;display:grid;gap:14px}
+li{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px;display:grid;gap:8px}li.on{border-color:var(--br)}
+.h{display:flex;gap:10px;align-items:flex-start}.h>div:first-child{flex:1}.h b{font-size:1.08rem;display:block}small{color:var(--dim);font-size:.88rem;display:block}
+.s{flex:none;font-size:.88rem;font-weight:700;border-radius:6px;padding:3px 9px;background:var(--in);color:var(--dim)}li.on .s{background:var(--br);color:#1b1208}li.off .s{background:var(--hot);color:#2a0d07}
+.r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--in);border:2px solid transparent;border-radius:10px;padding:8px}
+.r>span{flex:1 1 130px;font-weight:600}.r.sel{border-color:var(--ok)}.r.cur>span{color:var(--ok)}.off .r.cur>span,.on .r.cur:not(.sel)>span{color:var(--dim)}
+.p{min-width:48px;height:48px;padding:0 10px;border-radius:24px;border:0;background:#57422f;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-weight:700}.p svg{width:18px;height:18px;fill:currentColor}.p.go{background:var(--br);color:#1b1208}
+.u{min-height:48px;padding:0 14px;border-radius:8px;border:1px solid var(--br);background:transparent;color:var(--br);font-weight:650}.u[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#0f2110}
+.t{color:var(--dim);font-size:.92rem;margin:2px 2px -2px}
+.e{display:grid;grid-template-columns:1fr 1fr;gap:8px}.e button{min-height:48px;border-radius:8px;border:1px solid var(--ln);background:transparent;line-height:1.25;padding:4px 8px}.e button[aria-pressed=true]{background:var(--br);border-color:var(--br);color:#1b1208;font-weight:700}.e .no[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#2a0d07}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#2b201a;border-top:2px solid var(--br);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;justify-content:center}#bar[hidden]{display:none}#bar span{flex:1;max-width:460px}#bar button{min-height:48px;padding:0 16px;border-radius:8px;border:0;background:var(--br);color:#1b1208;font-weight:700}#bar .c{background:transparent;color:var(--ink);border:1px solid var(--ln);font-weight:400}
+textarea[hidden],.u[hidden]{display:none!important}textarea{display:block;width:calc(100% - 32px);margin:12px 16px;height:150px;background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:8px;padding:10px;font:inherit}
 </style></head><body>
-<header><h1>零號病例即時版：音效錄</h1><p>按圓鈕試聽。遊戲裡的聲音不適合就按「要換」，候選喜歡就按「想用」，最後按下面的「複製清單」貼給露涅希亞。</p><p id="sum"></p></header>
-<nav aria-label="分類" id="nav"></nav><main id="main"></main>
-<textarea id="out" aria-label="要換的清單" readonly hidden></textarea>
-<div id="bar" hidden><span id="cnt"></span><button class="c" id="clr">清除</button><button id="cp">複製清單</button></div>
+<h1>零號病例即時版：音效錄</h1>
+<div id="top"><div id="tab"></div><nav id="nav" aria-label="分類"></nav></div>
+<p id="tip"></p><textarea id="out" aria-label="選好的清單" readonly hidden></textarea><main><ul id="main"></ul></main>
+<div id="bar" hidden><span id="cnt"></span><button class="c" id="clr">全部還原</button><button id="cp">複製清單</button></div>
 <script>{
 const R=/*ROWS*/null;
-const $=i=>document.getElementById(i),SEC=[['now','這次從文字版換上的','已經放進試玩版。有數字的是同一個聲音的不同版本，遊戲會隨機播。'],['old','原本就有的','戰術版搬來的，這次沒有動。'],['syn','還是程式合成的','素材庫裡找不到適合又查得到授權的，先照舊。'],['cand','候選：還沒用','文字版有、授權查得到，遊戲裡還沒用到。']],CAT=['全部','門窗','腳步','搜索與使用','戰鬥','槍械','敵人','人聲','環境','介面'];
-const KEY='zc-sfx-pick';let pick={};try{pick=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
-let cat='全部';try{const c=sessionStorage.getItem('zc-cat');if(CAT.includes(c))cat=c}catch(e){}
-const ALL={};for(const k in R)for(const r of R[k]){r.k=k;ALL[r.id]=r}for(const i in pick)if(!ALL[i])delete pick[i];
+const $=i=>document.getElementById(i),CAT=['全部','門窗','腳步','搜索與使用','戰鬥','槍械','敵人','人聲','環境','介面'],SWAPPABLE='有得換的';
+const TIP={game:'綠字是遊戲現在用的。不用動的就不要按，會照舊。',add:'這些現在遊戲裡都沒有。想要的按「加進遊戲」，不按就是不加。'};
+const KEY='zc-sfx-pick2';let pick={};try{pick=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const GM=Object.fromEntries(R.game.map(r=>[r.id,r])),AD=Object.fromEntries(R.add.map(r=>[r.id,r]));
+for(const i in pick)if(!(AD[i]?pick[i]==='add':GM[i]&&(pick[i]==='find'||pick[i]==='no'||GM[i].alt.some(a=>a.id===pick[i]))))delete pick[i];
+let tab='game',cat='全部';
 /* 聲音 */
 let AC=null,cur=null;const BUF={},FB={},PK={};
 const pack=k=>PK[k]||(PK[k]=fetch('sfx-'+k+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).catch(e=>{delete PK[k];throw e}));
 const bytes=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer;const L={x:0,z:0},out=()=>AC.destination;
 /*SYNTH*/
 const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l14 8-14 8z"/></svg>',STOP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>';
-function stop(){if(!cur)return;const c=cur;cur=null;try{c.s&&c.s.stop()}catch(e){}c.b.classList.remove('go');if(c.b.classList.contains('p'))c.b.innerHTML=PLAY}
+const face=(b,g)=>{b.classList.toggle('go',g);b.innerHTML=(g?STOP:PLAY)+(b.dataset.n||'')};
+function stop(){if(!cur)return;const c=cur;cur=null;try{c.s&&c.s.stop()}catch(e){}face(c.b,false)}
 async function play(f,b,k){
   const same=cur&&cur.b===b;stop();if(same)return;
   if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();synthAll()}AC.resume();
-  const me=cur={b};b.classList.add('go');if(b.classList.contains('p'))b.innerHTML=STOP;
+  const me=cur={b};face(b,true);
   if(f==='syn:groan'){groan(1,0,0);setTimeout(()=>{if(cur===me)stop()},1400);return}
   let buf;try{buf=f.startsWith('syn:')?BUF[f.slice(4)]:FB[f]||(FB[f]=await AC.decodeAudioData(bytes((await pack(k))[f])))}catch(e){}
-  if(cur!==me)return;if(!buf){stop();$('sum').textContent='這個聲音載入失敗，請重新整理再試。';return}
+  if(cur!==me)return;if(!buf){stop();$('tip').className='err';$('tip').textContent='這個聲音載入失敗，請重新整理再試。';return}
   const s=me.s=AC.createBufferSource(),g=AC.createGain();g.gain.value=.8;s.buffer=buf;s.connect(g);g.connect(AC.destination);s.onended=()=>{if(cur===me)stop()};s.start()
 }
 /* 畫面 */
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-function row(r){
-  const li=el('li',pick[r.id]?'on':''),p=el('button','p');p.innerHTML=PLAY;p.setAttribute('aria-label','播放 '+r.n);let i=0;
-  const t=el('div'),cd=el('small');t.append(el('b','',r.n),el('small','',(r.k==='cand'?'可以用在：':'用在：')+(r.u||'—')));cd.append('代號 ',el('code','',r.id),'　來源：'+r.s);t.append(cd);
-  const x=el('div','x');if(r.f.length>1)r.f.forEach((f,n)=>{const b=el('button','',n+1);b.setAttribute('aria-label',r.n+' 第 '+(n+1)+' 個版本');b.onclick=()=>play(f,b,r.k);x.append(b)});
-  p.onclick=()=>{play(r.f[i],p,r.k);i=(i+1)%r.f.length};
-  if(r.o){const b=el('button','','聽原本的');b.onclick=()=>play(r.o,b,r.k);x.append(b)}
-  const m=el('button','m',r.k==='cand'?'想用':'要換');const on=()=>{m.setAttribute('aria-pressed',!!pick[r.id]);li.className=pick[r.id]?'on':''};on();m.onclick=()=>{pick[r.id]?delete pick[r.id]:pick[r.id]=1;on();save()};x.append(m);
-  li.append(p,t,x);return li
+const line=(o,name,c)=>{const d=el('div','r'+(c||''));d.append(el('span','',name));o.f.forEach((f,i)=>{const b=el('button','p');if(o.f.length>1)b.dataset.n=i+1;face(b,false);b.setAttribute('aria-label','播放 '+name+(o.f.length>1?' 第 '+(i+1)+' 個':''));b.onclick=()=>play(f,b,o.k);d.append(b)});return d};
+const press=(b,v)=>b.setAttribute('aria-pressed',v);
+function card(r){
+  const li=el('li'),h=el('div','h'),t=el('div'),s=el('div','s'),add=tab==='add',B=[];t.append(el('b','',r.n),el('small','',(add?'可以用在：':'什麼時候會聽到：')+r.u));h.append(t,s);li.append(h);
+  const choose=v=>{if(pick[r.id]===v||!v)delete pick[r.id];else pick[r.id]=v;paint();save()};
+  if(add){const d=line(r,'試聽'),b=el('button','u');b.onclick=()=>choose('add');d.append(b);li.append(d);
+    var paint=()=>{const on=!!pick[r.id];li.className=on?'on':'';s.textContent=on?'要加':'還沒用';b.textContent=on?'已選，取消':'加進遊戲';press(b,on)};paint();return li}
+  const c=line(r,'現在用的',' cur'),back=el('button','u','改回這個');back.onclick=()=>choose('');c.append(back);li.append(c);
+  if(r.alt.length){li.append(el('div','t','可以換成：'));for(const a of r.alt){const d=line(a,a.n),b=el('button','u');b.onclick=()=>choose(a.id);d.append(b);li.append(d);B.push([a.id,b,d])}}
+  const e=el('div','e'),f=el('button','',r.alt.length?'都不好，另外找':'不好，另外找'),n=el('button','no','不要這個聲音');f.onclick=()=>choose('find');n.onclick=()=>choose('no');e.append(f,n);li.append(e);
+  var paint=()=>{const v=pick[r.id];li.className=v==='no'?'on off':v?'on':'';s.textContent=!v?'照舊':v==='no'?'不要':v==='find'?'另外找':'要換';c.classList.toggle('sel',!v);back.hidden=!v;for(const[i,b,d]of B){const o=v===i;press(b,o);b.textContent=o?'已選':'換成這個';d.classList.toggle('sel',o)}press(f,v==='find');press(n,v==='no')};
+  paint();return li
 }
 function draw(){
-  stop();const M=$('main');M.textContent='';
-  for(const[k,h,d]of SEC){const L=R[k].filter(r=>cat==='全部'||r.c===cat);if(!L.length)continue;M.append(el('h2','',h+'（'+L.length+'）'),el('p','',d));
-    for(const c of CAT.slice(1)){const Q=L.filter(r=>r.c===c);if(!Q.length)continue;if(cat==='全部')M.append(el('h3','',c));const u=el('ul');Q.forEach(r=>u.append(row(r)));M.append(u)}}
+  stop();$('tip').className='';$('tip').textContent=TIP[tab];
+  $('tab').textContent='';for(const[k,x]of[['game','遊戲裡現在有的'],['add','還沒用，可以加的']]){const b=el('button','',x+'（'+R[k].length+'）');press(b,tab===k);b.onclick=()=>{tab=k;cat='全部';draw();scrollTo(0,0)};$('tab').append(b)}
+  const N=$('nav');N.textContent='';for(const c of tab==='game'?['全部',SWAPPABLE,...CAT.slice(1)]:CAT){if(c!=='全部'&&c!==SWAPPABLE&&!R[tab].some(r=>r.c===c))continue;const b=el('button','',c);press(b,c===cat);b.onclick=()=>{const x=N.scrollLeft;cat=c;draw();$('nav').scrollLeft=x;scrollTo(0,0)};N.append(b)}
+  $('main').replaceChildren(...R[tab].filter(r=>cat==='全部'||(cat===SWAPPABLE?r.alt.length:r.c===cat)).sort((a,b)=>CAT.indexOf(a.c)-CAT.indexOf(b.c)).map(card))
 }
-for(const c of CAT){if(c!=='全部'&&!Object.values(ALL).some(r=>r.c===c))continue;const b=el('button','',c);b.setAttribute('aria-pressed',c===cat);b.onclick=()=>{cat=c;try{sessionStorage.setItem('zc-cat',c)}catch(e){}for(const x of $('nav').children)x.setAttribute('aria-pressed',x===b);draw();scrollTo(0,0)};$('nav').append(b)}
-const list=()=>{const f=q=>Object.keys(pick).filter(i=>(ALL[i].k==='cand')===q).map(i=>i+'（'+ALL[i].n+'）').join('、'),a=f(false),b=f(true);return'零號病例即時版音效\n'+(a?'要換：'+a+'\n':'')+(b?'想用：'+b+'\n':'')};
-function save(){try{localStorage.setItem(KEY,JSON.stringify(pick))}catch(e){}const n=Object.keys(pick).length;$('bar').hidden=!n;$('cnt').textContent='已勾 '+n+' 個';$('out').hidden=true;$('cp').textContent='複製清單'}
+const list=()=>{const G={換成:[],換回以前的:[],另外找:[],不要:[],新加:[]};for(const i in pick){const v=pick[i],r=GM[i]||AD[i],n=i+'（'+r.n+'）';if(v==='add')G.新加.push(n);else if(v==='find')G.另外找.push(n);else if(v==='no')G.不要.push(n);else if(v==='old')G.換回以前的.push(n);else G.換成.push(n+'→'+v+'（'+r.alt.find(a=>a.id===v).n+'）')}
+  return'零號病例即時版音效，其他照舊\n'+Object.entries(G).filter(x=>x[1].length).map(([k,v])=>k+'：'+v.join('、')).join('\n')};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(pick))}catch(e){}const n=Object.keys(pick).length;$('bar').hidden=!n;$('cnt').textContent='改了 '+n+' 個';$('out').hidden=true;$('cp').textContent='複製清單'}
 $('clr').onclick=()=>{pick={};save();draw()};
-$('cp').onclick=async()=>{const t=list();try{await navigator.clipboard.writeText(t);$('cp').textContent='已複製'}catch(e){$('out').value=t;$('out').hidden=false;$('out').focus();$('out').select();$('cp').textContent='請長按複製'}};
-$('sum').textContent='遊戲中 '+(R.now.length+R.old.length+R.syn.length)+' 種，候選 '+R.cand.length+' 種。';
+$('cp').onclick=async()=>{const t=list();try{await navigator.clipboard.writeText(t);$('cp').textContent='已複製'}catch(e){$('out').value=t;$('out').hidden=false;scrollTo(0,0);$('out').focus();$('out').select();$('cp').textContent='請長按複製'}};
 draw();save();
 }</script></body></html>
