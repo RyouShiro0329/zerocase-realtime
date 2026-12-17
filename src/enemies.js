@@ -287,13 +287,22 @@ function updateHazards(dt) {
 /* ================= 門：感染者撞門、人類開門 ================= */
 const BASH = { infected: { cd: 1.3, dmg: 14 }, feral: { cd: .7, dmg: 18 }, experiment: { cd: 1.5, dmg: 70 }, harvester: { cd: 1.2, dmg: 24 }, incubator: { cd: 1.6, dmg: 8 } };
 const DOOR_HP = { door: 110, auto: 35, shutter: 500 };
-// 玩家打不破的門：鐵捲門、電梯、以及有劇情的上鎖門（主樓梯的車鎖、員工門、314 密碼鎖……）；一般客房的讀卡鎖打得破
-export const doorTough = d => d.o.variant === 'shutter' || d.o.name === '電梯' || (!!d.o.locked && !/^門鎖著。讀卡的小燈不亮/.test(d.o.lockText || ''));
+// 打不破的門（主人 2026-12-17 定案，docs/DESIGN.md「打不打得破，看門就知道」）：寫在地圖資料的 tough（tools/hotel/spec.cjs）——iron 鐵門、jam 裡面用家具頂住的木門、wreck 卡死的；沒寫的木門和玻璃都打得破。玩家、感染者都一樣。
+export const doorTough = d => d.o.variant === 'shutter' || !!d.o.tough;
+const doorHeld = d => doorTough(d) && !!d.o.locked;   // 又鎖著又打不破：誰都過不去
+// 預留（主人 2026-12-17：201、206 之後要能真的打破、有後果）：把地圖裡那扇門的 tough 拿掉就打得破，破掉的那一刻呼叫 FORCED['201'](門, 誰撞的；玩家打的是 null)
+export const FORCED = {};
+const TOUGH = { iron: '這是鐵門，只留下一道白痕。打不破。', jam: '裡面用家具頂死了，這樣打不開。', wreck: '整扇門卡死了，打不開。' };
+// 打在打不破的門上：馬上說原因（第一下就說，之後隔一陣子才再說）；頂住的門會裂得更開
+export function toughHit(d) {
+  const now = performance.now(); if (d.o.tough === 'jam' && !d.cracked) { d.cracked = true; G.doorLook(d); d.toughAt = 0; }
+  if (now - (d.toughAt || -1e9) > 6000 && Math.hypot(G.P.x - d.x - .5, G.P.z - d.y - .5) < 12) { d.toughAt = now; G.log(d.o.toughText || TOUGH[d.o.tough] || TOUGH.iron, '#e0a46a'); }
+}
 // 打中窗戶（'p'）或門（'d'）：i 是 PANES、DOORS 裡的第幾個；只在房主（單人就是自己）處理，隊友送 ['brk', …] 過來
 export function hitThing(k, i, dmg) {
   if (k === 'p') { const p = G.PANES[i]; if (!p || p.broken) return; p.hp -= dmg; if (p.hp <= 0) breakPane(p); else G.play('bang', .4, p.x + .5, p.y + .5, { range: 14, rate: 1.9 }); return; }
   const d = G.DOORS[i]; if (!d || d.open || d.broken) return; const cx = d.x + .5, cz = d.y + .5, glass = d.o.variant === 'auto';
-  if (doorTough(d)) { G.play('bang', .6, cx, cz, { range: 20, rate: 1.25 }); G.makeNoise(cx, cz, 6, null); if (!d.toughMsg) { d.toughMsg = true; G.log('這扇門太堅固了，打不破。', '#9a9286'); } return; }
+  if (doorTough(d)) { G.play('bang', .6, cx, cz, { range: 20, rate: 1.25 }); G.makeNoise(cx, cz, 7, null); toughHit(d); return; }
   d.hp ??= DOOR_HP[d.o.variant] ?? 110; d.hp -= dmg; d.shakeT = .3; G.play('bang', glass ? .5 : .9, cx, cz, { range: 24, rate: glass ? 1.7 : rnd(.9, 1.15) }); G.makeNoise(cx, cz, 7, null);
   if (d.hp <= 0) breakDoor(d, null);
 }
@@ -308,14 +317,15 @@ const closedDoorAt = (x, z) => { for (const d of G.DOORS) if (d.x === x && d.y =
 // 尋路時把「關著的門」當成可以通過（到了門前再撞開或打開）；人類打不開上鎖的門
 function navBlk(e) {
   if (e._nav) return e._nav; const base = e.blk || G.solidAt;
-  return e._nav = (x, z) => { if (!base(x, z)) return false; const d = closedDoorAt(x, z); return !d || (e.t.human && !!d.o.locked); };
+  return e._nav = (x, z) => { if (!base(x, z)) return false; const d = closedDoorAt(x, z); return !d || doorHeld(d) || (e.t.human && !!d.o.locked); };
 }
 export function doorAhead(e) {
   const tgt = e.path?.[0] || (e.sees ? [G.P.x, G.P.z] : e.tgt); if (!tgt) return null;
   let dx = tgt[0] - e.x, dz = tgt[1] - e.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-  for (const k of [.35, .7]) { const d = closedDoorAt(Math.floor(e.x + dx * k), Math.floor(e.z + dz * k)); if (d) return d; }
+  for (const k of [.35, .7]) { const d = closedDoorAt(Math.floor(e.x + dx * k), Math.floor(e.z + dz * k)); if (d) return doorHeld(d) ? null : d; }   // 鎖著的鐵門、頂住的門：撞不開，不去撞
   return null;
 }
+const pushOpen = (d, e) => { d.hp = null; d.open = true; d.a = d.a || 0; G.applyDoors(); G.play('door_open', 1, d.x + .5, d.y + .5, { range: 20 }); G.makeNoise(d.x + .5, d.y + .5, 7, e); if (Math.hypot(G.P.x - d.x - .5, G.P.z - d.y - .5) < 12) G.log(`${d.o.name || '門'}被推開了！`, '#e06a5a'); };   // 沒鎖的鐵門：撞不破，但是會被推開
 function doorWork(e, d, dt) {
   const cx = d.x + .5, cz = d.y + .5; e.fx = cx - e.x; e.fz = cz - e.z;
   if (e.t.human) {
@@ -328,11 +338,11 @@ function doorWork(e, d, dt) {
   d.hp ??= DOOR_HP[d.o.variant] ?? 110; d.hp -= B.dmg; d.shakeT = .3;
   G.play('bang', glass ? .55 : 1, cx, cz, { range: 24, rate: glass ? 1.7 : rnd(.85, 1.1) }); G.makeNoise(cx, cz, 7, e);
   if (!d.warned && Math.hypot(G.P.x - cx, G.P.z - cz) < 10) { d.warned = true; G.log(`有東西在撞${d.o.name || '門'}……`, '#e0a46a'); }
-  if (d.hp <= 0) breakDoor(d, e);
+  if (d.hp <= 0) doorTough(d) ? pushOpen(d, e) : breakDoor(d, e);
 }
 export function breakDoor(d, e, vis) {
   const cx = d.x + .5, cz = d.y + .5, glass = d.o.variant === 'auto';
-  d.open = true; d.broken = true; d.a = 1; G.applyDoors();
+  d.open = true; d.broken = true; d.a = 1; G.applyDoors(); if (d.o.who && !vis) FORCED[d.o.who]?.(d, e);
   if (!vis) { G.play(glass ? 'glass' : 'crack', 1, cx, cz, { range: 30 }); G.makeNoise(cx, cz, 10, e); }
   if (d.mesh) { d.mesh.leaf.visible = false; if (G.indoor && !glass) G.doorWreck(d); else if (!glass) { const b = new THREE.Mesh(new THREE.BoxGeometry(.85, .05, .45), new THREE.MeshStandardMaterial({ color: 0x4a3424, roughness: .9 })); b.position.set(cx + rnd(-.2, .2), .03, cz + rnd(-.2, .2)); b.rotation.y = rnd(0, 3); b.castShadow = true; G.scene.add(b); } }
   if (glass && !vis) G.decal('glass', cx, cz);
@@ -381,7 +391,7 @@ const sayLog = (e, txt) => { if (G.visibleAt(e.x, e.z) || Math.hypot(G.P.x - e.x
 function dash(e, s, dt, spd, onHit, onWall) {
   const sx = e.x, sz = e.z, step = spd * dt; G.moveUnit(e, s.ax * step, s.az * step); s.dist = (s.dist || 0) + step; e.moveSpeed = spd;
   const P = G.P; if (!s.hit && Math.hypot(P.x - e.x, P.z - e.z) < e.r + P.r + .15) { s.hit = true; onHit(); return true; }
-  if (Math.hypot(e.x - sx, e.z - sz) < step * .35) { const d = closedDoorAt(Math.floor(e.x + s.ax * .5), Math.floor(e.z + s.az * .5)); if (d && s.smash) { breakDoor(d, e); return false; } onWall?.(); return true; }
+  if (Math.hypot(e.x - sx, e.z - sz) < step * .35) { const d = closedDoorAt(Math.floor(e.x + s.ax * .5), Math.floor(e.z + s.az * .5)); if (d && s.smash && !doorHeld(d)) { doorTough(d) ? pushOpen(d, e) : breakDoor(d, e); return false; } onWall?.(); return true; }
   return s.dist >= s.max;
 }
 function gunShot(e, p, dmg, msg) { const P = G.P; shatter(e.x, e.z, P.x, P.z); const g = e.t.gun, ok = G.los(e.x, e.z, P.x, P.z) && Math.random() < p; G.play(g.snd, 1, e.x, e.z, { range: 34, jit: .06 }); G.makeNoise(e.x, e.z, g.noise, e); G.muzzle(e.x + e.fx * .45, e.z + e.fz * .45); G.tracer(e.x, e.z, P.x + (ok ? 0 : rnd(-.8, .8)), P.z + (ok ? 0 : rnd(-.8, .8)), 0xffa070); if (ok) G.hurt(dmg, msg); else G.log('子彈從你身邊擦過。'); return ok; }

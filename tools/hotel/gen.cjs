@@ -29,13 +29,14 @@ function build(fs_) {
   for (const [x0, y0, x1, y1] of fs_.windows || []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tiles[I(x, y)] === 'wall') {
     const w = (a, b) => inb(a, b) && tiles[I(a, b)] === 'wall'; if ((w(x - 1, y) || w(x + 1, y)) && (w(x, y - 1) || w(x, y + 1))) throw new Error(`${fs_.id} 的窗戶（${x},${y}）開在兩面牆相接的地方`);
     styles[I(x, y)] = 'window'; }
+  for (const [x0, y0, x1, y1] of fs_.rails || []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tiles[I(x, y)] === 'wall') styles[I(x, y)] = 'rail';   // 欄杆：擋人、不擋視線，畫成矮欄杆（2 樓露台）
   // 5) 物件
   let n = 0; const objects = [];
   const base = { rotation: 0, direction: 0, blocksMove: false, blocksLOS: false, visualRotation: 0, state: '', locked: false, condition: '', targetFloor: '', targetObject: '', arrivalX: null, arrivalY: null, enemyId: '', initialState: 'default' };
-  const BLOCK = new Set(['bed', 'nightstand', 'wardrobe', 'desk', 'table', 'cabinet', 'counter', 'shelf', 'fridge', 'crate', 'cart', 'sofa', 'toilet', 'sink', 'shower', 'plant', 'chair', 'armchair', 'sidetable', 'coffeetable', 'floorlamp', 'tub', 'bin', 'console']);
+  const BLOCK = new Set(['bed', 'nightstand', 'wardrobe', 'desk', 'table', 'cabinet', 'counter', 'shelf', 'fridge', 'crate', 'cart', 'sofa', 'toilet', 'sink', 'shower', 'plant', 'chair', 'armchair', 'sidetable', 'coffeetable', 'floorlamp', 'tub', 'bin', 'console', 'prop']);   // prop：只有模型（mk）的擺設；不擋路的加 blocksMove: false
   for (const d of fs_.doors || []) {
     tiles[I(d.at[0], d.at[1])] = near(d.at[0], d.at[1]);
-    objects.push({ ...base, id: `${fs_.id}-門-${++n}`, kind: 'door', name: d.name || '門', x: d.at[0] + 1, y: d.at[1] + 1, w: 1, h: 1, blocksMove: true, blocksLOS: true, state: d.open ? 'open' : 'closed', locked: !!d.locked, lockText: d.lockText || '', oneWay: d.oneWay || '', variant: d.variant || '', interaction: { text: '', rewards: [] } });
+    objects.push({ ...base, id: `${fs_.id}-門-${++n}`, kind: 'door', name: d.name || '門', x: d.at[0] + 1, y: d.at[1] + 1, w: 1, h: 1, blocksMove: true, blocksLOS: true, state: d.open ? 'open' : 'closed', locked: !!d.locked, lockText: d.lockText || '', oneWay: d.oneWay || '', variant: d.variant || '', ...(d.tough ? { tough: d.tough } : {}), ...(d.toughText ? { toughText: d.toughText } : {}), ...(d.inside ? { inside: d.inside } : {}), ...(d.who ? { who: d.who } : {}), interaction: { text: '', rewards: [] } });
   }
   for (const o of fs_.objects || []) {
     const { k, at, w = 1, h = 1, ...rest } = o;
