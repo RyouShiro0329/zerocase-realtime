@@ -4,6 +4,7 @@
 #zc-rot button{padding:12px 18px;border:1px solid #b4322b;border-radius:6px;background:#231517;color:inherit;font:inherit}
 @media (orientation:portrait) and (pointer:coarse){#zc-rot{display:flex}}
 :fullscreen #zc-fs{display:none}
+#canvas{image-rendering:pixelated}
 </style>
 <button id="zc-fs" type="button">全螢幕</button>
 <div id="zc-rot"><div>這個遊戲是橫式畫面<br>請把手機轉成橫向</div><button id="zc-rot-fs" type="button">全螢幕並轉成橫向</button></div>
@@ -16,6 +17,18 @@
 			if (screen.orientation && screen.orientation.lock) { return screen.orientation.lock('landscape'); }
 		}).catch(function () {});
 	}
+	// 畫面要一點對一點：Godot 把畫布設成「無條件捨去的 CSS 寬度」，但畫布本身的點數是無條件進位的，
+	// 像素密度不是整數的手機（2.625、2.75…）上兩者差 1～2 點，瀏覽器就會把整張圖縮一點點再平滑，像素點和網點全部糊掉。
+	// 這裡把 CSS 寬高改成剛好「畫布點數 ÷ 像素密度」，並關掉平滑。
+	var cv = document.getElementById('canvas');
+	function exact() {
+		var r = window.devicePixelRatio || 1, w = cv.width / r + 'px', h = cv.height / r + 'px';
+		if (cv.style.width !== w) { cv.style.width = w; }
+		if (cv.style.height !== h) { cv.style.height = h; }
+	}
+	new MutationObserver(exact).observe(cv, { attributes: true, attributeFilter: ['style', 'width', 'height'] });
+	window.addEventListener('resize', exact);
+	exact();
 	document.getElementById('zc-fs').addEventListener('click', goFull);
 	document.getElementById('zc-rot-fs').addEventListener('click', goFull);
 	if (!document.documentElement.requestFullscreen) {
