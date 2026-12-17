@@ -11,13 +11,14 @@ var fire := false
 var touch := false
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 鋪滿整個畫面：只設錨點、不設邊界的話，大小會是 0，左右判斷就會全部當成右邊
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	touch = DisplayServer.is_touchscreen_available()
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch:
 		touch = true
-		var side := "l" if ev.position.x < size.x * 0.5 else "r"
+		var side := "l" if ev.position.x < get_viewport_rect().size.x * 0.5 else "r"   # 以整個畫面的左右半邊來分
 		if ev.pressed:
 			if get(side).is_empty(): set(side, {"id": ev.index, "o": ev.position, "d": Vector2.ZERO})
 		else:

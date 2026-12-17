@@ -66,7 +66,9 @@ func tex(path: String) -> Texture2D:
 	img.generate_mipmaps(); return ImageTexture.create_from_image(img)
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# 這個節點鋪滿整個畫面。Control 預設會把點到它的觸控吃掉，觸控就傳不到雙搖桿（pad.gd 收的是沒人要的觸控），所以設成不攔截
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats.name = "Godot 網頁版" if OS.has_feature("web") else ("Godot APK" if OS.get_name() == "Android" else "Godot 電腦版")
 	if FileAccess.file_exists("res://build_info.json"):
 		var bi = JSON.parse_string(FileAccess.get_file_as_string("res://build_info.json"))
@@ -82,6 +84,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--n="): n = int(a.substr(4))
 		if a == "--auto": sim.auto = true
+		if a == "--touchtest": var tt := TouchTest.new(); tt.g = self; add_child(tt)
+		if a == "--uptest": var ut := UpdateTest.new(); ut.g = self; add_child(ut)
 		if a.begins_with("--freeze="): freeze = float(a.substr(9))
 		if a == "--dbg": post_mat.set_shader_parameter("u_dbg", true)
 		if a.begins_with("--only="):   # 校正用：只開一盞燈
@@ -224,11 +228,14 @@ func on_fire(x: float, z: float, fx: float, fz: float, ln: float) -> void:
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.25); stats.frame(now_ms())
 	if not stats.running and sim.auto and stats.done: sim.auto = false; update_buttons()
-	if not sim.auto:
+	var hold := updater != null and updater.is_open()   # 更新視窗開著：暫停遊戲，不收搖桿
+	if hold: pad.l = {}; pad.r = {}; my_input.mx = 0.0; my_input.mz = 0.0; my_input.aim = false
+	if not sim.auto and not hold:
 		pad.apply(my_input)
 		send_input.rpc_id(1, my_input.mx, my_input.mz, my_input.fx, my_input.fz, my_input.aim)
 	if multiplayer.is_server():
 		acc += dt; var n := 0; var t0 := Time.get_ticks_usec()
+		if hold: acc = 0.0
 		while acc >= Sim.TICK and n < 5 and (freeze <= 0.0 or sim.t < freeze):
 			sim.step(); acc -= Sim.TICK; n += 1
 			for ev: Dictionary in sim.events:
@@ -275,7 +282,7 @@ func shot(path: String) -> void:   # 雲端自動截圖用：godot -- --shot=檔
 # ---------------- 介面 ----------------
 func build_hud() -> void:
 	pad = Pad.new(); add_child(pad)
-	hud = Control.new(); hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(hud)
+	hud = Control.new(); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(hud)
 	label = Label.new(); label.add_theme_constant_override("outline_size", 6); label.add_theme_color_override("font_outline_color", Color.BLACK); label.add_theme_color_override("font_color", Color.html("#f0ece0")); label.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud.add_child(label)
 	var box := HBoxContainer.new(); box.add_theme_constant_override("separation", 8); hud.add_child(box); set_meta("box", box)
 	for n: int in [20, 50, 100]:

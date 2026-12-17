@@ -17,7 +17,7 @@ var box: PanelContainer
 var status := "沒有檢查"   # 給畫面上顯示用
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var test := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--update-base="): base = a.substr(14); test = true   # 雲端測試用：改連本機的假網站
@@ -36,6 +36,8 @@ func _done(result: int, code: int, _h: PackedStringArray, body: PackedByteArray)
 	status = "有新版"
 	show_box(new_code, str(v.get("commit", "?")), str(v.get("time", "")))
 
+func is_open() -> bool: return box != null and is_instance_valid(box) and not box.is_queued_for_deletion()
+
 func show_box(new_code: int, new_commit: String, new_time: String) -> void:
 	var k := clampf(get_viewport().get_visible_rect().size.y / 720.0 * 1.15, 0.6, 3.5)
 	box = PanelContainer.new()
@@ -48,7 +50,7 @@ func show_box(new_code: int, new_commit: String, new_time: String) -> void:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", int(16 * k)); h.alignment = BoxContainer.ALIGNMENT_END; v.add_child(h)
 	var later := Button.new(); later.text = "稍後"; later.add_theme_font_size_override("font_size", int(21 * k)); later.custom_minimum_size = Vector2(120 * k, 48 * k); h.add_child(later)
 	var go := Button.new(); go.text = "更新"; go.add_theme_font_size_override("font_size", int(21 * k)); go.custom_minimum_size = Vector2(120 * k, 48 * k); h.add_child(go)
-	later.pressed.connect(func(): box.queue_free(); status = "有新版（稍後）")
-	go.pressed.connect(func(): OS.shell_open(base + APK); status = "已開啟下載")
+	later.pressed.connect(func(): box.queue_free(); box = null; status = "有新版（稍後）")
+	go.pressed.connect(func(): OS.shell_open(base + APK); box.queue_free(); box = null; status = "已開啟下載")
 	add_child(box)
 	box.reset_size(); box.position = (get_viewport().get_visible_rect().size - box.get_combined_minimum_size()) * 0.5
