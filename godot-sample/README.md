@@ -4,7 +4,7 @@
 
 - Godot 4.8 穩定版、GDScript，三個平臺都用相容模式（Compatibility，`gl_compatibility`）渲染。
 - 匯出：`bash tools/build.sh [輸出資料夾]`，一次產生網頁版、Android APK、Windows 執行檔；成品在倉庫外，不進倉庫。
-- 發布：`bash tools/publish.sh`，成品放到另一個倉庫 `RyouShiro0329/zerocase-godot-sample`（只放成品）：網頁版 https://ryoushiro0329.github.io/zerocase-godot-sample/ ，APK 與 Windows 版在它的 Releases 固定標籤 `sample`。
+- 發布：`bash tools/publish.sh`，成品放到另一個倉庫 `RyouShiro0329/zerocase-godot-sample`（只放成品）：網頁版 https://ryoushiro0329.github.io/zerocase-godot-sample/ ，APK 與 Windows 版（zip）放在同一個網站的根目錄，連結固定；單檔超過 80 MB 會停下來。
 - 網頁版用單執行緒匯出（GitHub Pages 不能自訂標頭）。存檔在瀏覽器 IndexedDB 的 `/userfs` 底下、以專案名稱分資料夾；即時版用的是 localStorage 的 `zc-rt-*`，兩邊不相干。
 - Android 套件名稱 `com.ryoushiro.zerocase.godotsample`；版本代碼＝分支的 commit 數，每一版都比前一版大。
 

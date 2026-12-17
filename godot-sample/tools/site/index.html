@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>零號病例 Godot 樣品</title>
@@ -26,14 +27,28 @@ p.note{font-size:.85rem;color:#9a968c;margin-top:1.6rem}
 <h1>零號病例 Godot 樣品</h1>
 <p class="tag">評估用・尚未定案</p>
 <a class="btn main" href="play/"><b>開始試玩（網頁版）</b><span>約 @WEBMB@ MB，第一次開要等下載</span></a>
-<a class="btn" href="https://github.com/RyouShiro0329/zerocase-godot-sample/releases/download/sample/zerocase-godot-sample.apk"><b>下載 Android APK</b><span>@APKMB@ MB，直接覆蓋安裝，不用先解除</span></a>
-<a class="btn" href="https://github.com/RyouShiro0329/zerocase-godot-sample/releases/download/sample/zerocase-godot-sample-windows.zip"><b>下載 Windows 版</b><span>@WINMB@ MB，解壓縮後執行</span></a>
+<a class="btn" href="zerocase-godot-sample.apk"><b>下載 Android APK</b><span>@APKMB@ MB，直接覆蓋安裝，不用先解除</span></a>
+<a class="btn" href="zerocase-godot-sample-windows.zip"><b>下載 Windows 版</b><span>@WINMB@ MB，解壓縮後執行</span></a>
 <dl>
 <dt>這一版</dt><dd>@COMMIT@</dd>
 <dt>版本代碼</dt><dd>@CODE@</dd>
 <dt>建置時間</dt><dd>@NOW@（臺北）</dd>
+<dt>瀏覽器更新率</dt><dd id="hz">測量中…</dd>
 </dl>
 <p class="note">三個版本都是同一個 commit 匯出的。遊戲畫面左上角的「建置」和這裡的「這一版」相同，就是最新版。</p>
+<p class="note">「瀏覽器更新率」是這個瀏覽器每秒最多能畫幾張（不經過遊戲引擎，直接量）。網頁版的每秒張數不會超過這個數字。</p>
 </main>
+<script>
+(function () {
+	var n = 0, t0 = 0;
+	function f(t) {
+		if (!t0) { t0 = t; }
+		n++;
+		if (t - t0 >= 2000) { document.getElementById('hz').textContent = '每秒約 ' + Math.round((n - 1) * 1000 / (t - t0)) + ' 張'; return; }
+		requestAnimationFrame(f);
+	}
+	requestAnimationFrame(f);
+})();
+</script>
 </body>
 </html>

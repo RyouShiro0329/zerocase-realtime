@@ -1,0 +1,26 @@
+<style>
+#zc-fs{position:fixed;top:8px;right:8px;z-index:20;padding:8px 12px;border:1px solid #555;border-radius:6px;background:rgba(16,18,22,.75);color:#e4e1da;font:14px serif;touch-action:manipulation}
+#zc-rot{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#101216;color:#e4e1da;font:18px/1.7 serif;text-align:center;padding:24px}
+#zc-rot button{padding:12px 18px;border:1px solid #b4322b;border-radius:6px;background:#231517;color:inherit;font:inherit}
+@media (orientation:portrait) and (pointer:coarse){#zc-rot{display:flex}}
+:fullscreen #zc-fs{display:none}
+</style>
+<button id="zc-fs" type="button">全螢幕</button>
+<div id="zc-rot"><div>這個遊戲是橫式畫面<br>請把手機轉成橫向</div><button id="zc-rot-fs" type="button">全螢幕並轉成橫向</button></div>
+<script>
+(function () {
+	function goFull() {
+		var el = document.documentElement;
+		if (!el.requestFullscreen) { return; }
+		el.requestFullscreen({ navigationUI: 'hide' }).then(function () {
+			if (screen.orientation && screen.orientation.lock) { return screen.orientation.lock('landscape'); }
+		}).catch(function () {});
+	}
+	document.getElementById('zc-fs').addEventListener('click', goFull);
+	document.getElementById('zc-rot-fs').addEventListener('click', goFull);
+	if (!document.documentElement.requestFullscreen) {
+		document.getElementById('zc-fs').style.display = 'none';
+		document.getElementById('zc-rot-fs').style.display = 'none';
+	}
+})();
+</script>

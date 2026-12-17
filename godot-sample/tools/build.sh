@@ -18,6 +18,18 @@ rm -rf "$OUT"; mkdir -p "$OUT/web" "$OUT/windows"
 export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$KS" GODOT_ANDROID_KEYSTORE_DEBUG_USER="$alias" GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="$password"
 "$GODOT" --headless --import >/dev/null 2>&1 || true
 "$GODOT" --headless --export-release Web "$OUT/web/index.html"
+# 網頁外殼：標明語言、關閉自動翻譯（Chrome 會把「病例」翻成「案例」），加上直拿時的轉橫提示與全螢幕按鈕
+python3 - "$OUT/web/index.html" tools/site/play-extra.html <<'PY'
+import sys
+p, extra = sys.argv[1], open(sys.argv[2], encoding='utf8').read()
+s = open(p, encoding='utf8').read()
+for a, b in [('<html lang="en">', '<html lang="zh-Hant-TW" translate="no">'),
+             ('<meta charset="utf-8">', '<meta charset="utf-8">\n\t\t<meta name="google" content="notranslate">'),
+             ('</body>', extra + '\n\t</body>')]:
+    assert s.count(a) == 1, '網頁外殼找不到：' + a
+    s = s.replace(a, b)
+open(p, 'w', encoding='utf8').write(s)
+PY
 "$GODOT" --headless --export-debug Android "$OUT/zerocase-godot-sample.apk"
 "$GODOT" --headless --export-release Windows "$OUT/windows/zerocase-godot-sample.exe"
 git checkout -- export_presets.cfg 2>/dev/null || true
