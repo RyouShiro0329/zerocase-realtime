@@ -33,11 +33,10 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 ## 從文字版搬來的音效（主人 2026-12-17 指示）
 取自文字版（RyouShiro0329/zerocase）的 `sfx/` 與 `audio-library/files/`，檔名與用途的對照在 `tools/sfx/list.cjs`。修改：裁切、幾段接在一起或疊在一起、轉單聲道、統一音量、轉成 MP3。授權照文字版的紀錄（`docs/audio/LICENSES_AND_ORIGINS.md`、`audio-library/`），這次沒有重新查核原頁；文字版標「待查核」的一律沒有搬。CC BY 3.0：https://creativecommons.org/licenses/by/3.0/ ；CC BY 4.0：https://creativecommons.org/licenses/by/4.0/ 。作者未參與或替本遊戲背書。
 - **RangoAnimations**〈window breaking〉，CC0，https://freesound.org/people/RangoAnimations/sounds/613879/。用在：玻璃碎掉。
-- **Darkworld Audio**〈Darkworld Survival 音效包〉，Darkworld Audio 自訂授權（可用在遊戲、可修改、不用署名；不可單獨販售音效、不可冒稱自己做的）。用在：打在玻璃上（還沒破）、砍在木門上、頂住的門裂開、打在鐵門上、腳步：磁磚、水泥、腳步：泥土、草地、翻找：行李、屍體、翻找：紙張、翻找：衣物、翻找：瓶罐、翻找：鐵櫃、吃東西、拿起水瓶、拆食物包裝、翻找：撕開紙箱、包紮、藥罐、鋁箔藥片、堆木柴、點著火、手電筒：開、手電筒：關、鐵鍊、車鎖、咳嗽、遠處的烏鴉。
+- **Darkworld Audio**〈Darkworld Survival 音效包〉，Darkworld Audio 自訂授權（可用在遊戲、可修改、不用署名；不可單獨販售音效、不可冒稱自己做的）。用在：砍在木門上、腳步：磁磚、水泥、腳步：泥土、草地、翻找：行李、屍體、翻找：紙張、翻找：衣物、翻找：瓶罐、翻找：鐵櫃、吃東西、拿起水瓶、拆食物包裝、翻找：撕開紙箱、包紮、藥罐、鋁箔藥片、堆木柴、點著火、手電筒：開、手電筒：關、鐵鍊、車鎖、咳嗽、遠處的烏鴉。
 - **qubodup**〈Kicking/Forcing/Breaking Wooden Door〉，CC0，https://freesound.org/people/qubodup/sounds/160213/。用在：木門被打爛。
 - **RoyalRose**〈Echo Bang〉，CC0，https://freesound.org/people/RoyalRose/sounds/560295/。用在：感染者撞門。
 - **LukaCafuka**〈踩碎玻璃（757830）〉，CC0，https://freesound.org/people/LukaCafuka/sounds/757830/。用在：踩到碎玻璃。
-- **HenKonen**〈水管（797674）〉，CC0，https://freesound.org/people/HenKonen/sounds/797674/。用在：水龍頭。
 - **qubodup**〈Swish - bamboo stick weapon swhoshes〉，CC0，https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes。用在：揮空、閃過。
 - **Dylan Kelk/SilverIllusionist**〈Heavy Impact〉，CC BY 4.0，https://freesound.org/people/SilverIllusionist/sounds/470587/。用在：重重摔倒。
 - **-GeorgeDiamond-**〈Sword Stab Body Hit〉，CC BY 4.0，https://freesound.org/people/-GeorgeDiamond-/sounds/718259/。用在：軍刀刺中。
@@ -46,6 +45,17 @@ three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https
 - **DrinkingWindGames**〈Load Shotgun 1〉，CC BY 4.0，https://freesound.org/people/DrinkingWindGames/sounds/789642/。用在：塞一發霰彈。
 - **hchiurciu**〈rainy day in sao paulo brazil〉，CC0 1.0，https://freesound.org/people/hchiurciu/sounds/147911/。用在：室內聽到的雨聲。
 - **nwkstudios**〈city night rain and thunder〉，CC0 1.0，https://freesound.org/people/nwkstudios/sounds/564464/。用在：遠處打雷。
+
+## 主人下載上傳的音效（freesound，2026-12-17）
+主人從 freesound 下載後上傳；搜尋時限定 CC0，原頁沒有另外逐一核對。修改：裁切、轉單聲道、統一音量、轉成 MP3。作者未參與或替本遊戲背書。
+- **Soundkrampf**〈Window hit without breaking〉，CC0（用 CC0 條件搜到），https://freesound.org/people/Soundkrampf/sounds/376607/。用在：打在玻璃上（還沒破）。
+- **kyles**〈door wood kick open rattle creak〉，CC0（用 CC0 條件搜到），https://freesound.org/people/kyles/sounds/452600/。用在：頂住的門裂開。
+- **LPA134**〈Big stereo metal hit〉，CC0（用 CC0 條件搜到），https://freesound.org/people/LPA134/sounds/329515/。用在：打在鐵門上。
+- **vmgraw**〈Water Out of Faucet Into Sink〉，CC0（用 CC0 條件搜到），https://freesound.org/people/vmgraw/sounds/235618/。用在：水龍頭。
+- **SuperPhat**〈Sniper Rifle〉，CC0（用 CC0 條件搜到），https://freesound.org/people/SuperPhat/sounds/514228/。用在：獵槍開槍。
+- **Walking.With.Microphones**〈Mauser 98k - bolt-action mechanism sound〉，CC0（用 CC0 條件搜到），https://freesound.org/people/Walking.With.Microphones/sounds/802673/。用在：獵槍拉栓、老獵人拉栓。
+- **LilMati**〈Centerfire Rifle Gun Shot 01〉，CC0（用 CC0 條件搜到），https://freesound.org/people/LilMati/sounds/411567/。用在：老獵人開槍。
+- **Wakerone**〈Zombie Demon Scream〉，CC0（用 CC0 條件搜到），https://freesound.org/people/Wakerone/sounds/435651/。用在：嘶吼。
 
 ## 音效、圖示
 音效與道具圖示取自主人的《零號病例》戰術版（RyouShiro0329/zerocase-tactics），用 `tools/prep-from-tactics.cjs` 轉檔。以下授權說明原文照抄自該倉庫的 `THIRD_PARTY_AUDIO_CREDITS.md`（即時版只用到其中一部分）：

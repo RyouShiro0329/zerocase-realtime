@@ -2,6 +2,7 @@
 // 換音效就改這裡，再照 make.cjs 開頭的步驟做。只收來源與授權查得到的（SRC）；文字版標「待查核」的不收（RULES 第二節）。
 // 一段：[檔案, { ss 從第幾秒開始, t 取幾秒, at 疊在第幾秒（混在一起時） }]；一個聲音可以有好幾個版本，遊戲隨機播。
 const S = f => 'sfx/' + f, D = f => 'audio-library/files/darkworld-survival/' + f + '.wav', F = f => 'audio-library/files/freesound/' + f;
+const O = f => 'own:' + f + '.wav';   // 主人從 freesound 下載上傳的
 const one = (f, o) => [[f, o || {}]], many = (p, ...n) => n.map(i => one(D(p + i)));
 const FS = 'https://freesound.org/people/';
 const SRC = {
@@ -33,18 +34,25 @@ const SRC = {
   decap: { who: 'Dylan Kelk/SilverIllusionist', what: 'Decapitation（兩個版本）', lic: 'CC BY 4.0', url: FS + 'SilverIllusionist/sounds/580233/ 、' + FS + 'SilverIllusionist/sounds/580232/' },
   skull: { who: 'Dylan Kelk/SilverIllusionist', what: 'Skull Split #1、#2', lic: 'CC BY 4.0', url: FS + 'SilverIllusionist/sounds/833639/ 、' + FS + 'SilverIllusionist/sounds/833640/' },
   iho: { who: 'ihitokage', what: 'Sword sheathing', lic: 'CC0 1.0', url: FS + 'ihitokage/sounds/395371/' },
+  krampf: { who: 'Soundkrampf', what: 'Window hit without breaking', lic: 'CC0（用 CC0 條件搜到）', url: FS + 'Soundkrampf/sounds/376607/' },
+  kyles: { who: 'kyles', what: 'door wood kick open rattle creak', lic: 'CC0（用 CC0 條件搜到）', url: FS + 'kyles/sounds/452600/' },
+  lpa: { who: 'LPA134', what: 'Big stereo metal hit', lic: 'CC0（用 CC0 條件搜到）', url: FS + 'LPA134/sounds/329515/' },
+  vmgraw: { who: 'vmgraw', what: 'Water Out of Faucet Into Sink', lic: 'CC0（用 CC0 條件搜到）', url: FS + 'vmgraw/sounds/235618/' },
+  superphat: { who: 'SuperPhat', what: 'Sniper Rifle', lic: 'CC0（用 CC0 條件搜到）', url: FS + 'SuperPhat/sounds/514228/' },
+  lilmati: { who: 'LilMati', what: 'Centerfire Rifle Gun Shot 01', lic: 'CC0（用 CC0 條件搜到）', url: FS + 'LilMati/sounds/411567/' },
+  mauser: { who: 'Walking.With.Microphones', what: 'Mauser 98k - bolt-action mechanism sound', lic: 'CC0（用 CC0 條件搜到）', url: FS + 'Walking.With.Microphones/sounds/802673/' },
+  waker: { who: 'Wakerone', what: 'Zombie Demon Scream', lic: 'CC0（用 CC0 條件搜到）', url: FS + 'Wakerone/sounds/435651/' },
 };
-const iron = n => [[D('Environment/MetalCabinet1'), {}], [D('Tools/DesignedPickaxe' + n), { v: .55 }]];
 // 遊戲用的：[代號, 名稱, 用在哪裡, 來源, 版本…]；same：蓋掉原本同代號的聲音（原本的還留著，音效錄可以比較）
 const G = (id, name, use, src, v, o) => ({ id, name, use, src, v, ...o });
 const GAME = [
   G('glass', '玻璃碎掉', '窗戶、玻璃門打破', ['rango'], [one(S('glassbreak.mp3'), { ss: .26 })], { same: 1, cat: '門窗' }),
-  G('glass_hit', '打在玻璃上（還沒破）', '玻璃門被打、被撞', ['dark'], many('Destruction/LargeGlassMirrorCrunch', 1, 2), { cat: '門窗' }),
+  G('glass_hit', '打在玻璃上（還沒破）', '玻璃門被打、被撞', ['krampf'], [one(O('376607__soundkrampf__window-hit-without-breaking'), { ss: .08, t: .9 }), one(O('376607__soundkrampf__window-hit-without-breaking'), { ss: 4.06, t: 1.1 })], { cat: '門窗' }),
   G('wood_hit', '砍在木門上', '你打木門，每一下', ['dark'], many('Tools/DesignedAxe', 1, 2, 3, 4), { cat: '門窗' }),
   G('crack', '木門被打爛', '木門破掉', ['qubodup'], [one(S('woodimpact.mp3'))], { same: 1, cat: '門窗' }),
   G('door_bang', '感染者撞門', '感染者撞木門，每一下', ['royal'], [[.83, .3], [1.12, .3], [1.43, .6]].map(([ss, t]) => one(S('woodknock.mp3'), { ss, t })), { cat: '門窗' }),
-  G('jam_crack', '頂住的門裂開', '打 201、206 的門', ['dark'], many('Destruction/WoodSnap', 1, 2, 3, 4), { cat: '門窗' }),
-  G('iron_hit', '打在鐵門上', '打鐵門、感染者撞鐵門、電梯門彈回去', ['dark'], [iron(1), iron(3), iron(4)], { cat: '門窗' }),
+  G('jam_crack', '頂住的門裂開', '打 201、206 的門', ['kyles'], [one(O('452600__kyles__door-wood-kick-open-rattle-creak'))], { cat: '門窗' }),
+  G('iron_hit', '打在鐵門上', '打鐵門、感染者撞鐵門、電梯門彈回去', ['lpa'], [one(O('329515__lpa134__big-stereo-metal-hit'), { t: 2 })], { cat: '門窗' }),
   G('step_hard', '腳步：磁磚、水泥', '走在磁磚、馬路、人行道上', ['dark'], many('Footsteps/FootstepsConcrete', 1, 2, 3, 4), { cat: '腳步' }),
   G('step_dirt', '腳步：泥土、草地', '走在草地上', ['dark'], many('Footsteps/FootstepsStoneDirt', 1, 2, 3, 4), { cat: '腳步' }),
   G('glassstep', '踩到碎玻璃', '走過打破的窗戶、玻璃門旁邊', ['luka'], [one(S('glassstep.mp3'), { ss: .33, t: .42 }), one(S('glassstep.mp3'), { ss: 1.2, t: .5 }), one(S('glassstep.mp3'), { ss: 1.92, t: .6 })], { cat: '腳步' }),
@@ -55,7 +63,7 @@ const GAME = [
   G('search_metal', '翻找：鐵櫃', '搜置物櫃、檔案櫃、烘衣機', ['dark'], [[[D('Environment/MetalCabinet1'), { v: .6 }], [D('Clothing/ClothesSyntheticfabric2'), { at: .45 }]]], { cat: '搜索與使用' }),
   G('eat', '吃東西', '吃食物', ['dark'], many('Food/EatingFood', 1, 2, 3), { cat: '搜索與使用' }),
   G('drink', '拿起水瓶', '喝瓶裝飲料', ['dark'], many('Food/FoodPackagingWaterBottle', 1, 2, 3), { cat: '搜索與使用' }),
-  G('water', '水龍頭', '喝自來水、裝水', ['hen'], [one(S('waterpipe.mp3'), { ss: 1, t: 2.4 })], { cat: '搜索與使用' }),
+  G('water', '水龍頭', '喝自來水、裝水', ['vmgraw'], [one(O('235618__vmgraw__water-out-of-faucet-into-sink'), { ss: .3, t: 3 })], { cat: '搜索與使用' }),
   G('unwrap', '拆食物包裝', '吃營養棒、堅果、餅乾、泡麵、洋芋片之前', ['dark'], many('Food/FoodPackagingNoodles', 1, 2, 3, 4), { cat: '搜索與使用' }),
   G('search_box', '翻找：撕開紙箱', '搜紙箱、裡面有紙箱的櫃子', ['dark'], many('Destruction/CardboardBoxRip', 1, 2), { cat: '搜索與使用' }),
   G('bandage', '包紮', '繃帶、急救敷料、急救隊友', ['dark'], [one(D('Medicine/Bandage1'))], { cat: '搜索與使用' }),
@@ -69,6 +77,11 @@ const GAME = [
   G('thud', '重重摔倒', '你被撞倒', ['heavy'], [one(F('470587__silverillusionist__heavy-impact.wav'))], { same: 1, cat: '戰鬥' }),
   G('stab', '軍刀刺中', '野戰軍刀打中', ['george'], [one(S('piercehit.mp3'))], { cat: '戰鬥' }),
   G('axe', '消防斧劈中', '消防斧打中', ['impale'], [one(F('685363__silverillusionist__brutal-impalment-2.wav'))], { cat: '戰鬥' }),
+  G('m70_fire', '獵槍開槍', 'Model 70', ['superphat'], [one(O('514228__superphat__sniper-rifle'), { t: 2.4 })], { same: 1, cat: '槍械' }),
+  G('m70_bolt', '獵槍拉栓', 'Model 70 上膛', ['mauser'], [one(O('802673__walkingwithmicrophones__mauser-98k-bolt-action-mechanism-sound'), { ss: .04, t: .7 }), one(O('802673__walkingwithmicrophones__mauser-98k-bolt-action-mechanism-sound'), { ss: .98, t: .64 })], { same: 1, cat: '槍械' }),
+  G('hunt_fire', '老獵人開槍', '敵人的獵槍', ['lilmati'], [one(O('411567__lilmati__centerfire-rifle-gun-shot-01'), { t: 2.4 })], { same: 1, cat: '敵人' }),
+  G('hunt_bolt', '老獵人拉栓', '敵人的獵槍', ['mauser'], [one(O('802673__walkingwithmicrophones__mauser-98k-bolt-action-mechanism-sound'), { ss: .04, t: .7 }), one(O('802673__walkingwithmicrophones__mauser-98k-bolt-action-mechanism-sound'), { ss: .98, t: .64 })], { same: 1, cat: '敵人' }),
+  G('roar', '嘶吼', '感染者發招', ['waker'], [one(O('435651__wakerone__zombie-demon-scream'), { ss: .04 })], { same: 1, cat: '敵人' }),
   G('sg_pump', '霰彈槍拉泵', '雷明頓 870', ['philip'], [one(S('sgpump.mp3'))], { same: 1, cat: '槍械' }),
   G('sg_shell', '塞一發霰彈', '雷明頓 870、拿霰彈槍的敵人裝填', ['drink'], [one(S('sgshellbr.mp3'))], { same: 1, cat: '槍械' }),
   G('chain', '鐵鍊、車鎖', '查看被腳踏車鎖纏住的門', ['dark'], many('Environment/GateWoodChain', 1, 2, 3), { cat: '門窗' }),
@@ -101,5 +114,5 @@ const CAND = [
 // 主人選了要加（2026-12-17），但遊戲裡還沒有那個系統：先留著代號，做到那一項時照這裡接上
 const RESERVE = { c_nail: '封窗、釘木板', c_sgopen: '鐵管霰彈槍（T-037）', c_sgclose: '鐵管霰彈槍（T-037）', c_bow: '弓（T-037）', c_xbow: '十字弓（T-037）', c_radio: 'A.C.R.U. 陣營（T-007）', c_genstart: '恢復供電', c_genloop: '恢復供電', c_pump: '恢復供電後的送菜升降機', c_pumpstop: '恢復供電後的送菜升降機', c_alarm: '警鈴類的陷阱、事件', c_rock: '建築崩塌' };
 // 主人說不好、正在另外找的（遊戲先維持原本的）
-const FINDING = ['glass_hit', 'jam_crack', 'iron_hit', 'water', 'm70_fire', 'm70_bolt', 'casing9', 'hunt_fire', 'hunt_bolt', 'bang', 'boom', 'roar', 'trap'];
+const FINDING = ['casing9', 'bang', 'boom', 'trap'];
 module.exports = { SRC, GAME, CAND, RESERVE, FINDING };

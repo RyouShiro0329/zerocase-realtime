@@ -2,6 +2,7 @@
 // 用法：先 clone RyouShiro0329/zerocase，再
 //   ZC=<文字版資料夾> node tools/sfx/make.cjs          → assets/sfx/<代號>_<第幾版>.mp3、src/sounds.json（已經有的檔不重做，要重做先刪掉）
 //   之後用 catalog.cjs 更新音效錄
+// 主人自己下載上傳的（檔名前面有 own:）：原始檔不進倉庫，要重做時把檔案放在一個資料夾，用 OWN=<資料夾> 指定
 // 音量跟 tools/prep-from-tactics.cjs 同一套（最響的 400 毫秒調到 -14 LUFS、峰值 -1 dBTP）；很短的聲音最多只多推 6 dB，免得壓壞
 const fs = require('fs'), path = require('path'), { execFileSync, spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '../..'), { GAME } = require('./list.cjs');
@@ -13,7 +14,7 @@ function level(f) {   // [最響 400 毫秒, 峰值]
 // segs：同時或先後疊在一起的幾段；out：輸出檔
 function render(ZC, segs, out, o = {}) {
   const tmp = path.join(require('os').tmpdir(), `zcsfx-${process.pid}.wav`), args = [], fl = [];
-  segs.forEach(([f, q], i) => { const p = path.join(ZC, f); if (!fs.existsSync(p)) throw new Error('文字版沒有這個檔：' + f); if (q.ss) args.push('-ss', String(q.ss)); if (q.t) args.push('-t', String(q.t)); args.push('-i', p);
+  segs.forEach(([f, q], i) => { const p = f.startsWith('own:') ? path.join(process.env.OWN || '（沒有設定 OWN）', f.slice(4)) : path.join(ZC, f); if (!fs.existsSync(p)) throw new Error('找不到原始檔：' + f); if (q.ss) args.push('-ss', String(q.ss)); if (q.t) args.push('-t', String(q.t)); args.push('-i', p);
     const fade = q.t && q.t > .25 ? `,afade=in:d=0.004,afade=out:st=${(q.t - Math.min(.35, q.t * .3)).toFixed(3)}:d=${Math.min(.35, q.t * .3).toFixed(3)}` : '';
     fl.push(`[${i}:a]aformat=sample_rates=44100:channel_layouts=mono,volume=${q.v ?? 1}${fade},adelay=${Math.round((q.at || 0) * 1000)}[s${i}]`); });
   ff([...args, '-filter_complex', fl.join(';') + ';' + segs.map((_, i) => `[s${i}]`).join('') + `amix=inputs=${segs.length}:normalize=0:duration=longest[m]`, '-map', '[m]', '-c:a', 'pcm_f32le', tmp]);

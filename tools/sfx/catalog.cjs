@@ -14,7 +14,7 @@ const NAME = {
 };
 // 還是程式算出來的聲音（src/gear.js 的 synthAll、groan）
 const SYN = [['bang', '悶響', '巨噬者撞牆、手榴彈彈跳', '敵人'], ['boom', '爆炸', '手榴彈、巨噬者砸地', '敵人'], ['roar', '嘶吼', '感染者發招', '敵人'], ['groan', '低沉呻吟', '感染者平常的聲音', '敵人'], ['trap', '捕獸夾', '踩到捕獸夾', '敵人']];
-const SYNOLD = { glass: 1, crack: 1, whoosh: 1, thud: 1 };
+const SYNOLD = { glass: 1, crack: 1, whoosh: 1, thud: 1, roar: 1 };
 for (const k in OLD) if (!NAME[k]) throw new Error('音效錄少了這個聲音的說明：' + k);
 const gear = fs.readFileSync(path.join(ROOT, 'src/gear.js'), 'utf8'), cut = (a, b) => { const i = gear.indexOf(a), j = gear.indexOf(b, i); if (i < 0 || j < 0) throw new Error('gear.js 找不到 ' + a); return gear.slice(i, j); };
 const synth = cut('function synthAll()', 'export const hasSnd'), groan = cut('export function groan', '/* =====').replace('export ', '');
@@ -24,7 +24,7 @@ const put = (rel, as) => { fs.copyFileSync(path.join(ROOT, rel), path.join(OUT, 
 const src = L => L.map(k => `${SRC[k].who}，${SRC[k].lic.replace(/（.*/, '')}`).join('；'), ROWS = { now: [], old: [], syn: [], cand: [] };
 for (const g of GAME) ROWS.now.push({ id: g.id, n: g.name, u: g.use, c: g.cat, s: src(g.src), f: NEW[g.id].map(f => put(f)), ...(g.same && OLD[g.id] ? { o: put(OLD[g.id], g.id + '_old.mp3') } : g.same && SYNOLD[g.id] ? { o: 'syn:' + g.id } : {}) });
 for (const k in OLD) if (!NEW[k]) ROWS.old.push({ id: k, n: NAME[k][0], u: NAME[k][1], c: NAME[k][2], s: '戰術版', f: [put(OLD[k])] });
-for (const [id, n, u, c] of SYN) ROWS.syn.push({ id, n, u, c, s: '程式合成', f: ['syn:' + id] });
+for (const [id, n, u, c] of SYN) if (!NEW[id]) ROWS.syn.push({ id, n, u, c, s: '程式合成', f: ['syn:' + id] });
 if (ZC) for (const c of CAND) { const f = path.join(CACHE, c.id + '.mp3'); if (!fs.existsSync(f)) render(ZC, c.v[0], f, { long: 1 }); fs.copyFileSync(f, path.join(OUT, 'sfx', c.id + '.mp3')); ROWS.cand.push({ id: c.id, n: c.name, u: c.use, c: c.cat, s: src(c.src), f: ['sfx/' + c.id + '.mp3'] }); }
 // 音檔打包成三包（這次換的、原本的、候選），更新頁面時只要送四個檔；網頁要播到那一包才下載
 const total = fs.readdirSync(path.join(OUT, 'sfx')).length, take = f => f.startsWith('syn:') ? f : path.basename(f, '.mp3');
