@@ -14,5 +14,5 @@ void fragment() {
 	if (k > 19.5) { vec2 uv = vec2(vL.x / 0.2 + 0.5, (vL.y - 1.52) / 0.2); c = mix(c, texture(u_face, vec2(uv.x, 1.0 - uv.y)).rgb, smoothstep(0.05, 0.35, vLNz) * step(uv.y, 1.0)); }
 	else if (vT.z > 0.5 && vT.z < 3.5) { bool bk = vT.z > 2.5 || (vT.z < 1.5 && vLNz < 0.0); c = texture(u_cloth, vec2(bk ? 1.0 - vT.x : vT.x, vT.y)).rgb * 0.92; }
 	else if (vT.z > 3.5) { float s = vI.x * 0.37 + c.g * 91.0; float s1 = ns(vec3(vT.x * 9.0 + s, vT.y * 1.6, s)); float s2 = ns(vec3(vT.x * 22.0 + s, vT.y * 2.4, s + 9.0)); c *= 0.94 + 0.12 * s2; c = mix(c, c * vec3(0.74, 0.63, 0.58), smoothstep(0.6, 0.8, s1) * 0.35); c *= 0.9 * mix(0.8, 1.0, smoothstep(0.0, 0.16, vT.y)) * (1.0 - 0.12 * smoothstep(0.3, 0.5, abs(vT.x - 0.5))); }
-	l_wp = v_wp; l_wn = v_wn; l_alb = pow(max(c, vec3(0.0)), vec3(2.2)); ALBEDO = vec3(1.0); ROUGHNESS = 1.0; SPECULAR = 0.0;
+	l_wp = v_wp; l_wn = v_wn; l_alb = pow(max(c, vec3(0.0)), vec3(2.2)); l_rough = 0.85; l_metal = 0.0; ALBEDO = vec3(1.0); ROUGHNESS = 1.0; SPECULAR = 0.0;
 }

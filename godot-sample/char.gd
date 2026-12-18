@@ -79,7 +79,7 @@ func setup(dd: Dictionary, anim: PackedScene, mesh: ArrayMesh, mat: Material, is
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = pos; a[Mesh.ARRAY_NORMAL] = nor; a[Mesh.ARRAY_CUSTOM0] = cc
 		var gm := ArrayMesh.new(); gm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		gun = MeshInstance3D.new(); gun.mesh = gm; skel.add_child(gun)
-		var gmat := ShaderMaterial.new(); gmat.shader = preload("res://shaders/vc.gdshader"); gun.material_override = gmat
+		var gmat := ShaderMaterial.new(); gmat.shader = preload("res://shaders/vc.gdshader"); gmat.set_shader_parameter("rough", float(g.rough)); gmat.set_shader_parameter("metal", float(g.metal)); gun.material_override = gmat
 		gun.set_meta("scale", Vector3(g.scale[0], g.scale[1], g.scale[2]))
 		for k: String in d.holds: var h: Dictionary = d.holds[k]; holds[k] = Transform3D(Basis(Quaternion(h.q[0], h.q[1], h.q[2], h.q[3])), Vector3(h.p[0], h.p[1], h.p[2]))
 		hold = holds.low

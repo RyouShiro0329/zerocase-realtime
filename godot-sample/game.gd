@@ -40,8 +40,8 @@ var freeze := 0.0     # 對照截圖用：規則跑到第幾秒就停住（兩�
 var shadow_panel: ShadowPanel
 var fixed := false            # 陰影面板的「固定照遠牆」：麥琪站著不動、燈固定照牆、規則停住
 var fixed_saved := 20
-const FIX_POS := Vector2(31.0, 21.5)   # 從這裡照向約 6.6 格外的北牆（碰撞圖上挑的，中間沒有東西擋，光錐兩側照到的也是牆）
-const FIX_DIR := Vector2(0.5735764, -0.8191520)   # 305 度：在畫面上往右偏上
+var FIX_POS := Vector2(31.0, 21.5)   # 從這裡照向約 6.6 格外的北牆（碰撞圖上挑的，中間沒有東西擋，光錐兩側照到的也是牆）
+var FIX_DIR := Vector2(0.5735764, -0.8191520)   # 305 度：在畫面上往右偏上
 var build_commit := ""
 var build_code := 0
 var updater: Updater
@@ -109,7 +109,8 @@ func _ready() -> void:
 			if o != "moon": gset("zc_moon", Vector3.ZERO)
 			if o != "flash": gset("zc_flash_col", Vector3.ZERO)
 		if a == "--noflashshadow": flash.shadow_opacity = 0.0   # 校正用（不能用 shadow_enabled = false，原因見 shadow_panel.gd 的 apply）
-		if a.begins_with("--sp="): pending_sp = a.substr(5)   # 雲端截圖用：--sp=fix,panel,preset1,q0 …
+		if a.begins_with("--sp="): pending_sp = a.substr(5)
+		if a.begins_with("--fixat="): var q := a.substr(8).split(","); FIX_POS = Vector2(float(q[0]), float(q[1])); FIX_DIR = Vector2(float(q[2]), float(q[3])).normalized()   # 校正用：固定照牆的站位與方向   # 雲端截圖用：--sp=fix,panel,preset1,q0 …
 		if a.begins_with("--sq="): RenderingServer.positional_soft_shadow_filter_set_quality(int(a.substr(5)) as RenderingServer.ShadowQuality)   # 校正用：陰影柔化品質 0～5
 		if a.begins_with("--fb="): var q := a.substr(5).split(","); flash.shadow_bias = float(q[0]); flash.shadow_normal_bias = float(q[1]); flash.shadow_blur = float(q[2])   # 校正用：手電筒陰影的偏移、法線偏移、模糊
 	if OS.has_feature("web"):
@@ -131,6 +132,7 @@ func _ready() -> void:
 			"p1": shadow_panel.preset({"bits16": false, "size": 2048, "bias": 0.02, "nbias": 0.3, "q": 2})
 			"p2": shadow_panel.preset({"bits16": false, "size": 2048, "bias": 0.008, "nbias": 0.05, "q": 2})
 			"depthonly": shadow_panel.preset({"bits16": false, "size": 1024, "bias": 0.03, "nbias": 0.5, "q": 0})
+			"saver": shadow_panel.preset(ShadowPanel.SAVER)
 			"old": shadow_panel.preset({"bits16": true, "size": 1024, "bias": 0.03, "nbias": 0.5, "q": 0})
 			"back": shadow_panel.vals.back = true; shadow_panel.apply()
 			"p3": shadow_panel.preset({"bias": 0.08, "nbias": 1.5, "q": 2})
@@ -140,7 +142,7 @@ func _ready() -> void:
 # ---------------- 畫面：低解析度的子視窗 → 整數倍放大 ----------------
 func build_view() -> void:
 	vp = SubViewport.new(); vp.use_hdr_2d = true; vp.msaa_3d = Viewport.MSAA_DISABLED; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vp.positional_shadow_atlas_size = 2048; vp.positional_shadow_atlas_16_bits = false; vp.positional_shadow_atlas_quad_0 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1   # 手電筒的陰影圖 2048、24 位元深度（＝建議 2；舊設定 16 位元・1024・柔化 0 在主人手機上整面點點，是哪一項造成的還在確認）
+	vp.positional_shadow_atlas_size = 1024; vp.positional_shadow_atlas_16_bits = false; vp.positional_shadow_atlas_quad_0 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1   # 手電筒的陰影圖 1024、24 位元深度（16 位元在主人手機上整面點點，2026-12-18 實測，見 shadow_panel.gd）
 	add_child(vp)
 	var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color.BLACK; env.ambient_light_energy = 0.0; env.ambient_light_sky_contribution = 0.0; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
@@ -179,8 +181,8 @@ func build_lights() -> void:
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; moon.directional_shadow_max_distance = 90.0; moon.shadow_bias = 0.05; moon.shadow_normal_bias = 1.0; vp.add_child(moon)
 	# 手電筒：引擎只負責陰影。衰減次方設 0、光錐邊緣的衰減設成幾乎沒有；引擎自己的距離衰減在著色器裡除掉，實際的衰減和光錐由著色器算
 	flash = SpotLight3D.new(); flash.light_color = Color.WHITE; flash.light_energy = 1.0; flash.spot_range = 15.0; flash.spot_attenuation = 0.0
-	flash.spot_angle = rad_to_deg(sl.angle) + 2.0; flash.spot_angle_attenuation = 0.02; flash.shadow_enabled = true; flash.shadow_bias = 0.008; flash.shadow_normal_bias = 0.05; flash.shadow_blur = 0.1; vp.add_child(flash)
-	# 陰影偏移維持小值（影子才貼得住腳和家具）；點點在主人手機上用建議 2 消失，是深度、陰影圖大小、柔化品質哪一項解決的還在確認（見 shadow_panel.gd）
+	flash.spot_angle = rad_to_deg(sl.angle) + 2.0; flash.spot_angle_attenuation = 0.02; flash.shadow_enabled = true; flash.shadow_bias = 0.03; flash.shadow_normal_bias = 0.5; flash.shadow_blur = 0.1; vp.add_child(flash)
+	# 陰影：24 位元深度＋偏移 0.03／0.5（太小會有顆粒、16 位元會整面點點；主人手機 2026-12-18 實測，見 shadow_panel.gd）
 
 # ---------------- 房間 ----------------
 func build_room() -> void:
@@ -196,7 +198,7 @@ func build_room() -> void:
 		if s.kind == "glass":
 			mat.shader = preload("res://shaders/glass.gdshader"); mat.set_shader_parameter("opacity", float(s.opacity)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
-			mat.shader = preload("res://shaders/vc.gdshader"); mat.set_shader_parameter("cut", s.kind == "cut"); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+			mat.shader = preload("res://shaders/vc.gdshader"); mat.set_shader_parameter("cut", s.kind == "cut"); mat.set_shader_parameter("rough", float(s.rough)); mat.set_shader_parameter("metal", float(s.get("metal", 0.0))); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		mi.material_override = mat; vp.add_child(mi)
 	for gd: Dictionary in room.ground:
 		var r: Array = gd.rect; var uv: Array = gd.uv; var y: float = gd.y; var fl: bool = gd.flipY
@@ -208,7 +210,9 @@ func build_room() -> void:
 		a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
 		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		var mi := MeshInstance3D.new(); mi.mesh = m; var mat := ShaderMaterial.new(); mat.shader = preload("res://shaders/ground.gdshader")
-		mat.set_shader_parameter("tex", tex("res://pack/" + gd.tex)); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; vp.add_child(mi)
+		mat.set_shader_parameter("tex", tex("res://pack/" + gd.tex)); mat.set_shader_parameter("rough", float(gd.rough))
+		if gd.get("rtex"): mat.set_shader_parameter("rtex", tex("res://pack/" + gd.rtex))
+		mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; vp.add_child(mi)
 
 # ---------------- 人物 ----------------
 func build_chars() -> void:
@@ -224,7 +228,7 @@ func build_chars() -> void:
 	tmp.free()
 	var hm := ShaderMaterial.new(); hm.shader = preload("res://shaders/hero.gdshader"); hm.set_shader_parameter("u_face", tex("res://pack/maggie-face.webp")); hm.set_shader_parameter("u_cloth", tex("res://pack/maggie-cloth.webp"))
 	maggie = CharRig.new(); vp.add_child(maggie); maggie.setup(chars.maggie, anim, CharRig.build_mesh(chars.maggie, true), hm, true)
-	body_mat = ShaderMaterial.new(); body_mat.shader = preload("res://shaders/vc.gdshader")
+	body_mat = ShaderMaterial.new(); body_mat.shader = preload("res://shaders/vc.gdshader"); body_mat.set_shader_parameter("rough", float(chars.infected[0].get("rough", 0.85)))
 
 func set_count(n: int) -> void:
 	sim.set_count(n)
@@ -233,7 +237,7 @@ func set_count(n: int) -> void:
 		var e: Dictionary = sim.inf[infected.size()]; var k: int = int(e.id) % chars.infected.size()
 		if not inf_mesh.has(k): inf_mesh[k] = CharRig.build_mesh(chars.infected[k], false)
 		var r := CharRig.new(); vp.add_child(r); r.setup(chars.infected[k], anim, inf_mesh[k], body_mat, false); infected.append(r)
-	stats.count = n; stats.reset(); update_buttons()
+	stats.count = n; stats.reset(); stats.note("切換隻數"); update_buttons()
 
 # ---------------- 多人介面：輸入 → 房主；事件 → 所有人 ----------------
 @rpc("any_peer", "call_local", "unreliable_ordered")
@@ -263,6 +267,7 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.25); stats.frame(now_ms())
 	if not stats.running and sim.auto and stats.done: sim.auto = false; update_buttons()
 	var hold := (updater != null and updater.is_open()) or fixed   # 更新視窗開著、陰影面板固定照牆：暫停遊戲，不收搖桿
+	if updater != null and updater.is_open() and not stats.had_dialog: stats.had_dialog = true; stats.note("更新視窗")
 	if hold: pad.l = {}; pad.r = {}; my_input.mx = 0.0; my_input.mz = 0.0; my_input.aim = false
 	if not sim.auto and not hold:
 		pad.apply(my_input)
@@ -301,7 +306,7 @@ func _process(dt: float) -> void:
 		label.text = stats.text()
 		if shadow_panel and shadow_panel.visible: layout_hud.call_deferred()
 	if not booted and Engine.get_frames_drawn() > 2:
-		booted = true; stats.load_ms = now_ms()
+		booted = true; stats.load_ms = now_ms(); stats.note("啟動")
 		if OS.has_feature("web"): JavaScriptBridge.eval("window.__READY = true")
 		for a in args():
 			if a.begins_with("--shot="): shot(a.substr(7))
@@ -315,6 +320,13 @@ func set_fixed(on: bool) -> void:
 		var e: Dictionary = sim.inf[0]; e.x = FIX_POS.x + FIX_DIR.x * 3.0 + 0.3; e.z = FIX_POS.y + FIX_DIR.y * 3.0 + 0.3; e.dead = 0.0; e.wind = 0.0; e.moving = false; e.fx = -FIX_DIR.x; e.fz = -FIX_DIR.y
 	else:
 		set_count(fixed_saved)
+
+# 切到背景、回到前景（手機按主畫面鍵、拉下通知、網頁切到別的分頁）：記下來，停頓才知道是不是這個造成的
+func _notification(what: int) -> void:
+	if stats == null: return
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED: stats.note("切到背景")
+		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED: stats.note("回到前景")
 
 func shot(path: String) -> void:   # 雲端自動截圖用：godot -- --shot=檔名 [--wait=秒]
 	var w := 6.0

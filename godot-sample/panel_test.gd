@@ -40,7 +40,7 @@ func _process(dt: float) -> void:
 		step = 5; res.append("固定照遠牆 %s" % g.fixed)
 		tap_btn(func(b): return b.text == "還原預設")
 	elif step == 5 and t > 5.0:
-		res.append("還原預設 %s" % (not sp.vals.bits16 and g.vp.positional_shadow_atlas_size == 2048 and absf(sp.vals.bias - 0.008) < 0.0001 and sp.vals.q == 2))
+		res.append("還原預設 %s" % (not sp.vals.bits16 and g.vp.positional_shadow_atlas_size == 1024 and absf(sp.vals.bias - 0.03) < 0.0001 and sp.vals.q == 0 and not g.vp.positional_shadow_atlas_16_bits))
 		var ok := not res.any(func(x: String): return x.ends_with("false"))
 		print("PANEL %s ｜ %s" % ["通過" if ok else "失敗", "・".join(res)])
 		get_tree().quit(0 if ok else 1)

@@ -73,10 +73,10 @@ function cutMat(m) {
     sh.fragmentShader = 'varying vec3 vWP;\nuniform vec3 uCut;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vWP.y > .2) { vec2 d = vWP.xz - uCut.xy; float fr = dot(d, vec2(.7071)); float la = abs(dot(d, vec2(.7071, -.7071))); if (fr > .25 && fr < 9. && la < 2.2 + fr * .4) discard; }'); };
   m.customProgramCacheKey = () => 'cut'; return m;
 }
-function buildRoom(room, tex) {
+function buildRoom(room, tex, rtex) {
   for (const s of room.static) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(dec(s.p, Float32Array), 3)); g.setAttribute('normal', new THREE.BufferAttribute(dec(s.n, Float32Array), 3)); g.setAttribute('color', new THREE.BufferAttribute(dec(s.c, Float32Array), 3)); g.setIndex(new THREE.BufferAttribute(dec(s.i, Uint32Array), 1));
-    let m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: s.rough, side: THREE.DoubleSide });
+    let m = Q.get('nospec') ? new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: s.rough, metalness: s.metal || 0, side: THREE.DoubleSide });   // nospec：校正用，拿掉高光
     if (s.kind === 'glass') { m.transparent = true; m.opacity = s.opacity; m.depthWrite = false; }
     if (s.kind !== 'solid') m = cutMat(m);
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = s.kind !== 'glass'; mesh.receiveShadow = true; scene.add(mesh);
@@ -86,7 +86,8 @@ function buildRoom(room, tex) {
     g.setAttribute('position', new THREE.Float32BufferAttribute([x0, gd.y, z0, x1, gd.y, z0, x1, gd.y, z1, x0, gd.y, z1], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v0, u1, v0, u1, v1, u0, v1], 2)); g.setIndex([0, 2, 1, 0, 3, 2]);
     const t = tex[k]; t.colorSpace = THREE.SRGBColorSpace; t.flipY = gd.flipY; t.anisotropy = 4;
-    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, roughness: gd.rough })); mesh.receiveShadow = true; scene.add(mesh);
+    const gm = new THREE.MeshStandardMaterial({ map: t, roughness: gd.rough }); if (rtex[k]) { rtex[k].flipY = gd.flipY; gm.roughnessMap = rtex[k]; }
+    const mesh = new THREE.Mesh(g, gm); mesh.receiveShadow = true; scene.add(mesh);
   });
 }
 
@@ -107,7 +108,7 @@ function heroMat(face, cloth) {
     s.fragmentShader = HERO_PARS + s.fragmentShader.replace('#include <color_fragment>', HERO_COLOR); };
   m.customProgramCacheKey = () => 'hero'; return m;
 }
-const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
+const bodyMat = Q.get('nospec') ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
 const geoOf = new Map();
 function charGeo(d) {
   if (geoOf.has(d)) return geoOf.get(d);
@@ -211,10 +212,11 @@ async function boot() {
   const J = u => fetch(u).then(r => r.json()), T = u => new THREE.TextureLoader().loadAsync(u);
   const [room, chars, gl] = await Promise.all([J('pack/room.json'), J('pack/chars.json'), new GLTFLoader().loadAsync('pack/quaternius-ual-anims.glb')]);
   const [face, cloth, ...ground] = await Promise.all([T('pack/maggie-face.webp'), T('pack/maggie-cloth.webp'), ...room.ground.map(g => T('pack/' + g.tex))]);
+  const groundR = await Promise.all(room.ground.map(g => g.rtex ? T('pack/' + g.rtex) : null));
   for (const c of gl.animations) c.tracks = c.tracks.filter(t => !t.name.endsWith('.scale') && (!t.name.endsWith('.position') || /^(root|pelvis)\./.test(t.name)));
   GL = gl; CH = chars; viewH = room.viewH;
   const grid = { ...room.grid, data: dec(room.grid.data, Uint8Array) };
-  buildRoom(room, ground); sim = new Sim(room, grid);
+  buildRoom(room, ground, groundR); sim = new Sim(room, grid);
   maggie = makeChar(chars.maggie, gl, heroMat(face, cloth)); makeGun(maggie);
   input = bindInput($('pad'), canvas);
   for (const b of document.querySelectorAll('[data-n]')) b.onclick = () => setCount(+b.dataset.n);
