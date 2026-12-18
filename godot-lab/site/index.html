@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>零號病例 Godot 版</title>
+<style>
+body { margin: 0; padding: 24px; background: #121216; color: #e8e4dc; font: 18px/1.6 sans-serif; }
+h1 { font-size: 24px; margin: 0 0 16px; }
+a.btn { display: block; margin: 12px 0; padding: 16px; border-radius: 8px; background: #3a2a22; color: #ffd9b0; text-decoration: none; font-size: 20px; }
+small { color: #9a958c; }
+</style>
+</head>
+<body>
+<h1>零號病例 Godot 版（搬遷中）</h1>
+<a class="btn" href="lab/zerocase-lab.apk">實驗 APK：手電筒最小場景＋打光實驗</a>
+<small>版本：<span id="v">讀取中</span>。實驗 APK 的套件是 io.github.ryoushiro0329.zerocase.lab，跟正式版分開，可以同時裝。</small>
+<script>
+fetch('lab/version.txt', {cache: 'no-store'}).then(r => r.text()).then(t => { document.getElementById('v').textContent = t.trim(); }).catch(() => { document.getElementById('v').textContent = '讀不到'; });
+</script>
+</body>
+</html>
