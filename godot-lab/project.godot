@@ -1,11 +1,16 @@
-; 手電筒最小場景（搬遷計畫 8.2）：只用引擎內建的燈與材質，不放任何自己寫的著色器
+; 零號病例 Godot 實驗（搬遷計畫開工前的實驗場景）：手電筒最小場景、打光實驗
 config_version=5
 
 [application]
 
-config/name="零號病例 手電筒最小場景"
-run/main_scene="res://main.tscn"
+config/name="零號病例 實驗"
+run/main_scene="res://menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
+config/project_settings_override="user://renderer.cfg"
+
+[autoload]
+
+Hud="*res://hud.gd"
 
 [display]
 
@@ -13,11 +18,16 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/handheld/orientation=4
 
+[gui]
+
+theme/custom_font="res://ui_font.tres"
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 renderer/rendering_method.web="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/16_bits=false
 lights_and_shadows/positional_shadow/soft_shadow_filter_quality=0
 lights_and_shadows/positional_shadow/soft_shadow_filter_quality.mobile=0

@@ -34,6 +34,9 @@ var flash: SpotLight3D
 var moon: DirectionalLight3D
 var base: OmniLight3D
 var body: MeshInstance3D
+var body_mat: StandardMaterial3D
+var body_mode := 0   # 0 顯示、1 半透明、2 隱藏
+const BODY_MODES := ["顯示", "半透明", "隱藏"]
 var view: TextureRect
 var info: Label
 var result: Label
@@ -71,7 +74,7 @@ func _ready() -> void:
 # ---------------- 畫面：低解析度子視窗 → 整數倍放大（同樣品，但沒有後製） ----------------
 func build_view() -> void:
 	vp = SubViewport.new()
-	vp.use_hdr_2d = true
+	vp.use_hdr_2d = false   # 不能開：Mobile 渲染開了整片偏暗（見 lighting/main.gd）
 	vp.msaa_3d = Viewport.MSAA_DISABLED
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.positional_shadow_atlas_size = 1024
@@ -106,11 +109,7 @@ func build_view() -> void:
 	add_child(view)
 
 func resize() -> void:
-	var w := get_viewport().get_visible_rect().size
-	var k: int = maxi(1, roundi(minf(w.x, w.y) / PIXN))
-	vp.size = Vector2i(int(w.x / k), int(w.y / k))
-	view.position = Vector2.ZERO
-	view.size = Vector2(vp.size) * k
+	Hud.fit_view(vp, view, PIXN)
 
 # ---------------- 房間：牆、柱子都是有厚度的封閉方塊（內建 BoxMesh，三角形方向正確） ----------------
 func box(size: Vector3, center: Vector3, col := Color(0.8, 0.8, 0.8)) -> MeshInstance3D:
@@ -148,9 +147,9 @@ func build_room() -> void:
 	cm.radius = 0.25
 	cm.height = 1.7
 	body.mesh = cm
-	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Color(0.5, 0.5, 0.55)
-	body.material_override = bm
+	body_mat = StandardMaterial3D.new()
+	body_mat.albedo_color = Color(0.5, 0.5, 0.55)
+	body.material_override = body_mat
 	vp.add_child(body)
 
 # ---------------- 燈：參數同樣品，但亮度、衰減、光錐全部交給引擎算 ----------------
@@ -181,6 +180,14 @@ func build_lights() -> void:
 	base.omni_attenuation = 0.0
 	base.shadow_enabled = false
 	vp.add_child(base)
+
+# 麥琪的替身：顯示、半透明（看得到身後，影子照樣有）、隱藏（連影子也沒有）
+func set_body(m: int) -> void:
+	body_mode = m
+	body.visible = m != 2
+	body_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if m == 1 else BaseMaterial3D.TRANSPARENCY_DISABLED
+	body_mat.albedo_color.a = 0.3 if m == 1 else 1.0
+	update_info()
 
 func set_variant(v: String) -> void:
 	variant = v
@@ -240,8 +247,10 @@ func measure() -> Vector2:
 	if t > flash.spot_range: return Vector2(-2, mean)
 	var hit := flash.global_position + dir * t
 	# 鏡頭看不看得到這個點：方塊和麥琪的替身（用外框近似）都可能擋住
-	var body_box := AABB(body.position - Vector3(0.25, 0.85, 0.25), Vector3(0.5, 1.7, 0.5))
-	if ray_hit(hit - dir * 0.005, CAMDIR.normalized(), [body_box]) < INF: return Vector2(-1, mean)
+	# 麥琪半透明或隱藏時，看得到她身後，就不把她算進去
+	var occ: Array[AABB] = []
+	if body_mode == 0: occ.append(AABB(body.position - Vector3(0.25, 0.85, 0.25), Vector3(0.5, 1.7, 0.5)))
+	if ray_hit(hit - dir * 0.005, CAMDIR.normalized(), occ) < INF: return Vector2(-1, mean)
 	var px := cam.unproject_position(hit)
 	var best := 0
 	for yy in range(-2, 3):
@@ -290,45 +299,31 @@ func gpu_line() -> String:
 
 func update_info() -> void:
 	if info:
-		info.text = "手電筒最小場景・燈組 %s：%s\n位置 %d／%d，朝 %.0f°（0＝東、270＝北）\n%s" % [variant, VARIANTS[variant], pos_i + 1, POSITIONS.size(), angle, gpu_line()]
+		info.text = "手電筒最小場景・燈組 %s：%s\n位置 %d／%d，朝 %.0f°（0＝東、270＝北）・麥琪：%s" % [variant, VARIANTS[variant], pos_i + 1, POSITIONS.size(), angle, BODY_MODES[body_mode]]
 
 func build_ui() -> void:
-	# 中文字用系統字型（安卓內建 Noto CJK）：實驗場景不放字型檔
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Noto Sans CJK TC", "Noto Sans TC", "WenQuanYi Zen Hei", "sans-serif"])
-	theme = Theme.new()
-	theme.default_font = font
 	var box := VBoxContainer.new()
 	box.position = Vector2(12, 12)
+	box.custom_minimum_size = Vector2(700, 0)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
-	info = Label.new()
+	info = Hud.label("")
 	box.add_child(info)
-	var row := HBoxContainer.new()
+	var row := HFlowContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(row)
 	var defs := [
 		["手電筒轉一圈", func(): spin16()],
 		["換位置", func(): pos_i = (pos_i + 1) % POSITIONS.size(); place(POSITIONS[pos_i], angle); update_info()],
 		["換燈組", func(): set_variant({"A": "B", "B": "C", "C": "A"}[variant]); place(POSITIONS[pos_i], angle)],
+		["麥琪：顯示／半透明／隱藏", func(): set_body((body_mode + 1) % 3)],
 		["全部掃描", func(): sweep(["A", "B", "C"], range(POSITIONS.size()), 5.0, "user://flashlight_sweep.csv")],
 	]
 	for d: Array in defs:
-		var b := Button.new()
-		b.text = d[0]
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(0, 56)
-		b.add_theme_font_size_override("font_size", 24)
 		var cb: Callable = d[1]
-		b.pressed.connect(func(): if not busy: cb.call())
-		row.add_child(b)
-	result = Label.new()
-	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result.custom_minimum_size = Vector2(700, 0)
+		Hud.button(row, d[0], func(): if not busy: cb.call())
+	result = Hud.label("")
 	box.add_child(result)
-	for l: Label in [info, result]:
-		l.add_theme_font_size_override("font_size", 20)
-		l.add_theme_color_override("font_outline_color", Color.BLACK)
-		l.add_theme_constant_override("outline_size", 6)
 
 # 16 個方向各照一次，每個方向停一下讓人看得到
 func spin16() -> void:

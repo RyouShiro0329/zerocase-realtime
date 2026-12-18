@@ -1,17 +1,22 @@
 # Godot 實驗場景
 
-搬遷計畫（`docs/proposals/PLAN_godot_migration.md`）開工前的實驗，每個資料夾是一個獨立的小 Godot 4.8 專案。正式專案之後放在 `godot/`，兩邊不共用檔案。
+搬遷計畫（`docs/proposals/PLAN_godot_migration.md`）開工前的實驗。這個資料夾是一個獨立的小 Godot 4.8 專案，正式專案之後放在 `godot/`，兩邊不共用檔案。
 
-| 資料夾 | 內容 |
+| 場景 | 內容 |
 |---|---|
-| `flashlight/` | 手電筒最小場景（計畫 8.2）：只用引擎內建的燈與材質，自動把手電筒在 13 個位置各轉一圈，檢查正中央照到的點亮不亮 |
+| `menu.tscn` | 選單：選場景；切換下次開啟用相容模式或 Mobile 渲染（寫進 `user://renderer.cfg`，關掉 App 再開才生效） |
+| `flashlight/` | 手電筒最小場景（計畫 8.2）：只用引擎內建的燈與材質，在 13 個位置各轉一圈，檢查手電筒正中央照到的點亮不亮；麥琪可切顯示、半透明、隱藏 |
+| `lighting/` | 打光實驗（計畫 8.3）：早餐廳大小的房間、月光、手電筒、營火、20 個走動的感染者替身；「疊加檢查」量燈一起開時有沒有偏亮 |
 
-雲端執行（要先照設定腳本裝好 Godot）：
+每個畫面右上角都有每秒張數、渲染方式、顯示晶片（`hud.gd`）。
+
+雲端執行（設定腳本已裝好 Godot；Mobile 渲染要先 `apt-get install -y mesa-vulkan-drivers`，但雲端的軟體 Vulkan 結果不可靠，只當能不能跑的檢查）：
 
 ```bash
-cd godot-lab/flashlight
+cd godot-lab
 godot --headless --import
-xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -- --sweep --step=1 --out=結果.csv
+xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . res://flashlight/main.tscn -- --sweep --step=1 --out=結果.csv
+xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . res://lighting/main.tscn -- --check
 ```
 
-最後一行印出 `SWEEP 掃描完成：…，不亮 N 次`，接著每一個不亮的方向印一行 `DARK`。雲端是軟體繪圖，手機的顯示晶片要另外在手機上跑。
+匯出 APK：`bash godot-lab/build.sh`（套件 `io.github.ryoushiro0329.zerocase.lab`，跟正式版分開；用正式簽章，找不到就停）。
