@@ -20,3 +20,5 @@ xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path .
 ```
 
 匯出 APK：`bash godot-lab/build.sh`（套件 `io.github.ryoushiro0329.zerocase.lab`，跟正式版分開；用正式簽章，找不到就停）。
+
+發布：`bash godot-lab/publish.sh`，放到成品倉庫 `RyouShiro0329/zerocase-play`（網站 https://ryoushiro0329.github.io/zerocase-play/ ，首頁在 `site/`）。主人 2026-12-18 決定這個成品倉庫每次發布只留最新一個 commit、可以強制推送到 main；**只限這個成品倉庫，其他倉庫一律不准強制推送**。工具推完會等網站上的版本號更新才算完成。

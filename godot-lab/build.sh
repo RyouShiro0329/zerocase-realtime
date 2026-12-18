@@ -26,4 +26,5 @@ rm -f build_info.txt
 CERT="$("$A"/build-tools/36.1.0/apksigner verify --print-certs "$OUT" | grep -m1 'SHA-256 digest' | awk '{print $NF}')"
 [ "${CERT:0:8}" = "2cc34a50" ] || { echo "簽章不是正式那一把（$CERT）"; exit 1; }
 "$A"/build-tools/36.1.0/aapt2 dump badging "$OUT" | grep -E "^package:" 
+printf '%s・版本代碼 %s・%s\n' "$COMMIT" "$CODE" "$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')" > "${OUT%.apk}.version.txt"   # 發布時放到網站上
 echo "完成：$OUT（版本代碼 $CODE，$COMMIT，$(du -h "$OUT" | cut -f1)）"
