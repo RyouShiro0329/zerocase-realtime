@@ -7,6 +7,7 @@ const OVR := "user://renderer.cfg"
 var note: Label
 
 func _ready() -> void:
+	Hud.ensure()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := ColorRect.new()
 	bg.color = Color(0.06, 0.06, 0.08)
@@ -38,6 +39,15 @@ func _ready() -> void:
 	note.add_theme_font_size_override("font_size", 20)
 	box.add_child(note)
 	show_note("")
+	for a in OS.get_cmdline_user_args():   # 雲端截圖
+		if a.begins_with("--shot="):
+			await get_tree().create_timer(1.0).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(a.substr(7))
+			get_tree().quit()
+			return
+	# 真的畫出來一陣子才算開機成功。計時器掛在整個 App 上、不掛在選單：馬上點進別的場景也會確認
+	if Engine.has_meta("pack_store"): get_tree().create_timer(0.5).timeout.connect(Callable(Engine.get_meta("pack_store"), "confirm"))
 
 func add_btn(parent: Control, text: String, cb: Callable) -> void:
 	var b := Button.new()
@@ -62,9 +72,9 @@ func set_next(m: String) -> void:
 
 func show_note(extra: String) -> void:
 	var nm := {"gl_compatibility": "相容模式", "mobile": "Mobile 渲染"}
-	note.text = "現在：%s。下次開啟：%s。\n%s\n開 Mobile 渲染後如果打不開或一直閃退：到手機的「設定 → 應用程式 → 零號病例 實驗 → 儲存空間 → 清除資料」，就會回到相容模式。" % [
-		Hud.renderer_name(), nm.get(next_method(), next_method()), extra]
+	note.text = "現在：%s。下次開啟：%s。\n%s\n開 Mobile 渲染後如果打不開或一直閃退：到手機的「設定 → 應用程式 → 零號病例 實驗 → 儲存空間 → 清除資料」，就會回到相容模式。\n更新：%s" % [
+		Hud.renderer_name(), nm.get(next_method(), next_method()), extra, Engine.get_meta("pack_status", "沒有檢查")]
 
 func build_info() -> String:
-	var f := FileAccess.open("res://build_info.txt", FileAccess.READ)
-	return f.get_as_text().strip_edges() if f else "雲端開發中"
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://build_info.json")) if FileAccess.file_exists("res://build_info.json") else null
+	return "%s・%d" % [d.name, d.code] if d is Dictionary else "雲端開發中"

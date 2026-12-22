@@ -29,6 +29,7 @@ var btns := {}
 var result: Label
 
 func _ready() -> void:
+	Hud.ensure()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	build_view()
 	build_room()

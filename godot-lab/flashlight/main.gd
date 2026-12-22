@@ -47,6 +47,7 @@ var angle := 0.0
 var boxes: Array[AABB] = []   # 場景裡每個方塊的範圍：用來算手電筒正中央那條光線打到哪裡
 
 func _ready() -> void:
+	Hud.ensure()
 	build_view()
 	build_room()
 	build_lights()

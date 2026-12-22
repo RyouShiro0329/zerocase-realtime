@@ -15,7 +15,7 @@ small { color: #9a958c; }
 <body>
 <h1>零號病例 Godot 版（搬遷中）</h1>
 <a class="btn" href="lab/zerocase-lab.apk">實驗 APK：手電筒最小場景＋打光實驗</a>
-<small>版本：<span id="v">讀取中</span>。實驗 APK 的套件是 io.github.ryoushiro0329.zerocase.lab，跟正式版分開，可以同時裝。</small>
+<small>版本：<span id="v">讀取中</span>。實驗 APK 的套件是 io.github.ryoushiro0329.zerocase.lab，跟正式版分開，可以同時裝。<br>裝好這一版之後，有新版時打開 App 會跳出提示，按「更新」就好，不用再回來下載。</small>
 <script>
 fetch('lab/version.txt', {cache: 'no-store'}).then(r => r.text()).then(t => { document.getElementById('v').textContent = t.trim(); }).catch(() => { document.getElementById('v').textContent = '讀不到'; });
 </script>
