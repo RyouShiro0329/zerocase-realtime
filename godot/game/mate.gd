@@ -12,6 +12,11 @@ var away := false               # 斷線了：站在原地，感染者不理他
 var out := false                # 死亡，只能看
 var up_t := 0.0                 # 剛被救起來：這幾秒不信他舊的「倒下」
 var help := false               # 正在救人
+var lay := 0                    # 躺在哪裡（Lie.code），0＝站著
+var slept := false              # 睡著了（房主才知道準不準：他睡著、醒來都會說一聲）
+var nap := false                # 睡的是小睡：有東西走近就醒
+var ch := {}                    # 他最近一次躺下時的角色，全隊都躺下時一起存
+var here := false               # 他的遊戲載入好了
 var net_at := Vector2.INF
 var net_dir := Vector2.RIGHT
 var net_vel := Vector2.ZERO
@@ -28,6 +33,7 @@ func _init(i: int, who: String, name_: String) -> void:
 	vit = Body.new()
 	needs.vit = vit
 	View.beam(torch)
+	torch.top_level = true   # 躺下時人會轉，燈不跟著轉
 	torch.shadow_caster_mask = 0xFFFFF & ~layer
 	add_child(torch)
 
@@ -49,10 +55,10 @@ static func brief(p: Player, gone := false) -> Array:   # 我（或房主自己�
 	var v := p.vit
 	var a := p.arms
 	var f := RUN * int(p.running) | SNEAK * int(p.sneak) | LIGHT * int(p.light) | AIM * int(a.on) | DEAD * int(v.dead) | OUT * int(gone) | WORK * int(not v.doing.is_empty()) | PUNCH * int(a.punch_t > 0.0) | HURT * int(v.hurt_t > 0.35) | LOAD * int(a.rel > 0.0) | HELP * int(v.doing.get("id", "") == "revive")
-	return [PackedInt32Array([roundi(p.at.x * 100), roundi(p.at.y * 100), roundi(p.dir.angle() * 1000), roundi(p.vel.x * 100), roundi(p.vel.y * 100), f, v.hp, v.hp_max]), a.bag.firearm if a.bag.hand == "gun" else a.bag.melee]
+	return [PackedInt32Array([roundi(p.at.x * 100), roundi(p.at.y * 100), roundi(p.dir.angle() * 1000), roundi(p.vel.x * 100), roundi(p.vel.y * 100), f, v.hp, v.hp_max, p.bunk.code if p.bunk and not p.needs.sleep.is_empty() else 0]), a.bag.firearm if a.bag.hand == "gun" else a.bag.melee]
 
 func take(a: Array) -> void:
-	if a.size() != 2 or not a[0] is PackedInt32Array or a[0].size() != 8 or not a[1] is String: return
+	if a.size() != 2 or not a[0] is PackedInt32Array or a[0].size() != 9 or not a[1] is String: return
 	raw = a
 	var q: PackedInt32Array = a[0]
 	net_at = Vector2(q[0], q[1]) / 100.0
@@ -73,6 +79,7 @@ func take(a: Array) -> void:
 	arms.rel = 0.5 if f & LOAD > 0 else 0.0
 	vit.hp = q[6]
 	vit.hp_max = maxi(1, q[7])
+	lay = q[8]
 	var g := arms.bag
 	if Items.gun(a[1]):
 		g.firearm = a[1]
@@ -85,6 +92,11 @@ func put(p: Vector2) -> void:   # 換樓層：直接站到新的地方
 	at = p
 	net_at = p
 	net_vel = Vector2.ZERO
+	lay = 0
+	bunk = null
+	lying = 0.0
+	needs.sleep = {}
+	slept = false
 
 func follow(dt: float, lv: Level) -> void:   # 兩包之間照原本的方向繼續走，新的到了再慢慢靠過去
 	net_t += dt
@@ -93,6 +105,10 @@ func follow(dt: float, lv: Level) -> void:   # 兩包之間照原本的方向繼
 	vit.hurt_t = maxf(0.0, vit.hurt_t - dt)
 	visible = not out
 	if net_at == Vector2.INF: return
+	if lay == 0: needs.sleep = {}
+	elif needs.sleep.is_empty():
+		needs.sleep = {"closing": true}
+		lie(Lie.make(lv, net_at, lay, rig.hip().y))
 	var moving := net_t < 0.6 and not away
 	if moving: net_at = lv.move(net_at, net_vel * dt, RADIUS)
 	var v := net_at - at
@@ -108,10 +124,7 @@ func follow(dt: float, lv: Level) -> void:   # 兩包之間照原本的方向繼
 func draw(dt: float, lv: Level, lit: bool) -> void:
 	show_body(dt)
 	torch.visible = lit and light and not vit.dead and not out
-	if not torch.visible: return
-	var o := View.flash_back(self, lv)
-	torch.position = Vector3(0, 0.78, o)
-	torch.basis = Basis.looking_at(Vector3(0, -0.58, 4.0 - o))
+	if torch.visible: View.shine(torch, self, lv)
 
 func shines(p: Vector2) -> bool:   # 他的手電筒照不照得到那裡
 	var l := at.distance_to(p)

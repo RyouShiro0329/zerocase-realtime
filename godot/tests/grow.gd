@@ -1,7 +1,7 @@
 extends SceneTree
 # 屬性、經驗、升級、建立倖存者的檢查，不開畫面。
 # 用法：node godot/tests/grow_ops.cjs /tmp/grow.json; godot --headless --path godot -s tests/grow.gd -- --ops=/tmp/grow.json
-# 一、和舊版的模組逐項比對　二、屬性真的有接到遊戲裡（時間、傷害、生命、背包）　三、經驗從哪裡來　四、開局物品　五、存檔（也讀得進第 4 段以前的）
+# 一、和舊版的模組逐項比對　二、屬性真的有接到遊戲裡（時間、傷害、生命、背包）　三、經驗從哪裡來　四、開局物品　五、存檔（也讀得進第 4 段以前的）　六、頭像、裝置編號、隊友那一筆存檔
 var fails := 0
 var msgs: Array = []
 var lv: Level
@@ -24,6 +24,7 @@ func _initialize() -> void:
 	earning()
 	loadout()
 	saves()
+	faces()
 	print("屬性與升級 全部通過" if fails == 0 else "屬性與升級 有 %d 項失敗" % fails)
 	quit(mini(fails, 1))
 
@@ -286,3 +287,51 @@ func saves() -> void:
 	f.close()
 	ok("配好的角色留在手機上；檔案壞掉就當成沒配過", r.name == "甲" and r.st.int == 5 and r.items == {"pot": 1} and Build.read() == Build.normal(null), r)
 	DirAccess.remove_absolute(Build.path)
+
+func faces() -> void:
+	Avatar.path = "user://avatar_test.jpg"
+	Avatar.put([])
+	ok("沒選過頭像：用預設的", Avatar.mine().is_empty() and Avatar.face() == load("res://pack/face.webp"))
+	var img := Image.create_empty(400, 300, false, Image.FORMAT_RGB8)   # 上半白、下半紅，左右兩邊藍（要被切掉）
+	img.fill(Color.BLUE)
+	img.fill_rect(Rect2i(50, 0, 300, 150), Color.WHITE)
+	img.fill_rect(Rect2i(50, 150, 300, 150), Color.RED)
+	var look := func(b: PackedByteArray) -> String:   # 上、右、下、左各是什麼顏色
+		var t := Avatar.tex(b)
+		if t == null: return "打不開"
+		var i := t.get_image()
+		var o := ""
+		for q: Vector2i in [Vector2i(48, 8), Vector2i(88, 48), Vector2i(48, 88), Vector2i(8, 48)]:
+			var k := i.get_pixelv(q)
+			o += "藍" if k.r < 0.5 else "白" if k.g > 0.7 else "紅" if k.g < 0.3 else "半"
+		return o
+	var jpg := img.save_jpg_to_buffer(0.95)
+	var got := [look.call(Avatar.shrink(jpg)), look.call(Avatar.shrink(img.save_png_to_buffer())), look.call(Avatar.shrink(img.save_webp_to_buffer()))]
+	ok("JPG、PNG、WebP 都能當頭像，取中間的正方形", got.all(func(x): return x[0] == "白" and x[2] == "紅" and not "藍" in x), got)
+	var side := []
+	for turn: int in [1, 3, 6, 8]:   # 照片檔頭寫著要轉幾度
+		var exif := PackedByteArray([0xFF, 0xE1, 0, 34]) + "Exif".to_ascii_buffer() + PackedByteArray([0, 0, 0x4D, 0x4D, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, turn, 0, 0, 0, 0, 0, 0])
+		var o: String = look.call(Avatar.shrink(jpg.slice(0, 2) + exif + jpg.slice(2)))
+		side.append(range(4).find_custom(func(i): return o[i] == "白" and o[(i + 2) % 4] == "紅"))   # 白的在哪一邊（另外兩邊剛好在交界上，不看）
+	ok("手機躺著存的照片會轉正", side == [0, 2, 1, 3], side)
+	var rng := RandomNumberGenerator.new()
+	var noise := Image.create_empty(300, 300, false, Image.FORMAT_RGB8)
+	for y in 300: for x in 300: noise.set_pixel(x, y, Color(rng.randf(), rng.randf(), rng.randf()))
+	var big := Avatar.shrink(noise.save_png_to_buffer())
+	ok("再花的圖也壓得進 %d 個位元組" % Avatar.MAX, big.size() <= Avatar.MAX and Avatar.valid(big), big.size())
+	var huge := big.duplicate()   # 檔頭改寫成 65535×65535：不能真的打開
+	for i in range(2, 700): if huge[i] == 0xFF and huge[i + 1] in [0xC0, 0xC2]: for k in range(5, 9): huge[i + k] = 0xFF
+	ok("檔頭寫著超大張的不打開", Avatar.sized(big) == Vector2i(96, 96) and Avatar.sized(huge) == Vector2i(65535, 65535) and not Avatar.valid(huge), Avatar.sized(huge))
+	ok("不是圖片、大小不對、別人亂送的都不收", Avatar.shrink("這不是圖片，只是一段字。".to_utf8_buffer()).is_empty() and [null, 5, "x", PackedByteArray(), jpg, jpg.slice(0, 300)].all(func(x): return not Avatar.valid(x)))
+	Avatar.put(big)
+	Avatar.own = null
+	ok("存在這支手機，下次打開還在；可以改回預設的", Avatar.mine() == big)
+	Avatar.put([])
+	Avatar.own = null
+	ok("改回預設的以後檔案也刪掉", Avatar.mine().is_empty() and not FileAccess.file_exists(Avatar.path))
+	Save.id = ""
+	var dev := Save.dev()
+	Save.id = ""
+	ok("裝置編號第一次隨機產生，之後都一樣（%d 個字）" % dev.length(), Save.is_dev(dev) and Save.dev() == dev and not Save.is_dev("d/../x") and not Save.is_dev(""))
+	var one := {"f": "hotel_3f", "x": 1.0, "z": 2.0, "vit": {}, "needs": {}, "stats": {}, "bag": {}}
+	ok("隊友那一筆存檔缺東西就當成沒有", not Save.mate(one).is_empty() and [null, 3, {}, one.merged({"x": "1"}, true), one.merged({"bag": 0}, true)].all(func(x): return Save.mate(x).is_empty()))

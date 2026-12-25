@@ -69,6 +69,8 @@ func _init(p := Vector2.ZERO, name_ := "") -> void:
 func say_name(text: String) -> String: return label + text
 func noticed(b: Battle) -> bool: return seen if who == b.me else at.distance_to(who.at) <= Fog.FAR and Fog.in_view(who.at, who.dir, at) and b.lv.los(who.at, at)   # 牠盯著的那個人看不看得到牠
 
+func stirs(p: Player) -> bool: return not dead and at.distance_to(p.at) <= Needs.d.rest.napWake and (state == "chase" or speed > 0.05)   # 會不會吵醒小睡的人
+
 # ---------------- 察覺 ----------------
 func alert_to(p: Vector2) -> void:
 	if dead or puppet or state == "chase": return

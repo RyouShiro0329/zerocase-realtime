@@ -2,7 +2,9 @@ class_name Guest
 extends Crew
 # 隊友：自己的動作馬上有反應，要改變世界的都送給房主，等房主說了算。感染者照房主送來的走（Foe.obey、echo）。
 var waiting := true            # 還沒收到第一層
-var claims := {}               # 搜完、撿完，等房主說是不是我的 "spot3" → 拿到要做的事
+var mine: Variant = null       # 房主還給我的角色；空的＝用新的，null＝還沒收到
+var goal := 0.0                # 房主的時鐘：快轉時跟著跳
+var claims := {}               # 搜完、撿完、要躺下，等房主說是不是我的 "spot3" → 拿到要做的事
 var held := -1                 # 被哪一隻抱住
 var cut := 0.0                 # 多久沒聽到房主
 var cut_card := false
@@ -10,10 +12,10 @@ var exit_said := false
 var boss: Mate:
 	get: return mates.get(net.host_id)
 
-func begin() -> bool:
-	super()
+func begin(save: Dictionary) -> bool:
+	super(save)
 	ask(["here"])
-	while waiting:
+	while waiting or mine == null:
 		if over: return false
 		var l: Net.Link = net.links.get(net.host_id)
 		if l == null or l.silence() > 40.0:   # 進遊戲的時候房主就不見了
@@ -21,19 +23,28 @@ func begin() -> bool:
 			return false
 		g.ui.black_text.text = "等房主…"
 		await g.get_tree().process_frame
-	Build.apply(Build.now, me, g.loot)
-	me.arms.bag.add(REV.item)
+	if mine.is_empty(): Build.apply(Build.now, me, g.loot)
+	else:
+		g.wear(mine, mine.bag)
+		me.stats.name = net.my_name   # 名字照這次取的
+		say("你接回了上次的角色。", Ui.OK)
+	kit()
 	return true
 
-func early(m: Array) -> bool: return waiting and m[0] == "floor" or m[0] in ["over", "end"]
+func early(m: Array) -> bool: return waiting and m[0] == "floor" or m[0] in ["you", "over", "end"]
 
 func ask(m: Array) -> void: if not over: net.send(net.host_id, m)
 func spread(m: Array, _but := "") -> void: if not over: net.hint(net.host_id, m)
 func post() -> void: if not waiting: net.show(net.host_id, [fn, Mate.brief(me, out)])
 
 func glimpse(_from: String, v: Variant) -> void:
-	if not v is Array or v.size() != 4 or v[0] != fn or waiting: return
-	if absf(now - v[1]) > 20.0: now = v[1]   # 時間以房主為準
+	if not v is Array or v.size() != 6 or v[0] != fn or waiting: return
+	goal = v[1]
+	ff = v[4]
+	lay = v[5]
+	if not ff and absf(now - goal) > 20.0:   # 時間以房主為準
+		if me.needs.sleep.is_empty(): me.needs.now += goal - now   # 醒著的時候對時（剛從背景回來）：跳過的那一段不會餓、不會累
+		now = goal
 	var a: PackedInt32Array = v[2]
 	for i in mini(lv.foes.size(), a.size() / 6): lv.foes[i].obey(a, i * 6, self)
 	for id: String in v[3]: if mates.has(id): mates[id].take(v[3][id])
@@ -76,6 +87,13 @@ func handle(_from: String, m: Array) -> void:
 		"groan": if m[1] == fn: groan(m[2], m[3])
 		"thud": if m[1] == fn: thud(m[2], m[3], m[4], m[5])
 		"say": say(m[1], m[2])
+		"you": mine = Save.mate(m[1])
+		"wake": me.needs.rise(true, m[1])
+		"lie":
+			var done: Callable = claims.get("lie" + str(m[2]), Callable())
+			claims.erase("lie" + str(m[2]))
+			if m[1] == fn and done.is_valid(): done.call({}) if m[3] else say("慢了一步，那個位子有人了。", Ui.WARN)
+		"saved": g.ui.sleep.saved = "（房主的手機存好檔了）" if m[1] else "（房主的手機存檔失敗了）"
 		"xp": me.stats.gain(m[1])
 		"hurt": me.vit.hurt(m[1], m[2])
 		"bleed": me.vit.start_bleed()
@@ -108,7 +126,12 @@ func arrive(m: Array) -> void:
 	held = -1
 	if me.vit.grab > 0.0: me.vit.let_go()
 	if me.vit.doing.get("id", "") == "revive": me.vit.doing = {}
+	me.needs.rise(false, "隊伍要移動了，你被叫了起來。")
+	me.bunk = null
+	me.lying = 0.0
+	ff = false
 	now = m[6]
+	goal = now
 	if waiting:
 		g.levels[m[2]].unpack(m[5])
 		g.use_floor(m[2], m[3])
@@ -123,8 +146,13 @@ func arrive(m: Array) -> void:
 	if net.me in m[7]: pass_away()
 
 # ---------------- 每張畫面 ----------------
+func resting() -> bool: return ff and now < goal and (me.needs.asleep() or me.vit.dead)   # 快轉到房主的時鐘為止
+func slept(on: bool) -> void: ask(["slept", fn, me.needs.sleep.kind == "nap", g.body(true)] if on else ["woke", fn])
+
 func pulse(dt: float) -> void:
+	Sfx.mute = ff   # 快轉時只聽得到撞門、破門聲
 	super(dt)
+	Sfx.mute = false
 	if over: return
 	var l: Net.Link = net.links.get(net.host_id)
 	cut = l.silence() if l and not waiting else 0.0

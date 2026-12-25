@@ -122,14 +122,16 @@ func tick(dt: float, me: Player, lv: Level, shake := 0.0, own := true) -> void: 
 	post.set_shader_parameter("u_shut", shut)
 	Mats.put("u_me", me.at)
 	flash.visible = own and me.light and not me.vit.dead
-	# 手電筒貼著牆時光源往後退，不然會伸進牆裡、整片變黑（照 main.js 的 flashAt）
-	var o := flash_back(me, lv)
-	flash.position = Vector3(me.at.x + me.dir.x * o, 0.78, me.at.y + me.dir.y * o)
+	shine(flash, me, lv)
+
+static func shine(l: SpotLight3D, me: Player, lv: Level) -> void:   # 手電筒擺在哪、照哪裡（隊友的也是）
+	var o := flash_back(me, lv)   # 貼著牆時光源往後退，不然會伸進牆裡、整片變黑（照 main.js 的 flashAt）
+	l.position = Vector3(me.at.x + me.dir.x * o, 0.78, me.at.y + me.dir.y * o)
 	var to := Vector3(me.at.x + me.dir.x * 4.0, 0.2, me.at.y + me.dir.y * 4.0)
 	var k := smoothstep(0.0, 1.0, me.lying) if me.bunk and not me.bunk.floor_ else 0.0   # 躺床：手電筒放在床邊照著人，不然光從頭上過去，看不到自己。離得近，光要調弱
 	if k > 0.0: to = to.lerp(Vector3(me.bunk.hip.x, me.bunk.top, me.bunk.hip.y), k)
-	flash.light_energy = FLASH * lerpf(1.0, 0.16, k)
-	flash.look_at(to)
+	l.light_energy = FLASH * lerpf(1.0, 0.16, k)
+	l.look_at(to)
 
 static func beam(l: SpotLight3D) -> void:   # 手電筒（隊友的也是同一種）
 	l.light_color = Color8(0xff, 0xf1, 0xdc)

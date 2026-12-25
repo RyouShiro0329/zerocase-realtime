@@ -18,9 +18,10 @@
 | `game/net.gd`、`wire.gd` | 連線的傳輸層：開房、加入、保證送達、Firebase 轉送與 WebRTC 直連互換、斷線重連；HTTP 與即時推送。不懂遊戲規則 |
 | `game/crew.gd`、`host.gd`、`guest.gd` | 一起玩的規則：兩邊共用的（隊友名單、倒下、急救、觀戰）；房主（結算、感染者挑人、把世界的變動送出去）；隊友（動作送給房主，照房主說的改）。訊息種類都在這兩個檔的 `handle` |
 | `game/mate.gd`、`room_ui.gd` | 隊友在這支手機上的樣子；房間頁（房號、名單、數字鍵盤） |
+| `game/avatar.gd`、`lie.gd` | 頭像：選圖片、縮小、檢查別人傳來的；躺在床、沙發、地板上的位置與動作，每一款睡得下幾個人 |
 | `game/stats.gd`、`build.gd` | 角色的名字、五項屬性、經驗與等級，所有「快幾成、強幾成」都問 `Stats`；建立倖存者的點數與開局物品。數值在 `pack/grow.res`（轉檔時讀舊版 `src/stats.js`、`xp.js`、`build.js`、`charui.js`） |
 | `game/create_ui.gd`、`char_ui.gd` | 建立倖存者（主頁點「倖存者」）；角色頁（上方列「角色」，加點） |
-| `game/save.gd` | 存檔：躺下那一刻存一份；加新欄位時讀的地方要給預設值 |
+| `game/save.gd` | 存檔：躺下那一刻存一份；加新欄位時讀的地方要給預設值。單人和開房間共用一份，`team` 放隊友的角色（用裝置編號認人） |
 | `game/bag_ui.gd`、`pick_ui.gd`、`equip_ui.gd`、`bag_grid.gd` | 背包頁、撿東西頁、裝備頁、共用的格子 |
 | `game/ui.gd`、`plate.gd` | 共同樣式：顏色、字型、整頁的骨架（`Ui.page`）、量表、頭像；按鈕與面板的底（漸層、內陰影、細框）。樣子照 `docs/DESIGN.md` 與舊版 `tpl.html`，新的頁面一律用這裡的，不要自己配色 |
 | `game/top_bar.gd`、`status_drop.gd` | 上方列（地點、天空時鐘、天氣、分類按鈕）；「狀態」下拉 |
@@ -40,7 +41,7 @@ godot --headless --path godot --import
 xvfb-run -a -s "-screen 0 1600x740x24" godot --rendering-driver opengl3 --resolution 1600x740 --path godot res://game/game.tscn -- --at=hotel_2f,14,13.5,0 --open --shot=圖.png
 bash godot/tests/run_all.sh                  # 整套，約 2 分鐘；推上 GitHub 也會自動跑
 godot --headless --fixed-fps 30 --path godot -s tests/walk.gd -- --seed=5   # 換一組亂數，從 312 一路打到 1 樓西側門
-bash godot/tests/coop_all.sh                 # 連線一起玩：2～4 個程序連本機假資料庫真的玩一遍，約 2 分半，不要跟別的測試同時跑
+bash godot/tests/coop_all.sh                 # 連線一起玩：2～4 個程序連本機假資料庫真的玩一遍，約 3 分鐘，不要跟別的測試同時跑
 bash godot/tests/coop.sh look 4 /tmp/看圖    # 四個人的截圖
 bash godot/tests/visual.sh --update          # 畫面是故意改的，看過新圖再更新基準圖
 ```

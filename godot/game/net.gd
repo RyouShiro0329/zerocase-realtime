@@ -32,8 +32,9 @@ var started := false                   # 房主按過「開始」
 var listening := false                 # 遊戲場景準備好收訊息了嗎；還沒的話先留著（later）
 var later: Array = []
 var host_id := ""
-var roster: Array = []                 # [{id, name, host}]，房主排第一，房主說了算
+var roster: Array = []                 # [{id, name, host, seat}]，房主排第一，房主說了算；seat 決定衣服顏色，別人來來去去也不會變
 var links := {}                        # 對方 → Link。隊友只有一條：房主
+var faces := {}                        # 代號 → 頭像檔（avatar.gd），沒選過的人就沒有
 var db: Wire
 var feed: Wire.Feed
 var closing := false
@@ -47,6 +48,7 @@ var rng := RandomNumberGenerator.new()
 class Link extends RefCounted:         # 和一個人的連線
 	var id := ""
 	var name := ""
+	var dev := ""                      # 他的裝置編號（save.gd）
 	var bad := false                   # 請他離開的：只送一句話就收掉
 	var out: Array = []                # 還沒被對方確認的 [編號, 訊息]
 	var seq := 0
@@ -92,7 +94,7 @@ static func build() -> int:   # 內容包的版本代碼：兩邊要一樣才能
 func host() -> void:
 	hosting = true
 	host_id = me
-	roster = [{"id": me, "name": my_name, "host": true}]
+	roster = [{"id": me, "name": my_name, "host": true, "seat": 0}]
 	pick_code()
 
 func pick_code() -> void:   # 隨機挑一個沒有人在用的房號
@@ -135,7 +137,7 @@ func join(room: String) -> void:
 		if h.b > 0 and build() > 0 and h.b != build(): return fail("你和房主的版本不一樣（房主比較%s）。把 App 關掉重開，更新到最新版再試。" % ("新" if h.b > build() else "舊"))
 		host_id = h.id
 		link(h.id, h.n)
-		send(h.id, ["_hi", my_name, build()])
+		send(h.id, ["_hi", my_name, build(), Save.dev()])
 		listen())
 
 func listen() -> void:
@@ -295,16 +297,25 @@ func inside(l: Link, m: Array) -> void:   # 連線自己用的訊息
 		"_hi":
 			if not hosting: return
 			l.name = str(m[1]).left(10)
-			if started: return turn_away(l, "他們已經出發了，等下一局再一起玩。")
 			if build() > 0 and int(m[2]) > 0 and int(m[2]) != build(): return turn_away(l, "你和房主的版本不一樣。把 App 關掉重開，更新到最新版再試。")
+			l.dev = str(m[3]) if m.size() > 3 and Save.is_dev(str(m[3])) else ""
+			for x: Link in links.values():
+				if x == l or x.bad or l.dev == "" or x.dev != l.dev: continue
+				if x.silence() > 3.0: drop(x)   # 同一支手機重開 App 再進來：原本那個位子收掉
+				else: l.dev = ""   # 兩支手機的編號一樣（換手機時整個搬過去的）：後來的當成新的人
 			var on := links.values().filter(func(x: Link): return x != l and not x.bad)
 			if on.size() >= MAX - 1:   # 滿了：先看有沒有斷線很久的位子可以讓出來
 				var gone := on.filter(func(x: Link): return x.silence() > 60.0)
 				if gone.is_empty(): return turn_away(l, "房間滿了（最多 %d 人）。" % MAX)
 				drop(gone[0])
-			roster.append({"id": l.id, "name": l.name, "host": false})
+			var seat := 1
+			while roster.any(func(r): return r.seat == seat): seat += 1
+			roster.append({"id": l.id, "name": l.name, "host": false, "seat": seat})
 			remember()
 			tell_roster()
+			if not Avatar.mine().is_empty(): send(l.id, ["_face", me, Avatar.mine()])
+			for id: String in faces: send(l.id, ["_face", id, faces[id]])
+			if started: send(l.id, ["_go"])   # 已經出發了：直接進去找他們
 		"_name":
 			for r: Dictionary in roster: if r.id == l.id: r.name = str(m[1]).left(10)
 			l.name = str(m[1]).left(10)
@@ -316,6 +327,13 @@ func inside(l: Link, m: Array) -> void:   # 連線自己用的訊息
 				ready_ = true
 				opened.emit()
 				redial(l, 0)
+				if not Avatar.mine().is_empty(): send(l.id, ["_face", me, Avatar.mine()])
+			changed.emit()
+		"_face":
+			var id := l.id if hosting else str(m[1])
+			if id == me or not Avatar.valid(m[2]): return
+			faces[id] = m[2]
+			if hosting: for x: Link in links.values(): if x != l and not x.bad: send(x.id, ["_face", id, m[2]])
 			changed.emit()
 		"_go":
 			started = true
@@ -344,6 +362,7 @@ func turn_away(l: Link, text: String) -> void:
 func drop(l: Link) -> void:   # 有人離開
 	hang_up(l)
 	links.erase(l.id)
+	faces.erase(l.id)
 	roster = roster.filter(func(r): return r.id != l.id)
 	db.ask(HTTPClient.METHOD_DELETE, path("%s/box/%s/%s" % [code, me, l.id], true))
 	db.ask(HTTPClient.METHOD_DELETE, path("%s/box/%s/%s" % [code, l.id, me], true))

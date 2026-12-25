@@ -422,11 +422,61 @@ func in_bed() -> void:   # 每一張床、沙發，從每個能按「休息」�
 		var q := laid(Lie.ground(lv, p, me.dir))
 		if q.any(func(v): return not lv.roomy(Vector2(v.x, v.z), 0.05) or v.y > 0.25): hit += 1
 	ok("躺地板 %d 個位置：頭腳都不會插進牆或家具" % spots, hit == 0 and spots > 30, hit)
+	sharing()
 	me.at = Vector2(20.5, 14.5)
 	laid(Lie.ground(lv, me.at, Vector2.RIGHT))
 	n.wake = 1.0
 	for i in 40: me.show_body(0.05)
 	ok("起身以後站回原地", me.bunk == null and me.position.distance_to(Vector3(20.5, 0, 14.5)) < 0.001 and bone("Head").y > 0.6)
+
+func sharing() -> void:   # 一個位置躺一個人：床、沙發有上限，地板上也不能疊著別人
+	var bad := PackedStringArray()
+	var most := {}
+	var h := me.rig.hip().y
+	for id: String in ["hotel_3f", "hotel_2f", "hotel_1f"]:
+		fresh(id)
+		var all: Array[Lie] = []
+		for o in lv.beds:
+			var c := Vector2(o.rect[0] + o.rect[2], o.rect[1] + o.rect[3]) / 2.0
+			var spots: Array[Vector2] = []   # 能按「休息」的位置
+			for x in range(-9, 10): for y in range(-9, 10):
+				var p := c + Vector2(x, y) * 0.2
+				if lv.roomy(p, Player.RADIUS) and lv.bed_near(p).get("ref", {}) == o: spots.append(p)
+			for p in spots:
+				var l: Lie = Lie.room(lv, p, o, h, []).lie
+				if l == null or o.bed and absf((p - c).dot(l.feet)) < l.end and (p - c).dot(l.out) < 0.0: bad.append("%s %s 從 %s：不是躺在自己站的這一側" % [id, o.name, p])
+			var who: Array[Lie] = []
+			var said := {}
+			for turn in 5:   # 一個一個躺上去，直到沒有位子
+				var got: Lie = null
+				for p in spots:
+					var r := Lie.room(lv, p, o, h, who)
+					if r.lie == null: said["滿" if r.free == 0 else "這一側"] = true
+					elif got == null:
+						got = r.lie
+						var same := Lie.make(lv, p, got.code, h)   # 別人的手機從編號算出來的
+						if same.hip != got.hip or same.seat != got.seat or same.feet != got.feet: bad.append("%s %s：別人看到的位置不一樣" % [id, o.name])
+						if who.size() == 1 and absf((p - got.mid).dot(got.feet)) < got.end and (p - got.mid).dot(got.out) < 0.0: bad.append("%s %s：從別人身上爬過去" % [id, o.name])
+				if got == null: break
+				who.append(got)
+			if who.size() != Lie.holds(o) or not said.has("滿") or (who.size() == 2) != said.has("這一側"): bad.append("%s %s：躺了 %d 個 %s" % [id, o.name, who.size(), said.keys()])
+			most[o.model] = who.size()
+			all.append_array(who)
+		for i in all.size(): for j in i: if all[i].clash(all[j]): bad.append("%s：第 %d、%d 個人疊在一起" % [id, j, i])
+	ok("床和沙發各有上限，滿了就躺不上去，也不會疊到別人：%s" % str(most), bad.is_empty() and most == {"bed0": 2, "bed1": 2, "bed2": 1, "sofa": 1, "lobbysofa": 1}, bad.slice(0, 6))
+	fresh()
+	var on: Array[Lie] = []
+	var no := 0
+	for i in 300:   # 走廊上一直有人躺下
+		var p := Vector2(randf_range(18.0, 23.0), randf_range(14.0, 15.0))
+		if not lv.roomy(p, Player.RADIUS): continue
+		var l := Lie.ground(lv, p, Vector2.from_angle(randf() * TAU), on)
+		if l == null: no += 1
+		else: on.append(l)
+	var hit := 0
+	for i in on.size(): for j in i: hit += int(on[i].clash(on[j]))
+	ok("地板上躺了 %d 個人：沒有人疊在一起，擠不下的 %d 次都不讓躺" % [on.size(), no], hit == 0 and on.size() > 4 and no > 50, [hit, on.size(), no])
+	ok("同一個地方不能躺第二個人，走開兩步就可以", Lie.ground(lv, on[0].hip, Vector2.RIGHT, [on[0]]) == null and Lie.ground(lv, Vector2(28.5, 14.5), Vector2.RIGHT, [on[0]]) != null)
 
 # ---------------- 六、存檔 ----------------
 func saves() -> void:

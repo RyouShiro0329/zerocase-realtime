@@ -26,7 +26,11 @@ func thud(k: String, vol: float, p: Vector2, r := 18.0) -> void: Sfx.at(k, vol, 
 func mark(kind: String, p: Vector2) -> void: fx.mark(lv, kind, p)                   # 地上留下血跡、碎玻璃
 func turn(o: Dictionary, open: bool) -> void: lv.set_door(o, open)                  # 開關門
 func place(l: Level, g: Dictionary) -> void: l.ground_add(g)                        # 放到地上
-func claim(l: Level, k: String, i: int, done: Callable) -> void:                    # 搜到、撿到：先完成的人拿到，拿到才叫 done
+func laid(_but: Player = me) -> Array: return []                                     # 別人躺在哪裡（Lie），不能疊上去
+func claim(l: Level, k: String, i: int, done: Callable) -> void:                    # 搜到、撿到、要躺下的位子：先完成的人拿到，拿到才叫 done
+	if k == "lie":
+		done.call({})
+		return
 	if k == "spot":
 		if l.mark_spot(i): done.call({})
 		return
@@ -45,7 +49,7 @@ func tick(dt: float) -> void:
 	lv.camp_tick(self)
 	for f in lv.foes: f.tick(dt, self)
 	var s := me.needs.sleep   # 小睡是淺眠：有東西走近、或正在追你就醒；站著不動的不算
-	if s.get("kind", "") == "nap" and lv.foes.any(func(f): return not f.dead and f.at.distance_to(me.at) <= Needs.d.rest.napWake and (f.state == "chase" or f.speed > 0.05)): me.needs.rise(true, "有東西靠近，你驚醒了。")
+	if s.get("kind", "") == "nap" and lv.foes.any(func(f): return f.stirs(me)): me.needs.rise(true, "有東西靠近，你驚醒了。")
 
 func in_chase() -> bool: return lv.foes.any(func(f): return not f.dead and f.state == "chase")
 func aware() -> bool: return lv.foes.any(func(f): return not f.dead and f.state == "investigate" and f.at.distance_to(me.at) <= 20.0)

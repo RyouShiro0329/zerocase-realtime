@@ -12,6 +12,7 @@ var seats: Array[Seat] = []
 var typed := ""
 var go: Button
 var acc := 0.0
+var cont := {}                         # 房主接著上次的進度：那一份存檔
 
 func _ready() -> void:
 	visible = false
@@ -23,7 +24,8 @@ func _process(dt: float) -> void:   # 延遲、連線方式一直在變
 	acc += dt
 	if visible and acc > 0.5 and not seats.is_empty(): refresh()
 
-static func who() -> String:   # 我的名字
+func who() -> String:   # 我的名字
+	if not cont.is_empty(): return cont.me.get("stats", {}).get("name", Stats.NOBODY)
 	var b := Build.read()
 	return b.name if b.name != "" else Stats.NOBODY
 
@@ -46,13 +48,15 @@ func begin() -> Net:
 	get_tree().root.add_child(n)
 	return n
 
-func host() -> void:
+func host(save := {}) -> void:
+	cont = save
 	typed = ""
 	visible = true
 	wait("正在開房間…")
 	begin().host()
 
 func join() -> void:   # 數字鍵盤：手機內建的鍵盤會蓋住半個畫面
+	cont = {}
 	typed = ""
 	visible = true
 	clear()
@@ -113,7 +117,7 @@ func wait(text: String) -> void:
 func room() -> void:   # 進了房間：左邊房號，右邊四個位子
 	var n := Net.now
 	clear()
-	note.text = "最多 %d 人" % Net.MAX
+	note.text = "最多 %d 人" % Net.MAX if cont.is_empty() else "接著上次：" + Save.summary(cont)
 	var h := row(24)
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 262
@@ -123,20 +127,25 @@ func room() -> void:   # 進了房間：左邊房號，右邊四個位子
 	for l: Label in [Ui.label("房號", 14, Ui.MUTED), Ui.title(n.code, 76, 8, Ui.GOLD), Ui.text("把這組房號告訴隊友，請他按「加入房間」。" if n.hosting else "人到齊以後，由房主按「開始」。", 13, Ui.MUTED)]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		left.add_child(l)
+	var old := Save.mates(cont)
+	if not old.is_empty():
+		var l := Ui.pure(Ui.text("上次一起的：%s。用同一支手機加入，就會接回他的角色。" % "、".join(old), 12, Ui.GOLD))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		left.add_child(l)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = SIZE_EXPAND_FILL
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	right.add_theme_constant_override("separation", 7)
 	h.add_child(right)
 	for i in Net.MAX:
-		var s := Seat.new(i)
+		var s := Seat.new()
 		seats.append(s)
 		right.add_child(s)
 	body.add_child(Ui.rule())
 	var f := HBoxContainer.new()
 	f.add_theme_constant_override("separation", 10)
 	body.add_child(f)
-	f.add_child(Ui.button("修改角色", func(): edit.emit(), 15))
+	if cont.is_empty(): f.add_child(Ui.button("修改角色", func(): edit.emit(), 15))   # 接著上次的進度：角色用存檔裡的
 	f.add_child(Ui.spring())
 	if n.hosting:
 		go = Ui.gold(Ui.button("", start, 17))
@@ -154,7 +163,9 @@ func refresh() -> void:
 	if n == null: return
 	for i in seats.size():
 		var r: Dictionary = n.roster[i] if i < n.roster.size() else {}
-		seats[i].put(r, "" if r.is_empty() or r.id == n.me else n.how(r.id) if n.hosting or r.host else "在房間裡", not r.is_empty() and r.id == n.me)
+		var back: bool = not r.is_empty() and n.links.has(r.id) and cont.get("team", {}).has(n.links[r.id].dev)
+		var pic: Texture2D = null if r.is_empty() else Avatar.face() if r.id == n.me else Avatar.tex(n.faces.get(r.id))
+		seats[i].put(r, pic, ("接回角色　" if back else "") + ("" if r.is_empty() or r.id == n.me else n.how(r.id) if n.hosting or r.host else "在房間裡"), not r.is_empty() and r.id == n.me)
 	if n.hosting:
 		go.text = "開始（%d 人）" % n.roster.size() if n.roster.size() > 1 else "等隊友加入"
 		go.disabled = n.roster.size() < 2
@@ -181,25 +192,24 @@ func row(gap: int) -> HBoxContainer:
 	body.add_child(h)
 	return h
 
-class Seat extends PanelContainer:   # 一個位子：上衣的顏色（遊戲裡靠它認人）、名字、連線方式
-	var chip := ColorRect.new()
+class Seat extends PanelContainer:   # 一個位子：頭像（外框是上衣的顏色，遊戲裡靠它認人）、名字、連線方式
+	var face := Ui.Face.new(30.0)
 	var who_l := Ui.label("", 16)
 	var how_l := Ui.label("", 12, Ui.MUTED)
-	var tint: Color
-	func _init(i: int) -> void:
-		tint = Mate.tint(i)
+	func _init() -> void:
 		add_theme_stylebox_override("panel", Plate.new(Color("191813"), Color("0c0c0a"), Ui.LINE, Vector2(12, 7), 12.0, 0.45))
 		custom_minimum_size.y = 46
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
 		add_child(h)
-		chip.custom_minimum_size = Vector2(6, 24)
-		chip.size_flags_vertical = SIZE_SHRINK_CENTER
 		who_l.size_flags_horizontal = SIZE_EXPAND_FILL
-		for c: Control in [chip, who_l, how_l]: h.add_child(c)
-	func put(r: Dictionary, how: String, mine: bool) -> void:
+		for c: Control in [face, who_l, how_l]: h.add_child(c)
+	func put(r: Dictionary, pic: Texture2D, how: String, mine: bool) -> void:
 		var off := r.is_empty()
-		chip.color = Color("35332c") if off else tint
+		face.pic = pic
+		face.word = "" if off else r.name
+		face.ring = Color("35332c") if off else Mate.tint(r.seat)
+		face.queue_redraw()
 		who_l.text = "空位" if off else r.name
 		who_l.add_theme_font_override("font", Ui.latin if off else Ui.name_font(r.name))
 		who_l.add_theme_color_override("font_color", Color(Ui.MUTED, 0.6) if off else Ui.INK)

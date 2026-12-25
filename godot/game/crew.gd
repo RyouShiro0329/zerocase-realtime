@@ -13,6 +13,8 @@ var out := false               # 我死亡了，只能看
 var over := false              # 這一局結束了
 var send_t := 0.0
 var down_card := false
+var ff := false                # 還站著的人全都睡著了：房主快轉，隊友的時鐘跟著跳
+var lay := [0, 1]              # 幾個人睡著了、總共幾個人（還站著的）
 
 static func setup(game: Node) -> Battle:   # 這一局要用哪一種
 	if Net.now == null: return Battle.new()
@@ -21,7 +23,7 @@ static func setup(game: Node) -> Battle:   # 這一局要用哪一種
 	c.net = Net.now
 	return c
 
-func begin() -> bool:   # 樓層都建好了：開始收訊息，等大家到齊。回傳 false＝沒開成（房主離開了）
+func begin(_save: Dictionary) -> bool:   # 樓層都建好了：開始收訊息，等大家到齊。回傳 false＝沒開成（房主離開了）
 	me.vit.crawl = true
 	me.stats.pool = earn
 	net.got.connect(func(from: String, m: Array): box.append([from, m]))
@@ -40,7 +42,7 @@ func roster() -> void:
 		var r: Dictionary = net.roster[i]
 		on[r.id] = true
 		if r.id == net.me or mates.has(r.id): continue
-		var m := Mate.new(i, r.id, r.name)
+		var m := Mate.new(r.seat, r.id, r.name)
 		m.stats.name = r.name
 		(m.vit as Mate.Body).tell = tell_body.bind(m)
 		mates[r.id] = m
@@ -61,6 +63,15 @@ func glimpse(_from: String, _v: Variant) -> void: pass
 func handle(_from: String, _m: Array) -> void: pass
 func early(_m: Array) -> bool: return false        # 還在載入、換樓層時也要馬上處理的
 func post() -> void: pass                          # 送我的狀態
+func slept(_on: bool) -> void: pass                # 我睡著了、醒了
+func doze() -> void: pass                          # 每張畫面：要不要快轉（房主決定）
+func laid(but: Player = me) -> Array: return ([me] + mates.values()).filter(func(p): return p != but and p.bunk != null).map(func(p): return p.bunk)
+func resting() -> bool: return ff                  # 快轉到一半，還要不要繼續
+
+func kit() -> void:   # 連線時每個角色多帶一份單兵急救包，只給一次
+	if g.kit: return
+	g.kit = true
+	if me.arms.bag.add(REV.item) == 0: g.loot.put(REV.item, 1)
 func ask(_m: Array) -> void: pass                  # 送給房主（房主自己就直接做）
 
 func how(id: String) -> String: return net.how(id) if not over else ""   # 連線方式與延遲
@@ -156,6 +167,8 @@ func pass_away() -> void:   # 倒下的時候隊伍換了樓層：死亡，只�
 func left_behind(m: Mate) -> void:
 	m.out = true
 	say("%s倒在原地，沒能被帶走。" % m.title, Ui.RED)
+
+func nap_text() -> String: return "" if ff else "%d／%d 個人睡著了。全部睡著，時間才會快轉。" % lay   # 黑畫面上的字
 
 func rescue(m: Mate) -> void:   # 互動鈕「急救」
 	if me.arms.bag.count(REV.item) == 0: return say("要有單兵急救包才能救%s。" % m.title, Ui.WARN)

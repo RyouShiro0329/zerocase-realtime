@@ -87,18 +87,20 @@ func _draw() -> void:
 	var a := Vector2.from_angle(arrow)
 	draw_colored_polygon([at + a * 8, at + a.rotated(2.5) * 7, at - a * 2.5, at + a.rotated(-2.5) * 7], Color("bff0c8"))
 
-func crew(font: Font) -> void:   # 目標下面：隊友的名字、生命、狀況
+func crew(font: Font) -> void:   # 目標下面：隊友的頭像、名字、生命、狀況
 	var at := Vector2(face.position.x + 2, goal.position.y + goal.size.y + 8)
+	var net := team.net
 	for m: Mate in team.mates.values():
 		if not m.out:   # 頭上的名字
-			var head := team.g.view.on_screen(Vector3(m.at.x, 0.55 if m.vit.dead else 1.3, m.at.y)) as Vector2
+			var p := m.bunk.hip if m.bunk else m.at
+			var head := team.g.view.on_screen(Vector3(p.x, 0.55 if m.vit.dead else 0.95 if m.bunk else 1.3, p.y)) as Vector2
 			Ui.shadowed(self, Ui.name_font(m.title), head - Vector2(80, 0), m.title, 12, Ui.RED if m.vit.dead else Mate.tint(m.seat).lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, 160)
 		var bad := m.out or m.vit.dead or m.away
-		draw_rect(Rect2(at + Vector2(0, 1), Vector2(4, 20)), Mate.tint(m.seat))
-		Ui.shadowed(self, Ui.name_font(m.title), at + Vector2(10, 11), m.title, 12, Ui.MUTED if m.out else Ui.INK)
-		Ui.shadowed(self, font, at + Vector2(112, 11), "死亡" if m.out else "斷線" if m.away else "倒下，等人救" if m.vit.dead else team.how(m.id), 11, Ui.RED if bad else Ui.MUTED)
-		Ui.gauge(self, Rect2(at + Vector2(10, 16), Vector2(94, 4)), 0.0 if m.vit.dead or m.out else float(m.vit.hp) / m.vit.hp_max, Color("c23f36"))
-		at.y += 27
+		Ui.disc(self, at + Vector2(10, 11), 10.0, Avatar.tex(net.faces.get(m.id)) if is_instance_valid(net) else null, Mate.tint(m.seat), m.title)
+		Ui.shadowed(self, Ui.name_font(m.title), at + Vector2(27, 11), m.title, 12, Ui.MUTED if m.out else Ui.INK)
+		Ui.shadowed(self, font, at + Vector2(129, 11), "死亡" if m.out else "倒下，等人救" if m.vit.dead else "載入中" if team is Host and not m.here else "斷線" if m.away else "躺下了" if m.lay > 0 else team.how(m.id), 11, Ui.RED if bad else Ui.MUTED)
+		Ui.gauge(self, Rect2(at + Vector2(27, 16), Vector2(94, 4)), 0.0 if m.vit.dead or m.out else float(m.vit.hp) / m.vit.hp_max, Color("c23f36"))
+		at.y += 28
 
 func ammo(font: Font) -> void:   # 正下方：手上的武器、槍裡幾發、背包幾發、正在做什麼
 	var a := me.arms

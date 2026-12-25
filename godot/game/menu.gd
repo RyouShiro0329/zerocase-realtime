@@ -12,6 +12,7 @@ var create := CreateUi.new()
 var opts := SetUi.new()
 var room := RoomUi.new()
 var runs := Ui.label("", 11, Ui.MUTED)
+var face := Ui.Face.new(42.0)
 
 func _ready() -> void:
 	Ui.setup()
@@ -29,7 +30,8 @@ func _ready() -> void:
 	room.edit.connect(create.open.bind("改好了"))
 	room.play.connect(func():
 		Build.now = Build.read()
-		Save.next = {}   # 一個人玩的存檔留著，不會動到
+		Save.next = room.cont   # 加入別人房間的，自己手機裡的存檔不會動到
+		if Net.now.hosting and room.cont.is_empty(): Save.remove()
 		start())
 	add_child(room)
 	add_child(create)
@@ -136,8 +138,15 @@ func make_home() -> void:
 	var f := HBoxContainer.new()
 	f.add_theme_constant_override("separation", 9)
 	v.add_child(f)
-	f.add_child(Ui.Face.new(42.0))
-	f.add_child(Ui.button("開房間", room.host, 15))
+	var fb := Button.new()   # 點自己的頭像就能換
+	fb.name = "頭像"
+	fb.flat = true
+	fb.focus_mode = FOCUS_NONE
+	fb.pressed.connect(change_face)
+	f.add_child(fb)
+	fb.add_child(face)
+	face.position = Vector2(2, 2)
+	f.add_child(Ui.button("開房間", open_room, 15))
 	f.add_child(Ui.button("加入房間", room.join, 15))
 	for t: String in ["收藏與解鎖"]:
 		var x := Ui.button("", func(): pass)
@@ -154,19 +163,49 @@ func make_home() -> void:
 		f.add_child(x)
 	f.add_child(Ui.button("設定", opts.open, 15))
 	for x: Control in f.get_children(): if x is Button:
-		x.custom_minimum_size.y = 46
-		x.size_flags_horizontal = SIZE_EXPAND_FILL
+		x.custom_minimum_size = Vector2(46, 46)
+		x.size_flags_horizontal = SIZE_FILL if x == fb else SIZE_EXPAND_FILL
+
+func change_face() -> void:
+	Sfx.play("click", 0.5)
+	var list := ["從手機選一張圖片"] + ([] if Avatar.mine().is_empty() else ["改回預設的"])
+	var i := await ask.ask("頭像", "取圖片中間的正方形，存在這支手機。一起玩的時候，隊友看得到。", list)
+	if i == 1:
+		Avatar.put([])
+		face.fresh()
+	if i != 0: return
+	Avatar.choose(func(b: PackedByteArray, bad: String) -> void:
+		if bad != "":
+			ask.ask("頭像", bad, ["知道了"])
+			return
+		Avatar.put(b)
+		face.fresh())
+
+func open_room() -> void:   # 有存檔先問要不要接著玩（單人、開房間共用一份）
+	var s := Save.read()
+	if s.is_empty(): return room.host()
+	choices("要帶隊友接著上次的進度，還是開新的一局？", s, func():
+		show_page(home)
+		room.host(s), "新的一局", "用你建好的角色從頭開始。存檔會被刪掉", func():
+		if await ask.ask("新的一局", "隊友到齊、按下「開始」之後，這份存檔會被刪掉，不能復原：\n%s" % Save.summary(s), ["開新的一局", "取消"]) != 0: return
+		show_page(home)
+		room.host())
 
 func survivor() -> void:   # 有存檔先問要不要接著玩
 	var s := Save.read()
 	if s.is_empty(): return create.open()
-	for c in save_body.get_children(): c.queue_free()
-	save_body.add_child(Ui.text("要接著上次的進度，還是建立新的倖存者？", 14, Color("a8a090")))
-	row("繼續", Save.summary(s), Ui.gold(Ui.button("繼續", func():
+	choices("要接著上次的進度，還是建立新的倖存者？", s, func():
 		Save.next = s
-		start(), 16)))
-	row("新的倖存者", "重新建立角色。存檔會被刪掉", Ui.button("新的倖存者", func():
-		if await ask.ask("新的倖存者", "建好角色、按下「開始」之後，這份存檔會被刪掉，不能復原：\n%s" % Save.summary(s), ["建立倖存者", "取消"]) == 0: create.open(), 16))
+		start(), "新的倖存者", "重新建立角色。存檔會被刪掉", func():
+		if await ask.ask("新的倖存者", "建好角色、按下「開始」之後，這份存檔會被刪掉，不能復原：\n%s" % Save.summary(s), ["建立倖存者", "取消"]) == 0: create.open())
+
+func choices(text: String, s: Dictionary, go: Callable, fresh: String, sub: String, anew: Callable) -> void:
+	for c in save_body.get_children():
+		save_body.remove_child(c)
+		c.queue_free()
+	save_body.add_child(Ui.text(text, 14, Color("a8a090")))
+	row("繼續", Save.summary(s), Ui.gold(Ui.button("繼續", go, 16)))
+	row(fresh, sub, Ui.button(fresh, anew, 16))
 	show_page(saves)
 
 func row(title: String, sub: String, b: Button) -> void:

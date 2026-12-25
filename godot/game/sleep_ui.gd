@@ -11,6 +11,8 @@ var heard := VBoxContainer.new()
 var lines: Array[Dictionary] = []   # {l: 文字方塊, t: 過了幾秒}
 var rain := 0.0
 var saved := ""
+var wait := Ui.label("", 13, Ui.INK)   # 一起玩：幾個人睡著了
+var rise := Ui.button("起來", up.emit)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -31,11 +33,10 @@ func _ready() -> void:
 	mid.add_child(v)
 	heard.custom_minimum_size = Vector2(420, 66)
 	heard.alignment = BoxContainer.ALIGNMENT_CENTER
-	for l: Label in [title, info]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var b := Ui.button("起來", up.emit)
-	b.custom_minimum_size = Vector2(160, 44)
-	b.size_flags_horizontal = SIZE_SHRINK_CENTER
-	for c: Control in [title, info, heard, b]: v.add_child(c)
+	for l: Label in [title, info, wait]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rise.custom_minimum_size = Vector2(160, 44)
+	rise.size_flags_horizontal = SIZE_SHRINK_CENTER
+	for c: Control in [title, info, wait, heard, rise]: v.add_child(c)
 
 func begin(now: float, text: String) -> void:   # 睡著的那一刻
 	for o in lines: o.l.queue_free()
@@ -52,14 +53,14 @@ func dream(t: String) -> void:   # 同一句話短時間內不重複，最多三
 	lines.append({"l": l, "t": 0.0})
 	if lines.size() > D.max: lines.pop_front().l.free()
 
-func tick(dt: float, me: Player, b: Battle, shut: float) -> void:   # shut：眼睛閉了多少 0～1
+func tick(dt: float, me: Player, b: Battle, shut: float, dark: bool, waiting := "") -> void:   # shut：眼睛閉了多少 0～1；dark：畫面全黑（睡著了）
 	eyes.visible = shut > 0.0
 	if eyes.visible:
 		var E: Dictionary = Needs.d.eye
 		var wide := pow(maxf(0.0, (1.0 - shut - E.wide) / (1.0 - E.wide)), 2.0)
 		lid.set_shader_parameter("u_r", Vector2(E.rx + 250.0 * wide, E.ry * (1.0 - shut) + 200.0 * wide) / 100.0)
 	var n := me.needs
-	night.visible = n.asleep()
+	night.visible = dark
 	if not night.visible: return
 	var D: Dictionary = Needs.d.dreamCfg
 	for i in range(lines.size() - 1, -1, -1):
@@ -74,4 +75,7 @@ func tick(dt: float, me: Player, b: Battle, shut: float) -> void:   # shut：眼
 	for t: String in b.dreams: dream(t)
 	b.dreams.clear()
 	title.text = Needs.date(b.now)
-	info.text = "%s，還要睡 %.1f 小時。疲勞 %d%%　%s" % [Needs.d.rest[n.sleep.kind].name, maxf(0.0, n.sleep.end - b.now) / 3600.0, int(n.tired), saved]
+	wait.text = waiting
+	wait.visible = waiting != ""
+	rise.visible = n.asleep()
+	info.text = "隊友都睡著了。" if not n.asleep() else "%s，還要睡 %.1f 小時。疲勞 %d%%　%s" % [Needs.d.rest[n.sleep.kind].name, maxf(0.0, n.sleep.end - b.now) / 3600.0, int(n.tired), saved]

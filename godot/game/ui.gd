@@ -312,8 +312,25 @@ class Ruler extends Control:   # 屬性的刻度尺：金色＝目前點數，�
 		draw_rect(Rect2(5, y - 1, x - 5, 3), GOLD)
 		draw_colored_polygon([Vector2(x, y - 1), Vector2(x - 5, y - 9), Vector2(x + 5, y - 9)], Color("d0503c"))
 
+static func disc(c: CanvasItem, at: Vector2, r: float, pic: Texture2D, ring: Color, word := "") -> void:   # 圓的一張臉；沒有圖就寫名字的第一個字
+	c.draw_circle(at, r + r * 0.09, Color(0, 0, 0, 0.6))
+	if pic:
+		var pts := PackedVector2Array()
+		var uv := PackedVector2Array()
+		var k := minf(1.0, float(pic.get_width()) / pic.get_height())   # 直的圖取上面那一段
+		for i in 48:
+			var v := Vector2.from_angle(TAU * i / 48.0)
+			pts.append(at + v * r)
+			uv.append(Vector2(0.5 + v.x * 0.5, k * 0.5 + (1.0 - k) * 0.12 + v.y * 0.5 * k))
+		c.draw_colored_polygon(pts, Color.WHITE, uv, pic)
+	else:
+		c.draw_circle(at, r, ring.darkened(0.72))
+		c.draw_string(name_font(word), at + Vector2(-r, r * 0.36), word.left(1), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, roundi(r), ring.lightened(0.3))
+	c.draw_arc(at, r, 0.0, TAU, 64, ring, 1.5, true)
+
 class Face extends Control:   # 圓形頭像
-	var pic: Texture2D = load("res://pack/face.webp")
+	var pic := Avatar.face()   # null＝沒有圖，寫名字的第一個字
+	var word := ""
 	var ring := GOLD
 	func _init(d: float, c := GOLD) -> void:
 		ring = c
@@ -321,18 +338,10 @@ class Face extends Control:   # 圓形頭像
 		size = Vector2(d, d)
 		mouse_filter = MOUSE_FILTER_IGNORE
 		size_flags_vertical = SIZE_SHRINK_CENTER
-	func _draw() -> void:
-		var c := size / 2
-		var pts := PackedVector2Array()
-		var uv := PackedVector2Array()
-		var k := minf(1.0, float(pic.get_width()) / pic.get_height())   # 直的圖取上面那一段
-		for i in 48:
-			var v := Vector2.from_angle(TAU * i / 48.0)
-			pts.append(c + v * c.x)
-			uv.append(Vector2(0.5 + v.x * 0.5, k * 0.5 + (1.0 - k) * 0.12 + v.y * 0.5 * k))
-		draw_circle(c, c.x + 2.0, Color(0, 0, 0, 0.6))
-		draw_colored_polygon(pts, Color.WHITE, uv, pic)
-		draw_arc(c, c.x, 0.0, TAU, 64, ring, 1.5, true)
+	func _draw() -> void: Ui.disc(self, size / 2, size.x / 2, pic, ring, word)
+	func fresh() -> void:   # 剛換了頭像
+		pic = Avatar.face()
+		queue_redraw()
 
 class Pic extends Control:
 	var id := ""

@@ -9,7 +9,7 @@ var level_l := Ui.label("", 12, Ui.MUTED)
 var cells := Cells.new()
 var lines := Ui.label("", 12, Color("cfc8bc"))
 var acc := 0.0
-var nap := Ui.button("休息", rest.emit, 14)   # 一起玩時收起來（game.gd）
+var nap := Ui.button("休息", rest.emit, 14)
 
 func _ready() -> void:
 	visible = false

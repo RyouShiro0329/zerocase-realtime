@@ -105,6 +105,7 @@ func search_and_sleep() -> void:   # 搜第一個有東西、走得到的點，�
 	for o in g.lv.beds: if b.is_empty() and o.bed and not path(g.lv, g.me.at, near(g.lv, mid(o.rect))).is_empty(): b = o
 	await go(near(g.lv, mid(b.rect)))
 	g.me.needs.tired = 60.0   # 先弄累一點，才看得出睡覺有恢復
+	g.chars = {"d0000000test": {"stats": {"name": "阿倫"}, "x": 1.5}}   # 上次一起玩的隊友：自己一個人玩也要替他留著
 	await use("休息：" + b.name)
 	await process_frame
 	g.ui.picked.emit(0)
@@ -121,16 +122,17 @@ func search_and_sleep() -> void:   # 搜第一個有東西、走得到的點，�
 	change_scene_to_file("res://game/menu.tscn")
 	await until(func(): return at_scene("menu.tscn") and current_scene.home.visible, 300, "回到主頁")
 	current_scene.home.find_child("倖存者", true, false).pressed.emit()
+	ok("存檔頁寫著和幾個隊友：" + Save.summary(was), Save.summary(was).contains("和 1 個隊友"))
 	ok("有存檔時先問要不要接著玩", find_btn(current_scene.saves, "繼續") != null and find_btn(current_scene.saves, "新的倖存者") != null)
 	find_btn(root, "繼續").pressed.emit()
 	await until(func(): return at_scene("game.tscn") and not current_scene.busy, 600, "按「繼續」讀檔")
 	g = current_scene
 	var now: Dictionary = g.pack()
 	var bad := []
-	for k: String in ["f", "bag", "fl"]: if norm(now[k]) != norm(was[k]): bad.append(k)
+	for k: String in ["f", "bag", "fl", "team"]: if norm(now[k]) != norm(was[k]): bad.append(k)
 	for k: String in ["fat", "thi", "hun"]: if absf(now.me.needs[k] - was.me.needs[k]) > 0.1: bad.append(k)   # 讀完已經過了幾張畫面
 	if absf(now.now - was.now) > 60.0: bad.append("時間")
-	ok("讀回來：樓層、背包、搜過的點、門、地上的東西、時間、疲勞、飢渴都一樣 %s" % str(bad if not bad.is_empty() else ""), bad.is_empty() and g.me.at.distance_to(Vector2(was.me.x, was.me.z)) < 0.05)
+	ok("讀回來：樓層、背包、搜過的點、門、地上的東西、時間、疲勞、飢渴、隊友留下的角色都一樣 %s" % str(bad if not bad.is_empty() else ""), bad.is_empty() and g.me.at.distance_to(Vector2(was.me.x, was.me.z)) < 0.05)
 
 func die_once() -> void:   # 走到感染者面前站著不動：會被咬死，出現死亡畫面，按「繼續」回到躺下的地方
 	var was: Dictionary = Save.read()
@@ -301,6 +303,7 @@ func path(lv: Level, from: Vector2, to: Vector2) -> Array[Vector2]:   # 沒上�
 
 func go(to: Vector2, war := true) -> void:
 	var w := path(g.lv, g.me.at, to)
+	if w.is_empty() and g.me.at.distance_to(to) < 0.25: return   # 已經站在那裡了
 	if w.is_empty(): ok("%s 找得到路" % g.lv.d.name, false)
 	var i := 0
 	var stuck := 0

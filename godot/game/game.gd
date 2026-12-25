@@ -2,7 +2,7 @@ extends Control
 # 遊戲主場景：載入三層樓、每張畫面的流程、互動、換樓層。
 # 每張畫面的順序：搖桿 → 世界往前走（world：身體狀況 → 移動 → 手上的武器 → 感染者 → 疲勞飢渴）→ 鏡頭 → 擺人物 → 打鬥的畫面。誰打中誰由 battle.gd 結算。
 # 睡著時不畫 3D，同一張畫面讓世界連走很多小步（快轉），所有規則照常。
-# 一起玩（Net.now 有東西）：battle 換成 host.gd 或 guest.gd，其他照單人的走；不存檔、不能暫停、還不能休息，只有房主能帶大家換樓層。
+# 一起玩（Net.now 有東西）：battle 換成 host.gd 或 guest.gd，其他照單人的走；不能暫停，全隊都睡著才快轉、存檔（存在房主的手機），只有房主能帶大家換樓層。
 # 測試參數（寫在 -- 後面）：--at=樓層,x,z,朝向度數 開場位置；--open 門全開；--see 整層都算看過；--shot=檔名 截圖後離開
 const FLOORS := ["hotel_3f", "hotel_2f", "hotel_1f"]
 const REACH := 1.0            # 互動距離（格）：門、調查點、樓梯都一樣
@@ -28,6 +28,8 @@ var lv: Level
 var busy := true              # 載入、換樓層時整個停下
 var frozen := false           # 暫停選單開著
 var met := false              # 看過感染者了嗎（說明卡只跳一次）
+var kit := false              # 連線多帶的那份急救包拿過了
+var chars := {}               # 隊友的角色：裝置編號 → 上次存的樣子（save.gd）
 var clean := false
 var night := false            # 睡著了：畫面停下、時間快轉
 var thunder := 40.0            # 幾秒後打雷
@@ -87,7 +89,6 @@ func _ready() -> void:
 	loot.me = me
 	loot.b = battle
 	ui.team = team
-	ui.drop.nap.visible = team == null
 	loot.said.connect(ui.say)
 	chore.loot = loot
 	chore.b = battle
@@ -116,7 +117,7 @@ func _ready() -> void:
 	ui.black_text.text = ""
 	var at: PackedStringArray = args.get("--at", "").split(",")
 	if team:
-		if not await team.begin(): return
+		if not await team.begin(save): return
 		ui.black_text.text = ""
 	elif at.size() == 4:
 		me.dir = Vector2.from_angle(deg_to_rad(float(at[3])))
@@ -213,8 +214,10 @@ func _process(dt: float) -> void:
 	pad.visible = not page and not night
 	var mv := pad.move()
 	view.shut = n.eyes(dt) if n.sleep.is_empty() or me.down() else 0.0   # 躺好了才開始闔眼
-	ui.sleep.tick(dt, me, battle, view.shut if not page else 0.0)
-	if n.asleep() != night: nod(not night)
+	var dark: bool = n.asleep() or team != null and team.ff and me.vit.dead   # 倒下、觀戰的人：大家都睡著時一起黑
+	ui.sleep.tick(dt, me, battle, view.shut if not page else 0.0, dark, team.nap_text() if team else "")
+	if dark != night: nod(dark)
+	if team: team.doze()
 	if night: return fast(dt)
 	me.arms.aim(not pad.r.is_empty() and not talk and not me.vit.dead, pad.aim(), pad.aim_far())
 	world(dt, mv)
@@ -260,12 +263,11 @@ func world(dt: float, mv: Vector2) -> void:   # 世界往前走一步
 	me.needs.tick(dt, me.doing(), battle.now)
 	lv.tick(dt)
 
-func nod(on: bool) -> void:   # 睡著、醒來的那一刻。睡著時存檔
+func nod(on: bool) -> void:   # 睡著、醒來的那一刻。睡著時存檔；一起玩時等全隊都睡著，由房主存（host.gd）
 	night = on
-	if on:
-		var ok := Save.write(pack())
-		ui.sleep.begin(battle.now, "（已存檔）" if ok else "（存檔失敗，手機的空間可能滿了）")
-	elif me.bunk: me.dir = me.bunk.out   # 起身時面向床外。畫面還是黑的，看不到轉身
+	if on: ui.sleep.begin(battle.now, "" if team else "（已存檔）" if Save.write(pack()) else "（存檔失敗，手機的空間可能滿了）")
+	if team and not me.vit.dead: team.slept(on)
+	if not on and me.bunk: me.dir = me.bunk.out   # 起身時面向床外。畫面還是黑的，看不到轉身
 	fx.clear()
 	lv.fog.active(not on)
 	view.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
@@ -273,10 +275,12 @@ func nod(on: bool) -> void:   # 睡著、醒來的那一刻。睡著時存檔
 func fast(dt: float) -> void:   # 睡覺快轉：每張畫面最多花一點點時間，慢的手機就睡久一點
 	var R: Dictionary = Needs.d.rest
 	var t := Time.get_ticks_usec()
+	if team and not team.ff: return world(dt, Vector2.ZERO)   # 還有人醒著：時間照常走
 	Sfx.mute = true
 	for i in maxi(1, roundi(R.ff * dt / R.step)):
+		if team and not team.resting(): break
 		world(R.step, Vector2.ZERO)
-		if not me.needs.asleep() or Time.get_ticks_usec() - t > R.budget * 1000: break
+		if team == null and not me.needs.asleep() or Time.get_ticks_usec() - t > R.budget * 1000: break
 	Sfx.mute = false
 
 # 目前目標與箭頭
@@ -317,7 +321,7 @@ func find_acts() -> void:
 	var gs := loot.near()   # 地上的東西併成一列，點了進拾取清單
 	if not gs.is_empty(): acts.append({"k": "pick", "dist": gs[0].at.distance_to(me.at), "ref": gs[0], "label": "撿起：" + Items.amount(gs[0].id, gs[0].n) + ("（身邊 %d 樣）" % gs.size() if gs.size() > 1 else "")})
 	var bed := lv.bed_near(me.at)
-	if not bed.is_empty() and team == null: acts.append({"k": "rest", "dist": bed.dist, "ref": bed.ref, "label": "休息：" + bed.ref.name})
+	if not bed.is_empty(): acts.append({"k": "rest", "dist": bed.dist, "ref": bed.ref, "label": "休息：" + bed.ref.name + berth().tag})
 	var sink := lv.sink_near(me.at)
 	if not sink.is_empty():
 		acts.append({"k": "drink", "dist": sink.dist + 0.001, "ref": sink.ref, "label": "喝水：" + sink.ref.name})
@@ -421,27 +425,44 @@ func no_rest() -> String:   # 現在不能躺下的原因
 	if battle.in_chase(): return "這一層有東西正在追人，遲早會找過來，現在睡不得。"
 	return "附近有東西察覺到你了，現在睡不得。" if battle.aware() else ""
 
+func berth() -> Dictionary:   # 現在躺下會躺在哪裡：lie 位子（沒有就是 null）、ref 哪一張床或沙發（空的＝地板）、tag 和 why 身邊的床為什麼不能躺
+	var who := battle.laid()
+	var h := me.rig.hip().y
+	var bed := lv.bed_near(me.at)
+	var o := {"lie": null, "ref": {}, "tag": "", "why": ""}
+	if not bed.is_empty():
+		var r := Lie.room(lv, me.at, bed.ref, h, who)
+		if r.lie: return {"lie": r.lie, "ref": bed.ref, "tag": "", "why": ""}
+		o.tag = "（睡滿了）" if r.free == 0 else "（這一側有人）"
+		o.why = "%s睡滿了，最多 %d 個人。" % [bed.ref.name, Lie.holds(bed.ref)] if r.free == 0 else "%s的這一側有人了，繞到另一側還睡得下。" % bed.ref.name
+	o.lie = Lie.ground(lv, me.at, me.dir, who)
+	return o
+
 func rest() -> void:   # 床、沙發、地板都能睡。眼睛闔上、睡著的那一刻存檔（nod）
 	pad.release()
-	if team: return ui.say("一起玩的時候還不能休息。", Ui.WARN)
-	var bed := lv.bed_near(me.at)
-	var place: String = "floor" if bed.is_empty() else "bed" if bed.ref.bed else "sofa"
+	var bed := berth()
+	var place: String = "floor" if bed.ref.is_empty() else "bed" if bed.ref.bed else "sofa"
 	var fire := place == "floor" and lv.warm(me.at)
 	var n := me.needs
 	var R: Dictionary = Needs.d.rest
 	var no := no_rest()
-	var body := "地點：%s，恢復 ×%s%s。疲勞 %d%%（%s），%s。\n\n%s" % ["營火旁的地板" if fire else "地板" if bed.is_empty() else "%s（%s）" % [bed.ref.name, R.placeName[place]], Chore.num(Needs.quality(place, fire)), "，醒來會痠痛一陣子" if place == "floor" else "", int(n.tired), n.tier().name, Needs.date(battle.now),
-		no if no != "" else "小睡淺眠，有東西走近就醒；深睡要等撞門或被打到才醒。睡著時外面的東西照樣在走動。睡著的時候會存檔。"]
+	if no == "" and bed.lie == null: no = "旁邊有人躺著，這裡躺不下。往旁邊走一步。"
+	var body: String = bed.why + "\n" if bed.why != "" else ""
+	body += "地點：%s，恢復 ×%s%s。疲勞 %d%%（%s），%s。\n\n%s" % ["營火旁的地板" if fire else "地板" if bed.ref.is_empty() else "%s（%s%s）" % [bed.ref.name, R.placeName[place], "，最多 %d 個人" % Lie.holds(bed.ref) if team else ""], Chore.num(Needs.quality(place, fire)), "，醒來會痠痛一陣子" if place == "floor" else "", int(n.tired), n.tier().name, Needs.date(battle.now),
+		no if no != "" else "小睡淺眠，有東西走近就醒；深睡要等撞門或被打到才醒。睡著時外面的東西照樣在走動。" + ("睡著的時候會存檔。" if team == null else "大家都睡著，時間才會快轉，並且存檔（存在房主的手機）。")]
 	var kinds := ["nap", "deep"]
 	var i := await ui.ask("休息", body, ["知道了"] if no != "" else kinds.map(func(k): return "%s：%d 小時，疲勞 −%d%%" % [R[k].name, int(R[k].h), roundi(Needs.recover(k, place, fire))]))
 	if no != "" or i < 0 or busy: return
 	no = no_rest()   # 看著卡片的時候世界沒停：再確認一次
 	if no != "": return ui.say(no, Ui.WARN)
-	me.arms.drop_work()
-	n.lie_down(kinds[i], place, fire)
-	me.lie(Lie.ground(lv, me.at, me.dir) if bed.is_empty() else Lie.on(lv, me.at, bed.ref, me.rig.hip().y))
-	Sfx.play("search_cloth", 0.5)
-	ui.say("你靠著背包躺下，閉上眼睛。" if bed.is_empty() else "你在%s上躺下，閉上眼睛。" % bed.ref.name)
+	var at := me.at
+	battle.claim(lv, "lie", bed.lie.code, func(_g: Dictionary) -> void:   # 隊友要先問過房主，這段時間可能走開了
+		if no_rest() != "" or me.at.distance_to(at) > 0.2 or battle.laid().any(bed.lie.clash): return ui.say("沒有躺下。再試一次。", Ui.WARN)
+		me.arms.drop_work()
+		n.lie_down(kinds[i], place, fire)
+		me.lie(bed.lie)
+		Sfx.play("search_cloth", 0.5)
+		ui.say("你靠著背包躺下，閉上眼睛。" if bed.ref.is_empty() else "你在%s上躺下，閉上眼睛。" % bed.ref.name))
 
 func top(id: String) -> void:   # 上方列的按鈕
 	if busy or ui.popup or not me.needs.sleep.is_empty() or me.vit.dead and not (team and id == "set"): return   # 倒下、觀戰時還是要離得開房間
@@ -456,21 +477,30 @@ func top(id: String) -> void:   # 上方列的按鈕
 func pack() -> Dictionary:
 	var fl := {}
 	for id: String in levels: fl[id] = levels[id].pack()
-	return {"v": Save.VER, "at": Time.get_unix_time_from_system(), "name": lv.d.name, "f": lv.id, "now": battle.now, "me": {"x": me.at.x, "z": me.at.y, "dx": me.dir.x, "dz": me.dir.y, "light": me.light, "vit": me.vit.pack(), "needs": me.needs.pack(), "stats": me.stats.pack(), "met": met}, "bag": loot.bag.pack(), "fl": fl}
+	return {"v": Save.VER, "at": Time.get_unix_time_from_system(), "name": lv.d.name, "f": lv.id, "now": battle.now, "me": body(), "bag": loot.bag.pack(), "fl": fl, "team": chars}
+
+func body(whole := false) -> Dictionary:   # 主角自己。whole：連背包、在哪一層一起，隊友躺下時送給房主保管
+	var o := {"x": me.at.x, "z": me.at.y, "dx": me.dir.x, "dz": me.dir.y, "light": me.light, "vit": me.vit.pack(), "needs": me.needs.pack(), "stats": me.stats.pack(), "met": met, "kit": kit}
+	return o.merged({"f": lv.id, "bag": loot.bag.pack()}) if whole else o
 
 func resume(s: Dictionary) -> void:   # 樓層在建好的時候就讀回來了，這裡放主角
-	me.dir = Vector2(s.me.get("dx", 1.0), s.me.get("dz", 0.0))
-	me.light = s.me.get("light", true)
-	b_light.on = me.light
-	met = s.me.get("met", false)
-	me.stats.unpack(s.me.get("stats", {}))
-	me.grown()   # 先有最大生命與背包大小，才放得進傷勢與物品
-	me.vit.unpack(s.me.get("vit", {}))
 	battle.now = s.get("now", 0.0)   # 第 3 段以前的存檔沒有時間、疲勞、飢渴：從第 1 天 20:00 算
-	me.needs.unpack(s.me.get("needs", {}), battle.now)
-	loot.bag.unpack(s.bag)
+	chars = s.get("team", {})
+	wear(s.me, s.bag)
 	use_floor(s.f if levels.has(s.f) else "hotel_3f", Vector2(s.me.x, s.me.z))
 	ui.say("你回到上次躺下的地方。", Ui.OK)
+
+func wear(o: Dictionary, bag: Dictionary) -> void:   # 把存下來的角色放回主角身上
+	me.dir = Vector2(o.get("dx", 1.0), o.get("dz", 0.0))
+	me.light = o.get("light", true)
+	b_light.on = me.light
+	met = o.get("met", false)
+	kit = o.get("kit", false)
+	me.stats.unpack(o.get("stats", {}))
+	me.grown()   # 先有最大生命與背包大小，才放得進傷勢與物品
+	me.vit.unpack(o.get("vit", {}))
+	me.needs.unpack(o.get("needs", {}), battle.now)
+	loot.bag.unpack(bag)
 
 func leave() -> void:
 	busy = true
@@ -527,7 +557,7 @@ func pause() -> void:   # 返回鍵：先關掉開著的東西，都沒有才跳
 	frozen = false
 	if i == 1: to_menu()
 
-func quit_text() -> String: return "上次躺下以後的進度會消失。" if team == null else "你是房主：你一離開，這一局對大家都結束了。" if team is Host else "離開以後，這一局就回不來了。"
+func quit_text() -> String: return "上次躺下以後的進度會消失。" if team == null else "你是房主：你一離開，這一局對大家都結束了。上次全隊睡著以後的進度會消失。" if team is Host else "房主還在的話，用同一支手機、同一組房號可以再進來，角色會回到上次全隊睡著時的樣子。"
 
 func to_menu() -> void:
 	busy = true
