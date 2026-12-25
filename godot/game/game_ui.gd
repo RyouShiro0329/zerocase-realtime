@@ -32,7 +32,7 @@ func _ready() -> void:
 	goal.custom_minimum_size.x = 218
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	log_box.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
-	log_box.grow_horizontal = GROW_DIRECTION_BOTH
+	log_box.grow_horizontal = GROW_DIRECTION_BEGIN
 	log_box.grow_vertical = GROW_DIRECTION_BEGIN
 	log_box.offset_bottom = -40
 	log_box.mouse_filter = MOUSE_FILTER_IGNORE
@@ -155,7 +155,10 @@ func say(text: String, col := Ui.INK) -> void:   # 下方的訊息，最多留 4
 	var l := Ui.label(text, 13, col, true)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 420
+	var mid := size.x - 2.0 * (276.0 + Ui.safe().z)   # 置中又不碰到右邊「裝填」鈕的寬度；更長的訊息往左邊讓
+	l.custom_minimum_size.x = clampf(l.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 6.0, mid, 420.0)
+	l.size_flags_horizontal = SIZE_SHRINK_END
+	log_box.offset_right = mid / 2.0
 	log_box.add_child(l)
 	if log_box.get_child_count() > 4: log_box.get_child(0).free()
 	var t := l.create_tween()
