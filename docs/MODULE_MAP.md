@@ -35,6 +35,8 @@
 | `tools/hotel/plan.cjs` | 旅館平面圖：每層房間的矩形、名稱、第一次造訪路線；門、窗、敵人、編號只給畫圖用 | — |
 | `tools/hotel/spec.cjs` | 旅館細節：門（鎖、描述）、窗、開口、家具、敵人、搜索文字 | — |
 | `tools/hotel/gen.cjs` | 把 plan＋spec 產生成 floors.json 的旅館樓層 | — |
+| `tools/hotel/f1.cjs`、`tools/hotel/render-layout.cjs` | 旅館 1 樓新家具的擺法草圖（資料與畫圖工具）；主人點頭後併進 `spec.cjs` | — |
+| `godot/` | Godot 版（搬遷中）：檔案說明在 `godot/README.md` | — |
 | `tools/hotel/render-plan.cjs` | 畫平面圖 PNG（給主人看格局） | — |
 | `src/build.js` | 建立倖存者（第二頁）：角色資料（名字、屬性配點、開局帶的物品，存在裝置上）、配點與物品點數規則、建立倖存者頁的畫面 | `normalize` `used` `bump` `LOADOUT` `loadUsed` `bumpItem` `loadout` `apply` `charName` `reload` `bindCreate` `openCreate` |
 | `src/avatar.js` | 頭像（第二頁，T-015）：選圖片、切成正方形縮小、存在裝置上；自己的與連線時其他人的頭像（主頁與遊戲左上角的接線在 main.js 的 `avDraw`、`faceSync`，連線訊息在 mp.js 的 `onAv`、`avHello`） | `AV`、`avOk`、`setMine`、`setPeer`、`avHtml`、`fromFile` |

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>零號病例 Godot 版</title>
+<style>
+body { margin: 0; padding: 24px; background: #121216; color: #e8e4dc; font: 18px/1.6 sans-serif; }
+h1 { font-size: 24px; margin: 0 0 16px; }
+a.btn { display: block; margin: 12px 0; padding: 16px; border-radius: 8px; background: #3a2a22; color: #ffd9b0; text-decoration: none; font-size: 20px; }
+small { color: #9a958c; }
+</style>
+</head>
+<body>
+<h1>零號病例 Godot 版（搬遷中）</h1>
+<a class="btn" href="app/zerocase.apk">下載零號病例（Android）</a>
+<small>版本：<span id="v">讀取中</span>。<br>第一次要安裝這個 APK；之後有新版時，打開 App 會跳出提示，按「更新」就好，不用再回來下載。<br>手機上原本的「零號病例 實驗」是另一個 App，可以刪掉。</small>
+<script>
+fetch('app/version.txt', {cache: 'no-store'}).then(r => r.text()).then(t => { document.getElementById('v').textContent = t.trim(); }).catch(() => { document.getElementById('v').textContent = '讀不到'; });
+</script>
+</body>
+</html>

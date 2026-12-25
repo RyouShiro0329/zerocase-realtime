@@ -1,0 +1,128 @@
+class_name View
+extends TextureRect
+# 3D 畫面：低解析度子視窗（短邊約 340 點）整數倍放大、斜俯視正交鏡頭、燈、後製。數字照 src/main.js。
+const PIXN := 340.0
+const HEIGHT := 7.5                       # 畫面高度涵蓋幾格
+const CAMDIR := Vector3(0.529999, 0.662499, 0.529999)   # (1, 1.25, 1) 的單位向量，同 common.gdshaderinc 的 TO_CAM
+static var FACING := Basis.looking_at(-CAMDIR)          # 面向鏡頭的方向
+const DIST := 20.0                        # 鏡頭離目標多遠；遠近只留需要的範圍，深度與月光的影子才夠細
+const NEAR := 8.0
+const FAR := 32.0
+const HERO_LAYER := 2                     # 主角在這一層：自己不擋自己的手電筒
+
+var vp := SubViewport.new()
+var cam := Camera3D.new()
+var flash := SpotLight3D.new()
+var moon := DirectionalLight3D.new()
+var post: ShaderMaterial
+var target := Vector2.ZERO
+var pix := 1
+
+func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	stretch_mode = TextureRect.STRETCH_SCALE
+	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vp.use_hdr_2d = true                  # 存得下超過 1 的亮度，多盞燈相加才正確（shaders/common.gdshaderinc）
+	vp.gui_disable_input = true
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.positional_shadow_atlas_size = 2048
+	vp.positional_shadow_atlas_16_bits = false
+	vp.positional_shadow_atlas_quad_0 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1
+	add_child(vp)
+	texture = vp.get_texture()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color.BLACK
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	var we := WorldEnvironment.new()
+	we.environment = env
+	vp.add_child(we)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	cam.size = HEIGHT
+	cam.near = NEAR
+	cam.far = FAR
+	cam.basis = FACING
+	vp.add_child(cam)
+	# three.js 的強度 ÷ π＝Godot 的 energy
+	flash.light_color = Color8(0xff, 0xf1, 0xdc)
+	flash.light_energy = 9.0 / PI
+	flash.spot_range = 13.0
+	flash.spot_attenuation = 1.0
+	flash.spot_angle = rad_to_deg(0.42)
+	flash.spot_angle_attenuation = 0.62   # 邊緣的柔和程度，對齊舊版的 penumbra .55
+	flash.shadow_enabled = true
+	flash.shadow_bias = 0.03
+	flash.shadow_normal_bias = 0.5
+	flash.shadow_caster_mask = 0xFFFFF & ~HERO_LAYER
+	vp.add_child(flash)
+	moon.shadow_enabled = true
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	moon.directional_shadow_max_distance = FAR
+	moon.shadow_bias = 0.05
+	moon.shadow_normal_bias = 1.0
+	moon.basis = Basis.looking_at(Vector3(10, -25, -6))
+	vp.add_child(moon)
+	Mats.ensure()
+	post = Mats.make("post", {"u_range": FAR - NEAR}, 100)
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2, 2)
+	q.mesh = qm
+	q.material_override = post
+	q.extra_cull_margin = 16384.0
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cam.add_child(q)
+	q.position.z = -NEAR - 1.0
+	sky(0.0)
+
+func _ready() -> void:
+	cam.make_current()
+	get_tree().root.size_changed.connect(fit)
+	fit()
+
+func fit() -> void:
+	var w := get_tree().root
+	var phys := Vector2(w.size)
+	pix = maxi(1, roundi(minf(phys.x, phys.y) / PIXN))
+	vp.size = Vector2i((phys / pix).ceil())
+	size = Vector2(vp.size) * pix / w.content_scale_factor
+	post.set_shader_parameter("u_res", Vector2(vp.size))
+
+# 天色：day 0＝夜晚、1＝白天（室內只亮一點，照 main.js 的 skyLight）
+func sky(day: float) -> void:
+	var k := (0.55 + 0.35 * day) / PI
+	var c := Color8(0x6a, 0x7a, 0xa0).srgb_to_linear().lerp(Color8(0xc4, 0xd2, 0xe6).srgb_to_linear(), day)
+	var g := Color8(0x1a, 0x18, 0x14).srgb_to_linear()
+	Mats.put("u_sky", Vector3(c.r, c.g, c.b) * k)
+	Mats.put("u_gnd", Vector3(g.r, g.g, g.b) * k)
+	Mats.put("u_exp", 1.35 * (1.0 + 0.1 * day))
+	moon.light_color = Color8(0x9a, 0xb0, 0xe0).lerp(Color8(0xff, 0xf2, 0xdc), day)
+	moon.light_energy = (0.18 + 0.2 * day) / PI
+
+func snap(p: Vector2) -> void: target = p
+
+func tick(dt: float, me: Player, lv: Level) -> void:
+	target = target.lerp(me.at + me.dir * (1.6 if me.aiming else 0.8), minf(1.0, dt * 4.0))
+	cam.position = Vector3(target.x, 0, target.y) + CAMDIR * DIST
+	Mats.put("u_me", me.at)
+	flash.visible = me.light
+	# 手電筒貼著牆時光源往後退，不然會伸進牆裡、整片變黑（照 main.js 的 flashAt）
+	var o := flash_back(me, lv)
+	flash.position = Vector3(me.at.x + me.dir.x * o, 0.78, me.at.y + me.dir.y * o)
+	flash.look_at(Vector3(me.at.x + me.dir.x * 4.0, 0.2, me.at.y + me.dir.y * 4.0))
+
+static func flash_back(me: Player, lv: Level) -> float:
+	var o := 0.2
+	while o > -0.5:
+		var p := me.at + me.dir * o
+		var ok := not lv.opaque(p)
+		for a: float in [-0.44, -0.22, 0.0, 0.22, 0.44]:
+			if ok: ok = lv.los(p, p + me.dir.rotated(a) * (0.26 / cos(a) + 0.04))
+		if ok: return o
+		o -= 0.05
+	return -0.1

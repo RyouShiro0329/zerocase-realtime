@@ -1,0 +1,38 @@
+// 產生 Godot 版要用的素材 godot/pack/（不進倉庫）：三層樓、門的零件、麥琪、動作、字型。
+// 用法：node godot/tools/pack/bake.cjs [--force]     輸入沒變就跳過。輸入：src/world.js 等舊版程式、data/、assets/、tools/pack/
+// 分兩步：這支在無頭瀏覽器裡跑舊版程式讀出原始資料（godot/pack/raw/），再由 import.gd 轉成 Godot 的 .scn
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), { execFileSync } = require('child_process');
+const ROOT = path.resolve(__dirname, '../../..'), G = path.join(ROOT, 'godot'), OUT = path.join(G, 'pack'), RAW = path.join(OUT, 'raw'), P = f => path.join(ROOT, f);
+const FLOORS = ['hotel_3f', 'hotel_2f', 'hotel_1f'], PARTS = ['doorframe', 'doorleaf', 'irondoor', 'liftdoor', 'doorjam0', 'doorjam1', 'doorwreck', 'keypad', 'glassbroken'];
+const COPY = { 'assets/models/maggie-cloth.webp': 'maggie-cloth.webp', 'assets/models/maggie-face.webp': 'maggie-face.webp', 'assets/fonts/zc-kai.woff2': 'zc-kai.woff2', 'assets/fonts/zc-latin.woff2': 'zc-latin.woff2', 'assets/ui/cover.webp': 'cover.webp' };
+// 音效：用到哪些就帶哪些（名稱 → assets/sfx/ 的檔案；多個檔案輪流播）
+const SFX = ['step', 'step_hard', 'stairs', 'door_open', 'door_close', 'door_locked', 'chain', 'rain_in', 'switch_on', 'switch_off', 'click', 'thunder'];
+for (const f of fs.readdirSync(P('assets/sfx'))) if (SFX.includes(f.replace(/(_\d+)?\.mp3$/, ''))) COPY['assets/sfx/' + f] = 'sfx/' + f;
+const inputs = ['src/world.js', 'src/glint.js', 'data/furn.json', 'data/floors.json', 'assets/models/mh-maggie.json', 'assets/models/quaternius-ual-anims.glb', 'package.json', ...Object.keys(COPY), ...['entry.js', 'bake.cjs', 'import.gd'].map(f => 'godot/tools/pack/' + f)];
+const h = crypto.createHash('sha256'); for (const f of inputs) h.update(f).update(fs.readFileSync(P(f)));
+const stamp = h.digest('hex').slice(0, 16), SF = path.join(OUT, 'stamp.txt');
+if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF, 'utf8') === stamp) { console.log('素材沒有變，不用重做'); process.exit(0); }
+(async () => {
+  const t0 = Date.now(), { chromium } = require(P('node_modules/playwright')), esbuild = require(P('node_modules/esbuild'));
+  fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(RAW, { recursive: true }); fs.mkdirSync(path.join(OUT, 'sfx')); fs.writeFileSync(path.join(RAW, '.gdignore'), '');
+  const js = (await esbuild.build({ entryPoints: [path.join(__dirname, 'entry.js')], bundle: true, format: 'iife', target: 'es2020', write: false, nodePaths: [P('node_modules')], logLevel: 'warning' })).outputFiles[0].text;
+  const all = JSON.parse(fs.readFileSync(P('data/floors.json'), 'utf8')), b = await chromium.launch(), pg = await b.newPage(), errs = [];
+  pg.on('pageerror', e => errs.push(String(e))); await pg.setContent('<html><body></body></html>');
+  await pg.evaluate(f => { window.__FLOORS = f; }, all); await pg.addScriptTag({ content: js });
+  for (const id of FLOORS) {
+    const r = await pg.evaluate(k => window.bakeFloor(k), id); fs.writeFileSync(path.join(OUT, id + '.webp'), Buffer.from(r.ground.split(',')[1], 'base64')); delete r.ground;
+    const ms = Object.values(r.mesh); console.log(`${id}：${ms.length} 塊、${ms.reduce((a, m) => a + m.t, 0)} 個三角形、牆 ${r.walls.length}、家具 ${r.solids.length}、門 ${r.doors.length}、窗 ${r.panes.length}、調查點 ${r.spots.length}${r.warn.length ? '　注意：' + [...new Set(r.warn)].join('；') : ''}`);
+    fs.writeFileSync(path.join(RAW, id + '.json'), JSON.stringify(r));
+  }
+  fs.writeFileSync(path.join(RAW, 'parts.json'), JSON.stringify(await pg.evaluate(n => window.bakeParts(n), PARTS)));
+  await b.close(); if (errs.length) throw new Error('瀏覽器裡有錯誤：' + errs.join('\n'));
+  fs.copyFileSync(P('assets/models/mh-maggie.json'), path.join(RAW, 'maggie.json'));
+  for (const [a, d] of Object.entries(COPY)) fs.copyFileSync(P(a), path.join(OUT, d));
+  // 動作檔沒有宣告「這些骨頭是一副骨架」，Godot 會當成一般節點：補一筆 skin
+  const glb = fs.readFileSync(P('assets/models/quaternius-ual-anims.glb')), n = glb.readUInt32LE(12), j = JSON.parse(glb.subarray(20, 20 + n)), root = j.nodes.findIndex(x => x.name === 'root'), joints = []; (function walk(i) { joints.push(i); (j.nodes[i].children || []).forEach(walk); })(root);
+  j.skins = [{ joints, skeleton: root }]; let t = JSON.stringify(j); t += ' '.repeat((4 - Buffer.byteLength(t) % 4) % 4); const tb = Buffer.from(t), rest = glb.subarray(20 + n), hd = Buffer.alloc(20);
+  hd.write('glTF', 0); hd.writeUInt32LE(2, 4); hd.writeUInt32LE(20 + tb.length + rest.length, 8); hd.writeUInt32LE(tb.length, 12); hd.write('JSON', 16); fs.writeFileSync(path.join(RAW, 'anims.glb'), Buffer.concat([hd, tb, rest]));
+  const log = execFileSync(process.env.GODOT || 'godot', ['--headless', '--path', G, '-s', 'tools/pack/import.gd'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const bad = log.split('\n').filter(l => /ERROR|失敗/.test(l)); if (bad.length || !/轉檔完成/.test(log)) throw new Error('轉成 Godot 檔失敗：\n' + log);
+  fs.rmSync(RAW, { recursive: true, force: true }); fs.writeFileSync(SF, stamp); console.log(`${log.split('\n').filter(l => /轉檔/.test(l)).join('\n')}（${((Date.now() - t0) / 1000).toFixed(0)} 秒）`);
+})().catch(e => { console.error(e.message || e); process.exit(1); });

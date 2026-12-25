@@ -1,0 +1,90 @@
+class_name Ui
+# 介面的共同樣式（照舊版 tpl.html：近黑底、米白字、暗金強調、細框 3px 圓角；全字庫正楷體＋Source Serif 4）。
+# 排版單位照舊版：以 800×380 的畫面為準，依手機大小等比放大。
+const INK := Color("d9d5ca")
+const MUTED := Color("89877f")
+const LINE := Color("4c4a43")
+const GOLD := Color("c8ad70")
+const RED := Color("c86a63")
+const OK := Color("8fbf98")
+const WARN := Color("e0a46a")
+
+static var theme: Theme
+
+static func root() -> Window: return (Engine.get_main_loop() as SceneTree).root
+
+# 每個場景的 _ready 第一行呼叫：字型、樣式、介面放大倍數
+static func setup() -> void:
+	var w := root()
+	if theme == null:
+		theme = make_theme()
+		w.size_changed.connect(fit)
+	w.theme = theme
+	fit()
+
+static func fit() -> void:
+	var w := root()
+	w.content_scale_factor = clampf(minf(w.size.x / 800.0, w.size.y / 380.0), 0.7, 6.0)
+
+static func screen() -> Vector2: return Vector2(root().size) / root().content_scale_factor
+
+# 手機的瀏海、圓角：左右各要留多少（介面單位）
+static func safe() -> Vector4:   # 左、上、右、下
+	if OS.get_name() != "Android": return Vector4.ZERO
+	var r := DisplayServer.get_display_safe_area()
+	var k := root().content_scale_factor
+	var s := root().size
+	return Vector4(maxf(0, r.position.x), maxf(0, r.position.y), maxf(0, s.x - r.end.x), maxf(0, s.y - r.end.y)) / k
+
+static func box(bg: Color, line: Color, pad := 8.0, radius := 3) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = line
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(radius)
+	s.content_margin_left = pad * 1.5
+	s.content_margin_right = pad * 1.5
+	s.content_margin_top = pad * 0.6
+	s.content_margin_bottom = pad * 0.6
+	return s
+
+static func make_theme() -> Theme:
+	var t := Theme.new()
+	var latin: FontFile = load("res://pack/zc-latin.woff2")
+	var kai: FontFile = load("res://pack/zc-kai.woff2")
+	latin.fallbacks = [kai, load("res://boot/ui_font.tres")]   # 楷體只收錄用到的字；沒有的字用手機內建的
+	t.default_font = latin
+	t.default_font_size = 15
+	t.set_color("font_color", "Label", INK)
+	t.set_color("font_color", "Button", INK)
+	t.set_color("font_hover_color", "Button", INK)
+	t.set_color("font_pressed_color", "Button", GOLD)
+	t.set_color("font_disabled_color", "Button", Color(INK, 0.35))
+	t.set_stylebox("normal", "Button", box(Color("1c1d1a"), Color("5a574e")))
+	t.set_stylebox("hover", "Button", box(Color("1c1d1a"), Color("5a574e")))
+	t.set_stylebox("pressed", "Button", box(Color("292a26"), GOLD))
+	t.set_stylebox("disabled", "Button", box(Color("121311"), LINE))
+	t.set_stylebox("panel", "PanelContainer", box(Color(0.05, 0.05, 0.045, 0.95), LINE, 14.0))
+	return t
+
+static func label(text: String, size := 15, col := INK, outline := false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	if outline:
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		l.add_theme_constant_override("outline_size", 5)
+	return l
+
+static func button(text: String, cb: Callable, size := 16) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(120, 38)
+	b.add_theme_font_size_override("font_size", size)
+	b.pressed.connect(func():
+		Sfx.play("click", 0.5)
+		cb.call())
+	return b

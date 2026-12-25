@@ -1,0 +1,125 @@
+extends SceneTree
+# 用模擬的手指從開機場景一路點過去：更新提示按「更新」→ 選單 → 進旅館 → 左手推搖桿走路、右手同時按手電 → 暫停 → 回選單。
+# 擋的是「看得到、點不到」（鋪滿畫面的介面節點把觸控吃掉）與「第二根手指按不到」。
+# 用法：xvfb-run godot --rendering-driver opengl3 --path godot -s tests/tap.gd -- --site=假網站資料夾 --update-base=http://127.0.0.1:埠/
+# 內容包在這裡現做（只換掉 build_info.json），用臨時鑰匙。
+
+const Store := preload("res://boot/pack_store.gd")
+const GAME := "res://game/game.tscn"
+const MENU := "res://game/menu.tscn"
+
+func _initialize() -> void: run()
+
+func run() -> void:
+	var site := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--site="): site = a.substr(7)
+	var crypto := Crypto.new()
+	var key := crypto.generate_rsa(2048)
+	Store.pem = key.save_to_string(true)
+	Store.dir = site + "/手機"
+	var info := FileAccess.open(site + "/info.json", FileAccess.WRITE)
+	info.store_string('{"code":999999999,"name":"點按測試"}')
+	info.close()
+	var p := PCKPacker.new()
+	p.pck_start(site + "/pack-999999999.pck")
+	p.add_file("res://build_info.json", site + "/info.json")
+	p.flush()
+	var bytes := FileAccess.get_file_as_bytes(site + "/pack-999999999.pck")
+	var m := JSON.stringify({"app": Store.APP, "code": 999999999, "name": "點按測試", "shell": Store.SHELL, "size": bytes.size(), "sha256": FileAccess.get_sha256(site + "/pack-999999999.pck")})
+	var f := FileAccess.open(site + "/update.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"m": m, "s": Marshalls.raw_to_base64(crypto.sign(HashingContext.HASH_SHA256, m.sha256_buffer(), key))}))
+	f.close()
+	change_scene_to_file("res://boot/boot.tscn")
+	await tap("更新")
+	await expect("更新提示按得到「更新」，更新完進選單", func(): return at(MENU) and find_text(root, "點按測試・999999999"))
+	await tap("進入旅館")
+	await expect("選單點得進遊戲，三層樓載得完", func(): return at(GAME) and not current_scene.busy)
+	await expect("馬上點進遊戲也算開機成功（記號有清掉）", func(): return not FileAccess.file_exists(Store.dir + "/pending"))
+	var g: Node = current_scene
+	var from: Vector2 = g.me.at
+	var size: Vector2 = root.get_visible_rect().size
+	var stick := size * Vector2(0.2, 0.6)
+	touch(0, stick, true)
+	drag(0, stick + Vector2(0, -60))
+	for i in 8: await process_frame
+	var pos: Vector2 = pad_button("light")
+	touch(1, pos, true)
+	await process_frame
+	touch(1, pos, false)
+	for i in 8: await process_frame
+	touch(0, stick, false)
+	ok("左手推搖桿，麥琪會走", g.me.at.distance_to(from) > 0.02)
+	ok("左手推著搖桿時，右手按得到手電", not g.me.light)
+	await process_frame
+	touch(0, pad_button("menu"), true)
+	touch(0, pad_button("menu"), false)
+	await tap("回主選單")
+	await expect("暫停選單點得回主選單", func(): return at(MENU))
+	await tap("進入旅館")
+	await expect("可以再進一次遊戲", func(): return at(GAME) and not current_scene.busy)
+	print("點按 全部通過")
+	quit()
+
+func ok(name: String, cond: bool) -> void:
+	print("通過 " if cond else "失敗 ", name)
+	if not cond: quit(1)
+
+func pad_button(id: String) -> Vector2:
+	for b: Dictionary in current_scene.pad.buttons: if b.id == id: return current_scene.pad.center(b)
+	return Vector2.ZERO
+
+func touch(i: int, pos: Vector2, down: bool) -> void:   # pos：介面座標
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = root.get_final_transform() * pos
+	e.pressed = down
+	Input.parse_input_event(e)
+
+func drag(i: int, pos: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	e.position = root.get_final_transform() * pos
+	Input.parse_input_event(e)
+
+func at(path: String) -> bool: return current_scene != null and current_scene.scene_file_path == path
+
+func find_text(n: Node, t: String) -> bool:
+	if n is Label and t in n.text: return true
+	for c in n.get_children():
+		if find_text(c, t): return true
+	return false
+
+func find_btn(n: Node, t: String) -> Button:
+	if n is Button and n.text == t and n.is_visible_in_tree(): return n
+	for c in n.get_children():
+		var b := find_btn(c, t)
+		if b: return b
+	return null
+
+func tap(t: String) -> void:
+	var b: Button
+	for i in 600:
+		b = find_btn(root, t)
+		if b: break
+		await process_frame
+	if b == null:
+		print("失敗 找不到按鈕「", t, "」")
+		quit(1)
+		return
+	for i in 3: await process_frame   # 等版面排好
+	var pos := b.get_global_rect().get_center()
+	touch(0, pos, true)
+	await process_frame
+	touch(0, pos, false)
+	await process_frame
+
+func expect(name: String, cond: Callable) -> void:
+	for i in 1200:
+		if cond.call():
+			print("通過 ", name)
+			return
+		await process_frame
+	print("失敗 ", name)
+	quit(1)
+	await create_timer(5).timeout

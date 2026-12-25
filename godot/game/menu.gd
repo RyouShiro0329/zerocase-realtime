@@ -1,0 +1,50 @@
+extends Control
+# 主選單：開始、關閉，顯示版本與更新狀態。
+
+func _ready() -> void:
+	Ui.setup()
+	Sfx.ensure()
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	var bg := TextureRect.new()
+	bg.texture = load("res://pack/cover.webp")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	bg.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(bg)
+	var c := CenterContainer.new()
+	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(c)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	c.add_child(box)
+	for t: Array in [["ZeroCase · Chapter One", 13, Ui.MUTED], ["零號病例", 44, Ui.INK], ["旅館", 16, Ui.GOLD]]:
+		var l := Ui.label(t[0], t[1], t[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(l)
+	var go := Ui.button("進入旅館", func(): get_tree().change_scene_to_file("res://game/game.tscn"), 18)
+	go.custom_minimum_size = Vector2(200, 46)
+	box.add_child(go)
+	box.add_child(Ui.button("關閉", func(): get_tree().quit()))
+	var v := Ui.label("%s\n%s" % [version(), Engine.get_meta("pack_status", "")], 10, Ui.MUTED)
+	v.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
+	v.grow_vertical = GROW_DIRECTION_BEGIN
+	v.position += Vector2(16 + Ui.safe().x, -8)
+	add_child(v)
+	# 真的畫出來一陣子才算開機成功。計時器掛在整個 App 上、不掛在選單：馬上點進遊戲也會確認
+	if Engine.has_meta("pack_store"): get_tree().create_timer(0.5).timeout.connect(Callable(Engine.get_meta("pack_store"), "confirm"))
+	for a in OS.get_cmdline_user_args():   # 雲端截圖
+		if a.begins_with("--shot="):
+			await get_tree().create_timer(1.0).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(a.substr(7))
+			get_tree().quit()
+
+static func version() -> String:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://build_info.json")) if FileAccess.file_exists("res://build_info.json") else null
+	return "版本 %s・%d" % [d.name, d.code] if d is Dictionary else "雲端開發中"
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST: get_tree().quit()

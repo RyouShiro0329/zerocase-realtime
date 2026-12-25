@@ -10,7 +10,7 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-SRC = ['tpl.html', 'src/gamedata.json', 'data/floors.json'] + glob.glob('src/*.js') + glob.glob('tools/hotel/*.cjs')
+SRC = ['tpl.html', 'src/gamedata.json', 'data/floors.json'] + glob.glob('src/*.js') + glob.glob('tools/hotel/*.cjs') + glob.glob('godot/game/*.gd') + glob.glob('godot/boot/*.gd')
 text = ''.join(open(os.path.join(ROOT, p), encoding='utf8').read() for p in SRC)
 # 遊戲裡的字（中文、全形標點）＋ ASCII 與常用標點（名字欄、數字）
 chars = set(c for c in text if ord(c) > 0x2e7f) | set(chr(c) for c in range(0x20, 0x7f)) | set('，。、；：？！「」『』（）《》〈〉…—～・　０１２３４５６７８９')

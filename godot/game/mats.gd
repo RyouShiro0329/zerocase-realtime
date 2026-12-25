@@ -1,0 +1,51 @@
+class_name Mats
+# 材質：全部樓層共用一份。每張畫面要跟著變的參數（主角位置、迷霧貼圖）用 put() 一次改全部。
+
+const GHOST_DEPTH := 110   # 透明的東西照 render_priority 由小到大畫：後製 100 → 窗玻璃 105 → 半透明的牆（先深度、再顏色）→ 門檻亮線 → 亮光
+const GHOST := 111
+
+static var all: Array[ShaderMaterial] = []
+static var solid: ShaderMaterial
+static var wall: ShaderMaterial
+static var paper: ShaderMaterial
+static var door: ShaderMaterial
+static var glass: ShaderMaterial
+static var mark: ShaderMaterial
+static var grounds := {}
+static var shared := {}      # put() 設過的值：之後才建立的材質也要套用
+
+static func make(shader: String, params := {}, priority := 0, next: Material = null) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/%s.gdshader" % shader)
+	for set: Dictionary in [shared, params]:
+		for k: String in set: m.set_shader_parameter(k, set[k])
+	m.render_priority = priority
+	m.next_pass = next
+	all.append(m)
+	return m
+
+static func ghost(params: Dictionary) -> ShaderMaterial:
+	return make("ghost_depth", params, GHOST_DEPTH, make("ghost", params, GHOST))
+
+static func ensure() -> void:
+	if solid: return
+	solid = make("solid")
+	wall = make("wall", {}, 0, ghost({}))
+	paper = make("wall", {"u_paper": true}, 0, ghost({"u_paper": true}))
+	door = make("wall", {}, 0, ghost({"u_door": true, "u_k": 1.75}))
+	glass = make("overlay", {"u_col": Color(0.3, 0.38, 0.45, 0.14)}, 105, ghost({"u_k": 0.4, "u_tint": Vector3(0.62, 0.77, 0.83)}))
+	mark = make("overlay", {"u_col": Color(0.72, 0.6, 0.41, 0.4), "u_mark": true}, 112)
+
+static func ground(id: String) -> ShaderMaterial:
+	if not grounds.has(id): grounds[id] = make("ground", {"u_tex": load("res://pack/%s.webp" % id)})
+	return grounds[id]
+
+static func put(k: String, v: Variant) -> void:
+	shared[k] = v
+	for m in all: m.set_shader_parameter(k, v)
+
+static func reset() -> void:   # 離開遊戲場景：亮光、樓層的材質不留著
+	all.clear()
+	grounds.clear()
+	shared.clear()
+	solid = null

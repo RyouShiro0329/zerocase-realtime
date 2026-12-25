@@ -1,9 +1,9 @@
-# Godot 部分的檢查：godot-lab/ 有改就跑整套（內容包更新、點按、打光、畫面比對）。只檢查，不建置 APK、不發布，也不需要任何簽章或密碼。
+# Godot 版的檢查：godot/ 或它用到的地圖、模型有改就跑整套（素材轉檔、內容包更新、碰撞與走得到、點按、走完全程、畫面比對）。只檢查，不建置 APK、不發布，也不需要任何簽章或密碼。
 # 做法參考往日餘暉的 android-apk.yml（快取 Godot）。
 name: Godot 檢查
 on:
   push:
-    paths: ['godot-lab/**', '.github/workflows/godot.yml']
+    paths: ['godot/**', 'src/world.js', 'src/glint.js', 'data/**', 'assets/**', '.github/workflows/godot.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,15 +31,18 @@ jobs:
           mkdir -p ~/.cache/zc-godot && cd ~/.cache/zc-godot
           curl -fsSL -o g.zip "https://github.com/godotengine/godot-builds/releases/download/$GODOT_VER-stable/Godot_v$GODOT_VER-stable_linux.x86_64.zip"
           unzip -q g.zip && rm g.zip && mv Godot_v* godot
-          python3 "$GITHUB_WORKSPACE/godot-lab/tools/fetch_template.py" "$GODOT_VER" linux_release.x86_64 "$PWD/$GODOT_VER/linux_release.x86_64"
+          python3 "$GITHUB_WORKSPACE/godot/tools/fetch_template.py" "$GODOT_VER" linux_release.x86_64 "$PWD/$GODOT_VER/linux_release.x86_64"
       - name: 安裝顯示用的套件
         run: |
           sudo ln -s ~/.cache/zc-godot/godot /usr/local/bin/godot
           sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 fonts-noto-cjk
-      - run: bash godot-lab/tests/run_all.sh
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --with-deps chromium   # 素材轉檔要用瀏覽器跑舊版的 world.js
+      - run: bash godot/tests/run_all.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: godot-visual
-          path: godot-lab/data/visual
+          path: godot/data/visual
           if-no-files-found: ignore
