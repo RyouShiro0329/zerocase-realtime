@@ -1,0 +1,56 @@
+# Godot 版的檢查：godot/ 或它用到的地圖、模型有改就跑整套（素材轉檔、內容包更新、碰撞與走得到、點按、走完全程、畫面比對）。只檢查，不建置 APK、不發布，也不需要任何簽章或密碼。
+# 做法參考往日餘暉的 android-apk.yml（快取 Godot）。
+name: Godot 檢查
+on:
+  push:
+    paths: ['godot/**', 'src/**', 'data/**', 'assets/**', 'docs/CREDITS.md', '.github/workflows/godot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: godot-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GODOT_VER: '4.8'
+  GODOT_SHA: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893   # 官方公布的 linux.x86_64.zip；換引擎版本時一起改
+jobs:
+  godot:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Godot 檢查, run: run_all.sh }
+          - { name: 連線一起玩, run: coop_all.sh }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ~/.cache/zc-godot
+          key: zc-godot-${{ env.GODOT_VER }}
+      - name: 下載 Godot 與 Linux 範本
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p ~/.cache/zc-godot && cd ~/.cache/zc-godot
+          curl -fsSL -o g.zip "https://github.com/godotengine/godot-builds/releases/download/$GODOT_VER-stable/Godot_v$GODOT_VER-stable_linux.x86_64.zip"
+          echo "$GODOT_SHA  g.zip" | sha256sum -c --quiet -
+          unzip -q g.zip && rm g.zip && mv Godot_v* godot
+          python3 "$GITHUB_WORKSPACE/godot/tools/fetch_template.py" "$GODOT_VER" linux_release.x86_64 "$PWD/$GODOT_VER/linux_release.x86_64"
+      - name: 安裝顯示用的套件
+        run: |
+          sudo ln -s ~/.cache/zc-godot/godot /usr/local/bin/godot
+          sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 fonts-noto-cjk
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --with-deps chromium   # 素材轉檔要用瀏覽器跑舊版的 world.js
+      - run: bash godot/tests/${{ matrix.run }}
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.run == 'run_all.sh'
+        with:
+          name: godot-visual
+          path: godot/data/visual
+          if-no-files-found: ignore

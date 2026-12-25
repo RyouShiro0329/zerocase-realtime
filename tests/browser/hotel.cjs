@@ -86,6 +86,9 @@ run('旅館第一次造訪的流程', async t => {
   t.check(await p.evaluate(() => __G.floor) === 'hotel_1f', '主樓梯下到 1 樓');
   t.check(await p.evaluate(() => __G.Z.filter(e => !e.dead).length) === 7, '1 樓有 7 隻感染者');
   await p.evaluate(() => { for (const e of __G.Z) { e.dead = true; e.hp = -1; } __G.tp(13.5, 9.5); });
+  // 旋轉門（1 樓新家具）：門前有推車和行李擋著、走不到門邊，站在門前就要按得到
+  await p.evaluate(() => __G.tp(13.5, 26.4));
+  t.check(await until(p, () => __T.inc('旋轉門'), null, 8000), '1 樓：旋轉門前有東西擋著，站在門前也按得到「查看」', await p.evaluate(() => __T.txt()));
   // 讀卡鐵門
   await p.evaluate(() => __G.tp(14.5, 7.4)); await until(p, () => __T.inc('查看'), null, 8000);
   t.check((await p.evaluate(() => __T.txt())).includes('查看'), '讀卡鐵門可以查看', await p.evaluate(() => __T.txt()));

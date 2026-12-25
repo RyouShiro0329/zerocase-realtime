@@ -1,0 +1,323 @@
+class_name Arms
+extends RefCounted
+# 主角手上的東西：瞄準、開槍、換彈、換手、揮近戰（規則照 src/main.js 的射擊與近戰）。打中什麼、扣多少由 Battle 結算。
+# 瞄準進度 t（秒）和瞄準線寬度是同一件事：0＝腰射，full()＝合完（這一槍打中鎖定的目標必定爆頭），負的＝移動中比腰射還寬。
+# 卡彈（機率在 jam.gd）：卡住時「裝填」變成「檢查」→「排除」，可以邊走邊做。
+signal said(text: String, col: Color)
+signal acted                    # 開槍、揮擊：翻找到一半的事停下來
+const FIST_DOOR := {"unarmed": 0.5}
+const TOOL_DOOR := {"fireaxe": 1.6, "crowbar": 1.2}   # 砸木門的倍率：斧頭、鐵撬快，拳頭、小刀慢
+var bag: Bag
+var me: Player
+var b: Battle
+var on := false                 # 右搖桿按著
+var ready_ := false             # 推得夠遠：放開就會開槍（拖回中間放開＝取消）
+var stick := Vector2.RIGHT      # 搖桿指的方向
+var dir := Vector2.RIGHT        # 實際瞄的方向（有鎖定就對準目標）
+var t := 0.0
+var tgt: Foe
+var prev: Foe                   # 上次放開時鎖定的
+var shot_tgt: Foe
+var cyc := 0.0                  # 拉槍機、兩槍之間
+var burst := 0
+var burst_t := 0.0
+var swap := 0.0
+var rel := 0.0                  # 裝填了多久；0＝沒在裝
+var fix := {}                   # 正在檢查或排除卡彈 {k: "inspect"/"clear", t, dur}
+var punch_cd := 0.0
+var punch_t := 0.0
+var last_off := 0.0             # 最近一槍偏了多少、有沒有爆頭（測試會讀）
+var last_head := false
+var roll := Jam.roll            # 測試可以換成固定的結果
+
+func say(text: String, col := Ui.INK) -> void: said.emit(text, col)
+
+# ---------------- 數字 ----------------
+func w() -> Dictionary: return Items.wpn[bag.firearm] if bag.hand == "gun" and bag.firearm != "" else {}
+func m() -> Dictionary: return Items.melee[bag.melee]
+func mag() -> int: return bag.mags.get(bag.firearm, 0)
+func hip() -> float:   # 改裝讓腰射變窄的倍率
+	var k := 1.0
+	for p: String in bag.mods.get(bag.firearm, {}).values(): k *= Items.part[p].get("hip", 1.0) if Items.part.has(p) else 1.0
+	return k
+func slope(g: Dictionary) -> float: return (g.spread[0] - g.spread[1]) / me.stats.aim_time(g)   # 每秒縮多少半角
+func full(g: Dictionary) -> float: return (g.spread[0] * hip() - g.spread[1]) / slope(g)
+func widest(g: Dictionary) -> float: return -Foe.d.aim.move * hip() / slope(g)
+func spread(g: Dictionary) -> float: return ((0.06 if me.vit.limb == "arm" else 0.0) + g.spread[0] * hip() - slope(g) * clampf(t, widest(g), full(g))) * me.needs.spread()   # 越累越寬
+func tight(g: Dictionary) -> float: return clampf(t / full(g), 0.0, 1.0)   # 瞄準線合起了幾成
+func reload_time(g: Dictionary) -> float: return me.stats.reload(g) * (1.4 if me.vit.limb == "arm" else 1.0) * me.needs.slow()
+func jammed() -> Dictionary: return bag.jam.get(bag.firearm, {}) if bag.hand == "gun" else {}
+
+# ---------------- 瞄準 ----------------
+func aim(held: bool, v: Vector2, far: bool) -> void:   # 每張畫面：held 按著右搖桿、v 方向（零＝還沒推）、far 推得夠遠
+	if held and not on:
+		stick = me.dir
+	elif on and not held: release()
+	on = held
+	ready_ = far
+	if not on: return
+	if v != Vector2.ZERO: stick = v.normalized()
+	retarget(pick())
+	dir = me.at.direction_to(tgt.at) if tgt else stick
+
+func release() -> void:   # 放開或中斷：進度不歸零，慢慢退回去
+	on = false
+	if tgt: prev = tgt
+	tgt = null
+
+func pick() -> Foe:   # 搖桿大致指著的感染者。近戰不鎖定：照搖桿方向揮
+	var g := w()
+	if g.is_empty(): return null
+	var best: Foe
+	var bs := INF
+	for f in b.lv.foes:
+		if f.dead or not f.seen or not f.clear: continue
+		var v := f.at - me.at
+		var l := v.length()
+		if l > g.range * 1.4 or l < 0.05: continue
+		var a := absf(stick.angle_to(v))
+		if a > (0.6 if f == tgt else 0.4) + minf(0.4, 0.6 / l): continue   # 已鎖定的比較黏；近的角度放寬
+		if a + l * 0.03 < bs:
+			bs = a + l * 0.03
+			best = f
+	return best
+
+func retarget(f: Foe) -> void:   # 換成別的目標：進度退一半
+	if f == tgt: return
+	var was := tgt if tgt else prev
+	if is_instance_valid(was) and f and f != was and t > 0.0: t *= 0.5
+	tgt = f
+	if f: prev = null
+
+# ---------------- 開槍 ----------------
+func fire() -> void:   # 右搖桿放開。被抱住時還是可以開槍
+	if me.vit.dead or not me.vit.doing.is_empty() or not me.needs.sleep.is_empty(): return
+	if bag.hand == "melee": return punch()
+	var g := w()
+	if g.is_empty() or cyc > 0.0 or swap > 0.0 or burst > 0 or not fix.is_empty(): return
+	var j := jammed()
+	if not j.is_empty():
+		say("槍卡住了（%s），按「排除」。" % Jam.kind[j.k].name if j.known else "槍卡住了，按「檢查」看是哪裡卡住。", Ui.WARN)
+		return Sfx.play("dryfire", 0.8)
+	if rel > 0.0:
+		if g.reload != "single" or mag() <= 0: return
+		rel = 0.0   # 一發一發裝的：隨時可以停下來打
+	if mag() <= 0:
+		say("沒子彈了，先裝填。" if bag.count(g.ammo) > 0 else "沒子彈了，背包裡也沒有這種彈藥。", Ui.WARN)
+		return Sfx.play("dryfire", 0.8)
+	burst = int(g.burst) if g.mode == "burst" else 1
+	burst_t = 0.0
+	shot_tgt = tgt
+
+func shoot() -> void:
+	var g := w()
+	if g.is_empty() or mag() <= 0 or not jammed().is_empty():
+		burst = 0
+		return Sfx.play("dryfire", 0.7)
+	acted.emit()
+	var id := bag.firearm
+	var c := bag.state(id)
+	var bad: String = roll.call(g, c[0], bag.heat.get(id, 0.0))
+	if bad == "misfire":
+		burst = 0
+		cyc = 0.25
+		Sfx.play("dryfire", 0.9)
+		if not g.has("revolver"): return stuck(bad)
+		bag.mags[id] = mag() - 1   # 左輪：再扣一次扳機就轉到下一發，不用排除
+		return say("喀——這發沒有擊發。再扣一次扳機，彈巢會轉到下一發。", Ui.WARN)
+	bag.mags[id] = mag() - 1
+	burst -= 1
+	c[0] = maxf(0.0, c[0] - g.rec * Jam.d.wear)   # 每開一發照後座力磨損、變燙
+	bag.heat[id] = minf(1.0, bag.heat.get(id, 0.0) + g.heat)
+	var st := shot_tgt if is_instance_valid(shot_tgt) and not shot_tgt.dead and b.lv.los(me.at, shot_tgt.at) else null
+	if st: dir = me.at.direction_to(st.at)
+	var done := t >= full(g)
+	last_off = randf_range(-1.0, 1.0) * spread(g)   # 子彈在兩條瞄準線之間平均分布
+	var v := dir.rotated(last_off)
+	Sfx.play(g.fire)
+	if g.has("shell"): Sfx.play(g.shell, 0.5, 0.25 + randf() * 0.2)
+	b.fx.muzzle(b.lv, me.at, v)
+	var ends := PackedVector2Array()
+	var hits := {}
+	var things := []   # [東西, 傷害]
+	for k in int(g.pel):
+		var a := v.rotated(randf_range(-1.0, 1.0) * g.get("pelSpread", 0.0) if g.pel > 1 else 0.0)
+		var skip := []
+		var h := {}
+		for q in int(g.get("pen", 1)):
+			h = b.ray(me.at, a, g.range * 1.3, skip)
+			if h.foe == null: break
+			hits[h.foe] = hits.get(h.foe, 0.0) + randi_range(int(g.dmg[0]), int(g.dmg[1])) * (0.55 if h.t > g.range else 1.0)
+			skip.append(h.foe)
+		for o in b.lv.glass_on(me.at, h.at): if not things.any(func(x): return is_same(x[0], o)): things.append([o, 0.0])
+		var o := b.lv.shut_door_at(h.at + a * 0.03) if h.foe == null else {}
+		if not o.is_empty() and not o.glass:
+			var dm := randi_range(int(g.dmg[0]), int(g.dmg[1])) * (0.65 if g.pel > 1 else 0.5)
+			var i := things.find_custom(func(x): return is_same(x[0], o))
+			if i < 0: things.append([o, dm])
+			else: things[i][1] += dm
+		b.fx.tracer(me.at + a * 0.4, h.at)
+		ends.append(h.at)
+	b.share(["shot", id, me.at, v, ends])
+	for x: Array in things:
+		if x[1] == 0.0: b.hit_glass(x[0])
+		else: b.hit_door(x[0], x[1])
+	last_head = false
+	for f: Foe in hits:
+		var head: bool = g.pel == 1 and done and f == st   # 爆頭不擲骰：合完才開槍、打中鎖定的那一隻才算
+		var dm := roundi(hits[f] * (2.0 if head else 1.0))
+		if head: last_head = true
+		b.damage(f, dm, me.at.direction_to(f.at), head)
+		say("爆頭。%s%s。（-%d）" % [f.label, "直接倒下" if f.dead else "晃了一下", dm] if head else "命中%s。（-%d）" % [f.label, dm], Color("ffd0a0"))
+	b.noise(me.at, g.noise)
+	var kick := me.stats.recoil(g)   # 後座：瞄準線張開一段，鏡頭跟著震
+	t = maxf(widest(g), minf(t, full(g)) - Foe.d.rec.kick * kick / slope(g))
+	b.fx.shake(minf(Foe.d.rec.shakeMax, Foe.d.rec.shake * kick))
+	if bad != "": return stuck(bad)   # 這發打出去了，但下一發卡住
+	if burst > 0: burst_t = g.bi
+	else:
+		cyc = me.stats.cycle(g)
+		if g.has("cyc"): Sfx.play(g.cyc, 0.8, g.get("cycDelay", 0.0) * cyc / g.cycle)
+
+# ---------------- 卡彈 ----------------
+func stuck(k: String) -> void:
+	var known: bool = me.stats.pt("int") >= Jam.d.skipInt   # 智力夠高：一看就知道卡在哪裡
+	bag.jam[bag.firearm] = {"k": k, "known": known}
+	burst = 0
+	rel = 0.0
+	say("槍卡住了：%s。按「排除」。" % Jam.kind[k].name if known else "槍卡住了！按「檢查」看是哪裡卡住。", Ui.RED)
+
+func clear_jam() -> void:   # 先檢查、再排除
+	var j := jammed()
+	if j.is_empty() or not fix.is_empty() or swap > 0.0 or me.busy(): return
+	var big: bool = Jam.kind[j.k].major > 0
+	var sec: float = (Jam.d.inspectT if not j.known else Jam.d.majorT if big else Jam.d.minorT) * me.stats.quick("int") * me.needs.slow()
+	rel = 0.0
+	burst = 0
+	fix = {"k": "clear" if j.known else "inspect", "t": sec, "dur": sec}
+	Sfx.play(w().rl if j.known and big else "click", 0.7)
+	say("你低頭檢查槍膛……" if not j.known else "你拔掉彈匣，清空槍膛……" if big else "你用力拉了一下槍機……")
+
+func fixed() -> void:
+	var j := jammed()
+	var was: String = fix.k
+	fix = {}
+	if j.is_empty(): return
+	var m: Dictionary = Jam.kind[j.k]
+	if was == "inspect":
+		j.known = true
+		return say("%s：%s" % [m.name, m.tip], Ui.WARN)
+	bag.jam.erase(bag.firearm)
+	if m.lose > 0 and mag() > 0: bag.mags[bag.firearm] = mag() - 1
+	Sfx.play(w().get("cyc", "equip"), 0.7)
+	say("排除了。退掉一發子彈。（槍內 %d 發）" % mag() if m.lose > 0 else "排除了，槍可以用了。", Ui.OK)
+	me.stats.earn("jam")
+
+# ---------------- 換彈、換手 ----------------
+func reload() -> void:
+	if not jammed().is_empty(): return clear_jam()
+	var g := w()
+	if g.is_empty() or me.vit.dead or not me.vit.doing.is_empty() or rel > 0.0 or swap > 0.0 or not fix.is_empty() or mag() >= int(g.cap): return
+	if bag.count(g.ammo) == 0: return say("背包裡沒有%s。" % Items.title(g.ammo), Ui.WARN)
+	rel = 0.001
+	burst = 0
+	if g.reload == "mag":
+		Sfx.play(g.rl, 0.9)
+		say("你換上新的彈匣。")
+	else: say("你一發一發把霰彈塞進管狀彈倉。" if g.mode == "pump" else "你一顆一顆把子彈壓進彈倉。")
+
+func reload_tick(dt: float) -> void:
+	var g := w()
+	if g.is_empty():
+		rel = 0.0
+		return
+	rel += dt
+	if rel < reload_time(g): return
+	if g.reload == "mag":
+		bag.mags[bag.firearm] = mag() + bag.take(g.ammo, int(g.cap) - mag())
+		rel = 0.0
+		return
+	rel = 0.001
+	if mag() < int(g.cap) and bag.take(g.ammo, 1) > 0:
+		bag.mags[bag.firearm] = mag() + 1
+		Sfx.play(g.rlEach, 0.75)
+	if mag() >= int(g.cap) or bag.count(g.ammo) == 0:
+		rel = 0.0
+		Sfx.play(g.rlEnd if g.has("rlEnd") else g.cyc, 0.7)
+
+func swap_hand() -> void:
+	if me.busy() or me.vit.free > 0.0: return
+	if bag.hand == "melee" and bag.firearm == "": return say("你沒有槍。", Ui.MUTED)
+	bag.hand = "melee" if bag.hand == "gun" else "gun"
+	drawn(0.5)
+	Sfx.play("equip", 0.7)
+	say("你拿起%s。" % Items.title(bag.firearm) if bag.hand == "gun" else "你改用%s。" % (Items.title(bag.melee) if bag.melee != "fists" else "拳頭"))
+
+func drop_work() -> void:   # 裝填、排除到一半的停下來
+	rel = 0.0
+	fix = {}
+	burst = 0
+
+func drawn(sec: float) -> void:   # 手上換了東西：手上的動作全部重來
+	drop_work()
+	cyc = 0.0
+	t = 0.0
+	swap = me.stats.swap(sec, Items.wpn.get(bag.firearm, {})) * me.needs.slow()
+
+# ---------------- 近戰 ----------------
+func punch() -> void:
+	if me.vit.grab > 0.0: return me.vit.struggle()   # 被抱住時揮不開，只能掙扎
+	var x := m()
+	if me.busy() or punch_cd > 0.0 or swap > 0.0 or me.stamina < x.st: return
+	if on: me.dir = dir
+	acted.emit()
+	punch_cd = me.stats.melee_cd(x)
+	punch_t = 0.3
+	me.stamina -= x.st
+	me.needs.swing()
+	var hits := Battle.swing(x, me.at, me.dir, b.lv.foes, func(f): return b.lv.reachable(me.at, f.at))
+	Sfx.play(x.snd if not hits.is_empty() else "whoosh", 1.0 if not hits.is_empty() else 0.6)
+	b.share(["swing", x.snd if not hits.is_empty() else "whoosh", me.at])
+	var base := randi_range(int(x.dmg[0]), int(x.dmg[1])) * me.stats.melee_dmg(x) * me.needs.melee()   # 餓壞了：傷害、打退都少一成
+	for h: Array in hits:
+		var dm := roundi(base * h[1])
+		var k: float = h[1] * me.stats.melee_push(x) * me.needs.melee()
+		b.damage(h[0], dm, me.dir, false, x.stag * k, 0.4 * k)
+		say("%s%s身上。（-%d）" % [x.verb, h[0].label, dm], Color("ffd0a0"))
+	if hits.is_empty(): smash(x, base)
+	b.noise(me.at, 3.5)
+
+func smash(x: Dictionary, base: float) -> void:   # 沒打到人：砸前面的窗戶或關著的門
+	var r := 0.2
+	while r <= x.reach + 0.15:
+		var p := me.at + me.dir * r
+		var o := b.lv.shut_door_at(p)
+		if not o.is_empty(): return b.hit_door(o, 99.0 if o.glass else base * TOOL_DOOR.get(bag.melee, FIST_DOOR.get(x.cls, 0.35)))
+		var q: Dictionary = b.lv.panes.get(b.lv.cell(floori(p.x), floori(p.y)), {})
+		if not q.is_empty() and not q.broken: return b.hit_pane(q, 99.0)
+		if b.lv.opaque(p): return
+		r += 0.05
+
+# ---------------- 每張畫面 ----------------
+func tick(dt: float) -> void:
+	punch_cd = maxf(0.0, punch_cd - dt)
+	punch_t = maxf(0.0, punch_t - dt)
+	cyc = maxf(0.0, cyc - dt)
+	swap = maxf(0.0, swap - dt)
+	for id: String in bag.heat: bag.heat[id] = maxf(0.0, bag.heat[id] - Jam.d.cool * dt)
+	if not fix.is_empty():
+		fix.t -= dt
+		if fix.t <= 0.0: fixed()
+	var g := w()
+	if g.is_empty(): t = 0.0
+	else:   # 移動時勻速張到最寬；站著瞄準勻速縮；沒在瞄準就退回腰射
+		var cap := full(g)
+		var lo := widest(g)
+		if me.speed > 0.05: t = maxf(lo, minf(t, cap) - dt * (cap - lo) / Foe.d.aim.open)
+		elif on: t = minf(cap, t + dt / me.needs.slow())
+		elif t < 0.0: t = minf(0.0, t + dt)
+		elif burst <= 0: t = maxf(0.0, t - dt * cap / Foe.d.aim.drop)
+	if burst > 0:
+		burst_t -= dt
+		if burst_t <= 0.0: shoot()
+	if rel > 0.0: reload_tick(dt)

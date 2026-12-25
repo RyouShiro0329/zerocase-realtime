@@ -407,7 +407,7 @@ function furnGeo(k) {
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(dec(j.i, Uint16Array), 1)); return FGEO[k] = g;
 }
 export function furn(k, parent, cut) { if (parent) parent.userData.furn ??= k; const m = new THREE.Mesh(furnGeo(k), cut ? FCUT : FMAT); m.castShadow = m.receiveShadow = true; parent && parent.add(m); return m; }
-const PIT = new Set(['往下：2 樓', '往下：1 樓']);
+const PIT = new Set(['往下：2 樓', '往下：1 樓', '往下：地下室']);
 const pitOf = o => o.kind === 'stairs' && o.h === 2 && (o.w === 2 || o.variant === 'blocked') && PIT.has(o.name);   // 一格寬的是 2 樓長滿菌絲、下不去的那座
 // 靠牆的家具背對哪一面牆：先挑北、西（正面會朝著鏡頭），再來南、東
 const FACE = { N: 0, W: Math.PI / 2, S: Math.PI, E: -Math.PI / 2 }, DIRS = { N: [0, -1], W: [-1, 0], S: [0, 1], E: [1, 0] };
@@ -560,7 +560,9 @@ export let FRN = null;               // 每一格碰得到哪些長方形
 const WALLED = new Set(['bed', 'nightstand', 'wardrobe', 'desk', 'cabinet', 'shelf', 'fridge', 'counter', 'sofa', 'toilet', 'sink', 'tub', 'console', 'firebox', 'cart', 'armchair']);
 const GHOST = new Set(['rug', 'body', 'corpse', 'document', 'casings', 'light', 'firebox', 'blood', 'decal']);   // 不擋路的
 // 量的時候不算的部分（打開的門片、扶手外的碎片）：[半寬, 背面, 半寬, 正面]，公尺
-const FOOT = { wardrobe1: [-.82, -.32, .82, .32], fridge1: [-.42, -.32, .42, .32], stairdown: [-1.87, -1.87, 1.87, 1.87], stairup: [-1.87, -1.87, 1.87, 1.87], stairupblock: [-.90, -1.87, .90, 1.87], bed0: [-1.145, -.92, 1.83, .92], bed1: [-1.145, -.92, 1.83, .92], bed2: [-1.145, -.92, 1.83, .92], plantpot: [-.20, -.20, .20, .20], wardrobe2: [-.82, -.32, .82, .32], fridge2: [-.42, -.32, .42, .32], dryer: [-.37, -.35, .37, .33], dryerbag: [-.37, -.35, .37, .33], lockers: [-.95, -.25, .95, .25], shredder: [-.19, -.15, .19, .15], watercooler: [-.16, -.16, .16, .22], umbrella: [-.45, -.45, .45, .45], ashtable: [-.45, -.45, .45, .45], planter: [-.80, -.22, .80, .22], stairmyc: [-.90, -1.87, .90, 1.87], benchseat: [-.60, -.18, .60, .18], railing: [-.95, -.11, .95, .11], floorlamp: [-.15, -.15, .15, .15], bin: [-.18, -.18, .18, .18], toilet: [-.22, -.36, .22, .32] };
+const FOOT = { wardrobe1: [-.82, -.32, .82, .32], fridge1: [-.42, -.32, .42, .32], stairdown: [-1.87, -1.87, 1.87, 1.87], stairup: [-1.87, -1.87, 1.87, 1.87], stairupblock: [-.90, -1.87, .90, 1.87], bed0: [-1.145, -.92, 1.83, .92], bed1: [-1.145, -.92, 1.83, .92], bed2: [-1.145, -.92, 1.83, .92], plantpot: [-.20, -.20, .20, .20], wardrobe2: [-.82, -.32, .82, .32], fridge2: [-.42, -.32, .42, .32], dryer: [-.37, -.35, .37, .33], dryerbag: [-.37, -.35, .37, .33], lockers: [-.95, -.25, .95, .25], shredder: [-.19, -.15, .19, .15], watercooler: [-.16, -.16, .16, .22], umbrella: [-.45, -.45, .45, .45], ashtable: [-.45, -.45, .45, .45], planter: [-.80, -.22, .80, .22], stairmyc: [-.90, -1.87, .90, 1.87], benchseat: [-.60, -.18, .60, .18], railing: [-.95, -.11, .95, .11], floorlamp: [-.15, -.15, .15, .15], bin: [-.18, -.18, .18, .18], toilet: [-.22, -.36, .22, .32],
+  frontdesk2: [-2.72, -.42, 2.72, .40], barcounter: [-5.5, -.36, 5.5, .36], flowertable: [-.76, -.76, .76, .76], stairgate: [-2.09, -2.10, 2.09, 2.10], sofadown: [-1.1, -.47, 1.1, .47], duffel: [-.40, -.22, .40, .22], guncase: [-.64, -.25, .64, .25], cctvdesk: [-3.2, -.41, 3.2, .42] };
+const TALL = new Set(['pillar', 'revolve']);   // 跟牆一樣高、會擋住主角的：跟著牆一起剖切
 const _bx = new THREE.Box3();
 function measure(g) {
   g.updateMatrixWorld(true); const f = FOOT[g.userData.furn]; _bx.makeEmpty();
@@ -629,7 +631,8 @@ function indoorObj(o, g, x0, y0, cx, cz, L, Wd, rot) {
   const r = rng(hash(x0, y0, 41) * 1e9), dirRot = -((o.direction || 0) * Math.PI / 180);
   const onFurniture = () => F.objects.some(p => p !== o && ['desk', 'table', 'counter', 'nightstand', 'cabinet'].includes(p.kind) && o.x >= p.x && o.x < p.x + p.w && o.y >= p.y && o.y < p.y + p.h);
   const back = FACE[o.face] ?? FACE[backWall(x0, y0)];   // 背面朝哪邊
-  if (o.mk) { furn(o.mk, g); place(g, cx, cz, o.kind === 'bed' ? HEADROT[o.head] : back); if (o.py != null) g.position.y = mU(o.py); return true; }   // 指定模型的（2 樓起）：貼牆、碰撞照樣在 settle() 量
+  if (o.mk) { furn(o.mk, g, TALL.has(o.mk)); if (o.mk === 'cctvdesk') box(mU(.31), mU(.25), .004, M(0x3f8f86, { emissive: 0x3f8f86, emissiveIntensity: .8 }), mU(2.98), mU(.825), mU(-.086), g);   // 監控台只有這一台小螢幕還亮著
+    place(g, cx, cz, o.kind === 'bed' ? HEADROT[o.head] : back); if (o.py != null) g.position.y = mU(o.py); return true; }   // 指定模型的（2 樓起）：貼牆、碰撞照樣在 settle() 量
   switch (o.kind) {
     case 'bed': furn('bed' + (r() * 3 | 0), g); place(g, cx, cz, o.head ? HEADROT[o.head] : rot); return true;   // 貼牆在 settle()
     case 'nightstand': { const b = F.objects.find(p => p.kind === 'bed' && Math.abs(p.x - o.x) <= 1 && o.y >= p.y && o.y < p.y + p.h); furn('nightstand' + (r() * 2 | 0), g); place(g, cx, cz, FACE[o.face] ?? FACE[b?.head] ?? FACE[backWall(x0, y0)]); return true; }

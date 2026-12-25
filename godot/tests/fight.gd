@@ -1,0 +1,515 @@
+extends SceneTree
+# 戰鬥規則的檢查，不開畫面。用法：node godot/tests/fight_ops.cjs /tmp/fight.json; godot --headless --path godot -s tests/fight.gd -- --ops=/tmp/fight.json
+# 一、和舊版的函式比對：瞄準線、後座、裝填、鎖定誰、近戰打到誰、找路　二、感染者：位置、看、聽、追、咬、撲抱、嘶吼、撞門
+# 三、開槍、換彈、近戰、玻璃、門　四、流血、用藥、死亡　五、存檔讀回來一樣，第 2 段的舊存檔也讀得進來
+var fails := 0
+var msgs: Array = []
+var lv: Level
+var me: Player
+var b: Battle
+var c: Chore
+
+func ok(name: String, cond: bool, extra: Variant = "") -> void:
+	print("通過 " if cond else "失敗 ", name, "" if cond or str(extra) == "" else "：" + str(extra))
+	if not cond: fails += 1
+
+func _initialize() -> void:
+	seed(11)
+	fresh("hotel_2f")
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--ops="): same_as_web(JSON.parse_string(FileAccess.get_file_as_string(a.substr(6))))
+	places()
+	senses()
+	runs()
+	bites()
+	doors()
+	guns()
+	melee()
+	body()
+	saves()
+	lv.free()
+	print("戰鬥規則 全部通過" if fails == 0 else "戰鬥規則 有 %d 項失敗" % fails)
+	quit(mini(fails, 1))
+
+# ---------------- 場地：一層樓、麥琪、結算中心，一步 1/30 秒 ----------------
+func fresh(id: String, at := Vector2(20.5, 14.5)) -> void:   # 走廊上，沒有感染者
+	if lv: lv.free()
+	if me:
+		me.free()
+		b.fx.free()
+	lv = Level.new(id)
+	for f in lv.foes: f.free()
+	lv.foes.clear()
+	me = Player.new()
+	me.at = at
+	me.light = false
+	b = Battle.new()
+	b.me = me
+	b.lv = lv
+	b.fx = Fx.new()
+	var l := Loot.new()
+	l.me = me
+	l.lv = lv
+	me.arms.bag = l.bag
+	me.arms.b = b
+	me.arms.roll = func(_g, _c, _h): return ""   # 卡彈在 tests/life.gd 測
+	c = Chore.new()
+	c.loot = l
+	c.b = b
+	me.noisy.connect(func(r: float): b.noise(me.at, r))
+	for s: Signal in [b.said, me.arms.said, me.vit.said, c.said]: s.connect(func(t, _c): msgs.append(t))
+	msgs.clear()
+
+func foe(at: Vector2, dir := Vector2.LEFT) -> Foe:
+	var f := Foe.new(at)
+	f.dir = dir
+	f.think_t = 0.0
+	lv.foe_add(f)
+	return f
+
+func step(sec: float, stop := Callable(), mv := Vector2.ZERO, side := 0.0) -> float:   # 回傳過了幾秒
+	var t := 0.0
+	while t < sec:
+		if stop.is_valid() and stop.call(): break
+		t += 1.0 / 30.0
+		me.vit.tick(1.0 / 30.0, side)
+		c.tick(1.0 / 30.0)
+		me.tick(1.0 / 30.0, mv, lv)
+		me.arms.tick(1.0 / 30.0)
+		b.tick(1.0 / 30.0)
+		lv.tick(1.0 / 30.0)
+	return t
+
+func give(id: String, mag := 0) -> void:
+	me.arms.bag.add(id)
+	if Items.gun(id): me.arms.bag.set_gun(id, mag, [100, 100, "", false, {}])
+	me.arms.bag.equip(id)
+	me.arms.bag.hand = "gun" if Items.gun(id) else "melee"
+	me.arms.drawn(0.0)
+
+func said(t: String) -> bool: return msgs.any(func(m): return t in m)
+
+# ---------------- 一、和舊版比對 ----------------
+func same_as_web(o: Dictionary) -> void:
+	var a := me.arms
+	var bad := PackedStringArray()
+	var eq := func(k: String, x: float, y: float) -> void: if absf(x - y) > 1e-4: bad.append("%s %.5f／%.5f" % [k, x, y])
+	for q: Dictionary in o.guns:
+		a.bag.items.clear()
+		give(q.id, 5)
+		a.bag.mods = {q.id: q.mods}
+		me.vit.limb = q.limb
+		var g := a.w()
+		for p: Array in q.sp:
+			a.t = p[0]
+			eq.call(q.id + " 瞄準線", a.spread(g), p[1])
+		eq.call(q.id + " 合完", a.full(g), q.full)
+		eq.call(q.id + " 最寬", a.widest(g), q.lo)
+		eq.call(q.id + " 裝填", a.reload_time(g), q.reload)
+		eq.call(q.id + " 換槍", me.stats.swap(0.5, g), q.swap)
+		eq.call(q.id + " 兩槍之間", me.stats.cycle(g), q.cycle)
+		eq.call(q.id + " 後座", Foe.d.rec.kick * me.stats.recoil(g) / a.slope(g), q.kick)
+		eq.call(q.id + " 震動", minf(Foe.d.rec.shakeMax, Foe.d.rec.shake * me.stats.recoil(g)), q.shake)
+	for q: Dictionary in o.melee:
+		eq.call(q.id + " 間隔", me.stats.melee_cd(Items.melee[q.id]), q.cd)
+		eq.call(q.id + " 傷害", me.stats.melee_dmg(Items.melee[q.id]), q.k)
+	me.vit.limb = ""
+	a.bag.mods = {}
+	ok("和舊版一樣：6 把槍的瞄準線寬度、後座、裝填、換槍，5 種近戰的間隔與傷害", bad.is_empty(), "、".join(bad.slice(0, 4)))
+	bad.clear()
+	me.at = Vector2.ZERO
+	for q: Dictionary in o.pick:
+		var fs: Array[Foe] = []
+		for p: Array in q.z:
+			var f := Foe.new(Vector2(p[0], p[1]))
+			f.dead = p[2] == 1
+			f.seen = true
+			f.clear = true
+			fs.append(f)
+		lv.foes = fs
+		a.bag.items.clear()
+		give(q.id, 5)
+		a.stick = Vector2.from_angle(q.a)
+		a.tgt = fs[q.cur] if q.cur >= 0 else null
+		if fs.find(a.pick()) != int(q.got): bad.append("%s 應該鎖定 %d" % [q, q.got])
+		a.tgt = null
+		for f in fs: f.free()
+	ok("和舊版一樣：%d 種站位，搖桿指過去鎖定的是同一隻" % o.pick.size(), bad.is_empty(), "、".join(bad.slice(0, 2)))
+	bad.clear()
+	for q: Dictionary in o.swing:
+		var fs: Array[Foe] = []
+		for p: Array in q.z: fs.append(Foe.new(Vector2(p[0], p[1])))
+		var got := Battle.swing(Items.melee[q.id], Vector2.ZERO, Vector2.from_angle(q.a), fs, func(_f): return true).map(func(h): return [float(fs.find(h[0])), h[1]])
+		if str(got) != str(q.got): bad.append("%s：%s／%s" % [q.id, got, q.got])
+		for f in fs: f.free()
+	ok("和舊版一樣：%d 次揮擊，打到誰、各吃幾成傷害都相同" % o.swing.size(), bad.is_empty(), "、".join(bad.slice(0, 2)))
+	bad.clear()
+	var n := 0
+	for m: Dictionary in o.path:
+		fresh("hotel_2f")
+		for i in lv.W * lv.H: lv.nav.set_point_solid(Vector2i(i % lv.W, i / lv.W), m.s[i] == "1")
+		for q: Dictionary in m.q:
+			n += 1
+			var p := lv.route(Vector2(q.a[0], q.a[1]), Vector2(q.b[0], q.b[1]))
+			var d := 0
+			for i in range(1, p.size()): if p[i].x != p[i - 1].x and p[i].y != p[i - 1].y: d += 1
+			if p.size() != maxi(0, int(q.len)) or (p.size() > 0 and absi(d - int(q.diag)) > 1): bad.append("%s→%s 走 %d 格／舊版 %d 格" % [q.a, q.b, p.size(), q.len])   # 第一格是不是斜的，兩邊算法不同，差 1 不算
+	ok("和舊版一樣：%d 組起點終點，感染者繞的路一樣長" % n, bad.is_empty(), "%d 組不同　" % bad.size() + "、".join(bad.slice(0, 3)))
+
+# ---------------- 二、感染者 ----------------
+func places() -> void:
+	var src: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://") + "../data/floors.json"))
+	var n := []
+	for id: String in ["hotel_3f", "hotel_2f", "hotel_1f"]:
+		var l := Level.new(id)
+		var want: Array = src[id].objects.filter(func(o): return o.kind == "enemy").map(func(o): return [o.x - 0.5, o.y - 0.5])
+		var got := l.foes.map(func(f): return [f.at.x, f.at.y])
+		n.append(got.size() if str(got) == str(want) and l.foes.all(func(f): return f.hp == 100 and f.state == "idle" and l.roomy(l.collide(f.at, Foe.RADIUS), 0.2)) else -1)
+		l.free()
+	ok("16 隻感染者的位置和地圖檔一樣（3 樓 3、2 樓 6、1 樓 7），都站得住", n == [3, 6, 7], n)
+
+func senses() -> void:
+	fresh("hotel_2f")
+	var f := foe(me.at + Vector2(6, 0), Vector2.RIGHT)
+	b.noise(me.at, 4.4)
+	var near := f.state
+	b.noise(me.at, 4.5)
+	ok("聽覺：聲音範圍 ×1.35 以內才聽得到，聽到就過去查看", near == "idle" and f.state == "investigate" and f.tgt.distance_to(me.at) < 1.5, [near, f.state])
+	fresh("hotel_2f")
+	f = foe(me.at + Vector2(5, 0), Vector2.RIGHT)
+	step(3.0)
+	var back := f.state
+	f.dir = Vector2.LEFT
+	step(3.0)
+	var far := f.state
+	me.dir = Vector2.RIGHT
+	me.light = true
+	step(3.0, func(): return f.state == "chase")
+	ok("視覺：背對、太遠看不到；手電筒照著牠的臉，5 格外就發現", back == "idle" and far == "idle" and f.state == "chase", [back, far, f.state])
+	fresh("hotel_2f")
+	f = foe(me.at + Vector2(2.2, 0))
+	var t := step(5.0, func(): return f.state == "chase")
+	me.sneak = true
+	var g := foe(me.at + Vector2(-2.6, 0), Vector2.RIGHT)
+	f.die()
+	step(3.0)
+	ok("視覺：2 格多、面對面，約 1 秒內發現；潛行時這個距離不會被發現", t < 1.2 and g.state == "idle", [t, g.state])
+
+func runs() -> void:   # 主人 2026-12-25：看到人就一路跑，不會累，看不到才慢下來
+	var gap := func(mv: Vector2, sec: float) -> Array:   # 在走廊上 3 格外開始追，主角往前走：過了 sec 秒還差多遠
+		fresh("hotel_3f", Vector2(20.0, 14.4))
+		var f := foe(me.at + Vector2(-3, 0), Vector2.RIGHT)
+		f.provoke(b)
+		f.skill_cd = {"grab": 99.0, "call": 99.0}
+		var top := 0.0
+		for i in roundi(sec * 2):
+			step(0.5, Callable(), mv)
+			top = maxf(top, f.speed)
+		return [f.at.distance_to(me.at), top, f.running, me.vit.hp]
+	var walk: Array = gap.call(Vector2(0.8, 0), 5.0)
+	var run: Array = gap.call(Vector2(1, 0), 5.0)
+	ok("奔跑：每秒 1.45 格。用走的 5 秒拉近到 %.1f 格，用跑的還有 %.1f 格" % [walk[0], run[0]], absf(walk[1] - 1.45) < 0.02 and walk[0] < 1.2 and run[0] > 3.5, [walk, run])
+	fresh("hotel_3f", Vector2(27.0, 14.4))
+	var f := foe(Vector2(15, 14.4), Vector2.RIGHT)
+	f.provoke(b)
+	me.light = true
+	me.dir = Vector2.LEFT
+	var t := step(9.0, func(): return f.at.x > 25.0)
+	ok("奔跑：連跑 10 格（%.1f 秒）也不會慢下來" % t, t < 7.8 and f.running and f.speed > 1.4, [f.at.x, f.speed, t])
+	var o: Dictionary
+	for q in lv.doors: if o.is_empty() and not q.glass and not Level.tough(q) and not q.locked: o = q
+	var v := side(o, 1.0)
+	fresh("hotel_3f", o.at + v * 1.6)
+	for q in lv.doors: if q.at == o.at: o = q
+	lv.set_door(o, false)
+	f = foe(o.at - v * 1.2, v)
+	f.state = "chase"
+	f.tgt = me.at
+	step(0.6)
+	ok("關上門擋住視線：不跑了，慢下來撞門", not f.running and f.speed < 1.0 and not f.sees, [f.running, f.speed, f.sees])
+
+func bites() -> void:
+	fresh("hotel_2f")
+	var f := foe(me.at + Vector2(4, 0))
+	f.provoke(b)
+	f.skill_cd = {"grab": 99.0, "call": 99.0}
+	var hp := me.vit.hp
+	var t := step(8.0, func(): return me.vit.hp < hp)
+	ok("追人：4 格外跑過來咬人，扣 20～30、感染 +5", t > 2.0 and t < 4.0 and hp - me.vit.hp >= 20 and hp - me.vit.hp <= 30 and me.vit.infect == 5.0 and said("撲上來咬住你"), [t, hp - me.vit.hp])
+	ok("牠不會和主角疊在一起", f.at.distance_to(me.at) > 0.38, f.at.distance_to(me.at))
+	fresh("hotel_2f")
+	f = foe(me.at + Vector2(1.2, 0))
+	f.provoke(b)
+	f.skill_cd = {"grab": 0.0, "call": 99.0}
+	step(9.0, func(): return me.vit.grab > 0.0)
+	var held := me.vit.grab > 0.0 and me.vit.busy() and said("【撲抱】")
+	hp = me.vit.hp
+	step(1.6)
+	var hurt := hp - me.vit.hp
+	var n := 0
+	while me.vit.grab > 0.0 and n < 20:
+		step(0.2, Callable(), Vector2.ZERO, 1.0 if n % 2 == 0 else -1.0)
+		n += 1
+	ok("撲抱：被抱住不能走、每 0.8 秒被咬 5～8", held and hurt >= 5 and hurt <= 16, [held, hurt])
+	ok("左搖桿左右甩掙脫，牠被推開、站不穩", me.vit.grab <= 0.0 and n <= 6 and me.vit.free > 0.0 and f.stag > 0.0 and said("用力把它推開"), [n, f.stag])
+	fresh("hotel_2f")
+	f = foe(me.at + Vector2(1.2, 0))
+	f.provoke(b)
+	f.skill_cd = {"grab": 0.0, "call": 99.0}
+	step(9.0, func(): return me.vit.grab > 0.0)
+	give("pistol", 15)
+	me.arms.aim(true, Vector2.RIGHT, true)
+	me.arms.fire()
+	step(0.3)
+	ok("被抱住還是能開槍，打中牠就鬆手", me.arms.mag() == 14 and f.hp < 100 and me.vit.grab <= 0.0, [me.arms.mag(), f.hp, me.vit.grab])
+	fresh("hotel_2f")
+	f = foe(me.at + Vector2(3, 0))
+	var g := foe(me.at + Vector2(9, 0), Vector2.RIGHT)
+	f.provoke(b)
+	f.skill_cd = {"grab": 99.0, "call": 0.0}
+	step(8.0, func(): return g.state != "idle")
+	ok("嘶吼：把 10 格內的同伴叫過來", g.state == "investigate" and said("被嘶吼聲吸引過來"), g.state)
+	fresh("hotel_2f")
+	f = foe(me.at + Vector2(3, 0))
+	f.provoke(b)
+	me.at = lv.collide(Vector2(6.5, 14.5), Player.RADIUS)
+	step(14.0, func(): return f.state != "chase")
+	ok("跟丟 5 秒：改成到最後看到你的地方找", f.state in ["investigate", "wander"], f.state)
+
+	fresh("hotel_2f")
+	f = foe(me.at + Vector2(6, 0), Vector2.RIGHT)
+	f.state = "investigate"
+	f.tgt = Vector2(-5, -5)
+	step(1.0)
+	ok("要去查看的地方走不到：不會一直呆站著", f.state == "wander", f.state)
+
+func doors() -> void:   # 把感染者放在門的一邊、主角放在另一邊
+	fresh("hotel_2f")
+	var o: Dictionary = lv.doors.filter(func(d): return not d.locked and not Level.tough(d) and d.look.begins_with("door") and side(d, 1.2) != Vector2.INF)[0]
+	lv.set_door(o, false)
+	var s := side(o, 1.2)
+	var f := foe(o.at + s, -s.normalized())
+	me.at = o.at - s
+	f.state = "chase"
+	f.tgt = me.at
+	f.skill_cd = {"grab": 99.0, "call": 99.0}
+	var held := step(9.0, func(): return o.open)
+	step(12.0, func(): return o.broken or me.vit.hp < 200)
+	ok("關著的木門擋得住感染者：撞了 9 秒以上才破（%s）" % o.name, held >= 9.0 and o.broken and o.open and lv.shut_door_at(o.at).is_empty() and said("有東西在撞") and said("被撞爛了"), [held, o.hp, f.at, o.at])
+	ok("門破了以後進得來", step(6.0, func(): return me.vit.hp < 200) < 6.0, f.at)
+	fresh("hotel_3f")
+	var iron: Array = []
+	for id: String in ["hotel_3f", "hotel_2f", "hotel_1f"]:
+		if lv.id != id: fresh(id)
+		iron = lv.doors.filter(func(d): return d.locked and Level.tough(d) and side(d, 1.0) != Vector2.INF)
+		if not iron.is_empty(): break
+	if iron.is_empty(): return ok("又鎖又打不破的門：找得到一扇來測", false)
+	o = iron[0]
+	s = side(o, 1.0)
+	f = foe(o.at + s, -s.normalized())
+	f.state = "chase"
+	f.tgt = o.at - s
+	me.at = lv.stairs[0].at
+	step(6.0)
+	ok("又鎖又打不破的門：感染者不撞（%s）" % o.name, not o.open and o.hp < 0.0, o.hp)
+	me.at = o.at - s
+	msgs.clear()
+	b.hit_door(o, 60.0)
+	b.hit_door(o, 60.0)
+	ok("又鎖又打不破的門：主角也打不破，說一次原因就好", not o.open and o.hp < 0.0 and msgs.size() == 1, msgs)
+
+func side(o: Dictionary, r: float) -> Vector2:   # 門的兩邊都站得下的方向
+	var v := Vector2(0, r) if o.wall[2] - o.wall[0] > o.wall[3] - o.wall[1] else Vector2(r, 0)
+	for k: float in [1.0, -1.0]: if lv.roomy(o.at + v * k, 0.24) and lv.roomy(o.at - v * k, 0.24): return v * k
+	return Vector2.INF
+
+# ---------------- 三、武器 ----------------
+func guns() -> void:
+	var a: Arms
+	var hits := 0
+	var heads := 0
+	var lost := []
+	for i in 40:   # 瞄準線合完再開：打中鎖定的那一隻必定爆頭
+		if i == 0: fresh("hotel_2f")
+		a = me.arms
+		if i == 0: give("pistol", 15)
+		a.bag.mags.pistol = 15
+		var f := foe(me.at + Vector2(3, 0))
+		f.stag = 99.0
+		step(0.1)
+		a.t = 0.0
+		for k in 24:
+			a.aim(true, Vector2.RIGHT, true)
+			step(0.03)
+		if a.tgt != f: lost.append("沒鎖定")
+		a.fire()
+		step(0.05)
+		a.aim(false, Vector2.ZERO, false)
+		step(0.3)
+		if a.mag() != 14: lost.append(a.mag())
+		if f.hp < 100:
+			hits += 1
+			if a.last_head and 100 - f.hp >= 60: heads += 1
+		lv.foes.erase(f)
+		f.free()
+	ok("手槍 3 格、瞄準線合完：40 槍都打中，全部爆頭（傷害 ×2）", hits == 40 and heads == 40 and lost.is_empty(), [hits, heads, lost])
+	var f := foe(me.at + Vector2(3, 0))
+	f.stag = 99.0
+	step(0.1)
+	a.t = 0.0
+	a.aim(true, Vector2.RIGHT, true)
+	a.fire()
+	step(0.05)
+	ok("一瞄就開：不會爆頭；開完瞄準線往外張", not a.last_head and a.t <= 0.0 and f.hp >= 60, [a.last_head, a.t, f.hp])
+	a.aim(false, Vector2.ZERO, false)
+	f.hp = 1
+	f.stag = 0.0
+	b.damage(f, 5, Vector2.RIGHT)
+	step(0.2)
+	ok("血量歸零就倒下", f.dead and said("感染者倒下了"))
+	for d: Dictionary in lv.doors: if d.look.begins_with("door") and not Level.tough(d) and not d.glass and side(d, 1.0) != Vector2.INF:
+		var s := side(d, 1.0)
+		lv.set_door(d, false)
+		me.at = d.at - s
+		f = foe(d.at + s)
+		a.bag.mags.pistol = 15
+		a.stick = s.normalized()
+		a.dir = a.stick
+		a.t = 9.0
+		a.cyc = 0.0
+		a.swap = 0.0
+		a.on = false
+		a.fire()
+		step(0.05)
+		ok("子彈打在關著的門上：門扣血、後面的感染者沒事", d.hp >= 0.0 and d.hp < 110.0 and f.hp == 100, [d.name, d.hp, f.hp])
+		break
+	fresh("hotel_1f")
+	give("pistol", 15)
+	var p: Dictionary = lv.panes.values()[0]
+	me.at = p.c + Vector2(3, 0)
+	msgs.clear()
+	b.hit_pane(p, 5.0)
+	var held: bool = not p.broken
+	b.hit_glass(p)
+	ok("窗玻璃：輕敲不破，子彈一發就碎，碎了手伸得過去", held and p.broken and said("窗戶玻璃碎了一地"))
+	a = me.arms
+	a.bag.add("ammo9", 20)
+	a.bag.mags.pistol = 3
+	a.reload()
+	var t := step(4.0, func(): return a.rel <= 0.0)
+	ok("手槍換彈匣：1.7 秒，整匣補滿、扣掉背包的子彈", absf(t - 1.7) < 0.08 and a.mag() == 15 and a.bag.count("ammo9") == 8, [t, a.mag(), a.bag.count("ammo9")])
+	give("remington870", 0)
+	a.bag.add("shell", 5)
+	a.reload()
+	step(1.6)
+	var some := a.mag()
+	a.dir = Vector2.RIGHT
+	a.fire()
+	step(0.1)
+	ok("霰彈槍一發一發裝，裝到一半可以直接開槍", some == 2 and a.mag() == 1 and a.rel <= 0.0, [some, a.mag()])
+	a.bag.mags.remington870 = 0
+	a.cyc = 0.0
+	a.fire()
+	ok("空槍：提醒裝填", said("沒子彈了，先裝填。"))
+	a.swap_hand()
+	ok("切換鈕：換成近戰，要花時間", a.bag.hand == "melee" and a.swap > 0.4 and said("你改用拳頭"))
+
+func melee() -> void:
+	fresh("hotel_2f")
+	give("crowbar")
+	me.dir = Vector2.RIGHT
+	var f := foe(me.at + Vector2(0.7, 0.1))
+	var g := foe(me.at + Vector2(0.8, -0.3))
+	var h := foe(me.at + Vector2(-0.7, 0))
+	for x: Foe in [f, g, h]: x.stag = 9.0
+	me.arms.punch()
+	ok("鐵撬一揮：前面兩隻都打到，近的比較痛，背後的沒事", f.hp < 75 and g.hp < 100 and g.hp > f.hp and h.hp == 100 and f.stag <= 1.0 and me.stamina == 90.0, [f.hp, g.hp, h.hp, me.stamina])
+	fresh("hotel_2f")
+	give("fireaxe")
+	var o: Dictionary = lv.doors.filter(func(d): return not Level.tough(d) and not d.glass and d.look.begins_with("door") and side(d, 0.7) != Vector2.INF)[0]
+	lv.set_door(o, false)
+	me.at = o.at - side(o, 0.7)
+	me.dir = side(o, 0.7).normalized()
+	var n := 0
+	while not o.broken and n < 20:
+		me.stamina = 100.0
+		me.arms.punch()
+		step(1.3)
+		n += 1
+	ok("消防斧砸得破木門（%d 下）" % n, o.broken and n >= 1 and n <= 3 and said("被打爛了"), [n, o.hp])
+
+# ---------------- 四、身體 ----------------
+func body() -> void:
+	fresh("hotel_2f")
+	var v := me.vit
+	for id: String in ["med", "bandage", "painkiller", "antibiotic"]: me.arms.bag.add(id)
+	v.hurt(100, "測試")
+	v.start_bleed()
+	step(15.1)
+	ok("流血：每 1.5 秒扣 1", v.hp == 90, v.hp)
+	var at := me.at
+	c.use("bandage")
+	step(1.0, Callable(), Vector2.RIGHT)
+	var still := me.at == at
+	v.hurt(1, "測試")
+	ok("用藥：不能走動；被打中就中斷，東西還在", still and v.doing.is_empty() and me.arms.bag.count("bandage") == 1 and v.bleeding, [still, v.doing])
+	c.use("bandage")
+	step(2.1)
+	ok("繃帶：2 秒止血、用掉一個", not v.bleeding and me.arms.bag.count("bandage") == 0 and said("止住了血"))
+	var hp := v.hp
+	c.use("med")
+	step(3.1)
+	ok("急救敷料包：3 秒 +45", v.hp == hp + 45, [hp, v.hp])
+	v.add_infect(50.0)
+	c.use("antibiotic")
+	step(1.1)
+	c.use("painkiller")
+	step(1.1)
+	ok("抗生素：感染 −30；止痛藥 90 秒", v.infect == 20.0 and v.pain > 88.0, [v.infect, v.pain])
+	v.limb = "leg"
+	me.tick(1.0 / 30.0, Vector2.RIGHT, lv)
+	var slow := me.speed
+	me.arms.bag.add("splint")
+	c.use("splint")
+	step(3.1)
+	me.tick(1.0 / 30.0, Vector2.RIGHT, lv)
+	ok("腿部重傷：不能跑、走路七成；夾板 3 秒治好", is_equal_approx(slow, 0.95 * 0.7) and v.limb == "" and me.speed == 1.75, [slow, v.limb, me.speed])
+	var died := [false]
+	v.died.connect(func(): died[0] = true)
+	v.hurt(999, "測試")
+	at = me.at
+	step(1.0, Callable(), Vector2.RIGHT)
+	ok("生命歸零：死亡，不能再動", v.dead and died[0] and me.at == at and v.hp == 0)
+
+# ---------------- 五、存檔 ----------------
+func saves() -> void:
+	var a := Level.new("hotel_1f")
+	a.foes[0].hp = 40
+	a.foes[1].hp = 0
+	a.foes[1].die()
+	a.foes[2].at += Vector2(0.4, 0.2)
+	var o: Dictionary = a.doors.filter(func(d): return not Level.tough(d) and not d.open)[0]
+	a.break_door(o)
+	var o2: Dictionary = a.doors.filter(func(d): return not d.open)[0]
+	o2.hp = 33.0
+	a.break_pane(a.panes.values()[2])
+	var s: Dictionary = JSON.parse_string(JSON.stringify(a.pack()))
+	var c := Level.new("hotel_1f")
+	c.unpack(s)
+	var norm := func(v: Variant) -> String: return JSON.stringify(JSON.parse_string(JSON.stringify(v)))
+	ok("存檔：感染者的位置、血量、屍體，門的血量、破掉的門窗，讀回來一樣", norm.call(c.pack()) == norm.call(s) and c.foes.size() == 7 and c.foes[1].dead and c.foes[0].hp == 40 and c.foes[2].at.distance_to(a.foes[2].at) < 0.02 and c.doors[o.i].broken and c.doors[o2.i].hp == 33.0 and c.panes.values()[2].broken)
+	ok("屍體不會動、不會擋路", c.foes[1].at.distance_to(a.foes[1].at) < 0.02)
+	for k: String in ["z", "dh", "pn"]: s.erase(k)
+	s.dr = "0".repeat(c.doors.size())
+	var e := Level.new("hotel_1f")
+	e.unpack(s)
+	ok("第 2 段的舊存檔：感染者照原本的位置出現", e.foes.size() == 7 and e.foes[0].hp == 100)
+	var v := Vitals.new()
+	v.unpack({})
+	var full := v.hp == 200 and v.limb == ""
+	v.hp = 77
+	v.infect = 12.0
+	v.limb = "leg"
+	var v2 := Vitals.new()
+	v2.unpack(JSON.parse_string(JSON.stringify(v.pack())))
+	ok("存檔：生命、感染、重傷讀回來一樣；舊存檔當成健康的", full and v2.hp == 77 and v2.infect == 12.0 and v2.limb == "leg")
+	for l: Level in [a, c, e]: l.free()

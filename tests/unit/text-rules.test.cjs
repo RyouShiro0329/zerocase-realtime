@@ -5,7 +5,7 @@ const BAN_WORDS = ['殭屍', '喪屍', '僵尸', '丧尸', '視頻', '激活', '
 // 只出現在簡體中文的字（繁體不會用到）
 const SIMP = '们这说时对会进过还没发现开关门问间听见话让给样么为东车长马鸟页头买卖亲杀枪弹战斗医药敌伤补满应该觉记设计实现选择热处术种显动钱员图离题联网终结态库释读写数连线';
 const files = [];
-(function walk(d) { for (const f of fs.readdirSync(d)) { if (['node_modules', 'dist', '.git', 'test-results', 'assets'].includes(f)) continue; const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/\.(js|cjs|html|md|json|txt|yml)$/.test(f)) files.push(p); } })(ROOT);
+(function walk(d) { for (const f of fs.readdirSync(d)) { if (['node_modules', 'dist', '.git', 'test-results', 'assets'].includes(f)) continue; const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/\.(js|cjs|html|md|json|txt|yml|gd)$/.test(f)) files.push(p); } })(ROOT);
 const self = path.resolve(__filename), bad = [];
 for (const f of files) {
   if (f === self || f.endsWith('package-lock.json')) continue;

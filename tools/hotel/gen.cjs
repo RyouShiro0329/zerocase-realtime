@@ -36,7 +36,7 @@ function build(fs_) {
   const BLOCK = new Set(['bed', 'nightstand', 'wardrobe', 'desk', 'table', 'cabinet', 'counter', 'shelf', 'fridge', 'crate', 'cart', 'sofa', 'toilet', 'sink', 'shower', 'plant', 'chair', 'armchair', 'sidetable', 'coffeetable', 'floorlamp', 'tub', 'bin', 'console', 'prop']);   // prop：只有模型（mk）的擺設；不擋路的加 blocksMove: false
   for (const d of fs_.doors || []) {
     tiles[I(d.at[0], d.at[1])] = near(d.at[0], d.at[1]);
-    objects.push({ ...base, id: `${fs_.id}-門-${++n}`, kind: 'door', name: d.name || '門', x: d.at[0] + 1, y: d.at[1] + 1, w: 1, h: 1, blocksMove: true, blocksLOS: true, state: d.open ? 'open' : 'closed', locked: !!d.locked, lockText: d.lockText || '', oneWay: d.oneWay || '', variant: d.variant || '', ...(d.tough ? { tough: d.tough } : {}), ...(d.toughText ? { toughText: d.toughText } : {}), ...(d.inside ? { inside: d.inside } : {}), ...(d.who ? { who: d.who } : {}), interaction: { text: '', rewards: [] } });
+    objects.push({ ...base, id: `${fs_.id}-門-${++n}`, kind: 'door', name: d.name || '門', x: d.at[0] + 1, y: d.at[1] + 1, w: 1, h: 1, blocksMove: true, blocksLOS: true, state: d.open ? 'open' : 'closed', locked: !!d.locked, lockText: d.lockText || '', oneWay: d.oneWay || '', variant: d.variant || '', ...(d.tough ? { tough: d.tough } : {}), ...(d.toughText ? { toughText: d.toughText } : {}), ...(d.inside ? { inside: d.inside } : {}), ...(d.near ? { near: d.near } : {}), ...(d.who ? { who: d.who } : {}), interaction: { text: '', rewards: [] } });
   }
   for (const o of fs_.objects || []) {
     const { k, at, w = 1, h = 1, ...rest } = o;
