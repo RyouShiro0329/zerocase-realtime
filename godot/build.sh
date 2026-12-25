@@ -41,7 +41,7 @@ CERT="$("$BT"/apksigner verify --print-certs "$APK" | grep -m1 'SHA-256 digest' 
 BADGE="$("$BT"/aapt2 dump badging "$APK")"
 grep -q "name='io.github.ryoushiro0329.zerocase' versionCode='$CODE'" <<< "$BADGE" || die "套件名稱或版本代碼不對"
 grep -q "uses-permission: name='android.permission.INTERNET'" <<< "$BADGE" || die "APK 沒有網路權限，不能檢查更新"
-unzip -l "$APK" | grep -q 'lib/arm64-v8a/libwebrtc_native' || die "APK 裡沒有直連用的外掛"
+grep -q 'lib/arm64-v8a/libwebrtc_native' <<< "$(unzip -l "$APK")" || die "APK 裡沒有直連用的外掛"
 bash tools/verify.sh "$OUT/update.json" "$PCK"
 printf '%s・版本代碼 %s・%s\n' "$NAME" "$CODE" "$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')" > "$OUT/version.txt"
 echo "完成：$NAME，版本代碼 $CODE，APK $(du -h "$APK" | cut -f1)，內容包 $(du -h "$PCK" | cut -f1)（$OUT）"
