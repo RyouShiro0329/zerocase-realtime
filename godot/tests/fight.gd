@@ -19,6 +19,7 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--ops="): same_as_web(JSON.parse_string(FileAccess.get_file_as_string(a.substr(6))))
 	places()
 	senses()
+	runs()
 	bites()
 	doors()
 	guns()
@@ -104,13 +105,13 @@ func same_as_web(o: Dictionary) -> void:
 		eq.call(q.id + " 合完", a.full(g), q.full)
 		eq.call(q.id + " 最寬", a.widest(g), q.lo)
 		eq.call(q.id + " 裝填", a.reload_time(g), q.reload)
-		eq.call(q.id + " 換槍", 0.5 * Arms.lack(g), q.swap)
-		eq.call(q.id + " 兩槍之間", g.cycle, q.cycle)
-		eq.call(q.id + " 後座", Foe.d.rec.kick * g.rec * Arms.lack(g) / Arms.slope(g), q.kick)
-		eq.call(q.id + " 震動", minf(Foe.d.rec.shakeMax, Foe.d.rec.shake * g.rec * Arms.lack(g)), q.shake)
+		eq.call(q.id + " 換槍", me.stats.swap(0.5, g), q.swap)
+		eq.call(q.id + " 兩槍之間", me.stats.cycle(g), q.cycle)
+		eq.call(q.id + " 後座", Foe.d.rec.kick * me.stats.recoil(g) / a.slope(g), q.kick)
+		eq.call(q.id + " 震動", minf(Foe.d.rec.shakeMax, Foe.d.rec.shake * me.stats.recoil(g)), q.shake)
 	for q: Dictionary in o.melee:
-		eq.call(q.id + " 間隔", Items.melee[q.id].cd * Arms.lack(Items.melee[q.id]), q.cd)
-		eq.call(q.id + " 傷害", Arms.weak(Items.melee[q.id]), q.k)
+		eq.call(q.id + " 間隔", me.stats.melee_cd(Items.melee[q.id]), q.cd)
+		eq.call(q.id + " 傷害", me.stats.melee_dmg(Items.melee[q.id]), q.k)
 	me.vit.limb = ""
 	a.bag.mods = {}
 	ok("和舊版一樣：6 把槍的瞄準線寬度、後座、裝填、換槍，5 種近戰的間隔與傷害", bad.is_empty(), "、".join(bad.slice(0, 4)))
@@ -193,6 +194,39 @@ func senses() -> void:
 	step(3.0)
 	ok("視覺：2 格多、面對面，約 1 秒內發現；潛行時這個距離不會被發現", t < 1.2 and g.state == "idle", [t, g.state])
 
+func runs() -> void:   # 主人 2026-12-25：看到人就一路跑，不會累，看不到才慢下來
+	var gap := func(mv: Vector2, sec: float) -> Array:   # 在走廊上 3 格外開始追，主角往前走：過了 sec 秒還差多遠
+		fresh("hotel_3f", Vector2(20.0, 14.4))
+		var f := foe(me.at + Vector2(-3, 0), Vector2.RIGHT)
+		f.provoke(b)
+		f.skill_cd = {"grab": 99.0, "call": 99.0}
+		var top := 0.0
+		for i in roundi(sec * 2):
+			step(0.5, Callable(), mv)
+			top = maxf(top, f.speed)
+		return [f.at.distance_to(me.at), top, f.running, me.vit.hp]
+	var walk: Array = gap.call(Vector2(0.8, 0), 5.0)
+	var run: Array = gap.call(Vector2(1, 0), 5.0)
+	ok("奔跑：每秒 1.45 格。用走的 5 秒拉近到 %.1f 格，用跑的還有 %.1f 格" % [walk[0], run[0]], absf(walk[1] - 1.45) < 0.02 and walk[0] < 1.2 and run[0] > 3.5, [walk, run])
+	fresh("hotel_3f", Vector2(27.0, 14.4))
+	var f := foe(Vector2(15, 14.4), Vector2.RIGHT)
+	f.provoke(b)
+	me.light = true
+	me.dir = Vector2.LEFT
+	var t := step(9.0, func(): return f.at.x > 25.0)
+	ok("奔跑：連跑 10 格（%.1f 秒）也不會慢下來" % t, t < 7.8 and f.running and f.speed > 1.4, [f.at.x, f.speed, t])
+	var o: Dictionary
+	for q in lv.doors: if o.is_empty() and not q.glass and not Level.tough(q) and not q.locked: o = q
+	var v := side(o, 1.0)
+	fresh("hotel_3f", o.at + v * 1.6)
+	for q in lv.doors: if q.at == o.at: o = q
+	lv.set_door(o, false)
+	f = foe(o.at - v * 1.2, v)
+	f.state = "chase"
+	f.tgt = me.at
+	step(0.6)
+	ok("關上門擋住視線：不跑了，慢下來撞門", not f.running and f.speed < 1.0 and not f.sees, [f.running, f.speed, f.sees])
+
 func bites() -> void:
 	fresh("hotel_2f")
 	var f := foe(me.at + Vector2(4, 0))
@@ -200,7 +234,7 @@ func bites() -> void:
 	f.skill_cd = {"grab": 99.0, "call": 99.0}
 	var hp := me.vit.hp
 	var t := step(8.0, func(): return me.vit.hp < hp)
-	ok("追人：4 格外跑過來咬人，扣 20～30、感染 +5", t > 3.0 and t < 7.0 and hp - me.vit.hp >= 20 and hp - me.vit.hp <= 30 and me.vit.infect == 5.0 and said("撲上來咬住你"), [t, hp - me.vit.hp])
+	ok("追人：4 格外跑過來咬人，扣 20～30、感染 +5", t > 2.0 and t < 4.0 and hp - me.vit.hp >= 20 and hp - me.vit.hp <= 30 and me.vit.infect == 5.0 and said("撲上來咬住你"), [t, hp - me.vit.hp])
 	ok("牠不會和主角疊在一起", f.at.distance_to(me.at) > 0.38, f.at.distance_to(me.at))
 	fresh("hotel_2f")
 	f = foe(me.at + Vector2(1.2, 0))

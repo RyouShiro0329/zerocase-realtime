@@ -27,4 +27,4 @@ static func remove() -> void: if FileAccess.file_exists(path): DirAccess.remove_
 
 static func summary(s: Dictionary) -> String:   # 「旅館 2 樓・麥琪　12/25 16:52 存的」
 	var t := Time.get_datetime_dict_from_unix_time(int(s.get("at", 0)) + Time.get_time_zone_from_system().bias * 60)
-	return "%s・麥琪　%d/%d %02d:%02d 存的" % [s.get("name", "旅館"), t.month, t.day, t.hour, t.minute]
+	return "%s・%s　%d/%d %02d:%02d 存的" % [s.get("name", "旅館"), s.me.get("stats", {}).get("name", Stats.MAGGIE), t.month, t.day, t.hour, t.minute]

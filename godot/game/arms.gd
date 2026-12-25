@@ -36,18 +36,16 @@ func say(text: String, col := Ui.INK) -> void: said.emit(text, col)
 func w() -> Dictionary: return Items.wpn[bag.firearm] if bag.hand == "gun" and bag.firearm != "" else {}
 func m() -> Dictionary: return Items.melee[bag.melee]
 func mag() -> int: return bag.mags.get(bag.firearm, 0)
-static func lack(x: Dictionary) -> float: return 1.0 + Foe.d.short * x.get("str", 0)    # 沒達到力量需求：時間、後座加重
-static func weak(x: Dictionary) -> float: return maxf(0.1, 1.0 - Foe.d.short * x.get("str", 0))   # 近戰傷害減少
 func hip() -> float:   # 改裝讓腰射變窄的倍率
 	var k := 1.0
 	for p: String in bag.mods.get(bag.firearm, {}).values(): k *= Items.part[p].get("hip", 1.0) if Items.part.has(p) else 1.0
 	return k
-static func slope(g: Dictionary) -> float: return (g.spread[0] - g.spread[1]) / g.aimTime   # 每秒縮多少半角
+func slope(g: Dictionary) -> float: return (g.spread[0] - g.spread[1]) / me.stats.aim_time(g)   # 每秒縮多少半角
 func full(g: Dictionary) -> float: return (g.spread[0] * hip() - g.spread[1]) / slope(g)
 func widest(g: Dictionary) -> float: return -Foe.d.aim.move * hip() / slope(g)
 func spread(g: Dictionary) -> float: return ((0.06 if me.vit.limb == "arm" else 0.0) + g.spread[0] * hip() - slope(g) * clampf(t, widest(g), full(g))) * me.needs.spread()   # 越累越寬
 func tight(g: Dictionary) -> float: return clampf(t / full(g), 0.0, 1.0)   # 瞄準線合起了幾成
-func reload_time(g: Dictionary) -> float: return g.rt * lack(g) * (1.4 if me.vit.limb == "arm" else 1.0) * me.needs.slow()
+func reload_time(g: Dictionary) -> float: return me.stats.reload(g) * (1.4 if me.vit.limb == "arm" else 1.0) * me.needs.slow()
 func jammed() -> Dictionary: return bag.jam.get(bag.firearm, {}) if bag.hand == "gun" else {}
 
 # ---------------- 瞄準 ----------------
@@ -169,27 +167,28 @@ func shoot() -> void:
 		b.damage(f, dm, me.at.direction_to(f.at), head)
 		say("爆頭。%s%s。（-%d）" % [f.label, "直接倒下" if f.dead else "晃了一下", dm] if head else "命中%s。（-%d）" % [f.label, dm], Color("ffd0a0"))
 	b.noise(me.at, g.noise)
-	var kick: float = g.rec * lack(g)   # 後座：瞄準線張開一段，鏡頭跟著震
+	var kick := me.stats.recoil(g)   # 後座：瞄準線張開一段，鏡頭跟著震
 	t = maxf(widest(g), minf(t, full(g)) - Foe.d.rec.kick * kick / slope(g))
 	b.fx.shake(minf(Foe.d.rec.shakeMax, Foe.d.rec.shake * kick))
 	if bad != "": return stuck(bad)   # 這發打出去了，但下一發卡住
 	if burst > 0: burst_t = g.bi
 	else:
-		cyc = g.cycle
-		if g.has("cyc"): Sfx.play(g.cyc, 0.8, g.get("cycDelay", 0.0))
+		cyc = me.stats.cycle(g)
+		if g.has("cyc"): Sfx.play(g.cyc, 0.8, g.get("cycDelay", 0.0) * cyc / g.cycle)
 
 # ---------------- 卡彈 ----------------
 func stuck(k: String) -> void:
-	bag.jam[bag.firearm] = {"k": k, "known": false}
+	var known: bool = me.stats.pt("int") >= Jam.d.skipInt   # 智力夠高：一看就知道卡在哪裡
+	bag.jam[bag.firearm] = {"k": k, "known": known}
 	burst = 0
 	rel = 0.0
-	say("槍卡住了！按「檢查」看是哪裡卡住。", Ui.RED)
+	say("槍卡住了：%s。按「排除」。" % Jam.kind[k].name if known else "槍卡住了！按「檢查」看是哪裡卡住。", Ui.RED)
 
 func clear_jam() -> void:   # 先檢查、再排除
 	var j := jammed()
 	if j.is_empty() or not fix.is_empty() or swap > 0.0 or me.busy(): return
 	var big: bool = Jam.kind[j.k].major > 0
-	var sec: float = (Jam.d.inspectT if not j.known else Jam.d.majorT if big else Jam.d.minorT) * me.needs.slow()
+	var sec: float = (Jam.d.inspectT if not j.known else Jam.d.majorT if big else Jam.d.minorT) * me.stats.quick("int") * me.needs.slow()
 	rel = 0.0
 	burst = 0
 	fix = {"k": "clear" if j.known else "inspect", "t": sec, "dur": sec}
@@ -209,6 +208,7 @@ func fixed() -> void:
 	if m.lose > 0 and mag() > 0: bag.mags[bag.firearm] = mag() - 1
 	Sfx.play(w().get("cyc", "equip"), 0.7)
 	say("排除了。退掉一發子彈。（槍內 %d 發）" % mag() if m.lose > 0 else "排除了，槍可以用了。", Ui.OK)
+	me.stats.earn("jam")
 
 # ---------------- 換彈、換手 ----------------
 func reload() -> void:
@@ -259,7 +259,7 @@ func drawn(sec: float) -> void:   # 手上換了東西：手上的動作全部�
 	drop_work()
 	cyc = 0.0
 	t = 0.0
-	swap = sec * lack(Items.wpn.get(bag.firearm, {})) * me.needs.slow()
+	swap = me.stats.swap(sec, Items.wpn.get(bag.firearm, {})) * me.needs.slow()
 
 # ---------------- 近戰 ----------------
 func punch() -> void:
@@ -268,16 +268,16 @@ func punch() -> void:
 	if me.busy() or punch_cd > 0.0 or swap > 0.0 or me.stamina < x.st: return
 	if on: me.dir = dir
 	acted.emit()
-	punch_cd = x.cd * lack(x)
+	punch_cd = me.stats.melee_cd(x)
 	punch_t = 0.3
 	me.stamina -= x.st
 	me.needs.swing()
 	var hits := Battle.swing(x, me.at, me.dir, b.lv.foes, func(f): return b.lv.reachable(me.at, f.at))
 	Sfx.play(x.snd if not hits.is_empty() else "whoosh", 1.0 if not hits.is_empty() else 0.6)
-	var base := randi_range(int(x.dmg[0]), int(x.dmg[1])) * weak(x) * me.needs.melee()   # 餓壞了：傷害、打退都少一成
+	var base := randi_range(int(x.dmg[0]), int(x.dmg[1])) * me.stats.melee_dmg(x) * me.needs.melee()   # 餓壞了：傷害、打退都少一成
 	for h: Array in hits:
 		var dm := roundi(base * h[1])
-		var k: float = h[1] * me.needs.melee()
+		var k: float = h[1] * me.stats.melee_push(x) * me.needs.melee()
 		b.damage(h[0], dm, me.dir, false, x.stag * k, 0.4 * k)
 		say("%s%s身上。（-%d）" % [x.verb, h[0].label, dm], Color("ffd0a0"))
 	if hits.is_empty(): smash(x, base)

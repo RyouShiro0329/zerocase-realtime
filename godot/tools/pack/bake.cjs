@@ -25,7 +25,7 @@ const BLADES = {
   fireaxe: { parts: [['b', .026, .034, .8, 0, 0, .24, WOOD], ['b', .034, .06, .07, 0, 0, .6, STEEL], ['b', .016, .15, .13, 0, -.1, .6, 0x7a1a14], ['b', .012, .02, .15, 0, -.18, .6, 0xa8a8ac], ['b', .02, .09, .03, 0, .07, .6, 0x7a1a14]] },
   fieldKnife: { parts: [['b', .024, .03, .11, 0, 0, 0, DARK], ['b', .05, .036, .012, 0, 0, .06, STEEL], ['b', .005, .03, .17, 0, 0, .15, 0x9a9aa0]] },
 };
-const inputs = ['src/main.js', 'src/gear.js', 'src/stats.js', 'src/jam.js', 'src/gamedata.json', 'src/sounds.json', 'src/world.js', 'src/glint.js', 'src/enemies.js', 'src/body.js', 'src/sense.js', 'src/fatigue.js', 'src/food.js', 'src/rest.js', 'data/furn.json', 'data/floors.json', 'assets/models/mh-maggie.json', 'assets/models/mh-male_a.json', 'assets/models/mh-female_b.json', 'assets/models/quaternius-ual-anims.glb', 'package.json', ...Object.keys(COPY), ...['entry.js', 'bake.cjs', 'import.gd'].map(f => 'godot/tools/pack/' + f)];
+const inputs = ['src/main.js', 'src/gear.js', 'src/stats.js', 'src/jam.js', 'src/gamedata.json', 'src/sounds.json', 'src/world.js', 'src/glint.js', 'src/enemies.js', 'src/body.js', 'src/sense.js', 'src/fatigue.js', 'src/food.js', 'src/rest.js', 'src/xp.js', 'src/build.js', 'src/charui.js', 'data/furn.json', 'data/floors.json', 'assets/models/mh-maggie.json', 'assets/models/mh-male_a.json', 'assets/models/mh-female_b.json', 'assets/models/quaternius-ual-anims.glb', 'package.json', ...Object.keys(COPY), ...['entry.js', 'bake.cjs', 'import.gd'].map(f => 'godot/tools/pack/' + f)];
 const h = crypto.createHash('sha256'); for (const f of inputs) h.update(f).update(fs.readFileSync(P(f)));
 const stamp = h.digest('hex').slice(0, 16), SF = path.join(OUT, 'stamp.txt');
 if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF, 'utf8') === stamp) { console.log('素材沒有變，不用重做'); process.exit(0); }
@@ -45,7 +45,7 @@ if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF
   const items = await pg.evaluate(() => window.bakeItems()); items.found = table('RW'); items.sound = table('SRCH_SND'); fs.writeFileSync(path.join(RAW, 'items.json'), JSON.stringify(items)); console.log(`道具 ${Object.keys(items.items).length} 種、槍 ${Object.keys(items.wpn).length} 把`);
   const foes = await pg.evaluate(() => window.bakeFoes()); foes.bash = eval('(' + cut('src/enemies.js', 'BASH') + ')').infected; foes.door = eval('(' + cut('src/enemies.js', 'DOOR_HP') + ')'); foes.tough = eval('(' + cut('src/enemies.js', 'TOUGH') + ')');
   foes.guns = Object.fromEntries(Object.entries(GUNS).map(([k, g]) => [k, { fore: g.fore, short: !!g.short }])); foes.hold = eval('(' + cut('src/body.js', 'HOLD') + ')'); fs.writeFileSync(path.join(RAW, 'foes.json'), JSON.stringify(foes));
-  fs.writeFileSync(path.join(RAW, 'life.json'), JSON.stringify(await pg.evaluate(() => window.bakeLife())));
+  for (const [k, f] of [['life', 'bakeLife'], ['grow', 'bakeGrow']]) fs.writeFileSync(path.join(RAW, k + '.json'), JSON.stringify(await pg.evaluate(n => window[n](), f)));
   fs.writeFileSync(path.join(RAW, 'held.json'), JSON.stringify(await pg.evaluate(d => window.bakeHeld(d), { ...GUNS, ...BLADES })));
   fs.writeFileSync(path.join(OUT, 'marks.png'), Buffer.from((await pg.evaluate(() => window.bakeMarks())).split(',')[1], 'base64'));
   await b.close(); if (errs.length) throw new Error('瀏覽器裡有錯誤：' + errs.join('\n'));

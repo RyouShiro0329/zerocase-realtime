@@ -24,7 +24,9 @@ func tick(dt: float, moving: bool) -> void:
 	var j := job
 	job = {}
 	if j.k == "spot":
-		if lv.mark_spot(j.ref.i): card.emit(j.ref.name, grant(j.ref))
+		if not lv.mark_spot(j.ref.i): return
+		card.emit(j.ref.name, grant(j.ref))
+		me.stats.earn("search")
 	else:
 		var g := lv.ground_remove(j.ref.gid)
 		if not g.is_empty(): take_ground(g)
@@ -42,7 +44,7 @@ static func spot_dist(s: Dictionary, p: Vector2) -> float:
 
 func search(s: Dictionary) -> void:
 	if not job.is_empty() or s.done: return
-	job = {"k": "spot", "ref": s, "lv": lv, "t": 0.0, "dur": SEARCH * me.needs.work()}
+	job = {"k": "spot", "ref": s, "lv": lv, "t": 0.0, "dur": SEARCH * me.stats.quick("int") * me.needs.work()}
 	Sfx.play(Items.search_sound(s.ob), 0.8)
 	me.noisy.emit(2.0)
 

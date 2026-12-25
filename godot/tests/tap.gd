@@ -37,8 +37,11 @@ func run() -> void:
 	change_scene_to_file("res://boot/boot.tscn")
 	await tap("更新")
 	await expect("更新提示按得到「更新」，更新完進選單", func(): return at(MENU) and find_text(root, "點按測試・999999999"))
+	Build.path = "user://build_tap.json"
 	await tap("進入旅館")
-	await expect("選單點得進遊戲，三層樓載得完", func(): return at(GAME) and not current_scene.busy)
+	await make_one()
+	await expect("按「開始」進遊戲，三層樓載得完", func(): return at(GAME) and not current_scene.busy)
+	ok("建好的角色有帶進來：力量 2、智力 1，礦泉水在背包", current_scene.me.stats.pt("str") == 2 and current_scene.me.stats.pt("int") == 1 and current_scene.loot.bag.count("water") == 1)
 	await expect("馬上點進遊戲也算開機成功（記號有清掉）", func(): return not FileAccess.file_exists(Store.dir + "/pending"))
 	var g: Node = current_scene
 	var from: Vector2 = g.me.at
@@ -55,6 +58,7 @@ func run() -> void:
 	touch(0, stick, false)
 	ok("左手推搖桿，麥琪會走", g.me.at.distance_to(from) > 0.02)
 	ok("左手推著搖桿時，右手按得到手電", not g.me.light)
+	g.loot.bag.items.clear()
 	await bag_and_pick(g)
 	await guns_and_wounds(g)
 	touch(0, pad_button("menu"), true)
@@ -62,6 +66,8 @@ func run() -> void:
 	await tap("回主選單")
 	await expect("暫停選單點得回主選單", func(): return at(MENU))
 	await tap("進入旅館")
+	await expect("上次配的角色還在", func(): return current_scene.create.visible and current_scene.create.b.st.str == 2)
+	await tap("開始")
 	await expect("可以再進一次遊戲", func(): return at(GAME) and not current_scene.busy)
 	print("點按 全部通過")
 	quit()
@@ -165,8 +171,41 @@ func life() -> void:
 	await expect("直接進遊戲", func(): return at(GAME) and not current_scene.busy)
 	await gun_care(current_scene)
 	await rest_and_drink(current_scene)
+	await grow_up(current_scene)
 	print("點按 全部通過")
 	quit()
+
+func make_one() -> void:   # 建立倖存者：三個分頁、加減、返回，全部用手指點
+	await expect("「進入旅館」先到建立倖存者", func(): return current_scene.create.visible)
+	var c: CreateUi = current_scene.create
+	await tap("屬性")
+	for i in 3: await tap_at(c.body.get_child(1), "＋")
+	await tap_at(c.body.get_child(1), "−")
+	await tap_at(c.body.get_child(5), "＋")
+	ok("屬性頁：力量按 3 下「＋」、1 下「−」＝2，智力 1，剩 5 點", c.b.st.str == 2 and c.b.st.int == 1 and Build.left(c.b) == 5 and "剩 5 / 8" in c.foot.text)
+	await tap("物品")
+	await tap_at(c.body.get_child(1).get_child(0), "＋")
+	ok("物品頁：第一樣（礦泉水）按得到「＋」", c.b.items == {"water": 1})
+	await tap("返回")
+	await expect("「返回」回到主選單", func(): return not c.visible)
+	await tap("進入旅館")
+	await expect("再進來，配好的還在", func(): return c.visible and c.b.st.str == 2 and c.b.items == {"water": 1})
+	await tap("開始")
+
+func grow_up(g: Node) -> void:   # 左上角「角色」：有點數時變成「角色 ＋1」，點開、加點、關掉
+	g.me.stats.xp = 99.0
+	g.me.stats.earn("search")
+	await tap("角色 ＋1")
+	await expect("左上角的「角色」點得開", func(): return g.char_ui.visible and not g.pad.visible)
+	await tap_at(g.char_ui.rows.get_child(2), "＋")
+	ok("角色頁按得到「＋」：體質 0 → 1，生命上限 210", g.me.stats.pt("con") == 1 and g.me.vit.hp_max == 210 and g.me.stats.points() == 0)
+	await tap("關閉")
+	await expect("角色頁關得掉，回到遊戲", func(): return not g.char_ui.visible and g.ui.role.text == "角色")
+
+func tap_at(row: Node, t: String) -> void:   # 這一列裡的按鈕
+	for i in 3: await process_frame
+	press(find_btn(row, t).get_global_rect().get_center())
+	for i in 2: await process_frame
 
 func hurry(g: Node, id: String, sec: float) -> void:   # 要幾秒在 life.gd 測過了：這裡確認開始做了就快轉到最後
 	await expect("開始做，背包自己關上，要 %d 秒" % sec, func(): return not g.bag_ui.visible and g.me.vit.doing.get("id", "") == id and is_equal_approx(g.me.vit.doing.dur, sec))

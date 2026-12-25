@@ -1,5 +1,5 @@
 extends SceneTree
-# 自動打完全程：312 醒來 → 搜一個點 → 躺下睡 4 小時（睡著時存檔）→ 回主選單按「繼續」→ 站著被咬死 → 從上次躺下的地方繼續 → 喝水、吃東西 → 拿鐵撬 → 2 樓拿手槍和子彈 → 槍卡住、檢查、排除 → 1 樓保養手槍、裝雷射 → 西側門 → 結尾畫面 → 回主選單。
+# 自動打完全程：主選單 → 建立倖存者（名字、屬性、物品）→ 312 醒來 → 搜一個點 → 躺下睡 4 小時（睡著時存檔）→ 回主選單按「繼續」→ 站著被咬死 → 從上次躺下的地方繼續 → 喝水、吃東西 → 拿鐵撬 → 2 樓拿手槍和子彈 → 槍卡住、檢查、排除 → 1 樓保養手槍、裝雷射 → 西側門 → 結尾畫面 → 回主選單。
 # 用真的遊戲場景：推搖桿走路、按互動鈕開門與上下樓、右搖桿拖開再放手開槍或揮擊，跟人玩的一樣；武器、子彈、藥品都是路上撿的，沒有另外給。只有「往哪走、打誰」是程式決定。
 # 用法：godot --headless --fixed-fps 30 --path godot -s tests/walk.gd   （-- --seed=數字 換一組亂數）
 
@@ -17,9 +17,13 @@ func run() -> void:
 	seed(3)
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--seed="): seed(int(a.substr(7)))
 	Save.remove()
-	change_scene_to_file("res://game/game.tscn")
-	await until(func(): return current_scene != null and current_scene.scene_file_path.ends_with("game.tscn") and not current_scene.busy, 600, "遊戲載入")
+	Build.path = "user://build_walk.json"
+	change_scene_to_file("res://game/menu.tscn")
+	await until(func(): return at_scene("menu.tscn") and find_btn(root, "進入旅館") != null, 300, "主選單")
+	await create()
+	await until(func(): return at_scene("game.tscn") and not current_scene.busy, 600, "按「開始」，遊戲載入")
 	g = current_scene
+	ok("帶著配好的角色進遊戲：露涅希亞，體質 5、力量 3，生命 250，鐵撬拿在手上", g.me.stats.name == "露涅希亞" and g.me.vit.hp == 250 and g.me.stats.pt("str") == 3 and g.loot.bag.melee == "crowbar" and g.loot.bag.count("med") == 3)
 	ok("從 3 樓 312 醒來", g.lv.id == "hotel_3f" and g.me.at.distance_to(g.lv.spawn) < 0.3)
 	await search_and_sleep()
 	await die_once()
@@ -27,13 +31,13 @@ func run() -> void:
 	await work("喝水：口渴補回來", func(): g.chore.use("water"), func(): return g.loot.bag.count("bottle") == 1, "thirst")
 	await grab("310 迷你吧", "nuts")
 	await work("吃堅果：飢餓補回來", func(): g.chore.use("nuts"), func(): return g.loot.bag.count("nuts") == 0, "hunger")
-	await grab("電梯門", "crowbar")
 	await go(stair("hotel_2f"))
 	await use("往下：2 樓")
 	await until(func(): return not g.busy and g.lv.id == "hotel_2f", 300, "走到 2 樓")
 	await grab("握著槍的男人", "pistol")
 	await grab("204 衣櫃", "ammo9")
 	await jam_once()
+	await rummage_near(4)
 	await go(stair("hotel_1f"))
 	await use("往下：1 樓")
 	await until(func(): return not g.busy and g.lv.id == "hotel_1f", 300, "走到 1 樓")
@@ -43,12 +47,48 @@ func run() -> void:
 	await work("保養手槍：狀態回到最大", func(): g.chore.service("pistol"), func(): return c[0] == c[1] and c[1] < top)
 	await grab("監控台", "laser")
 	await work("手槍裝上雷射", func(): g.chore.mod("pistol", "side", "laser"), func(): return g.loot.bag.mods.get("pistol", {}).get("side", "") == "laser")
+	await level_up()
 	await go(g.lv.exit_at)
 	await until(func(): return g.ui.popup != null, 300, "走出西側門，出現結尾畫面")
 	g.ui.picked.emit(0)
 	await until(func(): return current_scene != null and current_scene.scene_file_path.ends_with("menu.tscn"), 300, "結尾畫面回到主選單")
 	print("走完全程 全部通過（開了 %d 扇門、打倒 %d 隻感染者）" % [opened, kills])
 	quit()
+
+func create() -> void:   # 名字、屬性、物品三頁都按過，再按「開始」
+	find_btn(root, "進入旅館").pressed.emit()
+	var c: CreateUi = current_scene.create
+	ok("按「進入旅館」先到建立倖存者", c.visible)
+	c.b.name = "露涅希亞"
+	for t: String in ["屬性", "物品"]:
+		find_btn(c, t).pressed.emit()
+		await process_frame
+		for a: Array in [["con", 5], ["str", 3]] if t == "屬性" else [["crowbar", 1], ["med", 3], ["bandage", 2]]:
+			for i: int in a[1]: (Build.bump if t == "屬性" else Build.bump_item).call(c.b, a[0], 1)
+		c.update()
+	ok("點數剛好用完：屬性 0、物品 0", Build.left(c.b) == 0 and Build.item_left(c.b) == 0)
+	find_btn(c, "開始").pressed.emit()
+
+func rummage_near(n: int) -> void:   # 順路搜最近的 n 個地方
+	var got := 0
+	for i in n:
+		var left: Array = g.lv.spots.filter(func(o): return not o.done and not path(g.lv, g.me.at, near(g.lv, o.from)).is_empty())
+		if left.is_empty(): break
+		left.sort_custom(func(a, b): return g.me.at.distance_squared_to(a.from) < g.me.at.distance_squared_to(b.from))
+		await rummage(left[0])
+		got += int(left[0].done)
+	ok("%s：順路多搜 %d 個地方" % [g.lv.d.name, got], got > 0)
+
+func level_up() -> void:   # 沿路打倒的、搜過的加起來夠升 1 級：在角色頁加一點
+	var s: Stats = g.me.stats
+	await rummage_near(8)
+	ok("全程靠打倒感染者、搜索、保養、排除卡彈，累積經驗 %d，升到等級 %d" % [s.xp, s.level()], s.level() >= 1 and s.points() >= 1)
+	g.ui.role.pressed.emit()
+	var was: int = g.me.vit.hp_max
+	var row: Array = g.char_ui.rows.get_children().slice(0, 5)
+	(row[1].get_child(-1) as Button).pressed.emit()   # 第二列＝敏捷
+	ok("角色頁按「＋」：敏捷 0 → 1，點數少 1", s.pt("agi") == 1 and s.spent == 1 and was == g.me.vit.hp_max)
+	g.char_ui.close()
 
 func search_and_sleep() -> void:   # 搜第一個有東西、走得到的點，丟一樣在地上，找床躺下；讀回來要跟躺下時一模一樣
 	var s: Dictionary
@@ -134,6 +174,15 @@ func grab(spot: String, id: String) -> void:   # 走過去搜，拿到以後裝�
 	g.ui.picked.emit(-1)
 	if Items.gun(id) or Items.melee.has(id): g.loot.equip(id)
 
+func rummage(s: Dictionary) -> void:   # 走過去把一個地方搜完；路上有東西來就先打
+	var to := near(g.lv, s.from)
+	for i in 3000:
+		if s.done: break
+		if g.me.at.distance_to(to) > 0.3: await go(to)
+		elif not await fight() and g.loot.job.is_empty(): for a: Dictionary in g.acts: if a.label == "搜索：" + s.name: g.do(a)
+		await process_frame
+	g.ui.picked.emit(-1)
+
 func stick(v: Vector2, k := 1.0) -> Vector2: return Vector2(v.x - v.y, v.x + v.y).normalized() * Pad.R * k   # 世界方向換回搖桿方向（Pad.to_world 的反函數）
 
 # 看到追過來的就停下來打：有子彈就瞄準開槍，貼近或沒子彈就近戰，被抱住就左右甩。回傳這張畫面是不是在打
@@ -141,6 +190,7 @@ func fight() -> bool:
 	frame += 1
 	var me: Player = g.me
 	var a := me.arms
+	var stuck: bool = g.loot.bag.jam.has(g.loot.bag.firearm)
 	kills = 0
 	for l: Level in g.levels.values(): for f in l.foes: if f.dead: kills += 1
 	if g.ui.popup: g.ui.picked.emit(-1)   # 第一次看到感染者的說明卡
@@ -157,19 +207,20 @@ func fight() -> bool:
 	if foe == null:
 		g.pad.r = {}
 		if me.vit.busy(): return true
-		for id: String in ["bandage"] if me.vit.bleeding else ["med", "bandage"] if me.vit.hp < 110 else []:
+		for id: String in ["bandage"] if me.vit.bleeding else ["med", "bandage"] if me.vit.hp < me.vit.hp_max * 0.6 else []:
 			if g.loot.bag.count(id) > 0:
 				g.chore.use(id)
 				return true
-		if not a.jammed().is_empty():
-			g.tap("rel")
+		if stuck:
+			if g.loot.bag.hand != "gun" and a.swap <= 0.0: g.tap("swap")
+			elif a.swap <= 0.0: g.tap("rel")
 			return true
 		if a.mag() < 6 and not a.w().is_empty() and g.loot.bag.count(a.w().ammo) > 0 and a.rel <= 0.0: a.reload()
 		return a.rel > 0.0
 	g.pad.l = {}
 	wait = 600 if wait >= 298 else wait + 2   # 10 秒都過不來（隔著東西）：不等了，繼續走
 	var d := foe.at.distance_to(me.at)
-	var gun: bool = g.loot.bag.firearm != "" and a.mag() > 0
+	var gun: bool = g.loot.bag.firearm != "" and a.mag() > 0 and not stuck   # 槍卡住時換近戰先打，打完再排除
 	if (g.loot.bag.hand == "gun") != gun and g.loot.bag.firearm != "" and a.swap <= 0.0: g.tap("swap")
 	g.pad.r = {"id": 8, "o": Vector2(600, 200), "d": stick(foe.at - me.at)}
 	if gun and a.tgt == foe and (a.t >= a.full(a.w()) or d < 1.0) or not gun and d - Foe.RADIUS < a.m().reach:

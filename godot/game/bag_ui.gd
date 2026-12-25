@@ -53,6 +53,7 @@ func close() -> void: visible = false
 func refresh() -> void:
 	var bag := loot.bag
 	if loot.index(grid.sel) < 0: grid.sel = {}
+	grid.tall = size.y - 72.0
 	grid.refresh()
 	cap.text = "%d / %d 格" % [bag.used(), bag.cols * bag.rows]
 	for c in side.get_children():
@@ -118,14 +119,14 @@ func mods(id: String) -> void:   # 改裝：一欄一列，照現實構造有哪
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		r.add_child(a)
 		r.add_child(b)
-		r.add_child(Ui.button("拆下（%s 秒）" % Chore.num(Items.part[cur].off), work.bind(chore.mod.bind(id, s, "")), 14) if cur != "" else Ui.button("收合" if slot == s else "選零件", page.bind(id, "" if slot == s else s), 14))
+		r.add_child(Ui.button("拆下（%s 秒）" % Chore.num(chore.mod_time(cur, false)), work.bind(chore.mod.bind(id, s, "")), 14) if cur != "" else Ui.button("收合" if slot == s else "選零件", page.bind(id, "" if slot == s else s), 14))
 		side.add_child(r)
 		if slot != s or cur != "": continue
 		var have := {}
 		for it in bag.items: if Items.part.has(it.id) and Items.part[it.id].slot == s: have[it.id] = true
 		if have.is_empty(): side.add_child(Ui.text("　背包裡沒有能裝在這一欄的零件。", 13, Ui.MUTED))
 		for p: String in have:
-			side.add_child(Ui.button("裝上%s（%s 秒）" % [Items.title(p), Chore.num(Items.part[p].t)], work.bind(chore.mod.bind(id, s, p)), 14) if Bag.part_fits(p, id) else Ui.text("　%s：這把槍裝不上。" % Items.title(p), 13, Ui.MUTED))
+			side.add_child(Ui.button("裝上%s（%s 秒）" % [Items.title(p), Chore.num(chore.mod_time(p, true))], work.bind(chore.mod.bind(id, s, p)), 14) if Bag.part_fits(p, id) else Ui.text("　%s：這把槍裝不上。" % Items.title(p), 13, Ui.MUTED))
 	for p: String in on.values(): if Items.part[p].has("hip"): side.add_child(Ui.text("%s：腰射與移動時的瞄準線 ×%s（最細不變）。" % [Items.title(p), Chore.num(Items.part[p].hip)], 13, Ui.OK))
 	side.add_child(Ui.text("裝上、拆下時要停下來，不能移動；受傷會中斷，零件不會不見。", 12, Ui.MUTED))
 

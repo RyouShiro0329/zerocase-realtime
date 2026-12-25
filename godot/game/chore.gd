@@ -78,7 +78,7 @@ func use(id: String) -> bool:
 	if not idle() or label(id) == "" or bag.count(id) == 0: return false
 	var w := why_not(id)
 	if w != "": return no(w)
-	if MED.has(id): return start(id, snappedf(MED[id].t * me.needs.work(), 0.1), "你停下來處理傷勢", MED[id].get("snd", ""))
+	if MED.has(id): return start(id, snappedf(MED[id].t * me.stats.quick("int") * me.needs.work(), 0.1), "你停下來處理傷勢", MED[id].get("snd", ""))
 	if id == d.camp.fuel: return start(id, d.camp.build, "你蹲下來堆柴、點火", "wood_add")
 	var f: Dictionary = d.food[id]
 	var snd := "drink" if f.verb == "喝" else "eat"
@@ -91,11 +91,12 @@ func used(id: String) -> void:
 	var v := me.vit
 	match id:
 		"med":
-			v.hp = mini(v.hp_max, v.hp + 45)
+			var n := me.stats.heal(45)
+			v.hp = mini(v.hp_max, v.hp + n)
 			Sfx.play("heal", 0.9)
-			return say("你用急救敷料包處理好傷口。（+45）", Ui.OK)
+			return say("你用急救敷料包處理好傷口。（+%d）" % n, Ui.OK)
 		"bandage":
-			v.hp = mini(v.hp_max, v.hp + 5)
+			v.hp = mini(v.hp_max, v.hp + me.stats.heal(5))
 			say("你用繃帶壓住傷口，止住了血。" if v.bleeding else "你把繃帶纏緊。", Ui.OK)
 			v.bleeding = false
 			return
@@ -106,7 +107,7 @@ func used(id: String) -> void:
 			v.limb = ""
 			return say("你用夾板固定受傷的地方。", Ui.OK)
 		"antibiotic":
-			v.add_infect(-30.0)
+			v.add_infect(-me.stats.heal(30))
 			return say("你吞下抗生素。", Ui.OK)
 	if id == d.camp.fuel: return build_fire()
 	var f: Dictionary = d.food[id]
@@ -210,18 +211,21 @@ func service(id: String) -> bool:   # 狀態恢復到最大，最大狀態降一
 	if not idle() or bag.count(id) == 0 or bag.count("gunkit") == 0: return false
 	var c := bag.state(id)
 	if c[0] >= c[1] - 0.5 and not bag.jam.has(id): return no("這把槍的狀態已經是最好的了。")
-	return start("service", snappedf(Jam.d.serviceT * me.needs.work(), 0.1), "你停下來拆開%s保養" % Items.title(id), "rummage", 0.7, {"gun": id})
+	return start("service", snappedf(Jam.d.serviceT * me.stats.quick("int") * me.needs.work(), 0.1), "你停下來拆開%s保養" % Items.title(id), "rummage", 0.7, {"gun": id})
 
 func serviced(id: String) -> void:
 	if bag.count(id) == 0: return say("那把槍已經不在背包裡，保養中斷了（保養組沒有用掉）。", Ui.WARN)
 	if bag.take("gunkit", 1) == 0: return
 	var c := bag.state(id)
 	var was: float = c[0]
-	c[1] = maxf(0.0, c[1] - Jam.d.serviceLoss)
+	c[1] = maxf(0.0, c[1] - Jam.d.serviceLoss / me.stats.up("int"))
 	c[0] = c[1]
 	bag.jam.erase(id)
 	bag.heat.erase(id)
 	say("你把%s擦乾淨、上好油。狀態 %d%% → %d%%（最大狀態降到 %d%%）。" % [Items.title(id), roundi(was), roundi(c[0]), roundi(c[1])], Ui.OK)
+	me.stats.earn("service")
+
+func mod_time(p: String, on: bool) -> float: return snappedf((Items.part[p].t if on else Items.part[p].off) * me.stats.quick("int"), 0.1)   # 裝上、拆下要幾秒
 
 func mod(id: String, slot: String, part: String) -> bool:   # part 空的＝拆下來
 	if not idle() or bag.count(id) == 0: return false
@@ -230,7 +234,7 @@ func mod(id: String, slot: String, part: String) -> bool:   # part 空的＝拆�
 	if part == "" and cur == "": return false
 	if part == "" and not bag.room_for(cur): return no("背包滿了，拆下來的%s放不下。" % Items.title(cur))
 	var p := part if part != "" else cur
-	return start("mod", Items.part[p].t if part != "" else Items.part[p].off, ("你停下來把%s裝到%s上" if part != "" else "你停下來把%s從%s上拆下來") % [Items.title(p), Items.title(id)], "click", 0.7, {"gun": id, "slot": slot, "part": part})
+	return start("mod", mod_time(p, part != ""), ("你停下來把%s裝到%s上" if part != "" else "你停下來把%s從%s上拆下來") % [Items.title(p), Items.title(id)], "click", 0.7, {"gun": id, "slot": slot, "part": part})
 
 func modded(id: String, slot: String, part: String) -> void:
 	if bag.count(id) == 0: return say("那把槍已經不在背包裡，改裝中斷了。", Ui.WARN)

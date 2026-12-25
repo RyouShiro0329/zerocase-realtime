@@ -10,6 +10,9 @@ import * as FT from '../../../src/fatigue.js';
 import * as FD from '../../../src/food.js';
 import * as RT from '../../../src/rest.js';
 import * as JM from '../../../src/jam.js';
+import * as XV from '../../../src/xp.js';
+import * as BD from '../../../src/build.js';
+import { ATTR_TIP } from '../../../src/charui.js';
 const { WCLS, ICLS_NAME } = STATS;
 
 const HARD = new Set(['tile', 'road', 'lot', 'walk', 'alley']);   // 踩起來是硬的地面（腳步聲，同 main.js）
@@ -80,8 +83,8 @@ export function bakeItems() {
 }
 // 感染者與戰鬥的數值：能從舊版模組拿的都從模組拿，沒有匯出的小表由 bake.cjs 從原始碼讀出來
 export function bakeFoes() {
-  const { REC, SHORT } = STATS, { VIEW, SENSE: S, STEP } = SENSE, d = FOE.EDEF.infected;
-  return { infected: { ...FOE.RT.infected, name: d.name, hp: d.hp, dmg: d.dmg, threat: d.threat, moves: d.moves.map(t => t.replace('連按「近戰」', '左右甩動左搖桿')), about: d.rt }, aim: GEAR.AIM, rec: REC, short: SHORT, hp: STATS.BASE_HP, view: VIEW, sense: S, step: STEP };
+  const { REC } = STATS, { VIEW, SENSE: S, STEP } = SENSE, d = FOE.EDEF.infected;
+  return { infected: { ...FOE.RT.infected, name: d.name, hp: d.hp, dmg: d.dmg, threat: d.threat, moves: d.moves.map(t => t.replace('連按「近戰」', '左右甩動左搖桿')), about: d.rt }, aim: GEAR.AIM, rec: REC, view: VIEW, sense: S, step: STEP };
 }
 // 時間、疲勞、飢渴、休息、營火、卡彈的數值。睡著時聽得到什麼：把舊版的句子拆成「遠近」和「後半句」，Godot 那邊再接起來
 export function bakeLife() {
@@ -110,4 +113,9 @@ export function bakeMarks() {
     g.restore(); }
   return c.toDataURL('image/png');
 }
-Object.assign(window, { bakeFloor, bakeParts, bakeItems, bakeFoes, bakeLife, bakeHeld, bakeMarks });
+// 屬性、經驗、開局物品的數字
+export function bakeGrow() {
+  const { ATTRS, ATTR_NAME, STEP, SHORT, BASE_HP } = STATS, items = {}; for (const [k, L] of Object.entries(BD.LOADOUT)) if (GEAR.ITEMS[k]) items[k] = { c: L.c, d: L.d || GEAR.ITEMS[k].desc || '' };
+  return { attrs: ATTRS, name: ATTR_NAME, tip: ATTR_TIP, step: STEP, short: SHORT, hp: BASE_HP, tier: XV.TIER, foe: XV.ENEMY_TIER, src: XV.SRC, pts: BD.STAT_PTS, max: BD.STAT_MAX, itemPts: BD.LOADOUT_PTS, itemMax: BD.LOADOUT_MAX, items };
+}
+Object.assign(window, { bakeFloor, bakeParts, bakeItems, bakeFoes, bakeLife, bakeGrow, bakeHeld, bakeMarks });

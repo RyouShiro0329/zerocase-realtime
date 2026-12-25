@@ -15,6 +15,7 @@ var speed := 0.0
 var step := 0.0
 var vit := Vitals.new()
 var needs := Needs.new()
+var stats := Stats.new()
 var arms := Arms.new()
 var rig := Rig.new()
 var lying := 0.0         # 躺下的程度 0～1（睡覺）
@@ -22,6 +23,7 @@ var lying := 0.0         # 躺下的程度 0～1（睡覺）
 func _init() -> void:
 	arms.me = self
 	needs.vit = vit
+	vit.stats = stats
 	add_child(rig)
 
 # mv：世界座標的移動方向（長度 0～1 是搖桿推多少）。瞄準的方向看 arms。回傳要顯示的訊息（沒有就空字串）
@@ -53,6 +55,12 @@ func tick(dt: float, mv: Vector2, lv: Level) -> String:
 	if not running: stamina = minf(100.0, stamina + (15.0 if vit.pain > 0.0 else 9.0) * (0.5 if vit.limb == "torso" else 1.0) * dt)
 	if winded and stamina >= WINDED: winded = false
 	return msg
+
+func grown() -> void:   # 屬性變了：最大生命（傷勢照比例）、背包排數
+	var m := stats.hp_max()
+	vit.hp = maxi(1 if vit.hp > 0 else 0, roundi(float(vit.hp) / vit.hp_max * m))
+	vit.hp_max = m
+	arms.bag.rows = stats.rows()
 
 func busy() -> bool: return vit.busy() or not needs.sleep.is_empty()   # 不能走動、不能做別的事
 func doing() -> String: return "run" if running else "move" if speed > 0.05 else ""

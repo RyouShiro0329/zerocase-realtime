@@ -71,6 +71,7 @@ func tick() -> void:   # 每張畫面：地上或背包有變才重排
 	rows = loot.near()
 	off = clampf(off, 0.0, maxf(0.0, rows.size() * ROW - list.size.y))
 	list.queue_redraw()
+	grid.tall = size.y - 96.0
 	var s := str(rows.map(func(g): return [g.gid, g.n]), loot.bag.items)
 	if s == sig: return
 	sig = s

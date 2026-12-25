@@ -81,6 +81,7 @@ func damage(f: Foe, dm: int, v: Vector2, head := false, stag := 0.45, push := 0.
 	if f.hp <= 0:
 		f.die()
 		if f.seen: say(f.say_name("倒下了。"), Color("c0b0a0"))
+		me.stats.earn("kill:infected")
 	elif f.state != "chase": f.provoke(self)
 
 func foe_bite(f: Foe, l: float) -> void:   # 感染者揮抓、撕咬

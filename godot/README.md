@@ -15,6 +15,8 @@
 | `game/chore.gd`、`camp.gd` | 要停下來做幾秒的事（吃喝、用藥、裝水、生火、煮食、保養、改裝）；營火的模型與火光 |
 | `game/items.gd`、`bag.gd` | 道具資料表（轉檔時讀舊版 `src/gear.js`，不另外抄）；背包與裝備的規則，不碰畫面 |
 | `game/loot.gd`、`drop.gd` | 搜索、撿、丟、互換的結算；地上的東西。樓層狀態只透過 `level.gd` 的 `mark_spot`、`ground_add`、`ground_remove` 改（之後連線由房主呼叫） |
+| `game/stats.gd`、`build.gd` | 角色的名字、五項屬性、經驗與等級，所有「快幾成、強幾成」都問 `Stats`；建立倖存者的點數與開局物品。數值在 `pack/grow.res`（轉檔時讀舊版 `src/stats.js`、`xp.js`、`build.js`、`charui.js`） |
+| `game/create_ui.gd`、`char_ui.gd` | 建立倖存者（主選單開新的一局時先進這頁）；角色頁（左上角「角色」鈕，加點） |
 | `game/save.gd` | 存檔：躺下那一刻存一份；加新欄位時讀的地方要給預設值 |
 | `game/bag_ui.gd`、`pick_ui.gd`、`bag_grid.gd` | 背包頁、撿東西頁、共用的格子 |
 | `game/status_card.gd`、`sleep_ui.gd` | 狀態卡（左上角「狀態」鈕、背包右邊共用）；眼皮與睡覺的黑畫面 |

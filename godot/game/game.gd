@@ -15,6 +15,7 @@ var loot := Loot.new()
 var chore := Chore.new()
 var bag_ui := BagUi.new(loot)
 var pick_ui := PickUi.new(loot)
+var char_ui := CharUi.new(me)
 var battle := Battle.new()
 var fx: Fx
 var levels := {}
@@ -63,10 +64,16 @@ func _ready() -> void:
 	me.noisy.connect(func(r: float): battle.noise(me.at, r))
 	ui.me = me
 	ui.stat.pressed.connect(status)
+	ui.role.pressed.connect(func():
+		if busy or ui.popup or me.vit.dead or not me.needs.sleep.is_empty(): return
+		pad.release()
+		char_ui.open())
+	me.stats.said.connect(ui.say)
 	ui.sleep.up.connect(func(): me.needs.rise(false, "你撐著坐起來。"))
 	add_child(pad)
 	add_child(bag_ui)
 	add_child(pick_ui)
+	add_child(char_ui)
 	add_child(ui)
 	loot.me = me
 	loot.said.connect(ui.say)
@@ -101,7 +108,9 @@ func _ready() -> void:
 		me.dir = Vector2.from_angle(deg_to_rad(float(at[3])))
 		use_floor(at[0], Vector2(float(at[1]), float(at[2])))
 	elif not save.is_empty(): resume(save)
-	else: use_floor("hotel_3f", levels["hotel_3f"].spawn)
+	else:
+		use_floor("hotel_3f", levels["hotel_3f"].spawn)
+		Build.apply(Build.now, me, loot)
 	if "--open" in args:
 		for o in lv.doors: lv.set_door(o, true)
 	if "--see" in args: lv.fog.mats[2].shader.code = "shader_type canvas_item; void fragment() { COLOR = vec4(1.0); }"
@@ -175,7 +184,7 @@ func change_floor(id: String, at: Vector2, text: String) -> void:
 func _process(dt: float) -> void:
 	if busy or frozen: return
 	dt = minf(dt, 0.05)
-	var page := bag_ui.visible or pick_ui.visible
+	var page := bag_ui.visible or pick_ui.visible or char_ui.visible
 	var n := me.needs
 	var talk := ui.popup != null or page or me.vit.dead or not n.sleep.is_empty()   # 看背包、看卡片時世界不停，但角色停下
 	pad.locked = talk
@@ -287,7 +296,7 @@ func find_acts() -> void:
 		acts.append({"k": "feed", "dist": l, "ref": c, "label": "添柴：營火（還能燒 %.1f 小時）" % ((c.until - battle.now) / 3600.0) if c.on else "點火：熄掉的營火"})
 		if c.on and (loot.bag.count("pot") > 0 or loot.bag.count("tin") > 0): acts.append({"k": "cook", "dist": l + 0.001, "ref": c, "label": "煮東西：營火"})
 	acts.sort_custom(func(a, b): return a.dist < b.dist)
-	ui.hint("" if acts.is_empty() or ui.popup or not me.needs.sleep.is_empty() or bag_ui.visible or pick_ui.visible or not loot.job.is_empty() else acts[0].label if acts.size() == 1 else "互動：身邊 %d 樣" % acts.size())
+	ui.hint("" if acts.is_empty() or ui.popup or not me.needs.sleep.is_empty() or not pad.visible or not loot.job.is_empty() else acts[0].label if acts.size() == 1 else "互動：身邊 %d 樣" % acts.size())
 	b_act.text = verb(acts[0].label) if acts.size() == 1 else "互動"
 	b_act.dim = acts.is_empty() or me.busy()
 	var g := me.arms.w()
@@ -405,13 +414,15 @@ func status() -> void:   # 左上角的時鐘：身體狀況，也可以就地�
 func pack() -> Dictionary:
 	var fl := {}
 	for id: String in levels: fl[id] = levels[id].pack()
-	return {"v": Save.VER, "at": Time.get_unix_time_from_system(), "name": lv.d.name, "f": lv.id, "now": battle.now, "me": {"x": me.at.x, "z": me.at.y, "dx": me.dir.x, "dz": me.dir.y, "light": me.light, "vit": me.vit.pack(), "needs": me.needs.pack(), "met": met}, "bag": loot.bag.pack(), "fl": fl}
+	return {"v": Save.VER, "at": Time.get_unix_time_from_system(), "name": lv.d.name, "f": lv.id, "now": battle.now, "me": {"x": me.at.x, "z": me.at.y, "dx": me.dir.x, "dz": me.dir.y, "light": me.light, "vit": me.vit.pack(), "needs": me.needs.pack(), "stats": me.stats.pack(), "met": met}, "bag": loot.bag.pack(), "fl": fl}
 
 func resume(s: Dictionary) -> void:   # 樓層在建好的時候就讀回來了，這裡放主角
 	me.dir = Vector2(s.me.get("dx", 1.0), s.me.get("dz", 0.0))
 	me.light = s.me.get("light", true)
 	b_light.on = me.light
 	met = s.me.get("met", false)
+	me.stats.unpack(s.me.get("stats", {}))
+	me.grown()   # 先有最大生命與背包大小，才放得進傷勢與物品
 	me.vit.unpack(s.me.get("vit", {}))
 	battle.now = s.get("now", 0.0)   # 第 3 段以前的存檔沒有時間、疲勞、飢渴：從第 1 天 20:00 算
 	me.needs.unpack(s.me.get("needs", {}), battle.now)
@@ -431,11 +442,12 @@ func die() -> void:   # 死了：從上次躺下的地方再來，存檔不刪
 	ui.picked.emit(-1)
 	bag_ui.close()
 	pick_ui.close()
+	char_ui.close()
 	pad.release()
 	await get_tree().create_timer(2.2).timeout
 	var s := Save.read()
 	var t := "雨水沖淡了地上的血。\n\n旅館裡的東西慢慢圍了過來。\n\n" + ("上次存檔：%s" % Save.summary(s) if not s.is_empty() else "你還沒有躺下休息過，沒有存檔。")
-	if await ui.ask("麥琪倒下了", t, ["從上次躺下的地方繼續" if not s.is_empty() else "從頭開始", "回主選單"], false) == 1: return to_menu()
+	if await ui.ask(me.stats.name + "倒下了", t, ["從上次躺下的地方繼續" if not s.is_empty() else "從頭開始", "回主選單"], false) == 1: return to_menu()
 	busy = true
 	await ui.fade(true)
 	Save.next = s
@@ -448,6 +460,7 @@ func pause() -> void:   # 返回鍵：先關掉開著的東西，都沒有才跳
 	if ui.popup: return ui.picked.emit(-1)
 	if bag_ui.visible: return bag_ui.close()
 	if pick_ui.visible: return pick_ui.close()
+	if char_ui.visible: return char_ui.close()
 	if not me.needs.sleep.is_empty(): return me.needs.rise(false, "你撐著坐起來。")
 	pad.release()
 	pad.locked = true

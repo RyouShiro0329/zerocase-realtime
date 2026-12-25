@@ -65,12 +65,13 @@ func cue(lv: Level, me: Player, p: Vector2, r: float) -> bool:   # 牆後面有�
 	var v := p - me.at
 	var l := v.length()
 	var S: Dictionary = Foe.d.sense
-	if l < 0.05 or l > r * S.wall or me.vit.dead or lv.los(me.at, p): return false   # 回傳聽不聽得到
+	if l < 0.05 or l > r * S.wall * me.stats.up("per") or me.vit.dead or lv.los(me.at, p): return false   # 回傳聽不聽得到
+	var arc: float = S.arc / me.stats.up("per")
 	for c in cues:
-		if absf(angle_difference(c.raw, v.angle())) < S.arc:   # 同一個方向又有聲音：延長，不重新歪
+		if absf(angle_difference(c.raw, v.angle())) < arc:   # 同一個方向又有聲音：延長，不重新歪
 			c.t = 0.0
 			return true
-	cues.append({"raw": v.angle(), "a": v.angle() + randf_range(-1.0, 1.0) * S.arc * S.jit, "t": 0.0})
+	cues.append({"raw": v.angle(), "a": v.angle() + randf_range(-1.0, 1.0) * arc * S.jit, "t": 0.0})
 	if cues.size() > 8: cues.pop_front()
 	return true
 
@@ -128,7 +129,7 @@ func foe_marks(f: Foe, lv: Level, me: Player) -> void:
 	var S: Dictionary = Foe.d.sense   # 紅色箭頭：站在暗處、站著不動的，要更近才感覺得到
 	var l := me.at.distance_to(f.at)
 	var bright := lv.lit(f.at) or (me.light and l <= 13.0 and me.dir.dot(f.at - me.at) >= l * cos(0.42))
-	if l <= S.range * (1.0 if bright else S.dark) * (1.0 if f.speed > S.stillSpd else S.still): arrow(me.at, me.at.angle_to_point(f.at), 0.7, Color(RED, 0.95), 0.55)
+	if l <= S.range * me.stats.up("per") * (1.0 if bright else S.dark) * (1.0 if f.speed > S.stillSpd else S.still): arrow(me.at, me.at.angle_to_point(f.at), 0.7, Color(RED, 0.95), 0.55)
 
 func aim(me: Player, b: Battle) -> void:
 	var a := me.arms

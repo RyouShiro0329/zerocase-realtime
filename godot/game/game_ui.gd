@@ -13,6 +13,7 @@ var act_box := PanelContainer.new()
 var info := Ui.label("", 10, Color(Ui.INK, 0.5), true)
 var log_box := VBoxContainer.new()
 var stat := Ui.button("", func(): pass, 13)   # 左上角的時鐘，點按看身體狀況
+var role := Ui.button("角色", func(): pass, 13)    # 旁邊的角色頁按鈕，有點數可以分配時變亮
 var sleep := SleepUi.new()
 var black := ColorRect.new()
 var black_text := Ui.label("", 16, Ui.MUTED)
@@ -48,7 +49,8 @@ func _ready() -> void:
 	act_box.visible = false
 	info.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 	stat.custom_minimum_size = Vector2(96, 34)
-	for c: Control in [goal, info, log_box, act_box, stat, sleep, black]: add_child(c)
+	role.custom_minimum_size = Vector2(76, 34)
+	for c: Control in [goal, info, log_box, act_box, stat, role, sleep, black]: add_child(c)
 	info.visible = not "--nofps" in OS.get_cmdline_user_args()
 	place()
 	get_tree().root.size_changed.connect(place)
@@ -59,6 +61,7 @@ func place() -> void:   # 避開手機的瀏海
 	goal.position = Vector2(48 + s.x, 58 + s.y)
 	info.position = Vector2(24 + s.x, 4 + s.y)
 	stat.position = corner + Vector2(160, -17)
+	role.position = corner + Vector2(262, -17)
 
 func _draw() -> void:
 	if progress >= 0.0:
@@ -69,6 +72,8 @@ func _draw() -> void:
 	var v := me.vit
 	gauge(0.0, float(v.hp) / v.hp_max, Color("b0403a"))
 	gauge(9.0, me.stamina / 100.0, Ui.RED if me.winded else Color("d8c27a"))
+	draw_rect(Rect2(corner + Vector2(0, 17), Vector2(150, 2)), Color(1, 1, 1, 0.14))   # 經驗
+	draw_rect(Rect2(corner + Vector2(0, 17), Vector2(150.0 * CharUi.progress(me.stats), 2)), Color("a08c5c"))
 	var font := Ui.theme.default_font
 	var x := corner.x
 	for p: Array in line:
@@ -137,7 +142,7 @@ func meet(f: Foe) -> void:   # 第一次看到感染者：右上角的說明卡�
 	met.gui_input.connect(func(e: InputEvent):
 		if not e is InputEventMouseButton or not e.pressed or popup: return
 		met_t = 0.0
-		ask("%s（%s）" % [t.name, t.threat], "\n\n".join(range(t.moves.size()).map(func(i): return "①②③"[i] + t.moves[i])) + "\n\n" + t.about, ["關閉"]))
+		ask("%s（%s）" % [t.name, t.threat], "\n\n".join(range(t.moves.size()).map(func(i): return "①②③"[i] + t.moves[i])) + "\n\n" + t.about + Foe.RUN_SAY, ["關閉"]))
 	add_child(met)
 	move_child(met, 0)
 	met_t = 8.0
@@ -145,6 +150,9 @@ func meet(f: Foe) -> void:   # 第一次看到感染者：右上角的說明卡�
 func tick(dt: float, lit: bool, now: float) -> void:
 	line = me.vit.status(lit, me.sneak) + me.needs.status()
 	stat.text = "狀態 " + Needs.clock(now)
+	var pts := me.stats.points()
+	role.text = "角色 ＋%d" % pts if pts > 0 else "角色"
+	role.add_theme_color_override("font_color", Color("ffd76a") if pts > 0 else Ui.INK)
 	if met_t > 0.0: met_t -= dt
 	met.visible = met_t > 0.0 and on
 	queue_redraw()
@@ -160,6 +168,7 @@ func hud(show_it: bool) -> void:
 	on = show_it
 	goal.visible = on
 	stat.visible = on
+	role.visible = on
 	info.visible = on and not "--nofps" in OS.get_cmdline_user_args()
 
 func say(text: String, col := Ui.INK) -> void:   # 下方的訊息，最多留 4 行，慢慢淡掉

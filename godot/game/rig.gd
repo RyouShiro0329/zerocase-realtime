@@ -176,12 +176,12 @@ func foe_tick(dt: float, f: Foe) -> void:
 		return
 	phase += f.speed * dt * 9.0
 	if f.stag > 0.0: play("Hit_Chest")
-	else: gait(dt, f.speed, sp > (1.3 if run else 1.5), false, "Idle_Loop", 0.55)
+	else: gait(dt, f.speed, f.running and f.speed > 0.9, false, "Idle_Loop", 0.55)
 	ap.advance(dt)
-	turn("spine_02", Quaternion(Vector3.RIGHT, 0.3))
+	turn("spine_02", Quaternion(Vector3.RIGHT, 0.3 + 0.15 * run_f))   # 跑起來壓得更低
 	turn("Head", Quaternion(Vector3(0.5, 0, 1).normalized(), 0.3))
 	if f.state != "chase" and f.wind <= 0.0: return
-	var s := sin(phase * 0.5) * 0.06
+	var s := sin(phase * 0.5) * (0.06 + 0.08 * run_f)
 	var e := 0.12 if f.wind > 0.0 or not f.skill.is_empty() else 0.0
 	reach("l", Vector3(0.16, 1.3 + s + e, 0.66 + e), Vector3(0.5, -1, -0.2))
 	reach("r", Vector3(-0.16, 1.24 - s + e, 0.62 + e), Vector3(-0.5, -1, -0.2))

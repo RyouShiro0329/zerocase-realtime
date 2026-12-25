@@ -7,7 +7,8 @@ signal hit                      # 被打中：手上的事都中斷
 signal fought                   # 掙扎了一下
 signal died
 const LIMB := {"arm": "手臂", "leg": "腿", "torso": "軀幹"}
-var hp_max: int = int(Foe.d.hp)
+var stats: Stats
+var hp_max: int = int(Stats.d.hp)   # 體質會加，見 Player.grown()
 var hp := hp_max
 var bleeding := false
 var bleed_t := 0.0
@@ -69,7 +70,7 @@ func seized(f: Foe) -> void:
 func struggle() -> void:   # 左右甩一次掙脫一點
 	if grab <= 0.0 or wig_cd > 0.0: return
 	wig_cd = 0.18
-	grab -= 0.6
+	grab -= 0.6 * stats.up("agi")
 	Sfx.play("fist", 0.8)
 	fought.emit()
 	if grab > 0.0: return say("你拚命掙扎……")

@@ -103,14 +103,14 @@ static func page() -> StyleBoxFlat:   # 整頁的底（背包、拾取清單）�
 	s.content_margin_bottom = 12 + m.w
 	return s
 
-static func head(title: String, extra: Control, close: Callable) -> HBoxContainer:   # 整頁的標題列：名稱、說明、關閉
+static func head(title: String, extra: Control, close: Callable, out := "關閉") -> HBoxContainer:   # 整頁的標題列：名稱、說明、關閉
 	var h := HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_theme_constant_override("separation", 14)
 	h.add_child(label(title, 20, GOLD))
 	extra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(extra)
-	h.add_child(button("關閉", close, 15))
+	h.add_child(button(out, close, 15))
 	return h
 
 # 道具的圖：有圖示就等比縮放放中間，沒有的寫名字
@@ -121,6 +121,37 @@ static func draw_item(c: CanvasItem, r: Rect2, id: String, font: Font) -> void:
 		var s := t.get_size() * k
 		c.draw_texture_rect(t, Rect2(r.position + (r.size - s) / 2, s), false)
 	else: c.draw_multiline_string(font, r.position + Vector2(3, 13), Items.title(id), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 6, 11, 3, Color("cfc8b8"), TextServer.BREAK_GRAPHEME_BOUND | TextServer.BREAK_MANDATORY)
+
+class Bar extends Control:   # 一條量表
+	var k := 0.0
+	var col := GOLD
+	func _init(part: float, c: Color, w: float) -> void:
+		k = clampf(part, 0.0, 1.0)
+		col = c
+		custom_minimum_size = Vector2(w, 7)
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.12))
+		draw_rect(Rect2(0, 0, size.x * k, size.y), col)
+
+class Ruler extends Control:   # 屬性的刻度尺：金色＝目前點數，紅色三角＝位置
+	var n := 0
+	var top := 10
+	func _init(v: int, r: int) -> void:
+		n = v
+		top = r
+		custom_minimum_size = Vector2(130, 20)
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func put(v: int) -> void:
+		n = v
+		queue_redraw()
+	func _draw() -> void:
+		var w := size.x - 8.0
+		draw_rect(Rect2(4, 9, w, 5), Color(1, 1, 1, 0.1))
+		draw_rect(Rect2(4, 9, w * n / top, 5), GOLD)
+		for i in top + 1: draw_rect(Rect2(4 + w * i / top - 0.5, 14, 1, 5 if i % 5 == 0 else 3), LINE)
+		var x := 4 + w * n / top
+		draw_colored_polygon([Vector2(x, 9), Vector2(x - 4, 2), Vector2(x + 4, 2)], RED)
 
 class Pic extends Control:
 	var id := ""

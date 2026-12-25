@@ -9,6 +9,8 @@ const SKILL := {
 	"grab": {"name": "撲抱", "max": 1.4, "p": 0.3, "cd": 7.0, "wind": 0.5, "say": "張開雙臂撲了過來——"},
 	"call": {"name": "嘶吼召集", "max": 8.0, "p": 0.25, "cd": 999.0, "wind": 0.9, "say": "仰起頭，喉嚨裡擠出長長的嘶吼——"},
 }
+const RUN := 1.45                 # 看得到人就跑，不會累（主人 2026-12-25 選）：比走路 0.95 快、比麥琪跑步 1.75 慢；看不到才慢回 t.run
+const RUN_SAY := "看到人就會一路跑過來，看不到才慢下來。"
 static var _d := {}
 static var d: Dictionary:   # 用到才讀：轉檔前檔案還不存在
 	get:
@@ -27,6 +29,8 @@ var state := "idle"             # idle 站著、wander 亂走、investigate 去�
 var variant := randi() % 2      # 1＝女性
 var dress := randi() % DRESS.size()
 var speed := 0.0
+var pace := 0.0                 # 腳步慢慢加快，停下來就重新起步
+var running := false
 var cd := 0.0
 var wind := 0.0                 # 揮抓前的蓄力
 var stag := 0.0                 # 被打得站不穩
@@ -222,6 +226,7 @@ func tick(dt: float, b: Battle) -> void:
 	var mv := Vector2.ZERO
 	var spd := 0.0
 	speed = 0.0
+	running = false
 	if not skill.is_empty(): run_skill(b, dt)
 	elif stag > 0.0: pass
 	elif wind > 0.0:
@@ -236,7 +241,8 @@ func tick(dt: float, b: Battle) -> void:
 			b.sound(t.melee.snd, 0.8, at)
 		else:
 			mv = follow()
-			spd = t.run if state == "chase" else t.walk
+			running = state == "chase" and sees and mv != Vector2.ZERO
+			spd = RUN if running else t.run if state == "chase" else t.walk
 	elif state == "wander":
 		wander_t -= dt
 		if wander_t <= 0.0:
@@ -246,12 +252,13 @@ func tick(dt: float, b: Battle) -> void:
 		if not wander_stop:
 			mv = dir
 			spd = t.walk * 0.6
-	if mv != Vector2.ZERO: walk(b, mv, spd, dt)
+	pace = move_toward(pace, spd, dt * 3.0) if mv != Vector2.ZERO else 0.0
+	if mv != Vector2.ZERO: walk(b, mv, pace, dt)
 	if speed > 0.3:
 		step_t -= dt * speed
 		if step_t <= 0.0:
 			step_t = 0.45
-			b.sound("zstep", 0.4, at, d.step.run if speed > t.walk * d.step.runK else d.step.walk)
+			b.sound("zstep", 0.6 if running else 0.4, at, d.step.run if speed > t.walk * d.step.runK else d.step.walk)
 	crowd(b, v, l)
 	at = b.lv.collide(at, RADIUS)
 	if state == "chase":

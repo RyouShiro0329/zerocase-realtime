@@ -1,7 +1,8 @@
 extends Control
-# 主選單：開始、關閉，顯示版本與更新狀態。
+# 主選單：繼續、新的一局（先建立倖存者）、關閉，顯示版本與更新狀態。
 
 var ask := Asker.new()
+var create := CreateUi.new()
 
 func _ready() -> void:
 	Ui.setup()
@@ -27,7 +28,7 @@ func _ready() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(l)
 	var s := Save.read()
-	if s.is_empty(): box.add_child(big("進入旅館", start))
+	if s.is_empty(): box.add_child(big("進入旅館", create.open))
 	else:
 		box.add_child(big("繼續", func():
 			Save.next = s
@@ -36,16 +37,18 @@ func _ready() -> void:
 		sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(sum)
 		box.add_child(Ui.button("新的一局", func():
-			if await ask.ask("新的一局", "這份存檔會被刪掉，不能復原：\n%s" % Save.summary(s), ["刪掉存檔，開新的一局", "取消"]) == 0:
-				Save.remove()
-				start()))
+			if await ask.ask("新的一局", "建好角色、按下「開始」之後，這份存檔會被刪掉，不能復原：\n%s" % Save.summary(s), ["建立倖存者", "取消"]) == 0: create.open()))
 	box.add_child(Ui.button("關閉", func(): get_tree().quit()))
 	add_child(ask)
+	create.done.connect(func():
+		Save.remove()
+		start())
 	var v := Ui.label("%s\n%s" % [version(), Engine.get_meta("pack_status", "")], 10, Ui.MUTED)
 	v.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 	v.grow_vertical = GROW_DIRECTION_BEGIN
 	v.position += Vector2(16 + Ui.safe().x, -8)
 	add_child(v)
+	add_child(create)
 	# 真的畫出來一陣子才算開機成功。計時器掛在整個 App 上、不掛在選單：馬上點進遊戲也會確認
 	if Engine.has_meta("pack_store"): get_tree().create_timer(0.5).timeout.connect(Callable(Engine.get_meta("pack_store"), "confirm"))
 	for a in OS.get_cmdline_user_args():   # 雲端截圖
@@ -67,4 +70,6 @@ static func version() -> String:
 	return "版本 %s・%d" % [d.name, d.code] if d is Dictionary else "雲端開發中"
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST: get_tree().quit()
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST: return
+	if create.visible: create.close()
+	else: get_tree().quit()

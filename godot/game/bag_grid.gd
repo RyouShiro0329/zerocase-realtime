@@ -3,6 +3,8 @@ extends Control
 # 背包的格子：畫圖示、數量、「裝備中」。自己不處理點按，由背包頁、拾取清單問 item_at()。
 var bag: Bag
 var cell := 62.0
+var big := 62.0          # 排數少的時候一格多大；排數多就縮小，整個背包放得進一頁
+var tall := INF          # 最多可以多高
 var gap := 5.0
 var sel := {}            # 選到的那一格
 var hot := {}            # 拖曳時指著的那一格
@@ -10,13 +12,14 @@ var font: Font
 
 func _init(b: Bag, size_px: float, space := 5.0) -> void:
 	bag = b
-	cell = size_px
+	big = size_px
 	gap = space
 	font = Ui.theme.default_font
 	mouse_filter = MOUSE_FILTER_PASS
 	refresh()
 
 func refresh() -> void:
+	cell = minf(big, floorf((tall + gap) / bag.rows - gap))
 	custom_minimum_size = Vector2(bag.cols, bag.rows) * (cell + gap) - Vector2(gap, gap)
 	queue_redraw()
 
