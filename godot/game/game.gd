@@ -212,7 +212,7 @@ func _process(dt: float) -> void:
 	ui.hud(not page and not night)
 	pad.visible = not page and not night
 	var mv := pad.move()
-	view.shut = n.eyes(dt)
+	view.shut = n.eyes(dt) if n.sleep.is_empty() or me.down() else 0.0   # 躺好了才開始闔眼
 	ui.sleep.tick(dt, me, battle, view.shut if not page else 0.0)
 	if n.asleep() != night: nod(not night)
 	if night: return fast(dt)
@@ -265,6 +265,7 @@ func nod(on: bool) -> void:   # 睡著、醒來的那一刻。睡著時存檔
 	if on:
 		var ok := Save.write(pack())
 		ui.sleep.begin(battle.now, "（已存檔）" if ok else "（存檔失敗，手機的空間可能滿了）")
+	elif me.bunk: me.dir = me.bunk.out   # 起身時面向床外。畫面還是黑的，看不到轉身
 	fx.clear()
 	lv.fog.active(not on)
 	view.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
@@ -438,6 +439,8 @@ func rest() -> void:   # 床、沙發、地板都能睡。眼睛闔上、睡著�
 	if no != "": return ui.say(no, Ui.WARN)
 	me.arms.drop_work()
 	n.lie_down(kinds[i], place, fire)
+	me.lie(Lie.ground(lv, me.at, me.dir) if bed.is_empty() else Lie.on(lv, me.at, bed.ref, me.rig.hip().y))
+	Sfx.play("search_cloth", 0.5)
 	ui.say("你靠著背包躺下，閉上眼睛。" if bed.is_empty() else "你在%s上躺下，閉上眼睛。" % bed.ref.name)
 
 func top(id: String) -> void:   # 上方列的按鈕

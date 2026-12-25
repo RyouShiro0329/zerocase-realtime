@@ -21,6 +21,7 @@ var arms := Arms.new()
 var rig: Rig
 var vel := Vector2.ZERO  # 這張畫面真的走了多快（連線時送給隊友）
 var lying := 0.0         # 躺下的程度 0～1（睡覺）
+var bunk: Lie            # 躺在哪裡、怎麼躺；站著時是空的
 
 func _init(body: Rig = null) -> void:   # body：連線時隊友用別的模型（mate.gd）
 	rig = body if body else Rig.new()
@@ -72,10 +73,20 @@ func busy() -> bool: return vit.busy() or not needs.sleep.is_empty()   # 不能�
 func doing() -> String: return "run" if running else "move" if speed > 0.05 else ""
 
 func show_body(dt: float) -> void:   # 這張畫面的位置都算好以後才擺人物
-	lying += ((0.0 if needs.sleep.is_empty() else 1.0) - lying) * minf(1.0, dt * 10.0)
-	position = Vector3(at.x, 0.1 * lying, at.y)
-	rotation = Vector3(-1.4 * lying, atan2(dir.x, dir.y), 0.0)
+	if not needs.sleep.is_empty(): lying = minf(1.0, lying + dt / Lie.DOWN)
+	elif speed > 0.05 or needs.wake > 0.3: lying = maxf(0.0, lying - dt / Lie.UP * (2.0 if speed > 0.05 else 1.0))   # 眼睛睜開一點才起身；急著走就快一點
+	if lying <= 0.0 or vit.dead: bunk = null
+	if bunk: bunk.put(self, lying)
+	else:
+		rig.lie = []
+		position = Vector3(at.x, 0.0, at.y)
+		rotation = Vector3(0.0, atan2(dir.x, dir.y), 0.0)
 	rig.hero_tick(dt, self)
+
+func lie(b: Lie) -> void:   # 躺下：動作從頭開始
+	bunk = b
+	lying = 0.0
+func down() -> bool: return bunk == null or lying >= 1.0   # 躺好了，可以開始闔眼
 
 func turn(to: Vector2, k: float) -> void:
 	dir += (to - dir) * minf(1.0, k)

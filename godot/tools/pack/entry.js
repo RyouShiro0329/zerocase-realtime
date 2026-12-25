@@ -57,14 +57,16 @@ export function bakeFloor(id) {
   const solids = new Set(); for (const l of FRN) for (const q of l || []) solids.add(q);
   const walls = []; f.tiles.forEach((t, i) => { if (t !== 'wall') return; for (const q of WD.wallShape(i) || []) walls.push([...q.map(r4), c.OPQ[i]]); });   // 最後一個數：擋不擋視線
   const voids = []; f.tiles.forEach((t, i) => { if (t === 'void') voids.push(i); });
-  const keep = ['name', 'kind', 'x', 'y', 'w', 'h', 'state', 'locked', 'lockText', 'oneWay', 'oneWayText', 'blockText', 'variant', 'tough', 'toughText', 'inside', 'near', 'noise', 'who', 'targetFloor', 'arrivalX', 'arrivalY', 'enemyId', 'head'];
+  const keep = ['name', 'kind', 'x', 'y', 'w', 'h', 'state', 'locked', 'lockText', 'oneWay', 'oneWayText', 'blockText', 'variant', 'tough', 'toughText', 'inside', 'near', 'noise', 'who', 'targetFloor', 'arrivalX', 'arrivalY', 'enemyId', 'head', 'face'];
   const slim = o => { const q = {}; for (const k of keep) if (o[k] !== undefined && o[k] !== '' && o[k] !== null) q[k] = o[k]; const it = o.interaction; if (it?.text) q.text = it.text; if (it?.rewards?.length) q.rewards = it.rewards; return q; };
+  const beds = []; c.ROOT.traverse(m => { if (/^(bed[012]|sofa|lobbysofa)$/.test(m.userData.furn || '')) beds.push(m); });   // 床、沙發用了哪一款：枕頭位置不同，躺的地方跟著不同（game/lie.gd）
+  const model = q => beds.find(m => m.position.x > q[0] && m.position.x < q[2] && m.position.z > q[1] && m.position.z < q[3])?.userData.furn;
   return {
     id, name: f.name, level: f.level, W, H, ground: gc.toDataURL('image/webp', .92), warn,
     mesh: Object.fromEntries([...buckets].map(([k, b]) => [k, b.out()])),
     walls, voids, solids: [...solids].map(q => q.map(r4)), solid: b64(c.SOLID), opq: b64(c.OPQ), hard: b64(new Uint8Array(f.tiles.map(t => HARD.has(t) ? 1 : 0))), lit: b64(new Uint8Array(Array.from(c.LIT, v => v > .3 ? 1 : 0))),   // lit：本來就有燈的地方（同 main.js 的 tileLit）
     // 物件照地圖檔的順序（存檔用順序記「搜過了沒」）；rect：實際佔的範圍
-    objects: f.objects.map(o => { const q = slim(o), r = WD.RECT.get(o); if (r) q.rect = r.map(r4); return q; }),
+    objects: f.objects.map(o => { const q = slim(o), r = WD.RECT.get(o); if (r) q.rect = r.map(r4); if (o.kind === 'bed' || o.kind === 'sofa') q.model = model(r); return q; }),
     doors: DOORS.map(d => ({ o: f.objects.indexOf(d.o), x: d.x, y: d.y, horiz: Math.abs(d.mesh.g.rotation.y) < .01, wall: WD.wallShape(I(d.x, d.y))[0].map(r4), look: d.o.variant === 'auto' || d.o.variant === 'shutter' ? d.o.variant : d.mesh.v === 'lift' ? 'liftdoor' : WD.doorKind(d), jam: /^doorjam/.test(WD.doorKind(d)) ? d.mesh.leaf.rotation.y : 0, keypad: /^314/.test(d.o.name) })),
     panes: PANES.map(p => ({ i: p.i, x: p.x, y: p.y, rot: r4(p.mesh.rotation.y), ix: r4(p.ix), iz: r4(p.iz), see: c.OPQ[p.i] ? 0 : 1 })),
     spots: SPOTMARK.map(s => ({ o: f.objects.indexOf(s.o), at: [s.gx, s.gy, s.gz].map(r4), near: r4((s.m.position.x - s.gx) * Math.sqrt(1 + 1.25 * 1.25 + 1)), from: [r4(s.cx), r4(s.cz)], see: [r4(s.vx), r4(s.vz)], gp: r4(s.gp) })),

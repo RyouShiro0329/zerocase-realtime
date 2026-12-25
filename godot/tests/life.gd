@@ -1,7 +1,7 @@
 extends SceneTree
 # 時間、疲勞、飢渴、睡覺、卡彈、保養改裝、營火的檢查，不開畫面。
 # 用法：node godot/tests/life_ops.cjs /tmp/life.json; godot --headless --path godot -s tests/life.gd -- --ops=/tmp/life.json
-# 一、和舊版的模組逐步比對　二、吃喝、洗手台、煮東西　三、卡彈、保養、改裝　四、營火　五、睡覺被吵醒　六、存檔（也讀得進第 3 段以前的）
+# 一、和舊版的模組逐步比對　二、吃喝、洗手台、煮東西　三、卡彈、保養、改裝　四、營火　五、睡覺被吵醒、躺在床上的位置　六、存檔（也讀得進第 3 段以前的）
 var fails := 0
 var msgs: Array = []
 var lv: Level
@@ -28,6 +28,7 @@ func _initialize() -> void:
 	mods()
 	fires()
 	sleeping()
+	in_bed()
 	saves()
 	print("過日子 全部通過" if fails == 0 else "過日子 有 %d 項失敗" % fails)
 	quit(mini(fails, 1))
@@ -374,6 +375,58 @@ func sleeping() -> void:
 	bed()
 	step(5.0, Callable(), Vector2.ZERO, 0.1)
 	ok("脫水滿 1 小時扣 20，睡著會渴醒", me.vit.hp == hp - 20 and n.sleep.is_empty() and said("你渴醒了。"), [me.vit.hp, msgs.slice(-3)])
+
+func bone(k: String) -> Vector3: return me.transform * me.rig.model.transform * me.rig.at(k)
+
+func laid(l: Lie) -> Array:   # 照這樣躺平以後，頭、腰、兩腳在哪裡
+	me.lie(l)
+	n.sleep = {"closing": true}
+	for i in 40: me.show_body(0.05)
+	n.sleep = {}
+	return [bone("Head"), bone("pelvis"), bone("foot_l"), bone("foot_r")]
+
+func in_bed() -> void:   # 每一張床、沙發，從每個能按「休息」的位置躺下去：人要在床面上、頭在枕頭那一端，坐下的那一側要站得到
+	var bad := PackedStringArray()
+	var beds := 0
+	var tried := 0
+	for id: String in ["hotel_3f", "hotel_2f", "hotel_1f"]:
+		fresh(id)
+		for o in lv.beds:
+			var r: Array = o.rect
+			var box := Rect2(r[0], r[1], r[2] - r[0], r[3] - r[1]).grow(0.04)
+			var seen := 0
+			beds += 1
+			for x in range(floori(r[0] * 5.0) - 5, ceili(r[2] * 5.0) + 6): for y in range(floori(r[1] * 5.0) - 5, ceili(r[3] * 5.0) + 6):
+				var p := Vector2(x, y) / 5.0
+				if not lv.roomy(p, Player.RADIUS) or lv.bed_near(p).get("ref", {}) != o: continue
+				me.at = p
+				me.dir = p.direction_to(box.get_center())
+				var l := Lie.on(lv, p, o, me.rig.hip().y)
+				var q := laid(l)
+				seen += 1
+				if not q.all(func(v): return box.has_point(Vector2(v.x, v.z)) and v.y > 0.2 and v.y < 0.55): bad.append("%s %s 從 %s：人不在上面 %s" % [id, o.name, p, q])
+				if o.bed and Vector2(q[0].x - q[1].x, q[0].z - q[1].z).normalized().dot(Lie.BACK[o.to]) < 0.95: bad.append("%s %s：頭不在床頭" % [id, o.name])
+				if not box.has_point(l.seat) or not lv.reachable(p, l.seat): bad.append("%s %s 從 %s：坐不到 %s" % [id, o.name, p, l.seat])
+			if seen == 0: bad.append("%s %s：沒有地方可以躺上去" % [id, o.name])
+			tried += seen
+	ok("%d 張床與沙發、%d 個站的位置：人都躺在上面，頭在枕頭那一端" % [beds, tried], bad.is_empty() and beds > 15, "%d 個問題 %s" % [bad.size(), bad.slice(0, 6)])
+	fresh()
+	var hit := 0
+	var spots := 0
+	for i in 400:   # 地板：背後是牆或家具就換方向，頭腳不會插進牆裡
+		var p := Vector2(randf_range(1, lv.W - 1), randf_range(1, lv.H - 1))
+		if not lv.roomy(p, 0.6): continue
+		spots += 1
+		me.at = p
+		me.dir = Vector2.from_angle(randf() * TAU)
+		var q := laid(Lie.ground(lv, p, me.dir))
+		if q.any(func(v): return not lv.roomy(Vector2(v.x, v.z), 0.05) or v.y > 0.25): hit += 1
+	ok("躺地板 %d 個位置：頭腳都不會插進牆或家具" % spots, hit == 0 and spots > 30, hit)
+	me.at = Vector2(20.5, 14.5)
+	laid(Lie.ground(lv, me.at, Vector2.RIGHT))
+	n.wake = 1.0
+	for i in 40: me.show_body(0.05)
+	ok("起身以後站回原地", me.bunk == null and me.position.distance_to(Vector3(20.5, 0, 14.5)) < 0.001 and bone("Head").y > 0.6)
 
 # ---------------- 六、存檔 ----------------
 func saves() -> void:

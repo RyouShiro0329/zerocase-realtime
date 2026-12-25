@@ -18,7 +18,7 @@ var doors: Array[Dictionary] = []
 var door_at := {}                           # 格子編號 → 門
 var spots: Array[Dictionary] = []
 var stairs: Array[Dictionary] = []
-var beds: Array[Dictionary] = []            # 可以休息的地方：床、沙發 {name, bed, rect}
+var beds: Array[Dictionary] = []            # 可以休息的地方：床、沙發 {name, bed, rect, model, to}
 var sinks: Array[Dictionary] = []           # 洗手台 {name, rect}
 var camps: Array[Dictionary] = []           # 營火 {at, until: 燒到什麼時候（遊戲秒）, on, lure, node}
 var exit_at := Vector2.INF
@@ -405,7 +405,9 @@ func build_objects() -> void:
 			"spawn": spawn = at
 			"bed", "sofa", "sink":
 				var it := {"name": o.name, "rect": o.get("rect", [o.x - 1, o.y - 1, o.x - 1 + o.get("w", 1), o.y - 1 + o.get("h", 1)])}
-				if o.kind != "sink": it.bed = o.kind == "bed"
+				if o.kind != "sink":
+					it.bed = o.kind == "bed"
+					it.merge({"model": o.model, "to": o.head if it.bed else o.face})   # 哪一款、床頭（沙發是靠背）朝哪邊：躺下時用（lie.gd）
 				(sinks if o.kind == "sink" else beds).append(it)
 			"exit":
 				exit_at = at

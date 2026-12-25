@@ -91,6 +91,8 @@ func level_up() -> void:   # 沿路打倒的、搜過的加起來夠升 1 級：
 	ok("角色頁按「＋」：敏捷 0 → 1，點數少 1", s.pt("agi") == 1 and s.spent == 1 and was == g.me.vit.hp_max)
 	g.char_ui.close()
 
+func spot(bone: String) -> Vector3: return g.me.rig.model.global_transform * g.me.rig.at(bone)   # 這個關節現在在世界的哪裡
+
 func search_and_sleep() -> void:   # 搜第一個有東西、走得到的點，丟一樣在地上，找床躺下；讀回來要跟躺下時一模一樣
 	var s: Dictionary
 	for o in g.lv.spots: if s.is_empty() and not o.ob.get("rewards", []).is_empty() and not path(g.lv, g.me.at, near(g.lv, o.from)).is_empty(): s = o
@@ -107,11 +109,15 @@ func search_and_sleep() -> void:   # 搜第一個有東西、走得到的點，�
 	await process_frame
 	g.ui.picked.emit(0)
 	await until(func(): return g.night, 300, "在「%s」躺下，眼睛闔上，睡著" % b.name)
+	var on := Vector2(b.rect[0], b.rect[1]) + Vector2.ONE * 0.05
+	var body := [spot("Head"), spot("pelvis"), spot("foot_l"), spot("foot_r")]
+	ok("人躺在床上：頭、腰、腳都在床面上，頭在床頭那一端", body.all(func(p: Vector3): return Rect2(on, Vector2(b.rect[2], b.rect[3]) - Vector2.ONE * 0.05 - on).has_point(Vector2(p.x, p.z)) and p.y > 0.24 and p.y < 0.5) and (Vector2(body[0].x, body[0].z) - Vector2(body[1].x, body[1].z)).normalized().dot(Lie.BACK[b.to]) > 0.95)
 	var was := Save.read()
 	ok("睡著的那一刻存檔", not was.is_empty())
 	await until(func(): return not g.night, 1200, "睡醒，畫面回來")
 	var h: float = (g.battle.now - was.now) / 3600.0
 	ok("小睡 %.1f 小時：時鐘走到 %s，疲勞 60%% → %d%%" % [h, Needs.clock(g.battle.now), roundi(g.me.needs.tired)], h > 3.9 and h < 4.1 and absf(g.me.needs.tired - 25.0) < 1.0)
+	await until(func(): return g.me.bunk == null and g.me.position.distance_to(Vector3(g.me.at.x, 0, g.me.at.y)) < 0.01 and spot("foot_l").y < 0.2, 150, "坐起來，站回床邊")
 	change_scene_to_file("res://game/menu.tscn")
 	await until(func(): return at_scene("menu.tscn") and current_scene.home.visible, 300, "回到主頁")
 	current_scene.home.find_child("倖存者", true, false).pressed.emit()

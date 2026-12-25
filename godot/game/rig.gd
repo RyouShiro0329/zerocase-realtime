@@ -22,6 +22,7 @@ var gun_id := ""
 var holds := {}                  # 拿槍的位置 → 相對上半身的 Transform3D
 var hold := Transform3D.IDENTITY
 var t := 0.0
+var lie := []                    # 坐下、躺下的程度與動作（lie.gd）；站著時是空的
 
 func _init(mesh_name := "maggie", dress := [], layer := 0) -> void:   # layer：麥琪與隊友才有，拿得了武器；自己不擋自己的手電筒（view.gd）
 	var hero := mesh_name == "maggie"
@@ -121,6 +122,7 @@ func hero_tick(dt: float, me: Player) -> void:
 	var a := me.arms
 	var v := me.vit
 	if v.dead:
+		lie = []
 		gun.visible = false
 		if cur != "Death01": play("Death01")
 		return ap.advance(dt)
@@ -141,6 +143,7 @@ func hero_tick(dt: float, me: Player) -> void:
 	elif v.hurt_t > 0.35: play("Hit_Chest")
 	else: gait(dt, me.speed, me.running, me.sneak, "Pistol_Aim_Neutral" if aiming else "Idle_Loop", 0.75)
 	ap.advance(dt)
+	if not lie.is_empty(): rest_pose()
 	if id == "": return
 	var short: bool = not shoot or Foe.d.guns[id].short
 	var body := rigid(S * skel.get_bone_global_pose(bone.spine_03))
@@ -154,12 +157,31 @@ func hero_tick(dt: float, me: Player) -> void:
 		if a.punch_t > 0.0: k = 1.0 - exp(-dt * 40.0)
 	hold = Transform3D(Basis(hold.basis.get_rotation_quaternion().slerp(want.basis.get_rotation_quaternion(), k)), hold.origin.lerp(want.origin, k))
 	var g := body * hold
+	if not lie.is_empty(): g = g.interpolate_with(pose(Vector3(-0.06, 1.1 if short else 0.95, 0.17), Vector3(0.3, -0.95, 0.04)), lie[1])   # 睡覺：武器抱在胸前，槍口朝腳
 	gun.transform = g * Transform3D(Basis.from_scale(Vector3(1.25, 1.25, 1.0) if shoot else Vector3.ONE), Vector3.ZERO)
 	reach("r", gun.transform * Vector3(0, -0.03 if shoot else 0.0, -0.07), Vector3(-0.5, -1, -0.4))
 	var rel := a.rel > 0.0
 	if not shoot or not v.doing.is_empty() or (short and not aiming and not rel): return   # 用藥、單手拿短槍放低：左手照動作檔
 	var fore: Array = Foe.d.guns[id].fore
 	reach("l", gun.transform * (Vector3(0, -0.13 + sin(t * 8.33) * 0.025, -0.01 if short else 0.1) if rel else Vector3(fore[0] + 0.02, fore[1] - 0.02, fore[2] - 0.07)), Vector3(0.5, -1, -0.3))
+
+# ---------------- 坐下、躺下（lie.gd 把整個人擺到床上，這裡擺腿、手和頭） ----------------
+func hip() -> Vector3: return model.scale * rest("pelvis")
+
+func rest_pose() -> void:
+	var a: float = lie[0]
+	var b: float = lie[1]
+	var sit := a * (1.0 - b)
+	for n: String in ["pelvis", "spine_01", "spine_02", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]:   # 先把身體擺直：站著的動作兩腳一前一後，躺下會有一隻沉進床裡。胸口照動作檔，看得出在呼吸
+		skel.set_bone_pose_rotation(bone[n], skel.get_bone_pose_rotation(bone[n]).slerp(skel.get_bone_rest(bone[n]).basis.get_rotation_quaternion(), maxf(a, b)))
+	for s: String in ["l", "r"]:
+		var c: float = lie[2] * b * (1.0 if s == "l" else 0.8)   # 兩腿縮得不一樣多，才不像木頭人
+		turn("thigh_" + s, Quaternion(Vector3.RIGHT, -(2.1 if lie[3] else 1.45) * sit - c))
+		turn("calf_" + s, Quaternion(Vector3.RIGHT, (1.25 if lie[3] else 1.4) * sit + c * 1.9))
+	turn("neck_01", Quaternion(Vector3.RIGHT, 0.35 * b + 0.15 * sit))
+	turn("Head", Quaternion(Vector3.UP, 0.35 * b))
+	reach("l", at("hand_l").lerp(Vector3(-0.02, 1.08, 0.17), b), Vector3(0.5, -1, -0.3))
+	if gun_id == "": reach("r", at("hand_r").lerp(Vector3(0.03, 1.02, 0.18), b), Vector3(-0.5, -1, -0.3))
 
 # ---------------- 感染者：上身前傾、歪頭，追人時雙手往前伸 ----------------
 func lie_down() -> void:   # 讀檔時已經倒在地上
