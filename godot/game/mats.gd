@@ -1,7 +1,12 @@
 class_name Mats
 # 材質：全部樓層共用一份。每張畫面要跟著變的參數（主角位置、迷霧貼圖）用 put() 一次改全部。
 
-const GHOST_DEPTH := 110   # 透明的東西照 render_priority 由小到大畫：後製 100 → 窗玻璃 105 → 半透明的牆（先深度、再顏色）→ 門檻亮線 → 亮光
+# 透明的東西照 render_priority 由小到大畫：後製 100 → 窗玻璃 105 → 地上的東西、亮光、地面的紅線 → 半透明的前牆（先深度、再顏色）→ 門檻亮線 112 → 準心與箭頭 115
+# 房間裡的東西一定要排在前牆之前：前牆會先佔住深度，排在後面的整個被擋掉（搜索點的亮光曾經因此有一半看不到，tests/seen.gd 在查）
+const ITEM := 106
+const GLOW := 107
+const FLAT := 108
+const GHOST_DEPTH := 110
 const GHOST := 111
 
 static var all: Array[ShaderMaterial] = []

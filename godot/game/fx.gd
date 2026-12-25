@@ -21,7 +21,7 @@ var quake := 0.0
 var now := 0.0
 
 func _init() -> void:
-	m_flat = Mats.make("fx", {}, 114)
+	m_flat = Mats.make("fx", {}, Mats.FLAT)
 	m_top = Mats.make("fx_top", {}, 115)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh

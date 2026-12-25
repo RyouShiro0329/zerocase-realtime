@@ -21,6 +21,7 @@ var busy := true              # 載入、換樓層時整個停下
 var frozen := false           # 暫停選單開著
 var met := false              # 看過感染者了嗎（說明卡只跳一次）
 var clean := false
+var thunder := 40.0            # 幾秒後打雷
 var acts: Array[Dictionary] = []   # 身邊可以互動的東西，近的在前：{k, dist, label, ref}
 var b_act: Dictionary
 var b_sneak: Dictionary
@@ -176,6 +177,10 @@ func _process(dt: float) -> void:
 	if msg != "": ui.say(msg, Ui.WARN)
 	me.arms.tick(dt)
 	Sfx.ear = me.at
+	thunder -= dt
+	if thunder <= 0.0:   # 外面在下雨，隔一陣子遠遠打一聲雷
+		thunder = randf_range(70.0, 160.0)
+		Sfx.play("thunder", 0.12)
 	battle.tick(dt)
 	lv.fog.tick(me.at, me.dir, dt)
 	view.tick(dt, me, lv, fx.quake)
@@ -234,11 +239,16 @@ func find_acts() -> void:
 	if not bed.is_empty(): acts.append({"k": "rest", "dist": bed.dist, "ref": bed.ref, "label": "休息：" + bed.ref.name})
 	acts.sort_custom(func(a, b): return a.dist < b.dist)
 	ui.hint("" if acts.is_empty() or ui.popup or bag_ui.visible or pick_ui.visible or not loot.job.is_empty() else acts[0].label if acts.size() == 1 else "互動：身邊 %d 樣" % acts.size())
+	b_act.text = verb(acts[0].label) if acts.size() == 1 else "互動"
 	b_act.dim = acts.is_empty() or me.vit.busy()
 	var g := me.arms.w()
 	b_rel.dim = g.is_empty() or me.arms.mag() >= int(g.cap) or loot.bag.count(g.ammo) == 0
 	b_swap.dim = me.vit.grab > 0.0 or me.vit.free > 0.0 or loot.bag.firearm == ""
 	pad.queue_redraw()
+
+static func verb(label: String) -> String:   # 只有一樣可以做時，按鈕上直接寫要做的事
+	for v: String in ["搜索", "撿起", "打開", "關上", "查看", "往下", "往上"]: if label.begins_with(v): return v
+	return label.left(2)
 
 func tap(id: String) -> void:
 	if busy: return

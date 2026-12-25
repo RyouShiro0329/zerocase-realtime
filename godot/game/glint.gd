@@ -14,7 +14,7 @@ func _init(at: Vector3, near: float, gp: float) -> void:
 	extra = gp
 	mesh = QuadMesh.new()
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mat = Mats.make("glint", {}, 113)
+	mat = Mats.make("glint", {}, Mats.GLOW)
 	material_override = mat
 	position = at + View.CAMDIR * near   # 往鏡頭移：畫面上的位置不變，但不會被家具自己擋住
 	visible = false

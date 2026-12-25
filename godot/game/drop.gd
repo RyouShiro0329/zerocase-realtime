@@ -11,7 +11,7 @@ func _init(id: String, at: Vector2) -> void:
 	var tex := Items.icon(id)
 	var m := MeshInstance3D.new()
 	if tex:
-		if not mats.has(id): mats[id] = Mats.make("item", {"u_tex": tex}, 112)
+		if not mats.has(id): mats[id] = Mats.make("item", {"u_tex": tex}, Mats.ITEM)
 		var q := QuadMesh.new()
 		q.size = Vector2(0.34 * tex.get_width() / tex.get_height(), 0.34)
 		m.mesh = q
@@ -30,7 +30,7 @@ func _init(id: String, at: Vector2) -> void:
 		tag_mesh.height = 0.12
 		tag_mesh.radial_segments = 4
 		tag_mesh.rings = 1
-	if not mats.has(""): mats[""] = Mats.make("item", {"u_flat": true, "u_col": Color8(0x9f, 0xd0, 0xff)}, 113)
+	if not mats.has(""): mats[""] = Mats.make("item", {"u_flat": true, "u_col": Color8(0x9f, 0xd0, 0xff)}, Mats.ITEM)
 	tag.mesh = tag_mesh
 	tag.material_override = mats[""]
 	tag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
