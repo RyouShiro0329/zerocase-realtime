@@ -190,6 +190,8 @@ func build_doors() -> void:
 	for q: Dictionary in d.doors:
 		var ob: Dictionary = d.objects[int(q.o)]
 		var o := {"i": doors.size(), "ob": ob, "x": int(q.x), "y": int(q.y), "at": Vector2(q.x + 0.5, q.y + 0.5), "wall": PackedFloat32Array(q.wall), "open": ob.get("state", "") == "open", "locked": ob.get("locked", false), "look": q.look, "name": ob.get("name", "門"), "a": 0.0}
+		var nr: Array = ob.get("near", [])   # 門前面有大東西擋著時，站在這一點附近就能查看
+		o.near = Vector2(nr[0], nr[1]) if nr.size() == 2 else o.at
 		o.a = 1.0 if o.open else 0.0
 		doors.append(o)
 		door_at[cell(o.x, o.y)] = o

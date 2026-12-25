@@ -46,6 +46,22 @@ func floor_test(lv: Level, src: Dictionary, lvs: Dictionary) -> void:
 	lost.clear()
 	for s in lv.spots: if not near(got, s.from, 1.0): lost.append("%s(%.1f,%.1f)" % [s.name, s.from.x, s.from.y])
 	ok(n + "：調查點都碰得到（%d 個）" % lv.spots.size(), lost.is_empty(), "、".join(lost))
+	# 每扇門都要有站得到、又看得見的位置可以按（判斷和 game.gd 的 find_acts 一樣）；上鎖的門只從走得到的那一側算
+	lost.clear()
+	for o in lv.doors:
+		if CLOSED[lv.id].has(o.name): continue
+		var was: bool = o.open
+		if o.open: lv.set_door(o, false)
+		var c := Vector2i((o.near / STEP).round())
+		var hit := false
+		for y in range(-9, 10): for x in range(-9, 10):
+			var p := Vector2(c + Vector2i(x, y)) * STEP
+			var v: Vector2 = o.near - p
+			var l := v.length()
+			if not hit and l < 1.0 and got.has(c + Vector2i(x, y)) and (l < 0.5 or lv.los(p, p + v * (l - 0.45) / l)): hit = true
+		if was: lv.set_door(o, true)
+		if not hit: lost.append(o.name)
+	ok(n + "：每扇門都按得到（%d 扇）" % lv.doors.size(), lost.is_empty(), "、".join(lost))
 	# 亂走：每次挑一個方向走一段，隨時檢查有沒有陷進東西裡（兩件家具中間的窄縫會擠進去 10 公分左右，舊版也是）
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7

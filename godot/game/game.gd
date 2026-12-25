@@ -131,7 +131,7 @@ func see(p: Vector2) -> bool: return lv.los(me.at, p)
 func find_acts() -> void:
 	acts.clear()
 	for o in lv.doors:
-		var v: Vector2 = o.at - me.at
+		var v: Vector2 = o.near - me.at
 		var l := v.length()   # 關著的門本身擋視線：只看到門板前面那一段
 		if l < REACH and (l < 0.5 or see(me.at + v * (l - 0.45) / l)): acts.append({"k": "door", "dist": l, "ref": o, "label": ("查看" if o.locked else "關上" if o.open else "打開") + o.name})
 	for s in lv.stairs:

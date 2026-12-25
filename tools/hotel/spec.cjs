@@ -59,6 +59,7 @@ const span = (x0, y0, x1, y1) => { const r = []; for (let y = y0; y <= y1; y++) 
 const LIFT = [{ at: [21, 6], name: '電梯', locked: true, tough: 'iron', lockText: LOCK.lift }, { at: [23, 6], name: '電梯', locked: true, tough: 'iron', lockText: LOCK.lift }];
 // 門打不打得破（主人 2026-12-17 定案，docs/DESIGN.md「打不打得破，看門就知道」）：
 //   沒寫 tough＝木門、玻璃門，打得破；tough: 'iron'＝鐵門，打不破；'jam'＝木門但裡面用家具頂住，打不開；'wreck'＝卡死的。
+//   near: [x, z]：門前面有大東西擋著、走不到門邊時，改用這一點算互動距離（1 樓的旋轉門）。
 //   有劇情的門一定要寫 tough。who：裡面住著誰（201、206），inside：房間在門的哪一邊。
 // 之後裡面的人和破門的後果做好，要讓 201、206 打得破：把 OCCUPIED 改成 ''，後果寫進 src/enemies.js 的 FORCED。
 const OCCUPIED = 'jam';
@@ -269,6 +270,11 @@ const F2 = {
 };
 
 /* ================= 1 樓：大廳 ================= */
+// 家具擺法：主人 2026-12-25 看過草圖後定案。房間、門、敵人、調查點位置沿用 2026-12-11 的設計
+const lobby = inRoom([0, 12, 26, 16]), desk1 = inRoom([9, 6, 10, 6]), bagrm = inRoom([4, 6, 5, 6]), cctv = inRoom([30, 6, 6, 6]), bar = inRoom([26, 15, 14, 13]), hall1 = inRoom([19, 6, 6, 6]), back1 = inRoom([26, 12, 10, 3]);
+const FREE = { free: true }, kind = (k, o, e = {}) => ({ ...o, k, ...e });   // kind：同一件擺設換成別的種類（沙發可以休息、櫃子可以搜）
+const lounge1 = (x, z) => [lobby('lobbyrug', x, z, 'N', FLAT), ...[['N', -1.2], ['S', 1.2]].map(([f, d]) => kind('sofa', lobby('lobbysofa', x, z + d, f, FREE), { name: '長沙發' })), lobby('lobbytable', x, z, 'N', FREE), lobby('armchair', x - 1.55, z, 'W', FREE), lobby('armchair', x + 1.55, z, 'E', FREE)];
+const barset = (x, z, sides = 'WE') => [bar('bartable', x, z, 'N', FREE), ...[...sides].map(f => bar('chair0', x + STEP[f][0] * -.5, z + STEP[f][1] * -.5, f, FREE))];
 const F1 = {
   id: 'hotel_1f', plan: '1F', name: '旅館 1 樓大廳', level: 1,
   floorOf: r => ['辦公室', '行李房', '監控室', '大廳酒吧'].some(s => r.n.startsWith(s)) ? 'wood' : 'tile',
@@ -279,40 +285,54 @@ const F1 = {
     { at: [14, 12], name: '辦公室' }, { at: [6, 12], name: '行李房' },
     { at: [2, 12], name: '逃生梯的門', locked: true, tough: 'iron', lockText: '門推不動，後面有東西頂著。門縫滲出幾條鮮紅色的細絲。' },
     { at: [14, 6], name: '讀卡鐵門', locked: true, tough: 'iron', lockText: '辦公室最裡面是一扇灰色的鐵門，跟旅館其他的門都不一樣：沒有門把，只有一台讀卡機。讀卡機上的小燈是亮的，綠色。門板上有一個磨得很淡的標誌：一根手杖，纏著一條蛇。' },   // 1-03
-    { at: [13, 28], name: '旋轉門', locked: true, variant: 'auto', tough: 'wreck', toughText: '玻璃後面還擠著一台推車和兩個人，整扇門卡得死死的，打不開。', lockText: '旋轉門卡死了。一台行李推車和兩個人擠在同一格裡，玻璃從裡面被拍出一整片血手印。門廊上橫著一輛計程車，車頭頂著門框。' },   // 1-06
+    { at: [13, 28], name: '旋轉門', locked: true, variant: 'auto', tough: 'wreck', near: [13.5, 27.2], toughText: '玻璃後面還擠著一台推車和兩個人，整扇門卡得死死的，打不開。', lockText: '旋轉門卡死了。一台行李推車和兩個人擠在同一格裡，玻璃從裡面被拍出一整片血手印。門廊上橫著一輛計程車，車頭頂著門框。' },   // 1-06
     { at: [33, 28], name: '酒吧臨街的門', locked: true, variant: 'shutter', tough: 'iron', toughText: '外面放下了鐵捲門，只敲出一個凹痕。打不破。', lockText: '外面放下了鐵捲門。縫隙透進來路口的光，一閃一閃。' },
     { at: [0, 22], name: '西側門', open: true },
     ...LIFT,
   ],
   windows: [2, 6, 9, 16, 19, 23].map(x => [x, 28, x + 1, 28]).concat([[28, 28, 30, 28], [36, 28, 38, 28], [0, 15, 0, 16], [0, 18, 0, 19], [0, 25, 0, 26]]),
   objects: [
-    // 主樓梯
+    // 主樓梯：往地下室那一半拉下鐵柵，後面看得到往下的樓梯
     { k: 'stairs', at: [26, 7], w: 2, h: 2, name: '往上：2 樓', targetFloor: 'hotel_2f', arrivalX: 29, arrivalY: 11, ascend: 'N' },
-    stairsBlocked([28, 7], '往下：地下室', '往地下室的樓梯口拉下了鐵柵，鎖在地上。'),
-    // 櫃檯
-    { k: 'counter', at: [9, 14], w: 4, h: 1, name: '櫃檯' },
-    doc([11, 14], '備用登記簿', '電腦不亮，底下壓著一本手寫的備用登記簿，最後一筆停在四天前的傍晚。314 那一欄沒有姓名，只蓋了一個章：「合作單位長期使用　房務勿入」。'),   // 1-01
-    { k: 'counter', at: [16, 14], w: 3, h: 1, name: '櫃檯抽屜', text: '訂書機、一疊空白房卡、一罐壓不出東西的防狼噴霧。最底下有一卷繃帶。', rewards: [rw('bandage')] },   // 1-02
-    // 辦公室
-    { k: 'desk', at: [16, 9], w: 2, h: 1, name: '經理的桌子', text: '桌上攤著這個月的電費單，有人用紅筆圈了一行「地下專用迴路」，旁邊寫著：「不是我們的，問業主。」檔案櫃最下層有一個急救箱。', rewards: [rw('med'), rw('splint')] },   // 1-04
-    { k: 'chair', at: [16, 8], name: '椅子' }, { k: 'shelf', at: [18, 7], w: 1, h: 2, name: '檔案櫃' }, { k: 'shelf', at: [10, 7], w: 2, h: 1, name: '檔案櫃' },
+    { ...stairsBlocked([28, 7], '往下：地下室', '往地下室的樓梯口拉下了鐵柵，鎖在地上。'), mk: 'stairgate', px: 29.27, pz: 7.72, face: 'N', free: true },
+    // 櫃檯：兩座中間留走道通辦公室
+    { k: 'counter', mk: 'frontdesk', at: [9, 14], w: 4, h: 1, px: 11, pz: 14.5, face: 'N', free: true, name: '櫃檯' },
+    doc([11, 14], '備用登記簿', '電腦不亮，底下壓著一本手寫的備用登記簿，最後一筆停在四天前的傍晚。314 那一欄沒有姓名，只蓋了一個章：「合作單位長期使用　房務勿入」。', [], { mk: 'regbook', px: 11.25, pz: 14.6, py: 1.135, face: 'S', free: true }),   // 1-01
+    { k: 'counter', mk: 'frontdesk2', at: [16, 14], w: 3, h: 1, px: 17.5, pz: 14.5, face: 'N', free: true, gl: [1.2, .1], name: '櫃檯抽屜', text: '訂書機、一疊空白房卡、一罐壓不出東西的防狼噴霧。最底下有一卷繃帶。', rewards: [rw('bandage')] },   // 1-02
+    lobby('keyrack', 9.4, 12.7, 'N'), lobby('clocks', 12, 12.6, 'N', FLAT), lobby('officechair', 10.3, 13.7, 'S', FREE), lobby('officechair', 17.9, 13.6, 'S', FREE), lobby('cabinet0', 17.2, 12.75), lobby('firebox', 18.7, 12.65, 'N', { blocksMove: false }),
+    lobby('ropes', 10.6, 16.1, 'N', FREE), lobby('ropesdown', 17.3, 16, 'N', FREE),
+    // 辦公室：西半是兩張行政桌，東半是經理的位子；兩扇門之間的走道空著
+    { k: 'desk', mk: 'bossdesk', at: [16, 9], w: 2, h: 1, px: 17, pz: 9.5, face: 'S', free: true, gl: [.95, .2], name: '經理的桌子', text: '桌上攤著這個月的電費單，有人用紅筆圈了一行「地下專用迴路」，旁邊寫著：「不是我們的，問業主。」檔案櫃最下層有一個急救箱。', rewards: [rw('med'), rw('splint')] },   // 1-04
+    desk1('rug', 17, 9.6, 'N', FLAT), desk1('officechair', 17, 8.7, 'N', FREE), desk1('chair0', 16.6, 10.5, 'S', FREE), desk1('chair0', 17.5, 10.5, 'S', FREE), desk1('filedraw', 19.2, 7.6, 'E'), desk1('filedraw', 19.2, 8.3, 'E'), desk1('safe', 19.2, 9.1, 'E'), desk1('binders', 17, 6.8), desk1('watercooler', 16, 12.25, 'S'), kind('sofa', desk1('sofa', 19.15, 10.6, 'E'), { name: '沙發' }), desk1('plantpot', 19.1, 12, 'S', FREE),
+    ...[8.2, 9.9].flatMap(z => [desk1('pcdesk', 9.9, z, 'W'), desk1('officechair', 10.5, z + .05, 'E', FREE)]), desk1('copier', 9.9, 11.7, 'W'), desk1('binders', 11.2, 6.8), desk1('binders', 12.5, 6.8), desk1('whiteboard', 11.9, 12.4, 'S', FLAT), desk1('meettable', 12.3, 9.2, 'W', FREE), desk1('chair0', 11.75, 9, 'W', FREE), desk1('chair0', 12.85, 9.4, 'E', FREE),
     // 行李房
-    { k: 'shelf', at: [5, 7], w: 3, h: 1, name: '行李架' }, { k: 'luggage', at: [5, 10], name: '行李', text: '一個沒有掛號碼牌的旅行袋，裡面塞滿了超市買的東西：一包乾燥義大利麵、一個焗豆罐頭，還有一張寫著「撐一個禮拜」的購物清單。', rewards: [rw('pasta'), rw('can_beans')] },   // 飢渴（T-031 第二個 PR）
-    { k: 'luggage', at: [8, 9], name: '被撬開的長箱', text: '架上的行李都掛著號碼牌，沒有人來領。有一個長型的硬殼箱被撬開，裡面只剩獵槍形狀的襯墊，箱底滾著兩發霰彈。蓋子內側的網袋裡還插著一組槍械保養組：通條、刷子、半瓶槍油。', rewards: [rw('shell', 2), rw('gunkit', 3)] },   // 1-05
-    // 大廳
-    ...[[4, 17], [4, 20], [14, 20], [14, 23], [21, 20], [21, 23]].map(([x, y]) => ({ k: 'sofa', at: [x, y], w: 2, h: 1, name: '沙發' })),
-    ...[[4, 18], [14, 21], [21, 21]].map(([x, y]) => ({ k: 'table', at: [x, y], w: 2, h: 1, name: '茶几' })),
-    { k: 'plant', at: [1, 13], name: '盆栽' }, { k: 'plant', at: [25, 27], name: '盆栽' }, { k: 'plant', at: [10, 27], name: '盆栽' }, { k: 'plant', at: [16, 27], name: '盆栽' },
-    { k: 'cart', at: [12, 26], name: '行李推車' }, { k: 'luggage', at: [8, 23], name: '行李箱' }, { k: 'blood', at: [13, 26], name: '血跡' }, { k: 'blood', at: [7, 21], name: '血跡' },
+    { k: 'luggage', mk: 'duffel', at: [5, 10], px: 5.3, pz: 10.5, face: 'W', free: true, gl: [.36, 0], name: '行李', text: '一個沒有掛號碼牌的旅行袋，裡面塞滿了超市買的東西：一包乾燥義大利麵、一個焗豆罐頭，還有一張寫著「撐一個禮拜」的購物清單。', rewards: [rw('pasta'), rw('can_beans')] },   // 飢渴（T-031 第二個 PR）
+    { k: 'luggage', mk: 'guncase', at: [8, 9], px: 8.6, pz: 10, face: 'E', free: true, gl: [.2, .3], name: '被撬開的長箱', text: '架上的行李都掛著號碼牌，沒有人來領。有一個長型的硬殼箱被撬開，裡面只剩獵槍形狀的襯墊，箱底滾著兩發霰彈。蓋子內側的網袋裡還插著一組槍械保養組：通條、刷子、半瓶槍油。', rewards: [rw('shell', 2), rw('gunkit', 3)] },   // 1-05
+    ...[['bagrack', 5.4], ['bagrack2', 6.7], ['bagrack', 8]].map(([m, x]) => bagrm(m, x, 6.9)), bagrm('bagrack2', 9.2, 8.6, 'E'), bagrm('bagsmall', 5, 8.8, 'W', FREE), bagrm('bellcart', 9, 11.8, 'E'), bagrm('tagdesk', 5.1, 12.1, 'S'),
+    // 大廳：四根柱子（跨距大，本來就該有；也是躲感染者的掩體）
+    ...[[8, 17.2], [19.6, 17.2], [8, 24.7], [19, 24.7]].map(([x, z]) => lobby('pillar', x, z, 'N', FREE)),
+    // 沙發區三組：西邊、中間完整，東邊被撞翻
+    ...lounge1(4.6, 18.6), lobby('floorlamp', 6.3, 17.2, 'N', FREE), ...lounge1(15.2, 21.6), lobby('sidetable', 13.4, 20.4, 'N', FREE),
+    lobby('lobbyrug', 22.4, 21.6, 'N', FLAT), lobby('sofadown', 22.3, 20.2, 'N', FREE), kind('sofa', lobby('lobbysofa', 22.3, 22.9, 'S', FREE), { name: '長沙發' }), lobby('lobbytable', 22, 21.6, 'N', FREE), lobby('armchair', 24, 21.4, 'E', FREE), lobby('lampdown', 20.9, 20, 'N', FREE),
+    // 旋轉門一帶：有人推著行李逃到這裡
+    lobby('revolve', 13.5, 27.95, 'S', FREE), lobby('doormat', 13.5, 26.6, 'N', FLAT), lobby('bellcartdown', 11.8, 26.2, 'N', FREE), lobby('bags', 11.6, 24.9, 'N', FREE), lobby('umbstand', 12, 28.25, 'S'), lobby('bellstand', 15.4, 28.05, 'S'), lobby('bagsmall', 8.6, 23.2, 'N', FREE), { k: 'blood', at: [13, 26], name: '血跡' }, { k: 'blood', at: [7, 21], name: '血跡' },
+    // 靠牆的東西
+    lobby('console', 4.6, 12.8), lobby('plantpot', .95, 13, 'N', FREE), lobby('atm', .85, 20.8, 'W'), lobby('vending', .9, 24.2, 'W'), lobby('brochure', 16.9, 28.2, 'S'), lobby('barricade', 20, 27.95, 'S', FREE), lobby('flowertable', 11.2, 20.4, 'N', FREE), lobby('sidetable', 3, 27.85, 'S', FREE), ...[2.4, 3.6, 6.5, 7.6].map(x => lobby('armchair', x, 27.75, 'S', FREE)), ...[5, 22, 25.9].map(x => lobby('plantpot', x, 28, 'S', FREE)), lobby('console', 26.2, 24.6, 'E'),
     look([25, 17], '公佈欄', '手寫的告示：「電梯故障　造成不便敬請見諒」。下面有人用另一種筆跡加了一行：「不是故障，是他們把電切了。」'),   // 1-07
     enemy([18, 18], 'infected'), enemy([8, 19], 'infected', { state: 'idle' }), enemy([12, 24], 'infected'), enemy([20, 25], 'infected', { state: 'idle' }), enemy([5, 25], 'infected', { state: 'idle' }),
+    // 電梯廳
+    ...[19.85, 25.15].map(x => hall1('plantpot', x, 6.85, 'N', FREE)), hall1('console', 22.5, 6.8), hall1('liftsign', 23.5, 7.5, 'N', FREE), hall1('floorsign', 19.8, 11.6, 'W'), hall1('armchair', 25.15, 9.4, 'E'), hall1('sidetable', 25.18, 10, 'E', FREE), hall1('armchair', 25.15, 10.6, 'E'),
+    // 後走道
+    back1('stackchairs', 28.4, 15.15, 'S'), back1('foodcart', 31.2, 15.2, 'S'), back1('laundrycart', 34.4, 15.15, 'S'), back1('hydrantbox', 30.2, 12.65, 'N', { blocksMove: false }), back1('punch', 35.3, 12.6, 'N', FLAT),
     // 監控室
-    { k: 'desk', at: [31, 7], w: 4, h: 1, name: '監控台', text: '一整面螢幕都是黑的，只有角落一台小的還亮著，接著自己的電池。畫面是地下停車場：一排車，一扇半開的鐵捲門，鏡頭前面有東西慢慢走過去，一個接一個。抽屜裡有一個彈匣袋，剩幾發 9mm，還有一個沒拆封的槍用雷射瞄準器，盒子上用麥克筆寫著值班保全的名字。桌腳邊的紙袋裡還有兩杯泡麵和一罐咖啡。', rewards: [rw('ammo9', 6), rw('laser'), rw('noodle', 2), rw('coffee')] },   // 1-08
-    { k: 'chair', at: [32, 8], name: '椅子' },
+    { k: 'desk', mk: 'cctvdesk', at: [31, 7], w: 4, h: 1, px: 33, pz: 6.95, face: 'N', gl: [.95, .5], name: '監控台', text: '一整面螢幕都是黑的，只有角落一台小的還亮著，接著自己的電池。畫面是地下停車場：一排車，一扇半開的鐵捲門，鏡頭前面有東西慢慢走過去，一個接一個。抽屜裡有一個彈匣袋，剩幾發 9mm，還有一個沒拆封的槍用雷射瞄準器，盒子上用麥克筆寫著值班保全的名字。桌腳邊的紙袋裡還有兩杯泡麵和一罐咖啡。', rewards: [rw('ammo9', 6), rw('laser'), rw('noodle', 2), rw('coffee')] },   // 1-08
+    cctv('officechair', 32.4, 7.85, 'S', FREE), cctv('officechair', 34.3, 7.95, 'S', FREE), cctv('dvrrack', 36.15, 8.9, 'E'), cctv('dvrrack', 36.15, 9.4, 'E'), cctv('lockers', 30.75, 9.2, 'W'), cctv('keybox', 30.63, 7.8, 'W', FLAT), cctv('cot', 35.4, 12.1, 'S'), cctv('teaside', 30.75, 11.2, 'W'), cctv('bin', 34, 12.2, 'S'),
     // 大廳酒吧
-    { k: 'counter', at: [38, 17], w: 1, h: 6, name: '吧台', text: '酒櫃被掃空了一半。收銀機開著，鈔票還在，沒有人拿。櫃子最裡面剩一瓶高濃度的烈酒。吧台底下的小冰箱沒電了，裡面還有兩罐可樂、一瓶礦泉水。', rewards: [rw('fuel'), rw('cola', 2), rw('water')] },   // 1-09
-    { k: 'sink', at: [39, 18], name: '吧台後面的水槽' },   // 飢渴（T-031）：可以喝、裝水（沒消毒）
-    ...[[29, 18], [32, 22], [29, 25], [35, 26]].flatMap(([x, y]) => [{ k: 'table', at: [x, y], name: '酒吧的桌子' }, { k: 'chair', at: [x + 1, y], name: '椅子' }]),
+    { k: 'counter', mk: 'barcounter', at: [38, 17], w: 1, h: 6, px: 38.4, pz: 20, face: 'E', free: true, gl: [1.2, .1], name: '吧台', text: '酒櫃被掃空了一半。收銀機開著，鈔票還在，沒有人拿。櫃子最裡面剩一瓶高濃度的烈酒。吧台底下的小冰箱沒電了，裡面還有兩罐可樂、一瓶礦泉水。', rewards: [rw('fuel'), rw('cola', 2), rw('water')] },   // 1-09
+    { k: 'sink', mk: 'barsink', at: [39, 18], px: 40.2, pz: 18.4, face: 'E', name: '吧台後面的水槽' },   // 飢渴（T-031）：可以喝、裝水（沒消毒）
+    ...[16.9, 19.9, 21.2, 22.5].map(z => bar('backbar', 40.25, z, 'E')), ...[17.6, 18.5, 20.4, 21.4, 22.4].map(z => bar('barstool', 37.75, z, 'W', FREE)), bar('barstooldown', 37.3, 19.4, 'W', FREE), ...[28.6, 31, 33.4].map(x => bar('booth', x, 16.1)),
+    ...barset(29.4, 19.4), ...barset(33, 23, 'WN'), ...barset(34.8, 19), ...barset(30.2, 23), ...barset(35.6, 21.4, 'WN'), ...barset(33.2, 26.2), ...barset(37.2, 27.2, 'WN'),
+    bar('podium', 28.6, 26.6, 'W', FLAT), bar('piano', 28.3, 26.5, 'W', FREE), bar('chair0', 29.35, 26.5, 'E', FREE), bar('menu', 27.1, 23.5, 'W', FREE), bar('plantpot', 26.95, 15.95, 'N', FREE), bar('plantpot', 40.1, 28, 'S', FREE), bar('bin', 35.2, 15.8),
     enemy([31, 20], 'infected'), enemy([36, 24], 'infected', { state: 'idle' }),
     // 西側門：出口
     { k: 'exit', at: [1, 22], name: '離開旅館' },

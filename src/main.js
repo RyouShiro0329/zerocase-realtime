@@ -1325,7 +1325,7 @@ function update(dt, now) {
   actTarget = null; actList = [];
   if (!P.dead) {   // 瀕死時沒有互動對象
     const see = (x, z) => los(P.x, P.z, x, z) && !glassOn(P.x, P.z, x, z).size, put = (dist, a) => { a.dist = dist; a.ref = a.d || a.s || a.c || a.R || a.g || a.k; actList.push(a); };   // ref：這一樣到底是哪一個東西（清單點選時用它認，不靠文字：同名的東西、會變的文字都不會點到別的）
-    for (const d of DOORS) { if (d.broken) continue; const dd = Math.hypot(P.x - d.x - .5, P.z - d.y - .5); if (dd < ACT_R && (dd < .5 || see(P.x + (d.x + .5 - P.x) * (dd - .45) / dd, P.z + (d.y + .5 - P.z) * (dd - .45) / dd))) put(dd, { k: 'door',   // 關著的門本身擋視線：只看到門板前面那一段
+    for (const d of DOORS) { if (d.broken) continue; const [nx, nz] = d.o.near || [d.x + .5, d.y + .5], dd = Math.hypot(P.x - nx, P.z - nz); if (dd < ACT_R && (dd < .5 || see(P.x + (nx - P.x) * (dd - .45) / dd, P.z + (nz - P.z) * (dd - .45) / dd))) put(dd, { k: 'door',   // 關著的門本身擋視線：只看到門板前面那一段
       d, label: d.o.locked ? `查看${d.o.name}` : d.open ? `關上${d.o.name}` : `打開${d.o.name}` }); }
     for (const s of SPOTS) { if (s.done && !s.text) continue; const dd = spotD(s); if (dd < ACT_R && see(...spotAt(s))) put(dd, s.done ? { k: 'reread', s, label: `再看一次：${s.name}` } : { k: 'spot', s, label: `搜索：${s.name}` }); }
     { const gs = nearGi(); if (gs.length) { const g = gs[0]; put(Math.hypot(P.x - g.x, P.z - g.z), { k: 'gi', g, label: `撿起：${ITEMS[g.id].name}${g.n > 1 ? ' ×' + g.n : ''}${gs.length > 1 ? `（身邊 ${gs.length} 樣）` : ''}` }); } }   // 地上的東西併成一列，點了進拾取清單

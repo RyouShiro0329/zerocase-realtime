@@ -45,7 +45,7 @@ export function bakeFloor(id) {
   const solids = new Set(); for (const l of FRN) for (const q of l || []) solids.add(q);
   const walls = []; f.tiles.forEach((t, i) => { if (t !== 'wall') return; for (const q of WD.wallShape(i) || []) walls.push([...q.map(r4), c.OPQ[i]]); });   // 最後一個數：擋不擋視線
   const voids = []; f.tiles.forEach((t, i) => { if (t === 'void') voids.push(i); });
-  const keep = ['name', 'kind', 'x', 'y', 'w', 'h', 'state', 'locked', 'lockText', 'oneWay', 'oneWayText', 'blockText', 'variant', 'tough', 'toughText', 'inside', 'who', 'targetFloor', 'arrivalX', 'arrivalY', 'enemyId', 'head'];
+  const keep = ['name', 'kind', 'x', 'y', 'w', 'h', 'state', 'locked', 'lockText', 'oneWay', 'oneWayText', 'blockText', 'variant', 'tough', 'toughText', 'inside', 'near', 'who', 'targetFloor', 'arrivalX', 'arrivalY', 'enemyId', 'head'];
   const slim = o => { const q = {}; for (const k of keep) if (o[k] !== undefined && o[k] !== '' && o[k] !== null) q[k] = o[k]; const it = o.interaction; if (it?.text) q.text = it.text; if (it?.rewards?.length) q.rewards = it.rewards; return q; };
   return {
     id, name: f.name, level: f.level, W, H, ground: gc.toDataURL('image/webp', .92), warn,
