@@ -1,5 +1,5 @@
 extends SceneTree
-# 用模擬的手指從開機場景一路點過去：更新提示按「更新」→ 選單 → 進旅館 → 左手推搖桿走路、右手同時按手電 → 背包、撿東西 → 右手瞄準開槍、裝填、切換、用藥 → 暫停 → 回選單。
+# 用模擬的手指從開機場景一路點過去：更新提示按「更新」→ 封面 → 主頁 → 建立倖存者 → 左手推搖桿走路、右手同時按手電與上方列 → 背包、撿東西 → 右手瞄準開槍、裝填、切換、用藥 → 設定 → 回到選單。
 # 擋的是「看得到、點不到」（鋪滿畫面的介面節點把觸控吃掉）與「第二根手指按不到」。
 # 加 --life：另一半，卡彈的檢查與排除、改裝、保養、喝水、休息（分成兩個一起跑，比較快）。
 # 用法：xvfb-run godot --rendering-driver opengl3 --path godot -s tests/tap.gd -- --site=假網站資料夾 --update-base=http://127.0.0.1:埠/
@@ -38,7 +38,8 @@ func run() -> void:
 	await tap("更新")
 	await expect("更新提示按得到「更新」，更新完進選單", func(): return at(MENU) and find_text(root, "點按測試・999999999"))
 	Build.path = "user://build_tap.json"
-	await tap("進入旅館")
+	await tap("進入遊戲")
+	await card("倖存者")
 	await make_one()
 	await expect("按「開始」進遊戲，三層樓載得完", func(): return at(GAME) and not current_scene.busy)
 	ok("建好的角色有帶進來：力量 2、智力 1，礦泉水在背包", current_scene.me.stats.pt("str") == 2 and current_scene.me.stats.pt("int") == 1 and current_scene.loot.bag.count("water") == 1)
@@ -55,22 +56,52 @@ func run() -> void:
 	await process_frame
 	touch(1, pos, false)
 	for i in 8: await process_frame
-	touch(0, stick, false)
 	ok("左手推搖桿，麥琪會走", g.me.at.distance_to(from) > 0.02)
 	ok("左手推著搖桿時，右手按得到手電", not g.me.light)
+	for on: bool in [true, false]:
+		pos = g.ui.stat.get_global_rect().get_center()
+		touch(1, pos, true)
+		for i in 3: await process_frame
+		touch(1, pos, false)
+		for i in 3: await process_frame
+		ok("左手推著搖桿時，右手按得到上方列的「狀態」（%s）" % ("展開" if on else "收起來"), g.ui.drop.visible == on and not g.pad.l.is_empty())
+	touch(0, stick, false)
 	g.loot.bag.items.clear()
 	await bag_and_pick(g)
 	await guns_and_wounds(g)
-	touch(0, pad_button("menu"), true)
-	touch(0, pad_button("menu"), false)
-	await tap("回主選單")
-	await expect("暫停選單點得回主選單", func(): return at(MENU))
-	await tap("進入旅館")
+	await settings(g)
+	await expect("設定頁點得回主選單，直接到主頁", func(): return at(MENU) and current_scene.home.visible)
+	await card("倖存者")
 	await expect("上次配的角色還在", func(): return current_scene.create.visible and current_scene.create.b.st.str == 2)
 	await tap("開始")
 	await expect("可以再進一次遊戲", func(): return at(GAME) and not current_scene.busy)
 	print("點按 全部通過")
 	quit()
+
+func settings(g: Node) -> void:
+	await tap("設定")
+	await expect("上方列點得開設定頁", func(): return g.set_ui.visible and not g.pad.visible)
+	var rows: Array = g.set_ui.grid.get_children()
+	await tap_at(rows[0], "開")
+	ok("音效關得掉", AudioServer.is_bus_mute(0) and not Opts.on("sound"))
+	await tap_at(g.set_ui.grid.get_child(0), "關")
+	ok("音效開得回來", not AudioServer.is_bus_mute(0))
+	var was: Vector2i = g.view.vp.size
+	await tap_at(g.set_ui.grid.get_child(1), "高")
+	ok("畫質調低：3D 畫面的像素變少（%s → %s）" % [was, g.view.vp.size], g.view.vp.size.y < was.y)
+	await tap_at(g.set_ui.grid.get_child(1), "低")
+	ok("畫質調回來", g.view.vp.size == was)
+	await tap("製作與授權")
+	await expect("看得到授權", func(): return find_text(g.set_ui, "Source Serif 4"))
+	await tap("回設定")
+	await tap("回到選單")
+	await expect("會先問要不要離開", func(): return g.ui.popup != null and find_text(g.ui.popup, "進度會消失"))
+	await tap("離開這一局")
+
+func card(t: String) -> void:   # 主頁的角色卡
+	await expect("主頁看得到「%s」" % t, func(): return at(MENU) and current_scene.home.is_visible_in_tree())
+	for i in 3: await process_frame
+	press((current_scene.home.find_child(t, true, false) as Control).get_global_rect().get_center())
 
 func bag_and_pick(g: Node) -> void:
 	var l: Loot = g.loot
@@ -112,7 +143,7 @@ func guns_and_wounds(g: Node) -> void:
 	press(pad_button("bag"))
 	for i in 4: await process_frame
 	press(g.bag_ui.grid.global_position + Vector2(30, 30))
-	await tap("裝備")
+	await tap_at(g.bag_ui.side, "裝備")
 	await tap("關閉")
 	await expect("背包裡按「裝備」，手槍拿到手上", func(): return a.w() == Items.wpn.pistol and l.bag.hand == "gun" and a.swap <= 0.0 and not g.pad.locked)
 	var size: Vector2 = root.get_visible_rect().size
@@ -176,28 +207,31 @@ func life() -> void:
 	quit()
 
 func make_one() -> void:   # 建立倖存者：三個分頁、加減、返回，全部用手指點
-	await expect("「進入旅館」先到建立倖存者", func(): return current_scene.create.visible)
+	await expect("點倖存者卡片，先到建立倖存者", func(): return current_scene.create.visible)
 	var c: CreateUi = current_scene.create
 	await tap("屬性")
 	for i in 3: await tap_at(c.body.get_child(1), "＋")
 	await tap_at(c.body.get_child(1), "−")
-	await tap_at(c.body.get_child(5), "＋")
-	ok("屬性頁：力量按 3 下「＋」、1 下「−」＝2，智力 1，剩 5 點", c.b.st.str == 2 and c.b.st.int == 1 and Build.left(c.b) == 5 and "剩 5 / 8" in c.foot.text)
+	await tap_at(c.body.get_child(9), "＋")
+	ok("屬性頁：力量按 3 下「＋」、1 下「−」＝2，智力 1，剩 5 點", c.b.st.str == 2 and c.b.st.int == 1 and Build.left(c.b) == 5 and words(c.foot).begins_with("屬性點　剩5／8"))
 	await tap("物品")
 	await tap_at(c.body.get_child(1).get_child(0), "＋")
 	ok("物品頁：第一樣（礦泉水）按得到「＋」", c.b.items == {"water": 1})
 	await tap("返回")
-	await expect("「返回」回到主選單", func(): return not c.visible)
-	await tap("進入旅館")
+	await expect("「返回」回到主頁", func(): return not c.visible)
+	await card("倖存者")
 	await expect("再進來，配好的還在", func(): return c.visible and c.b.st.str == 2 and c.b.items == {"water": 1})
 	await tap("開始")
 
-func grow_up(g: Node) -> void:   # 左上角「角色」：有點數時變成「角色 ＋1」，點開、加點、關掉
+func words(n: Node) -> String:   # 這一塊裡的字接起來
+	return "".join(n.get_children().map(func(c): return c.text if c is Label else words(c)))
+
+func grow_up(g: Node) -> void:   # 上方列「角色」：有點數時變成「角色 ＋1」，點開、加點、關掉
 	g.me.stats.xp = 99.0
 	g.me.stats.earn("search")
 	await tap("角色 ＋1")
-	await expect("左上角的「角色」點得開", func(): return g.char_ui.visible and not g.pad.visible)
-	await tap_at(g.char_ui.rows.get_child(2), "＋")
+	await expect("上方列的「角色」點得開", func(): return g.char_ui.visible and not g.pad.visible)
+	await tap_at(g.char_ui.rows.get_child(4), "＋")
 	ok("角色頁按得到「＋」：體質 0 → 1，生命上限 210", g.me.stats.pt("con") == 1 and g.me.vit.hp_max == 210 and g.me.stats.points() == 0)
 	await tap("關閉")
 	await expect("角色頁關得掉，回到遊戲", func(): return not g.char_ui.visible and g.ui.role.text == "角色")
@@ -232,6 +266,17 @@ func gun_care(g: Node) -> void:   # 卡彈的「檢查」「排除」、保養�
 	await tap("裝上雷射瞄準器（6 秒）")
 	await hurry(g, "mod", 6.0)
 	await expect("背包裡點得到「改裝」，雷射裝上去了", func(): return bag.mods.get("pistol", {}).get("side", "") == "laser")
+	await tap("裝備")
+	await expect("上方列點得開裝備頁，看得到裝著的雷射", func(): return g.equip_ui.visible and find_text(g.equip_ui.right, "雷射瞄準器"))
+	press(g.equip_ui.left.get_child(1).get_global_rect().position + Vector2(20, 20))
+	await expect("點「近戰」那一格，換成拿近戰", func(): return bag.hand == "melee")
+	for i in 3: await process_frame
+	press(g.equip_ui.left.get_child(0).get_global_rect().position + Vector2(20, 20))
+	await expect("點「槍」那一格，換回來", func(): return bag.hand == "gun")
+	await tap("改裝")
+	await expect("裝備頁按「改裝」，到背包的改裝欄位", func(): return g.bag_ui.visible and not g.equip_ui.visible and find_text(g.bag_ui.side, "改裝：貝瑞塔 92F"))
+	await tap("關閉")
+	await expect("手槍又拿好了", func(): return g.me.arms.swap <= 0.0 and not g.pad.locked)
 	press(pad_button("bag"))
 	for i in 4: await process_frame
 	press(g.bag_ui.grid.global_position + Vector2(30, 30))
@@ -239,7 +284,7 @@ func gun_care(g: Node) -> void:   # 卡彈的「檢查」「排除」、保養�
 	await hurry(g, "service", 8.0)
 	await expect("背包裡點得到「保養」，狀態回到最大", func(): return bag.cond.pistol[0] == bag.cond.pistol[1] and bag.count("gunkit") == 0)
 
-func rest_and_drink(g: Node) -> void:   # 左上角的時鐘 → 狀態卡 → 休息 → 睡著 → 起來；背包喝水
+func rest_and_drink(g: Node) -> void:   # 上方列「狀態」→ 下拉 → 休息 → 睡著 → 起來；背包喝水
 	var bag: Bag = g.loot.bag
 	bag.items.clear()
 	bag.add("water")
@@ -249,8 +294,8 @@ func rest_and_drink(g: Node) -> void:   # 左上角的時鐘 → 狀態卡 → �
 	await tap("喝")
 	await hurry(g, "water", 3.0)
 	await expect("背包裡按「喝」，口渴補回來，留下空瓶", func(): return bag.count("bottle") == 1 and g.me.needs.thirst > 95.0)
-	await tap(g.ui.stat.text)
-	await expect("左上角的時鐘點得開狀態卡", func(): return g.ui.popup != null and find_text(g.ui.popup, "狀態"))
+	await tap("狀態")
+	await expect("「狀態」點得開下拉", func(): return g.ui.drop.visible and find_text(g.ui.drop, "狀況"))
 	await tap("休息")
 	await tap("小睡片刻：4 小時，疲勞 −21%")
 	await expect("躺下，眼睛闔上，睡著", func(): return g.night)

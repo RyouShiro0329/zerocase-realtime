@@ -2,6 +2,7 @@ class_name View
 extends TextureRect
 # 3D 畫面：低解析度子視窗（短邊約 340 點）整數倍放大、斜俯視正交鏡頭、燈、後製。數字照 src/main.js。
 const PIXN := 340.0
+const ROUGH := 230.0                      # 設定把畫質調低時
 const HEIGHT := 7.5                       # 畫面高度涵蓋幾格
 const CAMDIR := Vector3(0.529999, 0.662499, 0.529999)   # (1, 1.25, 1) 的單位向量，同 common.gdshaderinc 的 TO_CAM
 static var FACING := Basis.looking_at(-CAMDIR)          # 面向鏡頭的方向
@@ -92,7 +93,7 @@ func _ready() -> void:
 func fit() -> void:
 	var w := get_tree().root
 	var phys := Vector2(w.size)
-	pix = maxi(1, roundi(minf(phys.x, phys.y) / PIXN))
+	pix = maxi(1, roundi(minf(phys.x, phys.y) / (PIXN if Opts.on("fine") else ROUGH)))
 	vp.size = Vector2i((phys / pix).ceil())
 	size = Vector2(vp.size) * pix / w.content_scale_factor
 	post.set_shader_parameter("u_res", Vector2(vp.size))

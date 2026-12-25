@@ -47,6 +47,12 @@ func _init() -> void:
 	var autoloads := ProjectSettings.get_property_list().filter(func(p): return p.name.begins_with("autoload/"))
 	ok("沒有自動載入的腳本（會在掛內容包之前載入，更新換不掉）", autoloads.is_empty(), str(autoloads))
 	ok("正式公鑰讀得進來", CryptoKey.new().load_from_string(Store.Key.PEM, true) == OK)
+	# 開機頁自己帶的字型：程式裡「」內的字都要有，不然手機上會變成方框（tools/boot_font.py 重做）
+	var have := (load("res://boot/kai.woff2") as FontFile).get_supported_chars() + (load("res://boot/latin.woff2") as FontFile).get_supported_chars()
+	var lack := ""
+	for line in FileAccess.get_file_as_string("res://boot/boot.gd").split("\n"): if not line.strip_edges().begins_with("#"):
+		for m in RegEx.create_from_string("\"([^\"]*)\"").search_all(line): for c in m.get_string(1): if not c in have: lack += c
+	ok("開機頁的每個字，自己帶的字型都有", lack == "", lack)
 	key = crypto.generate_rsa(2048)
 	Store.pem = key.save_to_string(true)
 	var data := "內容".to_utf8_buffer()

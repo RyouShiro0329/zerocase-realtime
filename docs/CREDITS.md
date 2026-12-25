@@ -3,6 +3,9 @@
 ## three.js
 three.js 0.160.0，Copyright © 2010-2024 three.js authors，MIT License（https://github.com/mrdoob/three.js/blob/r160/LICENSE）。建置時打包進 `dist/index.html`。
 
+## Godot（安卓版的引擎）
+Godot Engine 4.8，Copyright © 2014-present Godot Engine contributors、2007-2014 Juan Linietsky, Ariel Manzur，MIT License（https://godotengine.org/license ）。
+
 ## 字型
 - **全字庫正楷體**（`assets/fonts/zc-kai.woff2`）：(c)2018 國家發展委員會。來源：CNS11643 中文標準交換碼全字庫（https://www.cns11643.gov.tw/ ），原始檔 TW-Kai-98_1.ttf（來源備份 https://github.com/yuleshow/chinese-fonts ，SHA-256 de8ae6f3…a98df5）。授權：政府資料開放授權條款第 1 版（https://data.gov.tw/license ），原始檔內也有標示。修改：只保留遊戲用到的字，轉為 WOFF2（`tools/font/subset.py`）。
 - **Source Serif 4**（`assets/fonts/zc-latin.woff2`）：Copyright 2014 The Source Serif 4 Project Authors，SIL Open Font License 1.1（全文 `assets/fonts/SourceSerif4-OFL.txt`）。檔案沿用文字版：只保留拉丁字元與常用標點、轉為 WOFF2；依 OFL 第 3 條，內部字型名稱改為「ZC Latin」。

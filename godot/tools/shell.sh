@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 LOCK=boot/shell.lock
 sum() {
-  { cat boot/boot.gd boot/pack_store.gd boot/pack_key.gd boot/boot.tscn boot/ui_font.tres project.godot icon/*.png
+  { cat boot/boot.gd boot/pack_store.gd boot/pack_key.gd boot/boot.tscn boot/ui_font.tres boot/*.woff2 boot/*.webp project.godot icon/*.png
     grep -vE '^version/(code|name)=' export_presets.cfg
     "${GODOT:-godot}" --version | cut -d. -f1-3
   } | sha256sum | cut -c1-16

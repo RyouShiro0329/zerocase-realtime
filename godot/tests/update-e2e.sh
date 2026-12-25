@@ -25,7 +25,7 @@ make() {   # 名稱 版本代碼：專案副本 → 內容包。新版多一個�
   sed -i 's#^config/custom_user_dir_name=.*#config/custom_user_dir_name="zc-e2e"#' "$d/project.godot"
   printf '{"code":%s,"name":"%s"}\n' "$2" "$1" > "$d/build_info.json"
   printf 'class_name Probe%s\nextends RefCounted\nstatic func hi() -> String: return "選單 %s"\n' "$2" "$1" > "$d/probe.gd"
-  sed -i "0,/^\tUi.setup()/s//\tUi.setup()\n\tprint(\"［探測］\", Probe$2.hi(), \" \", version())/" "$d/game/menu.gd"
+  sed -i "0,/^\tUi.setup()/s//\tUi.setup()\n\tprint(\"［探測］\", Probe$2.hi(), \" \", Ui.version())/" "$d/game/menu.gd"
   [ -n "${3:-}" ] && printf '\nfunc _init() -> void: OS.kill(OS.get_process_id())\n' >> "$d/game/menu.gd"   # 壞版：選單一出現就當掉
   "$GODOT" --headless --path "$d" --import >/dev/null 2>&1
   "$GODOT" --headless --path "$d" --export-pack Android "$W/$1.pck" >"$W/$1.log" 2>&1

@@ -4,7 +4,7 @@
 
 | 位置 | 內容 |
 |---|---|
-| `boot/` | 開機、遊戲內更新。屬於「殼」，改了主人要重新安裝 APK |
+| `boot/` | 開機、遊戲內更新。屬於「殼」，改了主人要重新安裝 APK。字型、封面自己帶一份（內容包還沒掛上去）；改了那一頁的字要跑 `tools/boot_font.py` |
 | `game/game.gd` | 遊戲主場景：每張畫面的流程、互動、換樓層 |
 | `game/level.gd` | 一層樓：模型、門窗、碰撞、視線（規則照舊版 `main.js`、`world.js`） |
 | `game/fog.gd`、`view.gd`、`mats.gd` | 迷霧；子視窗、鏡頭、燈、後製；共用材質 |
@@ -16,11 +16,14 @@
 | `game/items.gd`、`bag.gd` | 道具資料表（轉檔時讀舊版 `src/gear.js`，不另外抄）；背包與裝備的規則，不碰畫面 |
 | `game/loot.gd`、`drop.gd` | 搜索、撿、丟、互換的結算；地上的東西。樓層狀態只透過 `level.gd` 的 `mark_spot`、`ground_add`、`ground_remove` 改（之後連線由房主呼叫） |
 | `game/stats.gd`、`build.gd` | 角色的名字、五項屬性、經驗與等級，所有「快幾成、強幾成」都問 `Stats`；建立倖存者的點數與開局物品。數值在 `pack/grow.res`（轉檔時讀舊版 `src/stats.js`、`xp.js`、`build.js`、`charui.js`） |
-| `game/create_ui.gd`、`char_ui.gd` | 建立倖存者（主選單開新的一局時先進這頁）；角色頁（左上角「角色」鈕，加點） |
+| `game/create_ui.gd`、`char_ui.gd` | 建立倖存者（主頁點「倖存者」）；角色頁（上方列「角色」，加點） |
 | `game/save.gd` | 存檔：躺下那一刻存一份；加新欄位時讀的地方要給預設值 |
-| `game/bag_ui.gd`、`pick_ui.gd`、`bag_grid.gd` | 背包頁、撿東西頁、共用的格子 |
-| `game/status_card.gd`、`sleep_ui.gd` | 狀態卡（左上角「狀態」鈕、背包右邊共用）；眼皮與睡覺的黑畫面 |
-| `game/pad.gd`、`game_ui.gd`、`asker.gd`、`ui.gd`、`menu.gd`、`sfx.gd` | 雙搖桿與圓按鈕；遊戲中的介面；清單與卡片；共同樣式；主選單；音效 |
+| `game/bag_ui.gd`、`pick_ui.gd`、`equip_ui.gd`、`bag_grid.gd` | 背包頁、撿東西頁、裝備頁、共用的格子 |
+| `game/ui.gd`、`plate.gd` | 共同樣式：顏色、字型、整頁的骨架（`Ui.page`）、量表、頭像；按鈕與面板的底（漸層、內陰影、細框）。樣子照 `docs/DESIGN.md` 與舊版 `tpl.html`，新的頁面一律用這裡的，不要自己配色 |
+| `game/top_bar.gd`、`status_drop.gd` | 上方列（地點、天空時鐘、天氣、分類按鈕）；「狀態」下拉 |
+| `game/menu.gd`、`set_ui.gd`、`opts.gd` | 封面、主頁、存檔頁；設定頁（主頁和遊戲中共用）；設定值 `user://settings.json` |
+| `game/status_card.gd`、`sleep_ui.gd` | 身體狀況的量表（背包、角色頁、狀態下拉共用）；眼皮與睡覺的黑畫面 |
+| `game/pad.gd`、`game_ui.gd`、`asker.gd`、`sfx.gd` | 雙搖桿與圓按鈕；遊戲中的介面；清單與卡片；音效 |
 | `shaders/` | 打光、牆的剖切與半透明、細像素後製。相容模式的顏色規則寫在 `common.gdshaderinc` 開頭 |
 | `tools/pack/` | 素材轉檔：在瀏覽器裡跑舊版的 `src/world.js`，把蓋好的樓層、道具表讀成 Godot 檔，放在 `pack/`（不進倉庫） |
 

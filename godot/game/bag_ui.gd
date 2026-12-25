@@ -1,6 +1,7 @@
 class_name BagUi
-extends PanelContainer
+extends Control
 # 背包頁：左邊格子，右邊是選到的東西與可以做的事。打開時角色停下、時間照走。
+signal to_equip
 var loot: Loot
 var chore: Chore
 var gun := ""          # 正在看這把槍的改裝欄位；空的＝一般的背包頁
@@ -14,12 +15,11 @@ func _init(l: Loot) -> void:
 	visible = false
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	add_theme_stylebox_override("panel", Ui.page())
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	add_child(v)
-	v.add_child(Ui.head("背包", cap, close))
+	var eq := Ui.button("裝備", func():
+		close()
+		to_equip.emit(), 14)
+	eq.custom_minimum_size = Vector2(72, 34)
+	var v := Ui.page(self, "背包", [cap, Ui.spring(), eq], close)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 18)
 	h.size_flags_vertical = SIZE_EXPAND_FILL
@@ -41,9 +41,10 @@ func _ready() -> void:
 	side.add_theme_constant_override("separation", 8)
 	sc.add_child(side)
 
-func open() -> void:
+func open(mod := "") -> void:   # mod：直接看這把槍的改裝欄位（裝備頁的「改裝」）
 	grid.sel = {}
-	gun = ""
+	gun = mod
+	slot = ""
 	visible = true
 	Sfx.play("zipper", 0.7)
 	refresh()
@@ -53,20 +54,21 @@ func close() -> void: visible = false
 func refresh() -> void:
 	var bag := loot.bag
 	if loot.index(grid.sel) < 0: grid.sel = {}
-	grid.tall = size.y - 72.0
+	grid.tall = size.y - 70.0 - Ui.safe().y - Ui.safe().w
 	grid.refresh()
 	cap.text = "%d / %d 格" % [bag.used(), bag.cols * bag.rows]
 	for c in side.get_children():
 		side.remove_child(c)
 		c.queue_free()
+	if gun != "" and (grid.sel.is_empty() or grid.sel.id == gun): return mods(gun)
 	if grid.sel.is_empty():
 		side.add_child(Ui.label("點一個物品查看。" if not bag.items.is_empty() else "背包是空的。", 14, Ui.MUTED))
-		side.add_child(Ui.label("槍　　%s\n近戰　%s" % [Items.title(bag.firearm) if bag.firearm != "" else "沒有", Items.title(bag.melee) if bag.melee != "fists" else Items.d.fists], 14))
+		side.add_child(Ui.rule())
 		side.add_child(StatusCard.new(loot.me))
+		side.add_child(Ui.label("狀況　%s" % StatusCard.ills(loot.me), 12, Color("a8a090")))
 		return
 	var it := grid.sel
 	var id: String = it.id
-	if gun == id: return mods(id)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	var pic := Ui.Pic.new(id, Vector2(96, 64))
@@ -74,11 +76,14 @@ func refresh() -> void:
 	top.add_child(pic)
 	var t := VBoxContainer.new()
 	t.size_flags_horizontal = SIZE_EXPAND_FILL
-	t.add_child(Ui.label(Items.title(id), 16))
+	t.add_child(Ui.strong(Ui.label(Items.title(id), 17)))
 	t.add_child(Ui.text(about(bag, id), 12, Color("a8a090")))
 	top.add_child(t)
 	side.add_child(top)
-	side.add_child(Ui.text(Items.defs[id].desc, 14, Color("d8d2c4")))
+	side.add_child(Ui.rule())
+	var about_l := Ui.text(Items.defs[id].desc, 14, Color("d8d2c4"))
+	about_l.add_theme_constant_override("line_spacing", 4)
+	side.add_child(about_l)
 	var row := HFlowContainer.new()   # 槍有裝備、保養、改裝、丟：一排放不下就換行
 	row.add_theme_constant_override("h_separation", 8)
 	row.add_theme_constant_override("v_separation", 8)
@@ -106,14 +111,15 @@ func mods(id: String) -> void:   # 改裝：一欄一列，照現實構造有哪
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	h.add_child(Ui.button("返回", page.bind("", ""), 15))
-	h.add_child(Ui.label("改裝：" + Items.title(id), 16, Ui.GOLD))
+	h.add_child(Ui.title("改裝：" + Items.title(id), 16, 1))
 	side.add_child(h)
+	side.add_child(Ui.rule())
 	var on: Dictionary = bag.mods.get(id, {})
 	for s: String in Items.wpn[id].slots:
 		var cur: String = on.get(s, "")
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 10)
-		var a := Ui.label(Items.d.slot[s], 14, Ui.MUTED)
+		var a := Ui.label(Items.d.slot[s], 14, Ui.GOLD)
 		a.custom_minimum_size.x = 64
 		var b := Ui.label(Items.title(cur) if cur != "" else "空", 14, Ui.INK if cur != "" else Ui.MUTED)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL

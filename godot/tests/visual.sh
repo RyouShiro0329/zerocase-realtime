@@ -7,8 +7,8 @@ cd "$(dirname "$0")/.."
 O=data/visual; G=tests/golden; mkdir -p $O $G; touch data/.gdignore tests/golden/.gdignore; rm -f $O/*
 export XDG_DATA_HOME="$(mktemp -d)"; trap 'rm -rf "$XDG_DATA_HOME"' EXIT
 shot() { local n=$1 sc=$2; shift 2; timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 30 --path . "res://game/$sc" -- "$@" --shot="$PWD/$O/$n.png" >/dev/null 2>&1; }
-N="menu 3f 2f 1f"
-shot menu menu.tscn & shot 3f game.tscn --nofps --at=hotel_3f,20,13.5,180 & shot 2f game.tscn --nofps --at=hotel_2f,14,13.5,0 --open & shot 1f game.tscn --nofps --at=hotel_1f,6,19,90 & wait
+N="menu home 3f 2f 1f"
+shot menu menu.tscn & shot home menu.tscn --home & shot 3f game.tscn --nofps --at=hotel_3f,20,13.5,180 & shot 2f game.tscn --nofps --at=hotel_2f,14,13.5,0 --open & shot 1f game.tscn --nofps --at=hotel_1f,6,19,90 & wait
 R=0
 for n in $N; do
   [ -s $O/$n.png ] || { echo "失敗 畫面 $n：沒有拍到"; R=1; continue; }

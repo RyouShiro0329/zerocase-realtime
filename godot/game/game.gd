@@ -16,6 +16,9 @@ var chore := Chore.new()
 var bag_ui := BagUi.new(loot)
 var pick_ui := PickUi.new(loot)
 var char_ui := CharUi.new(me)
+var equip_ui := EquipUi.new(loot)
+var set_ui := SetUi.new(true)
+var pages: Array[Control] = [bag_ui, pick_ui, char_ui, equip_ui, set_ui]   # 整頁的畫面，一次開一頁
 var battle := Battle.new()
 var fx: Fx
 var levels := {}
@@ -63,17 +66,19 @@ func _ready() -> void:
 	me.vit.died.connect(die)
 	me.noisy.connect(func(r: float): battle.noise(me.at, r))
 	ui.me = me
-	ui.stat.pressed.connect(status)
-	ui.role.pressed.connect(func():
-		if busy or ui.popup or me.vit.dead or not me.needs.sleep.is_empty(): return
-		pad.release()
-		char_ui.open())
+	ui.bar.open.connect(top)
+	ui.drop.rest.connect(func():
+		ui.drop.visible = false
+		rest())
+	set_ui.quit.connect(func():
+		if await ui.ask("回到選單", "上次躺下以後的進度會消失。", ["離開這一局", "取消"]) == 0: to_menu())
+	set_ui.changed.connect(view.fit)
+	bag_ui.to_equip.connect(equip_ui.open)
+	equip_ui.to_bag.connect(bag_ui.open)
 	me.stats.said.connect(ui.say)
 	ui.sleep.up.connect(func(): me.needs.rise(false, "你撐著坐起來。"))
 	add_child(pad)
-	add_child(bag_ui)
-	add_child(pick_ui)
-	add_child(char_ui)
+	for p in pages: add_child(p)
 	add_child(ui)
 	loot.me = me
 	loot.said.connect(ui.say)
@@ -88,7 +93,6 @@ func _ready() -> void:
 	b_rel = pad.add("rel", "裝填", Vector2(239.4, 105.5), KEY_R)
 	b_swap = pad.add("swap", "切換", Vector2(169.9, 217.9), KEY_Q)
 	pad.add("bag", "背包", Vector2(38.4, 229.9), KEY_TAB)
-	pad.add("menu", "選單", Vector2(38.4, 322.0), KEY_ESCAPE)
 	b_light.on = true
 	pad.tapped.connect(tap)
 	pad.let_go.connect(shoot_or_not)
@@ -184,7 +188,7 @@ func change_floor(id: String, at: Vector2, text: String) -> void:
 func _process(dt: float) -> void:
 	if busy or frozen: return
 	dt = minf(dt, 0.05)
-	var page := bag_ui.visible or pick_ui.visible or char_ui.visible
+	var page := pages.any(func(p): return p.visible)
 	var n := me.needs
 	var talk := ui.popup != null or page or me.vit.dead or not n.sleep.is_empty()   # 看背包、看卡片時世界不停，但角色停下
 	pad.locked = talk
@@ -218,7 +222,7 @@ func _process(dt: float) -> void:
 	var job: Dictionary = me.vit.doing if not me.vit.doing.is_empty() else me.arms.fix
 	ui.progress = -1.0 if page else loot.progress() if job.is_empty() or not loot.job.is_empty() else 1.0 - job.t / job.dur
 	find_acts()
-	ui.tick(dt, lv.lit(me.at), battle.now)
+	ui.tick(dt, lv.lit(me.at), battle.now, lv.d.name)
 	guide()
 	if lv.exit_at != Vector2.INF and me.at.distance_to(lv.exit_at) < 0.9 and not talk: leave()
 
@@ -324,7 +328,6 @@ func tap(id: String) -> void:
 			ui.say("你壓低身體，放輕腳步。" if me.sneak else "你站直身體。")
 		"rel": me.arms.reload()
 		"swap": me.arms.swap_hand()
-		"menu": pause()
 		"bag":
 			pad.release()
 			bag_ui.open()
@@ -406,10 +409,15 @@ func rest() -> void:   # 床、沙發、地板都能睡。眼睛闔上、睡著�
 	n.lie_down(kinds[i], place, fire)
 	ui.say("你靠著背包躺下，閉上眼睛。" if bed.is_empty() else "你在%s上躺下，閉上眼睛。" % bed.ref.name)
 
-func status() -> void:   # 左上角的時鐘：身體狀況，也可以就地休息
+func top(id: String) -> void:   # 上方列的按鈕
 	if busy or ui.popup or not me.needs.sleep.is_empty() or me.vit.dead: return
-	pad.release()
-	if await ui.ask("狀態　" + Needs.date(battle.now), "", ["休息", "關閉"], true, StatusCard.new(me)) == 0: rest()
+	if id != "stat": ui.drop.visible = false
+	match id:
+		"stat": ui.drop.flip()
+		"map", "quest", "memo": ui.say("%s還沒做好。" % ui.bar.nav[id].text, Ui.MUTED)
+		_:
+			pad.release()
+			{"equip": equip_ui, "role": char_ui, "set": set_ui}[id].open()
 
 func pack() -> Dictionary:
 	var fl := {}
@@ -434,15 +442,15 @@ func leave() -> void:
 	busy = true
 	pad.release()
 	Sfx.play("door_open", 0.9)
+	Opts.put("wins", Opts.all().wins + 1)
 	await ui.fade(true, 0.8)
 	await ui.ask("你離開了旅館", "你推開旅館的玻璃門，雨水打在臉上。街上比裡面更糟。\n\n（這一版到這裡結束。）", ["回主選單"], false)
 	to_menu()
 
 func die() -> void:   # 死了：從上次躺下的地方再來，存檔不刪
 	ui.picked.emit(-1)
-	bag_ui.close()
-	pick_ui.close()
-	char_ui.close()
+	for p in pages: p.visible = false
+	ui.drop.visible = false
 	pad.release()
 	await get_tree().create_timer(2.2).timeout
 	var s := Save.read()
@@ -458,9 +466,10 @@ func die() -> void:   # 死了：從上次躺下的地方再來，存檔不刪
 func pause() -> void:   # 返回鍵：先關掉開著的東西，都沒有才跳暫停
 	if me.vit.dead: return
 	if ui.popup: return ui.picked.emit(-1)
-	if bag_ui.visible: return bag_ui.close()
-	if pick_ui.visible: return pick_ui.close()
-	if char_ui.visible: return char_ui.close()
+	if ui.drop.visible:
+		ui.drop.visible = false
+		return
+	for p in pages: if p.visible: return p.close()
 	if not me.needs.sleep.is_empty(): return me.needs.rise(false, "你撐著坐起來。")
 	pad.release()
 	pad.locked = true
@@ -475,6 +484,9 @@ func to_menu() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not busy: pause()   # 安卓的返回鍵
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e.physical_keycode == KEY_ESCAPE and e.pressed and not e.echo and not busy: pause()   # 電腦的 Esc
 
 func _exit_tree() -> void:
 	for id: String in levels: if levels[id] != lv: levels[id].queue_free()

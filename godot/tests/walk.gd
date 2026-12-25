@@ -19,7 +19,7 @@ func run() -> void:
 	Save.remove()
 	Build.path = "user://build_walk.json"
 	change_scene_to_file("res://game/menu.tscn")
-	await until(func(): return at_scene("menu.tscn") and find_btn(root, "進入旅館") != null, 300, "主選單")
+	await until(func(): return at_scene("menu.tscn") and find_btn(root, "進入遊戲") != null, 300, "主選單")
 	await create()
 	await until(func(): return at_scene("game.tscn") and not current_scene.busy, 600, "按「開始」，遊戲載入")
 	g = current_scene
@@ -56,9 +56,10 @@ func run() -> void:
 	quit()
 
 func create() -> void:   # 名字、屬性、物品三頁都按過，再按「開始」
-	find_btn(root, "進入旅館").pressed.emit()
+	find_btn(root, "進入遊戲").pressed.emit()
+	current_scene.home.find_child("倖存者", true, false).pressed.emit()
 	var c: CreateUi = current_scene.create
-	ok("按「進入旅館」先到建立倖存者", c.visible)
+	ok("主頁點「倖存者」，沒有存檔就直接建立倖存者", c.visible)
 	c.b.name = "露涅希亞"
 	for t: String in ["屬性", "物品"]:
 		find_btn(c, t).pressed.emit()
@@ -85,7 +86,7 @@ func level_up() -> void:   # 沿路打倒的、搜過的加起來夠升 1 級：
 	ok("全程靠打倒感染者、搜索、保養、排除卡彈，累積經驗 %d，升到等級 %d" % [s.xp, s.level()], s.level() >= 1 and s.points() >= 1)
 	g.ui.role.pressed.emit()
 	var was: int = g.me.vit.hp_max
-	var row: Array = g.char_ui.rows.get_children().slice(0, 5)
+	var row: Array = g.char_ui.rows.get_children().filter(func(x): return x is HBoxContainer)
 	(row[1].get_child(-1) as Button).pressed.emit()   # 第二列＝敏捷
 	ok("角色頁按「＋」：敏捷 0 → 1，點數少 1", s.pt("agi") == 1 and s.spent == 1 and was == g.me.vit.hp_max)
 	g.char_ui.close()
@@ -112,7 +113,9 @@ func search_and_sleep() -> void:   # 搜第一個有東西、走得到的點，�
 	var h: float = (g.battle.now - was.now) / 3600.0
 	ok("小睡 %.1f 小時：時鐘走到 %s，疲勞 60%% → %d%%" % [h, Needs.clock(g.battle.now), roundi(g.me.needs.tired)], h > 3.9 and h < 4.1 and absf(g.me.needs.tired - 25.0) < 1.0)
 	change_scene_to_file("res://game/menu.tscn")
-	await until(func(): return at_scene("menu.tscn") and find_btn(root, "繼續") != null, 300, "主選單出現「繼續」")
+	await until(func(): return at_scene("menu.tscn") and current_scene.home.visible, 300, "回到主頁")
+	current_scene.home.find_child("倖存者", true, false).pressed.emit()
+	ok("有存檔時先問要不要接著玩", find_btn(current_scene.saves, "繼續") != null and find_btn(current_scene.saves, "新的倖存者") != null)
 	find_btn(root, "繼續").pressed.emit()
 	await until(func(): return at_scene("game.tscn") and not current_scene.busy, 600, "按「繼續」讀檔")
 	g = current_scene

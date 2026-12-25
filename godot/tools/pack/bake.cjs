@@ -4,7 +4,8 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '../../..'), G = path.join(ROOT, 'godot'), OUT = path.join(G, 'pack'), RAW = path.join(OUT, 'raw'), P = f => path.join(ROOT, f);
 const FLOORS = ['hotel_3f', 'hotel_2f', 'hotel_1f'], PARTS = ['doorframe', 'doorleaf', 'irondoor', 'liftdoor', 'doorjam0', 'doorjam1', 'doorwreck', 'keypad', 'glassbroken'];
-const COPY = { 'assets/models/maggie-cloth.webp': 'maggie-cloth.webp', 'assets/models/maggie-face.webp': 'maggie-face.webp', 'assets/fonts/zc-kai.woff2': 'zc-kai.woff2', 'assets/fonts/zc-latin.woff2': 'zc-latin.woff2', 'assets/ui/cover.webp': 'cover.webp' };
+const COPY = { 'assets/models/maggie-cloth.webp': 'maggie-cloth.webp', 'assets/models/maggie-face.webp': 'maggie-face.webp', 'assets/fonts/zc-kai.woff2': 'zc-kai.woff2', 'assets/fonts/zc-latin.woff2': 'zc-latin.woff2', 'assets/ui/cover.webp': 'cover.webp',
+  'assets/ui/zero-mark.webp': 'zero-mark.webp', 'assets/ui/cat_custom.webp': 'cat_custom.webp', 'assets/ui/cat_story.webp': 'cat_story.webp', 'assets/ui/cat_guest.webp': 'cat_guest.webp' };
 // 音效：用到哪些就帶哪些（名稱 → assets/sfx/ 的檔案；多個檔案輪流播）
 const SFX = ['step', 'step_hard', 'stairs', 'door_open', 'door_close', 'door_locked', 'chain', 'rain_in', 'switch_on', 'switch_off', 'click', 'thunder',
   'rummage', 'search_bag', 'search_cloth', 'search_paper', 'search_metal', 'search_bottle', 'search_box', 'pickup', 'equip', 'zipper', 'iron_hit',
@@ -25,7 +26,7 @@ const BLADES = {
   fireaxe: { parts: [['b', .026, .034, .8, 0, 0, .24, WOOD], ['b', .034, .06, .07, 0, 0, .6, STEEL], ['b', .016, .15, .13, 0, -.1, .6, 0x7a1a14], ['b', .012, .02, .15, 0, -.18, .6, 0xa8a8ac], ['b', .02, .09, .03, 0, .07, .6, 0x7a1a14]] },
   fieldKnife: { parts: [['b', .024, .03, .11, 0, 0, 0, DARK], ['b', .05, .036, .012, 0, 0, .06, STEEL], ['b', .005, .03, .17, 0, 0, .15, 0x9a9aa0]] },
 };
-const inputs = ['src/main.js', 'src/gear.js', 'src/stats.js', 'src/jam.js', 'src/gamedata.json', 'src/sounds.json', 'src/world.js', 'src/glint.js', 'src/enemies.js', 'src/body.js', 'src/sense.js', 'src/fatigue.js', 'src/food.js', 'src/rest.js', 'src/xp.js', 'src/build.js', 'src/charui.js', 'data/furn.json', 'data/floors.json', 'assets/models/mh-maggie.json', 'assets/models/mh-male_a.json', 'assets/models/mh-female_b.json', 'assets/models/quaternius-ual-anims.glb', 'package.json', ...Object.keys(COPY), ...['entry.js', 'bake.cjs', 'import.gd'].map(f => 'godot/tools/pack/' + f)];
+const inputs = ['src/main.js', 'src/gear.js', 'src/stats.js', 'src/jam.js', 'src/gamedata.json', 'src/sounds.json', 'src/world.js', 'src/glint.js', 'src/enemies.js', 'src/body.js', 'src/sense.js', 'src/fatigue.js', 'src/food.js', 'src/rest.js', 'src/xp.js', 'src/build.js', 'src/charui.js', 'data/furn.json', 'data/floors.json', 'data/face.json', 'docs/CREDITS.md', 'assets/models/mh-maggie.json', 'assets/models/mh-male_a.json', 'assets/models/mh-female_b.json', 'assets/models/quaternius-ual-anims.glb', 'package.json', ...Object.keys(COPY), ...['entry.js', 'bake.cjs', 'import.gd'].map(f => 'godot/tools/pack/' + f)];
 const h = crypto.createHash('sha256'); for (const f of inputs) h.update(f).update(fs.readFileSync(P(f)));
 const stamp = h.digest('hex').slice(0, 16), SF = path.join(OUT, 'stamp.txt');
 if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF, 'utf8') === stamp) { console.log('素材沒有變，不用重做'); process.exit(0); }
@@ -47,10 +48,13 @@ if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF
   foes.guns = Object.fromEntries(Object.entries(GUNS).map(([k, g]) => [k, { fore: g.fore, short: !!g.short }])); foes.hold = eval('(' + cut('src/body.js', 'HOLD') + ')'); fs.writeFileSync(path.join(RAW, 'foes.json'), JSON.stringify(foes));
   for (const [k, f] of [['life', 'bakeLife'], ['grow', 'bakeGrow']]) fs.writeFileSync(path.join(RAW, k + '.json'), JSON.stringify(await pg.evaluate(n => window[n](), f)));
   fs.writeFileSync(path.join(RAW, 'held.json'), JSON.stringify(await pg.evaluate(d => window.bakeHeld(d), { ...GUNS, ...BLADES })));
+  // 「製作與授權」頁：內容直接取自 docs/CREDITS.md（和網頁版 tools/build.cjs 一樣）
+  fs.writeFileSync(path.join(RAW, 'credits.json'), JSON.stringify({ lines: fs.readFileSync(P('docs/CREDITS.md'), 'utf8').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const h = l.match(/^#+\s*(.*)$/); return [!!h, (h ? h[1] : l.replace(/^-\s*/, '')).replace(/[`*]/g, '').replace(/<(https?:[^>]+)>/g, '$1')]; }) }));
   fs.writeFileSync(path.join(OUT, 'marks.png'), Buffer.from((await pg.evaluate(() => window.bakeMarks())).split(',')[1], 'base64'));
   await b.close(); if (errs.length) throw new Error('瀏覽器裡有錯誤：' + errs.join('\n'));
   for (const n of ['maggie', 'male_a', 'female_b']) fs.copyFileSync(P(`assets/models/mh-${n}.json`), path.join(RAW, n + '.json'));
   for (const [a, d] of Object.entries(COPY)) fs.copyFileSync(P(a), path.join(OUT, d));
+  fs.writeFileSync(path.join(OUT, 'face.webp'), Buffer.from(JSON.parse(fs.readFileSync(P('data/face.json'), 'utf8')).split(',')[1], 'base64'));   // 麥琪的頭像
   // 動作檔沒有宣告「這些骨頭是一副骨架」，Godot 會當成一般節點：補一筆 skin
   const glb = fs.readFileSync(P('assets/models/quaternius-ual-anims.glb')), n = glb.readUInt32LE(12), j = JSON.parse(glb.subarray(20, 20 + n)), root = j.nodes.findIndex(x => x.name === 'root'), joints = []; (function walk(i) { joints.push(i); (j.nodes[i].children || []).forEach(walk); })(root);
   j.skins = [{ joints, skeleton: root }]; let t = JSON.stringify(j); t += ' '.repeat((4 - Buffer.byteLength(t) % 4) % 4); const tb = Buffer.from(t), rest = glb.subarray(20 + n), hd = Buffer.alloc(20);

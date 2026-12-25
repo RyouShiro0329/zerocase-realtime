@@ -57,7 +57,7 @@ func earn(key: String) -> void:   # key：kill:infected、search、jam、service
 	xp += worth(key)
 	if level() == was: return
 	Sfx.play("equip", 0.7)
-	said.emit("升級了！等級 %d，有 %d 點可以分配（左上角「角色」）。" % [level(), points()], Color("ffd76a"))
+	said.emit("升級了！等級 %d，有 %d 點可以分配（上面的「角色」）。" % [level(), points()], Color("ffd76a"))
 
 func grow(k: String) -> bool:   # 花點數加 1 點屬性。成功後要叫 Player.grown()，生命與背包才會跟著變
 	var c := cost(attr[k])
