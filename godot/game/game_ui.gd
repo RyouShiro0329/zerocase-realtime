@@ -1,8 +1,12 @@
 class_name GameUi
 extends Asker
-# 遊戲中的介面：體力、目標、訊息、互動提示、換樓層的黑幕。清單與卡片在 asker.gd。
+# 遊戲中的介面：生命、體力、狀態、彈藥、目標、訊息、互動提示、感染者說明卡、換樓層的黑幕。清單與卡片在 asker.gd。
 
-var bar := ColorRect.new()
+var me: Player
+var line: Array = []         # 生命條下面那行字 [[文字, 顏色]]
+var met := ColorRect.new()   # 第一次看到感染者的說明卡
+var met_t := 0.0
+var corner := Vector2.ZERO
 var goal := Ui.label("", 12, Color("bff0c8"), true)
 var act := Ui.label("", 12, Ui.GOLD)
 var act_box := PanelContainer.new()
@@ -25,7 +29,6 @@ func _ready() -> void:
 	black_text.set_anchors_and_offsets_preset(PRESET_CENTER)
 	black_text.grow_horizontal = GROW_DIRECTION_BOTH
 	black.add_child(black_text)
-	bar.color = Color("d8c27a")
 	goal.custom_minimum_size.x = 218
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	log_box.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
@@ -42,15 +45,15 @@ func _ready() -> void:
 	act_box.offset_bottom = -138
 	act_box.visible = false
 	info.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
-	for c: Control in [bar, goal, info, log_box, act_box, black]: add_child(c)
+	for c: Control in [goal, info, log_box, act_box, black]: add_child(c)
 	info.visible = not "--nofps" in OS.get_cmdline_user_args()
 	place()
 	get_tree().root.size_changed.connect(place)
 
 func place() -> void:   # 避開手機的瀏海
 	var s := Ui.safe()
-	bar.position = Vector2(24 + s.x, 24 + s.y)
-	goal.position = Vector2(48 + s.x, 38 + s.y)
+	corner = Vector2(24 + s.x, 24 + s.y)
+	goal.position = Vector2(48 + s.x, 58 + s.y)
 	info.position = Vector2(24 + s.x, 4 + s.y)
 
 func _draw() -> void:
@@ -59,15 +62,81 @@ func _draw() -> void:
 		draw_rect(Rect2(c, Vector2(140, 6)), Color(1, 1, 1, 0.18))
 		draw_rect(Rect2(c, Vector2(140 * progress, 6)), Color("e6e0d4"))
 	if not on: return
-	draw_rect(Rect2(bar.position - Vector2.ONE, Vector2(152, 8)), Color(1, 1, 1, 0.14))
+	var v := me.vit
+	gauge(0.0, float(v.hp) / v.hp_max, Color("b0403a"))
+	gauge(9.0, me.stamina / 100.0, Ui.RED if me.winded else Color("d8c27a"))
+	var font := Ui.theme.default_font
+	var x := corner.x
+	for p: Array in line:
+		draw_string_outline(font, Vector2(x, corner.y + 29), p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 4, Color(0, 0, 0, 0.7))
+		draw_string(font, Vector2(x, corner.y + 29), p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, p[1])
+		x += font.get_string_size(p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	ammo(font)
 	if goal.text == "": return
 	var at := goal.position + Vector2(-14, 9)
 	var a := Vector2.from_angle(arrow)
 	draw_colored_polygon([at + a * 8, at + a.rotated(2.5) * 7, at - a * 2.5, at + a.rotated(-2.5) * 7], Color("bff0c8"))
 
-func tick(dt: float, stamina: float, winded: bool) -> void:
-	bar.size = Vector2(150.0 * stamina / 100.0, 6)
-	bar.color = Ui.RED if winded else Color("d8c27a")
+func gauge(y: float, k: float, col: Color) -> void:
+	draw_rect(Rect2(corner + Vector2(-1, y - 1), Vector2(152, 8)), Color(1, 1, 1, 0.14))
+	draw_rect(Rect2(corner + Vector2(0, y), Vector2(150.0 * k, 6)), col)
+
+func ammo(font: Font) -> void:   # 正下方：手上的武器、槍裡幾發、背包幾發、正在做什麼
+	var a := me.arms
+	var g := a.w()
+	var id: String = a.bag.firearm if not g.is_empty() else a.bag.melee
+	var icon := Items.icon(id) if Items.has(id) else null
+	var top := Items.title(id) if not g.is_empty() else "近戰"
+	var big := str(a.mag()) if not g.is_empty() else Items.title(id) if Items.has(id) else str(Items.d.fists)
+	var small := ""
+	if not g.is_empty():
+		small = " / %d" % a.bag.count(g.ammo)
+		if a.swap > 0.0: small += "　換槍中"
+		elif a.rel > 0.0: small += "　裝填中"
+		elif a.cyc > 0.0 and g.has("cyc"): small += "　上膛" if g.mode == "pump" else "　拉槍機" if g.mode == "bolt" else ""
+	var w := 0.0
+	if icon: w = minf(64.0, 30.0 * icon.get_width() / icon.get_height())
+	var at := Vector2(size.x / 2 - (w + 6 + maxf(font.get_string_size(top, 0, -1, 11).x, font.get_string_size(big, 0, -1, 18).x + 30)) / 2, size.y - 40)
+	if icon:
+		var h := w * icon.get_height() / icon.get_width()
+		draw_texture_rect(icon, Rect2(at + Vector2(0, (32 - h) / 2), Vector2(w, h)), false)
+	var x := at.x + w + 6
+	for p: Array in [[Vector2(x, at.y + 11), top, 11, Ui.MUTED], [Vector2(x, at.y + 30), big, 18, Ui.INK], [Vector2(x + font.get_string_size(big, 0, -1, 18).x, at.y + 30), small, 11, Ui.MUTED]]:
+		draw_string_outline(font, p[0], p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, p[2], 5, Color(0, 0, 0, 0.8))
+		draw_string(font, p[0], p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, p[2], p[3])
+
+func meet(f: Foe) -> void:   # 第一次看到感染者：右上角的說明卡，點按看招式
+	var t: Dictionary = Foe.d.infected
+	met = ColorRect.new()
+	met.color = Color(0.03, 0.028, 0.024, 0.9)
+	met.size = Vector2(232, 74)
+	met.position = Vector2(size.x - 312 - Ui.safe().z, 14 + Ui.safe().y)
+	var pic := TextureRect.new()
+	pic.texture = load("res://pack/infected%s.webp" % ("_1" if f.variant == 1 else ""))
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.position = Vector2(4, 4)
+	pic.size = Vector2(36, 66)
+	pic.mouse_filter = MOUSE_FILTER_IGNORE
+	met.add_child(pic)
+	var names := " ".join(range(t.moves.size()).map(func(i): return "①②③"[i] + t.moves[i].get_slice("：", 0)))
+	var y := 6.0
+	for l: Label in [Ui.label("%s　%s" % [t.name, t.threat], 14, Ui.GOLD), Ui.label(names, 12), Ui.label("點按看招式說明", 11, Ui.MUTED)]:
+		met.add_child(l)
+		l.position = Vector2(50, y)
+		y += 21.0
+	met.gui_input.connect(func(e: InputEvent):
+		if not e is InputEventMouseButton or not e.pressed or popup: return
+		met_t = 0.0
+		ask("%s（%s）" % [t.name, t.threat], "\n\n".join(range(t.moves.size()).map(func(i): return "①②③"[i] + t.moves[i])) + "\n\n" + t.about, ["關閉"]))
+	add_child(met)
+	move_child(met, 0)
+	met_t = 8.0
+
+func tick(dt: float, lit: bool) -> void:
+	line = me.vit.status(lit, me.sneak)
+	if met_t > 0.0: met_t -= dt
+	met.visible = met_t > 0.0 and on
 	queue_redraw()
 	worst = maxf(worst, dt)
 	acc += dt
@@ -79,7 +148,6 @@ func tick(dt: float, stamina: float, winded: bool) -> void:
 func hud(show_it: bool) -> void:
 	if on == show_it: return
 	on = show_it
-	bar.visible = on
 	goal.visible = on
 	info.visible = on and not "--nofps" in OS.get_cmdline_user_args()
 

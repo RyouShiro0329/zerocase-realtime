@@ -3,7 +3,10 @@
 import * as THREE from 'three';
 import * as WD from '../../../src/world.js';
 import * as GEAR from '../../../src/gear.js';
-import { WCLS, ICLS_NAME } from '../../../src/stats.js';
+import * as FOE from '../../../src/enemies.js';
+import * as STATS from '../../../src/stats.js';
+import * as SENSE from '../../../src/sense.js';
+const { WCLS, ICLS_NAME } = STATS;
 
 const HARD = new Set(['tile', 'road', 'lot', 'walk', 'alley']);   // 踩起來是硬的地面（腳步聲，同 main.js）
 const CH = 8, PX = 48;   // 靜態模型每 8×8 格合成一塊；地板貼圖每格 48 點（畫面上一格約 45 點）
@@ -52,7 +55,7 @@ export function bakeFloor(id) {
   return {
     id, name: f.name, level: f.level, W, H, ground: gc.toDataURL('image/webp', .92), warn,
     mesh: Object.fromEntries([...buckets].map(([k, b]) => [k, b.out()])),
-    walls, voids, solids: [...solids].map(q => q.map(r4)), solid: b64(c.SOLID), opq: b64(c.OPQ), hard: b64(new Uint8Array(f.tiles.map(t => HARD.has(t) ? 1 : 0))),
+    walls, voids, solids: [...solids].map(q => q.map(r4)), solid: b64(c.SOLID), opq: b64(c.OPQ), hard: b64(new Uint8Array(f.tiles.map(t => HARD.has(t) ? 1 : 0))), lit: b64(new Uint8Array(Array.from(c.LIT, v => v > .3 ? 1 : 0))),   // lit：本來就有燈的地方（同 main.js 的 tileLit）
     // 物件照地圖檔的順序（存檔用順序記「搜過了沒」）；rect：實際佔的範圍
     objects: f.objects.map(o => { const q = slim(o), r = WD.RECT.get(o); if (r) q.rect = r.map(r4); return q; }),
     doors: DOORS.map(d => ({ o: f.objects.indexOf(d.o), x: d.x, y: d.y, horiz: Math.abs(d.mesh.g.rotation.y) < .01, wall: WD.wallShape(I(d.x, d.y))[0].map(r4), look: d.o.variant === 'auto' || d.o.variant === 'shutter' ? d.o.variant : d.mesh.v === 'lift' ? 'liftdoor' : WD.doorKind(d), jam: /^doorjam/.test(WD.doorKind(d)) ? d.mesh.leaf.rotation.y : 0, keypad: /^314/.test(d.o.name) })),
@@ -71,4 +74,28 @@ export function bakeItems() {
   for (const [k, d] of Object.entries(ITEMS)) items[k] = { name: d.name, cat: d.cat, w: d.w, stack: d.stack, desc: d.desc || '', icon: d.icon || '' };
   return { items, wpn: WPN, melee: MELEE, icls: ICLS, iname: ICLS_NAME, wcls: WCLS, part: PART, slot: SLOT, cols: INV.cols, rows: INV.rows, fists: MELEE.fists.name };
 }
-Object.assign(window, { bakeFloor, bakeParts, bakeItems });
+// 感染者與戰鬥的數值：能從舊版模組拿的都從模組拿，沒有匯出的小表由 bake.cjs 從原始碼讀出來
+export function bakeFoes() {
+  const { REC, SHORT } = STATS, { VIEW, SENSE: S, STEP } = SENSE, d = FOE.EDEF.infected;
+  return { infected: { ...FOE.RT.infected, name: d.name, hp: d.hp, dmg: d.dmg, threat: d.threat, moves: d.moves.map(t => t.replace('連按「近戰」', '左右甩動左搖桿')), about: d.rt }, aim: GEAR.AIM, rec: REC, short: SHORT, hp: STATS.BASE_HP, view: VIEW, sense: S, step: STEP };
+}
+// 拿在手上的東西：一把一塊，零件的寫法照 src/body.js 的 GUNS（b 方塊、c 圓管），座標原點在握把、+z 是槍口
+export function bakeHeld(defs) {
+  const out = {};
+  for (const [k, d] of Object.entries(defs)) { const b = new Bucket();
+    for (const p of d.parts) { const box = p[0] === 'b', o = box ? 4 : 3, g = (box ? new THREE.BoxGeometry(p[1], p[2], p[3]) : new THREE.CylinderGeometry(p[1], p[1], p[2], 8).rotateX(Math.PI / 2)).toNonIndexed(); if (box && p[8]) g.rotateX(p[8]); g.translate(p[o], p[o + 1], p[o + 2]);
+      const P = g.attributes.position, N = g.attributes.normal, rgb = [p[o + 3] >> 16 & 255, p[o + 3] >> 8 & 255, p[o + 3] & 255, 255];
+      for (let i = 0; i < P.count; i++) b.add([P.getX(i), P.getY(i), P.getZ(i)], [N.getX(i), N.getY(i), N.getZ(i)], rgb); }
+    out[k] = b.out(); }
+  return out;
+}
+// 打鬥留在地上的痕跡：4 種血跡、2 種碎玻璃，一格 48 點橫排（畫法照 world.js 的 decal）
+export function bakeMarks() {
+  const P = PX, c = document.createElement('canvas'); c.width = P * 6; c.height = P; const g = c.getContext('2d'); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 6; k++) { g.save(); g.beginPath(); g.rect(k * P, 0, P, P); g.clip(); g.translate((k + .5) * P, P / 2);
+    if (k < 4) { for (let i = 0; i < 6; i++) { g.fillStyle = `rgb(${70 + r() * 30 | 0},6,6)`; g.beginPath(); g.ellipse((r() - .5) * P * .5, (r() - .5) * P * .5, 3 + r() * P * .2, 2 + r() * P * .14, r() * 6, 0, 7); g.fill(); } for (let i = 0; i < 14; i++) { g.fillStyle = 'rgb(80,8,8)'; g.beginPath(); g.arc((r() - .5) * P * .9, (r() - .5) * P * .9, .8 + r() * 1.6, 0, 7); g.fill(); } }
+    else for (let i = 0; i < 18; i++) { const v = .4 + r() * .4; g.fillStyle = `rgb(${190 * v | 0},${220 * v | 0},${235 * v | 0})`; g.beginPath(); const cx = (r() - .5) * P * .8, cy = (r() - .5) * P * .8, q = 2 + r() * 4; g.moveTo(cx, cy); g.lineTo(cx + q, cy + r() * q); g.lineTo(cx + r() * q, cy + q); g.fill(); }
+    g.restore(); }
+  return c.toDataURL('image/png');
+}
+Object.assign(window, { bakeFloor, bakeParts, bakeItems, bakeFoes, bakeHeld, bakeMarks });

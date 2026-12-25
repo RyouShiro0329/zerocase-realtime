@@ -44,11 +44,14 @@ func search(s: Dictionary) -> void:
 	if not job.is_empty() or s.done: return
 	job = {"k": "spot", "ref": s, "lv": lv, "t": 0.0, "dur": SEARCH}
 	Sfx.play(Items.search_sound(s.ob), 0.8)
+	me.noisy.emit(2.0)
 
 # 拿到東西，回傳卡片上的文字。放不下的放在腳邊；第一次拿到槍或近戰武器就直接裝備
 func grant(s: Dictionary) -> String:
 	var t: String = s.text
-	if s.ob.get("noise", 0) > 0: Sfx.play("iron_hit")
+	if s.ob.get("noise", 0) > 0:
+		Sfx.play("iron_hit")
+		me.noisy.emit(float(s.ob.noise))
 	var got: Array[Dictionary] = []
 	for r: Dictionary in s.ob.get("rewards", []):
 		if not Items.has(r.kind) or ((Items.gun(r.kind) or Items.melee.has(r.kind)) and bag.count(r.kind) > 0): continue
@@ -140,10 +143,13 @@ func index(it: Dictionary) -> int:   # 同一格（不是內容一樣的另一�
 
 func equip(id: String) -> void:
 	if not bag.equip(id): return
+	if Items.gun(id): me.arms.drawn(0.6)
+	else: me.arms.swap = 0.6
 	Sfx.play("equip", 0.8)
 	said.emit("你換上%s。" % Items.title(id), Ui.INK)
 
 func unequip(id: String) -> void:
 	bag.unequip("gun" if Items.gun(id) else "melee")
+	me.arms.swap = 0.3
 	Sfx.play("equip", 0.5)
 	said.emit("你把%s收起來。" % Items.title(id), Ui.INK)

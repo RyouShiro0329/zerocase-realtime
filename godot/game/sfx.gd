@@ -3,7 +3,10 @@ class_name Sfx
 static var sets := {}
 static var last := {}
 static var pool: Array[AudioStreamPlayer] = []
+static var far: Array[AudioStreamPlayer2D] = []   # 有左右聲道的（別人發出來的聲音）
+static var ear := Vector2.ZERO                    # 主角的位置
 static var loop: AudioStreamPlayer
+static var groans: Array[AudioStreamWAV] = []
 static var played: Array[String] = []   # 最近播過的，測試用
 
 static func ensure() -> void:
@@ -13,6 +16,12 @@ static func ensure() -> void:
 		var m := re.search(f)
 		if m: sets.get_or_add(m.get_string(1), []).append(load("res://pack/sfx/" + f))
 	for i in 12: pool.append(node())
+	for i in 12:
+		var p := AudioStreamPlayer2D.new()   # 只用它分左右聲道：音量自己照距離算
+		p.attenuation = 0.0001
+		p.max_distance = 1e6
+		(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(p)
+		far.append(p)
 	loop = node()
 
 static func node() -> AudioStreamPlayer:
@@ -20,22 +29,74 @@ static func node() -> AudioStreamPlayer:
 	(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(p)
 	return p
 
-static func play(k: String, vol := 1.0) -> void:
+static func pick(k: String) -> AudioStream:
 	ensure()
 	played.append(k)
 	if played.size() > 40: played.pop_front()
-	if not sets.has(k): return
+	if not sets.has(k): return null
 	var a: Array = sets[k]
 	var i := randi() % a.size()
 	if a.size() > 1 and i == last.get(k, -1): i = (i + 1) % a.size()
 	last[k] = i
+	return a[i]
+
+static func play(k: String, vol := 1.0, delay := 0.0) -> void:
+	if delay > 0.0: return (Engine.get_main_loop() as SceneTree).create_timer(delay).timeout.connect(play.bind(k, vol))
+	var s := pick(k)
+	if s == null: return
 	for p in pool:
 		if p.is_inside_tree() and not p.playing:
-			p.stream = a[i]
+			p.stream = s
 			p.volume_linear = vol
 			p.pitch_scale = randf_range(0.96, 1.04)
 			p.play()
 			return
+
+# 世界裡某個位置的聲音：離越遠越小聲，超過 r 格聽不到；左右聲道照畫面上的方向（照 gear.js 的 play）
+static func at(k: String, vol: float, p: Vector2, r := 18.0, rate := 0.0) -> void:
+	var s := pick(k)
+	if s: send(s, vol * pow(maxf(0.0, 1.0 - p.distance_to(ear) / r), 1.3), p, rate if rate > 0.0 else randf_range(0.96, 1.04))
+
+static func send(s: AudioStream, vol: float, p: Vector2, rate: float) -> void:
+	if vol < 0.01: return
+	for n in far:
+		if not n.is_inside_tree() or n.playing: continue
+		var v := n.get_viewport_rect().size
+		n.position = Vector2(v.x * (0.5 + 0.5 * clampf(((p.x - ear.x) - (p.y - ear.y)) * 0.07, -1.0, 1.0)), v.y / 2)
+		n.stream = s
+		n.volume_linear = vol
+		n.pitch_scale = rate
+		n.play()
+		return
+
+# 感染者低吼：沒有素材，用算的（60～105 Hz 的鋸齒波、只留 420 Hz 附近，1.3 秒；照 gear.js 的 groan）
+static func groan(vol: float, p: Vector2) -> void:
+	played.append("groan")
+	warm()
+	send(groans.pick_random(), vol * maxf(0.0, 1.0 - p.distance_to(ear) / 16.0), p, randf_range(0.95, 1.12))
+
+static func warm() -> void: if groans.is_empty(): for i in 3: groans.append(make_groan(60.0 + i * 20.0))   # 要算一下子，載入時先做好
+
+static func make_groan(hz: float) -> AudioStreamWAV:
+	var n := 11025 * 13 / 10
+	var b := PackedByteArray()
+	b.resize(n * 2)
+	var ph := 0.0
+	var w := TAU * 420.0 / 11025.0   # 只留 420 Hz 附近（band-pass，Q 2.5）
+	var al := sin(w) / 5.0
+	var x1 := 0.0; var x2 := 0.0; var y1 := 0.0; var y2 := 0.0
+	for i in n:
+		var t := i / 11025.0
+		ph = fmod(ph + hz * (1.0 - 0.32 * minf(1.0, t / 1.2)) / 11025.0, 1.0)
+		var x := ph * 2.0 - 1.0
+		var y := (al * (x - x2) + 2.0 * cos(w) * y1 - (1.0 - al) * y2) / (1.0 + al)
+		x2 = x1; x1 = x; y2 = y1; y1 = y
+		b.encode_s16(i * 2, clampi(int(y * 0.32 * minf(t / 0.25, (1.3 - t) / 1.05) * 32767.0), -32768, 32767))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = 11025
+	s.data = b
+	return s
 
 static func ambient(k: String, vol: float) -> void:   # 一直循環的背景聲（室內的雨聲）
 	ensure()

@@ -1,24 +1,34 @@
 extends SceneTree
-# 自動走完全程：312 醒來 → 搜一個點 → 躺下存檔 → 回主選單按「繼續」→ 3 樓西側逃生梯 → 2 樓主樓梯 → 1 樓 → 西側門 → 結尾畫面 → 回主選單。
-# 用真的遊戲場景：推搖桿走路、按互動鈕開門與上下樓，跟人玩的一樣；只有「往哪走」是程式找路。
-# 用法：godot --headless --fixed-fps 30 --path godot -s tests/walk.gd
+# 自動打完全程：312 醒來 → 搜一個點 → 躺下存檔 → 回主選單按「繼續」→ 站著被咬死 → 從上次躺下的地方繼續 → 拿鐵撬 → 2 樓拿手槍和子彈 → 1 樓 → 西側門 → 結尾畫面 → 回主選單。
+# 用真的遊戲場景：推搖桿走路、按互動鈕開門與上下樓、右搖桿拖開再放手開槍或揮擊，跟人玩的一樣；武器、子彈、藥品都是路上撿的，沒有另外給。只有「往哪走、打誰」是程式決定。
+# 用法：godot --headless --fixed-fps 30 --path godot -s tests/walk.gd   （-- --seed=數字 換一組亂數）
 
 const STEP := 0.1
 var g: Node
 var opened := 0
+var kills := 0
+var frame := 0
+var wait := 0   # 等牠過來等了幾張畫面
+var log: Array = []
 
 func _initialize() -> void: run()
 
 func run() -> void:
+	seed(3)
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--seed="): seed(int(a.substr(7)))
 	Save.remove()
 	change_scene_to_file("res://game/game.tscn")
 	await until(func(): return current_scene != null and current_scene.scene_file_path.ends_with("game.tscn") and not current_scene.busy, 600, "遊戲載入")
 	g = current_scene
 	ok("從 3 樓 312 醒來", g.lv.id == "hotel_3f" and g.me.at.distance_to(g.lv.spawn) < 0.3)
 	await search_and_sleep()
+	await die_once()
+	await grab("電梯門", "crowbar")
 	await go(stair("hotel_2f"))
 	await use("往下：2 樓")
 	await until(func(): return not g.busy and g.lv.id == "hotel_2f", 300, "走到 2 樓")
+	await grab("握著槍的男人", "pistol")
+	await grab("204 衣櫃", "ammo9")
 	await go(stair("hotel_1f"))
 	await use("往下：1 樓")
 	await until(func(): return not g.busy and g.lv.id == "hotel_1f", 300, "走到 1 樓")
@@ -26,7 +36,7 @@ func run() -> void:
 	await until(func(): return g.ui.popup != null, 300, "走出西側門，出現結尾畫面")
 	g.ui.picked.emit(0)
 	await until(func(): return current_scene != null and current_scene.scene_file_path.ends_with("menu.tscn"), 300, "結尾畫面回到主選單")
-	print("走完全程 全部通過（開了 %d 扇門）" % opened)
+	print("走完全程 全部通過（開了 %d 扇門、打倒 %d 隻感染者）" % [opened, kills])
 	quit()
 
 func search_and_sleep() -> void:   # 搜第一個有東西、走得到的點，丟一樣在地上，找床躺下；讀回來要跟躺下時一模一樣
@@ -54,6 +64,71 @@ func search_and_sleep() -> void:   # 搜第一個有東西、走得到的點，�
 	var bad := []
 	for k: String in ["f", "bag", "fl"]: if norm(now[k]) != norm(was[k]): bad.append(k)
 	ok("讀回來：樓層、背包、搜過的點、門、地上的東西都一樣 %s" % str(bad if not bad.is_empty() else ""), bad.is_empty() and g.me.at.distance_to(Vector2(was.me.x, was.me.z)) < 0.05)
+
+func die_once() -> void:   # 走到感染者面前站著不動：會被咬死，出現死亡畫面，按「繼續」回到躺下的地方
+	var was: Dictionary = Save.read()
+	var f: Foe
+	for x: Foe in g.lv.foes: if f == null or x.at.distance_to(g.me.at) < f.at.distance_to(g.me.at): f = x
+	var w := path(g.lv, g.me.at, f.at + Vector2(0.6, 0))
+	await go(near(g.lv, f.at) if w.is_empty() else w[-1], false)
+	await until(func(): return g.me.vit.dead, 1800, "站著不還手，被感染者咬死")
+	await until(func(): return g.ui.popup != null, 300, "出現死亡畫面")
+	var old := g.get_instance_id()
+	g.ui.picked.emit(0)
+	await until(func(): return current_scene != null and current_scene.get_instance_id() != old and at_scene("game.tscn") and not current_scene.busy, 900, "按「從上次躺下的地方繼續」，重新載入")
+	g = current_scene
+	ok("死後回到躺下的地方：位置、生命、背包、感染者都和存檔一樣", not g.me.vit.dead and g.me.at.distance_to(Vector2(was.me.x, was.me.z)) < 0.05 and norm(g.pack().me.vit) == norm(was.me.vit) and norm(g.loot.bag.pack()) == norm(was.bag) and g.lv.foes.all(func(x): return not x.dead) and Mats.door != null)
+
+func grab(spot: String, id: String) -> void:   # 走過去搜，拿到以後裝備起來
+	var s: Dictionary
+	for o in g.lv.spots: if o.name == spot: s = o
+	await go(near(g.lv, s.from))
+	await use("搜索：" + s.name)
+	await until(func(): return g.ui.popup != null and g.loot.bag.count(id) > 0, 240, "搜索「%s」，拿到%s" % [spot, Items.title(id)])
+	g.ui.picked.emit(-1)
+	if Items.gun(id) or Items.melee.has(id): g.loot.equip(id)
+
+func stick(v: Vector2, k := 1.0) -> Vector2: return Vector2(v.x - v.y, v.x + v.y).normalized() * Pad.R * k   # 世界方向換回搖桿方向（Pad.to_world 的反函數）
+
+# 看到追過來的就停下來打：有子彈就瞄準開槍，貼近或沒子彈就近戰，被抱住就左右甩。回傳這張畫面是不是在打
+func fight() -> bool:
+	frame += 1
+	var me: Player = g.me
+	var a := me.arms
+	kills = 0
+	for l: Level in g.levels.values(): for f in l.foes: if f.dead: kills += 1
+	if g.ui.popup: g.ui.picked.emit(-1)   # 第一次看到感染者的說明卡
+	if me.vit.dead:
+		ok("%s 被打死了：%s" % [g.lv.d.name, log], false)
+		await create_timer(99).timeout
+	if me.vit.grab > 0.0:
+		g.pad.r = {}
+		g.pad.l = {"id": 9, "o": Vector2.ZERO, "d": Vector2(Pad.R if frame / 6 % 2 == 0 else -Pad.R, 0)}
+		return true
+	var foe: Foe
+	wait = maxi(0, wait - 1)
+	for f: Foe in g.lv.foes: if not f.dead and f.seen and f.clear and wait < 300 and (f.state == "chase" or a.mag() > 0) and f.at.distance_to(me.at) < (5.0 if a.mag() > 0 else 2.2) and (foe == null or f.at.distance_to(me.at) < foe.at.distance_to(me.at)): foe = f
+	if foe == null:
+		g.pad.r = {}
+		if me.vit.busy(): return true
+		for id: String in ["bandage"] if me.vit.bleeding else ["med", "bandage"] if me.vit.hp < 110 else []:
+			if g.loot.bag.count(id) > 0:
+				me.vit.use(id)
+				return true
+		if a.mag() < 6 and not a.w().is_empty() and g.loot.bag.count(a.w().ammo) > 0 and a.rel <= 0.0: a.reload()
+		return a.rel > 0.0
+	g.pad.l = {}
+	wait = 600 if wait >= 298 else wait + 2   # 10 秒都過不來（隔著東西）：不等了，繼續走
+	var d := foe.at.distance_to(me.at)
+	var gun: bool = g.loot.bag.firearm != "" and a.mag() > 0
+	if (g.loot.bag.hand == "gun") != gun and g.loot.bag.firearm != "" and a.swap <= 0.0: g.tap("swap")
+	g.pad.r = {"id": 8, "o": Vector2(600, 200), "d": stick(foe.at - me.at)}
+	if gun and a.tgt == foe and (a.t >= a.full(a.w()) or d < 1.0) or not gun and d - Foe.RADIUS < a.m().reach:
+		g.pad.r = {}
+		g.shoot_or_not(me.at.direction_to(foe.at), true)
+		wait = 0
+		if log.is_empty() or log[-1] != foe.hp: log.append(foe.hp)
+	return true
 
 func norm(v: Variant) -> String: return JSON.stringify(JSON.parse_string(JSON.stringify(v)))
 func at_scene(f: String) -> bool: return current_scene != null and current_scene.scene_file_path.ends_with(f)
@@ -115,12 +190,16 @@ func path(lv: Level, from: Vector2, to: Vector2) -> Array[Vector2]:   # 沒上�
 		end = prev[end]
 	return out
 
-func go(to: Vector2) -> void:
+func go(to: Vector2, war := true) -> void:
 	var w := path(g.lv, g.me.at, to)
 	if w.is_empty(): ok("%s 找得到路" % g.lv.d.name, false)
 	var i := 0
 	var stuck := 0
 	while i < w.size() and not g.busy:
+		if war and await fight():
+			await process_frame
+			continue
+		if not war and (g.me.vit.busy() or g.me.vit.dead): break
 		while i < w.size() - 1 and g.me.at.distance_to(w[i]) < 0.18: i += 1
 		if i == w.size() - 1 and g.me.at.distance_to(w[i]) < 0.12: break
 		for a: Dictionary in g.acts:   # 路上有關著的門就開
@@ -129,8 +208,7 @@ func go(to: Vector2) -> void:
 				opened += 1
 				break
 		var v: Vector2 = w[i] - g.me.at
-		var s := Vector2(v.x - v.y, v.x + v.y).normalized() * Pad.R * 0.85   # 世界方向換回搖桿方向（Pad.to_world 的反函數）
-		g.pad.l = {"id": 9, "o": Vector2.ZERO, "d": s}
+		g.pad.l = {"id": 9, "o": Vector2.ZERO, "d": stick(v, 0.85)}
 		var was: Vector2 = g.me.at
 		await process_frame
 		if not is_instance_valid(g): return

@@ -8,7 +8,9 @@
 | `game/game.gd` | 遊戲主場景：每張畫面的流程、互動、換樓層 |
 | `game/level.gd` | 一層樓：模型、門窗、碰撞、視線（規則照舊版 `main.js`、`world.js`） |
 | `game/fog.gd`、`view.gd`、`mats.gd` | 迷霧；子視窗、鏡頭、燈、後製；共用材質 |
-| `game/player.gd`、`rig.gd` | 麥琪的移動與體力；骨架與動作 |
+| `game/player.gd`、`vitals.gd`、`arms.gd` | 麥琪的移動與體力；生命、流血、感染、重傷、用藥、被抱住、死亡；手上的武器（瞄準、開槍、裝填、近戰） |
+| `game/foe.gd`、`battle.gd` | 感染者（看、聽、追、咬、撲抱、嘶吼、撞門）；打鬥結算：誰打中誰、扣多少、門窗破了沒、聲音傳多遠都集中在 `battle.gd`（之後連線由房主呼叫） |
+| `game/fx.gd`、`rig.gd` | 彈道、火光、血跡、血條、瞄準線、感知箭頭；骨架與動作（麥琪和感染者共用） |
 | `game/items.gd`、`bag.gd` | 道具資料表（轉檔時讀舊版 `src/gear.js`，不另外抄）；背包與裝備的規則，不碰畫面 |
 | `game/loot.gd`、`drop.gd` | 搜索、撿、丟、互換的結算；地上的東西。樓層狀態只透過 `level.gd` 的 `mark_spot`、`ground_add`、`ground_remove` 改（之後連線由房主呼叫） |
 | `game/save.gd` | 存檔：躺下那一刻存一份；加新欄位時讀的地方要給預設值 |
@@ -25,7 +27,8 @@
 node godot/tools/pack/bake.cjs               # 素材轉檔，沒變就跳過（先在根目錄 npm ci）
 godot --headless --path godot --import
 xvfb-run -a -s "-screen 0 1600x740x24" godot --rendering-driver opengl3 --resolution 1600x740 --path godot res://game/game.tscn -- --at=hotel_2f,14,13.5,0 --open --shot=圖.png
-bash godot/tests/run_all.sh                  # 整套，約 1 分鐘；推上 GitHub 也會自動跑
+bash godot/tests/run_all.sh                  # 整套，約 2 分鐘；推上 GitHub 也會自動跑
+godot --headless --fixed-fps 30 --path godot -s tests/walk.gd -- --seed=5   # 換一組亂數，從 312 一路打到 1 樓西側門
 bash godot/tests/visual.sh --update          # 畫面是故意改的，看過新圖再更新基準圖
 ```
 

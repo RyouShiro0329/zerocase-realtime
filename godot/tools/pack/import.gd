@@ -6,12 +6,16 @@ const LOOPS := ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Pistol
 
 func _initialize() -> void:
 	for id: String in ["hotel_3f", "hotel_2f", "hotel_1f"]: floor_scene(id)
-	parts()
+	parts("parts")
+	parts("held")
 	maggie()
+	body("male_a")
+	body("female_b")
 	anims()
-	var it := Resource.new()   # 道具表存成資源檔：json 要改匯出設定才會進內容包，那會動到殼
-	it.set_meta("d", read("items"))
-	keep(it, "items.res")
+	for k: String in ["items", "foes"]:   # 數值表存成資源檔：json 要改匯出設定才會進內容包，那會動到殼
+		var it := Resource.new()
+		it.set_meta("d", read(k))
+		keep(it, k + ".res")
 	print("轉檔完成")
 	quit()
 
@@ -66,7 +70,7 @@ func floor_scene(id: String) -> void:
 	root.name = id
 	var ms: Dictionary = d.mesh
 	d.erase("mesh")
-	for k: String in ["solid", "opq", "hard"]: d[k] = raw(d[k])
+	for k: String in ["solid", "opq", "hard", "lit"]: d[k] = raw(d[k])
 	root.set_meta("floor", d)
 	for k: String in ms:
 		var mi := MeshInstance3D.new()
@@ -75,16 +79,16 @@ func floor_scene(id: String) -> void:
 		root.add_child(mi)
 	pack(root, id + ".scn")
 
-func parts() -> void:
-	var d := read("parts")
+func parts(name: String) -> void:
+	var d := read(name)
 	var root := Node3D.new()
-	root.name = "parts"
+	root.name = name
 	for k: String in d:
 		var mi := MeshInstance3D.new()
 		mi.name = k
 		mi.mesh = mesh(d[k])
 		root.add_child(mi)
-	pack(root, "parts.scn")
+	pack(root, name + ".scn")
 
 # 麥琪：頂點色已乘上遮蔽陰影；貼圖位置、材質種類放在自訂欄位給 hero.gdshader 用（照 src/body.js 的 heroMesh）
 func maggie() -> void:
@@ -127,6 +131,49 @@ func maggie() -> void:
 	m.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 3, 3))   # 動作會讓身體超出原本的範圍
 	m.set_meta("joints", d.joints)
 	keep(m, "maggie.res")
+
+# 感染者：換色在 body.gdshader 做，兩個模型就夠。CUSTOM0＝(明暗, 部位, 血管紋, 胸口血跡)，算法照 src/body.js 的 variantGeo
+func body(name: String) -> void:
+	var d := read(name)
+	var pb := raw(d.position).to_float32_array()
+	var cb := raw(d.color)
+	var part := raw(d.part)
+	var n := part.size()
+	var pos := PackedVector3Array(); pos.resize(n)
+	var nor := PackedVector3Array(); nor.resize(n)
+	var col := PackedColorArray(); col.resize(n)
+	var lum := PackedFloat32Array(); lum.resize(n)
+	var mean := {}
+	var cnt := {}
+	for i in n:
+		pos[i] = Vector3(pb[i * 3], pb[i * 3 + 1], pb[i * 3 + 2])
+		col[i] = Color8(cb[i * 3], cb[i * 3 + 1], cb[i * 3 + 2])
+		var l := col[i].srgb_to_linear()
+		lum[i] = (l.r + l.g + l.b) / 3.0
+		mean[part[i]] = mean.get(part[i], 0.0) + lum[i]
+		cnt[part[i]] = cnt.get(part[i], 0) + 1
+	var xb := raw(d.index)
+	var idx := PackedInt32Array(); idx.resize(xb.size() / 2)
+	for i in idx.size(): idx[i] = xb.decode_u16(i * 2)
+	for i in range(0, idx.size(), 3):   # 模型檔沒有附法線：照三角形面積加權平均
+		var f := (pos[idx[i + 1]] - pos[idx[i]]).cross(pos[idx[i + 2]] - pos[idx[i]])
+		for k in 3: nor[idx[i + k]] += f
+	var c0 := PackedFloat32Array(); c0.resize(n * 4)
+	var J: Dictionary = d.joints
+	for i in n:
+		nor[i] = nor[i].normalized()
+		var h := sin(i * 12.9898) * 43758.5453
+		c0[i * 4] = lum[i] / maxf(mean[part[i]] / cnt[part[i]], 1e-4)
+		c0[i * 4 + 1] = part[i]
+		c0[i * 4 + 2] = 1.0 if part[i] == 0 and h - floorf(h) > 0.8 else 0.0
+		c0[i * 4 + 3] = 1.0 if part[i] == 1 and pos[i].z > 0.04 and pos[i].y > J.spine_02[1] - 0.02 and pos[i].y < J.spine_03[1] + 0.2 and absf(pos[i].x) < 0.1 else 0.0
+	var w := PackedFloat32Array(); w.resize(n * 4)
+	var wb := raw(d.skinWeight)
+	for i in n * 4: w[i] = wb[i] / 255.0
+	var m := build(pos, nor, col, idx, {Mesh.ARRAY_CUSTOM0: c0, Mesh.ARRAY_BONES: PackedInt32Array(Array(raw(d.skinIndex))), Mesh.ARRAY_WEIGHTS: w}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	m.custom_aabb = AABB(Vector3(-2, -0.5, -2), Vector3(4, 3, 4))
+	m.set_meta("joints", J)
+	keep(m, name + ".res")
 
 # 動作只管轉動（和骨盆的位置）：骨頭的縮放、長度由每個人物自己設
 func anims() -> void:

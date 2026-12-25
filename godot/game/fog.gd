@@ -66,7 +66,9 @@ func unpack(s: String) -> void:
 	if s != "" and img.load_png_from_buffer(Marshalls.base64_to_raw(s)) == OK and img.get_size() == seen.size: mats[2].set_shader_parameter("u_load", ImageTexture.create_from_image(img))
 
 # 程式要問「現在看得到這一點嗎」時用（亮光、敵人、互動）；跟貼圖同一套規則
-static func can_see(lv: Level, me: Vector2, dir: Vector2, p: Vector2) -> bool:
+static func can_see(lv: Level, me: Vector2, dir: Vector2, p: Vector2) -> bool: return in_view(me, dir, p) and lv.los(me, p)
+
+static func in_view(me: Vector2, dir: Vector2, p: Vector2) -> bool:   # 只看距離與角度，不管有沒有遮擋
 	var v := p - me
 	var l := v.length()
-	return l <= FAR and (l <= NEAR or v.dot(dir) >= l * CONE) and lv.los(me, p)
+	return l <= FAR and (l <= NEAR or v.dot(dir) >= l * CONE)

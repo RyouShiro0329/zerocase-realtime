@@ -17,6 +17,7 @@ var moon := DirectionalLight3D.new()
 var post: ShaderMaterial
 var target := Vector2.ZERO
 var pix := 1
+var hurt := 0.0
 
 func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -106,11 +107,16 @@ func sky(day: float) -> void:
 
 func snap(p: Vector2) -> void: target = p
 
-func tick(dt: float, me: Player, lv: Level) -> void:
-	target = target.lerp(me.at + me.dir * (1.6 if me.aiming else 0.8), minf(1.0, dt * 4.0))
+func tick(dt: float, me: Player, lv: Level, shake := 0.0) -> void:
+	var a := me.arms   # 瞄準時鏡頭往前看；鎖定的目標很近就不用看那麼遠
+	var far := 0.8 if not a.on else minf(1.6, a.tgt.at.distance_to(me.at) * 0.4) if a.tgt else 1.6
+	target = target.lerp(me.at + me.dir * far, minf(1.0, dt * 4.0))
 	cam.position = Vector3(target.x, 0, target.y) + CAMDIR * DIST
+	if shake > 0.01: cam.position += Vector3(randf() - 0.5, 0, randf() - 0.5) * shake
+	hurt += dt
+	post.set_shader_parameter("u_hurt", me.vit.hurt_t / 0.6 + (0.35 + 0.15 * sin(hurt * 4.0) if me.vit.hp < 60 else 0.0))
 	Mats.put("u_me", me.at)
-	flash.visible = me.light
+	flash.visible = me.light and not me.vit.dead
 	# 手電筒貼著牆時光源往後退，不然會伸進牆裡、整片變黑（照 main.js 的 flashAt）
 	var o := flash_back(me, lv)
 	flash.position = Vector3(me.at.x + me.dir.x * o, 0.78, me.at.y + me.dir.y * o)

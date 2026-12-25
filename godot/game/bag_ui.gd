@@ -74,10 +74,15 @@ func refresh() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	side.add_child(row)
+	if Vitals.HEAL.has(id): row.add_child(Ui.button(Vitals.HEAL[id].label, use.bind(id), 15))
 	if bag.equipped(id): row.add_child(Ui.button("收起", act.bind(loot.unequip.bind(id)), 15))
 	else:
 		if Items.gun(id) or Items.melee.has(id): row.add_child(Ui.button("裝備", act.bind(loot.equip.bind(id)), 15))
 		row.add_child(Ui.button("丟在地上", act.bind(loot.drop.bind(it)), 15))
+
+func use(id: String) -> void:   # 用藥：關掉背包、停下來處理
+	loot.job = {}
+	if loot.me.vit.use(id): close()
 
 func act(cb: Callable) -> void:
 	cb.call()

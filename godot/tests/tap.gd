@@ -1,5 +1,5 @@
 extends SceneTree
-# 用模擬的手指從開機場景一路點過去：更新提示按「更新」→ 選單 → 進旅館 → 左手推搖桿走路、右手同時按手電 → 暫停 → 回選單。
+# 用模擬的手指從開機場景一路點過去：更新提示按「更新」→ 選單 → 進旅館 → 左手推搖桿走路、右手同時按手電 → 背包、撿東西 → 右手瞄準開槍、裝填、切換、用藥 → 暫停 → 回選單。
 # 擋的是「看得到、點不到」（鋪滿畫面的介面節點把觸控吃掉）與「第二根手指按不到」。
 # 用法：xvfb-run godot --rendering-driver opengl3 --path godot -s tests/tap.gd -- --site=假網站資料夾 --update-base=http://127.0.0.1:埠/
 # 內容包在這裡現做（只換掉 build_info.json），用臨時鑰匙。
@@ -52,6 +52,7 @@ func run() -> void:
 	ok("左手推搖桿，麥琪會走", g.me.at.distance_to(from) > 0.02)
 	ok("左手推著搖桿時，右手按得到手電", not g.me.light)
 	await bag_and_pick(g)
+	await guns_and_wounds(g)
 	touch(0, pad_button("menu"), true)
 	touch(0, pad_button("menu"), false)
 	await tap("回主選單")
@@ -92,6 +93,68 @@ func bag_and_pick(g: Node) -> void:
 	await tap("關閉")
 	await expect("撿東西頁關得掉", func(): return not p.visible)
 	for i in 3: await process_frame
+
+func guns_and_wounds(g: Node) -> void:
+	var l: Loot = g.loot
+	var a: Arms = g.me.arms
+	l.bag.add("pistol", 1)
+	l.bag.set_gun("pistol", 2, [100, 100, "", false, {}])
+	press(pad_button("bag"))
+	for i in 4: await process_frame
+	press(g.bag_ui.grid.global_position + Vector2(30, 30))
+	await tap("裝備")
+	await tap("關閉")
+	await expect("背包裡按「裝備」，手槍拿到手上", func(): return a.w() == Items.wpn.pistol and l.bag.hand == "gun" and a.swap <= 0.0 and not g.pad.locked)
+	var size: Vector2 = root.get_visible_rect().size
+	var left := size * Vector2(0.2, 0.6)
+	var right := size * Vector2(0.62, 0.45)
+	touch(0, left, true)
+	drag(0, left + Vector2(0, -50))
+	touch(1, right, true)
+	drag(1, right + Vector2(50, 10))
+	for i in 10: await process_frame
+	ok("左手走路、右手拖開：一邊走一邊瞄準", a.on and g.me.speed > 0.0)
+	touch(0, left, false)
+	for i in 10: await process_frame
+	touch(1, right + Vector2(50, 10), false)
+	await expect("右手放開就開槍", func(): return a.mag() == 1)
+	for i in 30: await process_frame
+	touch(1, right, true)
+	drag(1, right + Vector2(12, 0))
+	for i in 5: await process_frame
+	touch(1, right + Vector2(12, 0), false)
+	for i in 10: await process_frame
+	ok("拖不夠遠就放開：取消，不會開槍", a.mag() == 1 and not a.on)
+	l.bag.add("ammo9", 20)
+	for i in 3: await process_frame
+	press(pad_button("rel"))
+	await expect("「裝填」：子彈補滿", func(): return a.mag() == 15 and l.bag.count("ammo9") == 6)
+	press(pad_button("swap"))
+	await expect("「切換」：換成拳頭", func(): return l.bag.hand == "melee" and a.swap <= 0.0)
+	touch(1, right, true)
+	drag(1, right + Vector2(50, 0))
+	for i in 5: await process_frame
+	touch(1, right + Vector2(50, 0), false)
+	await expect("近戰也是右手放開就揮", func(): return a.punch_t > 0.0)
+	l.bag.items.clear()
+	l.bag.add("bandage", 1)
+	g.me.vit.start_bleed()
+	press(pad_button("bag"))
+	for i in 4: await process_frame
+	press(g.bag_ui.grid.global_position + Vector2(30, 30))
+	await tap(Vitals.HEAL.bandage.label)
+	await expect("背包裡按繃帶，止住了血", func(): return not g.me.vit.bleeding and l.bag.count("bandage") == 0)
+	var f: Foe = g.lv.foes[0]
+	f.at = g.me.at + Vector2(0.9, 0)
+	f.stag = 99.0
+	g.me.dir = Vector2.RIGHT
+	await expect("第一次看到感染者，右上角跳出說明卡", func(): return g.met and g.ui.met != null)
+	for i in 3: await process_frame
+	press(g.ui.met.get_global_rect().get_center())
+	await expect("說明卡點得開，看得到招式", func(): return g.ui.popup != null and find_text(g.ui.popup, "撲抱"))
+	await tap("關閉")
+	await expect("招式說明關得掉", func(): return g.ui.popup == null)
+	f.at = Vector2(1, 1)
 
 func press(pos: Vector2) -> void:
 	touch(0, pos, true)

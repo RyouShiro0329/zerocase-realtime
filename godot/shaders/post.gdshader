@@ -7,6 +7,7 @@ uniform sampler2D scr : hint_screen_texture, filter_nearest, repeat_disable;
 uniform sampler2D dep : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float u_exp = 1.35;
 uniform float u_range = 24.0;   // 鏡頭的遠近距離差（格）
+uniform float u_hurt = 0.0;   // 剛被打中、快死的時候：畫面邊緣發紅
 uniform vec2 u_res = vec2(640.0, 360.0);
 float dz(vec2 uv, vec2 o) { return (1.0 - texture(dep, uv + o / u_res).x) * u_range; }   // 深度是反過來存的（近 1、遠 0）；正交鏡頭的深度是線性的
 void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
@@ -24,5 +25,6 @@ void fragment() {
 	vec3 col = aces(c * u_exp); col *= 1.0 - ink; col += col * lit * 0.45;
 	float y = dot(col, vec3(0.3, 0.59, 0.11)); vec3 mem = mix(vec3(y), col, 0.55) * 0.3 * vec3(0.9, 0.95, 1.05);   // 看過、現在看不到的地方：暗、偏灰藍
 	col = rich(mix(mem * smoothstep(0.04, 0.3, f), col, smoothstep(0.45, 0.95, f)));
-	ALBEDO = store(grade(vignette(col, uv), FRAGCOORD.xy));
+	col = vignette(col, uv); float q = length(uv - 0.5); col = mix(col, col * vec3(1.0, 0.35, 0.3) + vec3(0.25, 0.0, 0.0) * q, u_hurt * smoothstep(0.2, 0.7, q));
+	ALBEDO = store(grade(col, FRAGCOORD.xy));
 }

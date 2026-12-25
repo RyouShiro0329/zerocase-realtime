@@ -12,6 +12,9 @@ static var door: ShaderMaterial
 static var glass: ShaderMaterial
 static var mark: ShaderMaterial
 static var grounds := {}
+static var gun: ShaderMaterial
+static var spot: ShaderMaterial      # 地上的血跡、碎玻璃
+static var bodies := {}      # 感染者的衣服配色 → 材質
 static var shared := {}      # put() 設過的值：之後才建立的材質也要套用
 
 static func make(shader: String, params := {}, priority := 0, next: Material = null) -> ShaderMaterial:
@@ -34,11 +37,17 @@ static func ensure() -> void:
 	paper = make("wall", {"u_paper": true}, 0, ghost({"u_paper": true}))
 	door = make("wall", {}, 0, ghost({"u_door": true, "u_k": 1.75}))
 	glass = make("overlay", {"u_col": Color(0.3, 0.38, 0.45, 0.14)}, 105, ghost({"u_k": 0.4, "u_tint": Vector3(0.62, 0.77, 0.83)}))
+	gun = make("solid")
+	spot = make("mark", {"u_tex": load("res://pack/marks.png")})
 	mark = make("overlay", {"u_col": Color(0.72, 0.6, 0.41, 0.4), "u_mark": true}, 112)
 
 static func ground(id: String) -> ShaderMaterial:
 	if not grounds.has(id): grounds[id] = make("ground", {"u_tex": load("res://pack/%s.webp" % id)})
 	return grounds[id]
+
+static func body(dress: Array) -> ShaderMaterial:   # [上衣, 褲子] 的顏色
+	if not bodies.has(dress): bodies[dress] = make("body", {"u_shirt": Color.hex(int(dress[0]) << 8 | 0xff), "u_pants": Color.hex(int(dress[1]) << 8 | 0xff)})
+	return bodies[dress]
 
 static func put(k: String, v: Variant) -> void:
 	shared[k] = v
@@ -47,5 +56,6 @@ static func put(k: String, v: Variant) -> void:
 static func reset() -> void:   # 離開遊戲場景：亮光、樓層的材質不留著
 	all.clear()
 	grounds.clear()
+	bodies.clear()
 	shared.clear()
 	solid = null

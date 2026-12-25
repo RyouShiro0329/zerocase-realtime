@@ -7,12 +7,25 @@ const FLOORS = ['hotel_3f', 'hotel_2f', 'hotel_1f'], PARTS = ['doorframe', 'door
 const COPY = { 'assets/models/maggie-cloth.webp': 'maggie-cloth.webp', 'assets/models/maggie-face.webp': 'maggie-face.webp', 'assets/fonts/zc-kai.woff2': 'zc-kai.woff2', 'assets/fonts/zc-latin.woff2': 'zc-latin.woff2', 'assets/ui/cover.webp': 'cover.webp' };
 // 音效：用到哪些就帶哪些（名稱 → assets/sfx/ 的檔案；多個檔案輪流播）
 const SFX = ['step', 'step_hard', 'stairs', 'door_open', 'door_close', 'door_locked', 'chain', 'rain_in', 'switch_on', 'switch_off', 'click', 'thunder',
-  'rummage', 'search_bag', 'search_cloth', 'search_paper', 'search_metal', 'search_bottle', 'search_box', 'pickup', 'equip', 'zipper', 'iron_hit'];
+  'rummage', 'search_bag', 'search_cloth', 'search_paper', 'search_metal', 'search_bottle', 'search_box', 'pickup', 'equip', 'zipper', 'iron_hit',
+  'm70_fire', 'm70_bolt', 'casing', 'casing9', 'pistol_fire', 'pistol_reload', 'mp5_fire', 'mp5_reload', 'fal_fire', 'fal_reload', 'm500_fire', 'm500_reload', 'sg_fire', 'sg_pump', 'sg_shell', 'dryfire',
+  'fist', 'stab', 'axe', 'whoosh', 'claw', 'bite', 'flesh', 'headshot', 'zstep', 'roar', 'thud', 'heal', 'bandage', 'pills', 'blister',
+  'glass', 'glass_hit', 'wood_hit', 'door_bang', 'crack', 'jam_crack', 'glassstep'];
 for (const f of fs.readdirSync(P('assets/sfx'))) if (SFX.includes(f.replace(/(_\d+)?\.mp3$/, ''))) COPY['assets/sfx/' + f] = 'sfx/' + f;
+for (const f of ['infected', 'infected_1']) COPY[`assets/enemies/${f}.webp`] = f + '.webp';
 for (const f of fs.readdirSync(P('assets/icons'))) COPY['assets/icons/' + f] = 'icons/' + f;
 // 寫在 main.js 裡的兩張小表（搜到東西時的叫法、翻找聲音）：直接從原始碼讀，找不到就停
 const MAIN = fs.readFileSync(P('src/main.js'), 'utf8'), table = n => { const m = MAIN.match(new RegExp(`^const ${n} = (\\{.*\\});$`, 'm')); if (!m) throw new Error(`src/main.js 裡找不到 ${n}`); return eval('(' + m[1] + ')'); };
-const inputs = ['src/main.js', 'src/gear.js', 'src/stats.js', 'src/jam.js', 'src/gamedata.json', 'src/sounds.json', 'src/world.js', 'src/glint.js', 'data/furn.json', 'data/floors.json', 'assets/models/mh-maggie.json', 'assets/models/quaternius-ual-anims.glb', 'package.json', ...Object.keys(COPY), ...['entry.js', 'bake.cjs', 'import.gd'].map(f => 'godot/tools/pack/' + f)];
+// 感染者撞門、門的耐打程度、槍的樣子與拿法：舊版沒有匯出，一樣從原始碼讀
+const cut = (file, n) => { const m = fs.readFileSync(P(file), 'utf8').match(new RegExp(`^const ${n} = (\\{[\\s\\S]*?\\});(?:   //.*)?$`, 'm')); if (!m) throw new Error(`${file} 裡找不到 ${n}`); return m[1]; };
+const STEEL = 0x1e1e22, WOOD = 0x5a3a22, POLY = 0x141416, DARK = 0x0c0c0e, GUNS = eval('(' + cut('src/body.js', 'GUNS') + ')');
+// 近戰武器：舊版沒有做模型（手上看不到），這裡照實物的樣子用同一種寫法做
+const BLADES = {
+  crowbar: { parts: [['b', .024, .024, .62, 0, 0, .2, 0x5a1c16], ['b', .024, .075, .024, 0, -.03, .51, 0x5a1c16], ['b', .03, .012, .07, 0, -.066, .535, STEEL], ['b', .032, .012, .06, 0, .008, -.13, STEEL, .3]] },
+  fireaxe: { parts: [['b', .026, .034, .8, 0, 0, .24, WOOD], ['b', .034, .06, .07, 0, 0, .6, STEEL], ['b', .016, .15, .13, 0, -.1, .6, 0x7a1a14], ['b', .012, .02, .15, 0, -.18, .6, 0xa8a8ac], ['b', .02, .09, .03, 0, .07, .6, 0x7a1a14]] },
+  fieldKnife: { parts: [['b', .024, .03, .11, 0, 0, 0, DARK], ['b', .05, .036, .012, 0, 0, .06, STEEL], ['b', .005, .03, .17, 0, 0, .15, 0x9a9aa0]] },
+};
+const inputs = ['src/main.js', 'src/gear.js', 'src/stats.js', 'src/jam.js', 'src/gamedata.json', 'src/sounds.json', 'src/world.js', 'src/glint.js', 'src/enemies.js', 'src/body.js', 'src/sense.js', 'data/furn.json', 'data/floors.json', 'assets/models/mh-maggie.json', 'assets/models/mh-male_a.json', 'assets/models/mh-female_b.json', 'assets/models/quaternius-ual-anims.glb', 'package.json', ...Object.keys(COPY), ...['entry.js', 'bake.cjs', 'import.gd'].map(f => 'godot/tools/pack/' + f)];
 const h = crypto.createHash('sha256'); for (const f of inputs) h.update(f).update(fs.readFileSync(P(f)));
 const stamp = h.digest('hex').slice(0, 16), SF = path.join(OUT, 'stamp.txt');
 if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF, 'utf8') === stamp) { console.log('素材沒有變，不用重做'); process.exit(0); }
@@ -30,8 +43,12 @@ if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF
   }
   fs.writeFileSync(path.join(RAW, 'parts.json'), JSON.stringify(await pg.evaluate(n => window.bakeParts(n), PARTS)));
   const items = await pg.evaluate(() => window.bakeItems()); items.found = table('RW'); items.sound = table('SRCH_SND'); fs.writeFileSync(path.join(RAW, 'items.json'), JSON.stringify(items)); console.log(`道具 ${Object.keys(items.items).length} 種、槍 ${Object.keys(items.wpn).length} 把`);
+  const foes = await pg.evaluate(() => window.bakeFoes()); foes.bash = eval('(' + cut('src/enemies.js', 'BASH') + ')').infected; foes.door = eval('(' + cut('src/enemies.js', 'DOOR_HP') + ')'); foes.tough = eval('(' + cut('src/enemies.js', 'TOUGH') + ')');
+  foes.guns = Object.fromEntries(Object.entries(GUNS).map(([k, g]) => [k, { fore: g.fore, short: !!g.short }])); foes.hold = eval('(' + cut('src/body.js', 'HOLD') + ')'); fs.writeFileSync(path.join(RAW, 'foes.json'), JSON.stringify(foes));
+  fs.writeFileSync(path.join(RAW, 'held.json'), JSON.stringify(await pg.evaluate(d => window.bakeHeld(d), { ...GUNS, ...BLADES })));
+  fs.writeFileSync(path.join(OUT, 'marks.png'), Buffer.from((await pg.evaluate(() => window.bakeMarks())).split(',')[1], 'base64'));
   await b.close(); if (errs.length) throw new Error('瀏覽器裡有錯誤：' + errs.join('\n'));
-  fs.copyFileSync(P('assets/models/mh-maggie.json'), path.join(RAW, 'maggie.json'));
+  for (const n of ['maggie', 'male_a', 'female_b']) fs.copyFileSync(P(`assets/models/mh-${n}.json`), path.join(RAW, n + '.json'));
   for (const [a, d] of Object.entries(COPY)) fs.copyFileSync(P(a), path.join(OUT, d));
   // 動作檔沒有宣告「這些骨頭是一副骨架」，Godot 會當成一般節點：補一筆 skin
   const glb = fs.readFileSync(P('assets/models/quaternius-ual-anims.glb')), n = glb.readUInt32LE(12), j = JSON.parse(glb.subarray(20, 20 + n)), root = j.nodes.findIndex(x => x.name === 'root'), joints = []; (function walk(i) { joints.push(i); (j.nodes[i].children || []).forEach(walk); })(root);

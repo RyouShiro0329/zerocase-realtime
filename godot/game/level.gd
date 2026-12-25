@@ -24,7 +24,10 @@ var occ: PackedByteArray
 var occ_tex: ImageTexture
 var fog: Fog
 var ground: Array[Dictionary] = []          # 地上的東西：{gid, id, n, mag, at, st, node}
-var glass := {}                             # 有玻璃的格子：看得穿，但手伸不過去
+var panes := {}                             # 格子編號 → 窗玻璃 {i, c, at, hp, broken, node}：打得破；沒破之前手伸不過去
+var foes: Array[Foe] = []
+var marks: Array[MeshInstance3D] = []       # 地上的血跡、碎玻璃（fx.gd 放的，不存檔）
+var nav := AStarGrid2D.new()                # 感染者找路用：關著的門當成走得過去（到了再撞），又鎖又打不破的才算牆
 static var gid := 1
 
 func _init(floor_id: String) -> void:
@@ -54,8 +57,10 @@ func _init(floor_id: String) -> void:
 	build_windows()
 	build_objects()
 	build_occ()
+	build_nav()
 	fog = Fog.new(self)
 	add_child(fog)
+	for o: Dictionary in d.objects: if o.kind == "enemy": foe_add(Foe.new(Vector2(o.x - 0.5, o.y - 0.5), o.get("name", "")))
 
 func cell(x: int, y: int) -> int: return y * W + x
 func inb(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < W and y < H
@@ -166,7 +171,7 @@ func reachable(a: Vector2, b: Vector2) -> bool:   # 手伸得到嗎：看得到�
 	for i in range(1, n):
 		var p := a.lerp(b, float(i) / n)
 		var c := cell(floori(p.x), floori(p.y))
-		var q: PackedFloat32Array = walls[c] if glass.has(c) else door_at[c].wall if door_at.has(c) and not door_at[c].open else PackedFloat32Array()
+		var q: PackedFloat32Array = walls[c] if panes.has(c) and not panes[c].broken else door_at[c].wall if door_at.has(c) and not door_at[c].open else PackedFloat32Array()
 		for k in range(0, q.size(), 4): if p.x > q[k] and p.x < q[k + 2] and p.y > q[k + 1] and p.y < q[k + 3]: return false
 	return true
 
@@ -203,7 +208,8 @@ static func block(size: Vector3, col: Color) -> ArrayMesh:   # 帶頂點色的�
 func build_doors() -> void:
 	for q: Dictionary in d.doors:
 		var ob: Dictionary = d.objects[int(q.o)]
-		var o := {"i": doors.size(), "ob": ob, "x": int(q.x), "y": int(q.y), "at": Vector2(q.x + 0.5, q.y + 0.5), "wall": PackedFloat32Array(q.wall), "open": ob.get("state", "") == "open", "locked": ob.get("locked", false), "look": q.look, "name": ob.get("name", "門"), "a": 0.0}
+		var o := {"i": doors.size(), "ob": ob, "x": int(q.x), "y": int(q.y), "at": Vector2(q.x + 0.5, q.y + 0.5), "wall": PackedFloat32Array(q.wall), "open": ob.get("state", "") == "open", "locked": ob.get("locked", false), "look": q.look, "name": ob.get("name", "門"), "a": 0.0,
+			"tough": ob.get("tough", ""), "glass": q.look == "auto", "hp": -1.0, "broken": false, "cracked": false, "shake": 0.0, "warned": false, "told": -99.0}
 		var nr: Array = ob.get("near", [])   # 門前面有大東西擋著時，站在這一點附近就能查看
 		o.near = Vector2(nr[0], nr[1]) if nr.size() == 2 else o.at
 		o.a = 1.0 if o.open else 0.0
@@ -213,6 +219,7 @@ func build_doors() -> void:
 		g.position = Vector3(o.at.x, 0, o.at.y)
 		if not q.horiz: g.rotation.y = PI / 2
 		add_child(g)
+		o.g = g
 		var pivot := Node3D.new()
 		g.add_child(pivot)
 		o.pivot = pivot
@@ -266,9 +273,97 @@ func set_door(o: Dictionary, open: bool) -> void:
 	o.open = open
 	paint(o.wall, 255 if opaque_door(o) else 0)
 	occ_tex.update(occ_image())
+	nav.set_point_solid(Vector2i(o.x, o.y), shut_for_good(o))
+
+# 打不打得破，看門就知道（docs/DESIGN.md）：鐵門、鐵捲門、裡面頂住的、卡死的都打不破
+static func tough(o: Dictionary) -> bool: return o.look == "shutter" or o.tough != ""
+static func shut_for_good(o: Dictionary) -> bool: return not o.open and o.locked and tough(o)
+
+func break_door(o: Dictionary) -> void:   # 門破掉：從此開著，留下剩在門框上的碎片
+	o.broken = true
+	set_door(o, true)
+	o.a = 1.0
+	o.leaf.visible = false
+	if not o.glass and o.look != "shutter" and o.look != "liftdoor": part("doorwreck", o.g, Mats.door)
+
+func crack_door(o: Dictionary) -> void:   # 裡面頂住的木門：裂得更開，但還是打不開
+	o.cracked = true
+	o.leaf.mesh = parts()["doorjam1"]
+
+func break_pane(p: Dictionary) -> void:
+	p.broken = true
+	p.node.queue_free()
+	var m := part("glassbroken", self, Mats.door)
+	m.position = Vector3(p.c.x, 0, p.c.y)
+	m.rotation.y = p.rot
+
+func shut_door_at(p: Vector2) -> Dictionary:   # 這一格關著的門
+	var o: Dictionary = door_at.get(cell(floori(p.x), floori(p.y)), {})
+	return o if not o.is_empty() and not o.open else {}
+
+func glass_on(a: Vector2, b: Vector2) -> Array[Dictionary]:   # 一條線上還沒破的玻璃（窗戶、關著的玻璃門）：子彈打穿用
+	var out: Array[Dictionary] = []
+	var n := ceili(a.distance_to(b) / 0.1)
+	for i in n + 1:
+		var q := a.lerp(b, float(i) / maxi(1, n))
+		var c := cell(floori(q.x), floori(q.y))
+		var o: Dictionary = panes[c] if panes.has(c) and not panes[c].broken else door_at[c] if door_at.has(c) and door_at[c].glass and not door_at[c].open else {}
+		if not o.is_empty() and not out.any(func(x): return is_same(x, o)): out.append(o)
+	return out
+
+# ---------------- 感染者找路（規則照 main.js 的 astar：8 方向、不切牆角） ----------------
+func build_nav() -> void:
+	nav.region = Rect2i(0, 0, W, H)
+	nav.offset = Vector2(0.5, 0.5)
+	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	nav.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	nav.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	nav.update()
+	for i in W * H: if d.solid[i] == 1 and not door_at.has(i): nav.set_point_solid(Vector2i(i % W, i / W))
+	for o in doors: nav.set_point_solid(Vector2i(o.x, o.y), shut_for_good(o))
+
+func nav_solid(x: int, y: int) -> bool: return not inb(x, y) or nav.is_point_solid(Vector2i(x, y))
+
+func route(a: Vector2, b: Vector2) -> PackedVector2Array:   # 不含起點那一格；找不到路是空的
+	var s := nav_near(a)
+	var t := nav_near(b)
+	if nav_solid(t.x, t.y) or not inb(s.x, s.y): return PackedVector2Array()
+	return nav.get_point_path(s, t).slice(1)
+
+func nav_near(p: Vector2) -> Vector2i:   # 站在算是擋住的格子（貼著家具）：改用旁邊最近的空格
+	var c := Vector2i(p.floor())
+	if not nav_solid(c.x, c.y): return c
+	var best := c
+	var bd := 9.0
+	for v: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var q := c + v
+		var l := (Vector2(q) + Vector2(0.5, 0.5)).distance_to(p)
+		if not nav_solid(q.x, q.y) and l < bd:
+			bd = l
+			best = q
+	return best
+
+func walk_clear(a: Vector2, b: Vector2, r: float) -> bool:   # 用身體寬度檢查一段直線走不走得過去（看得到不代表走得過去）
+	var n := ceili(a.distance_to(b) / 0.15)
+	var t := Vector2i(b.floor())
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / n)
+		for o: Vector2 in [Vector2(r, r), Vector2(r, -r), Vector2(-r, r), Vector2(-r, -r)]:
+			var c := Vector2i((p + o).floor())
+			if c != t and nav_solid(c.x, c.y): return false
+	return true
+
+func lit(p: Vector2) -> bool: return inb(floori(p.x), floori(p.y)) and d.lit[cell(floori(p.x), floori(p.y))] == 1   # 本來就有燈的地方
+
+func foe_add(f: Foe) -> void:
+	foes.append(f)
+	add_child(f)
 
 func tick(dt: float) -> void:
 	for o in doors:
+		if o.shake > 0.0:   # 被撞的門板晃一下
+			o.shake -= dt
+			o.leaf.rotation.z = randf_range(-0.04, 0.04) if o.shake > 0.0 else 0.0
 		var t := 1.0 if o.open else 0.0
 		if absf(o.a - t) < 0.001: continue
 		o.a += (t - o.a) * minf(1.0, dt * 8.0)
@@ -282,8 +377,8 @@ func look(me: Player, dt: float) -> void:   # 亮光、地上的東西：看得�
 # ---------------- 窗玻璃、樓梯、調查點 ----------------
 func build_windows() -> void:
 	for p: Dictionary in d.panes:
-		glass[cell(int(p.x), int(p.y))] = true
 		var mi := MeshInstance3D.new()
+		panes[cell(int(p.x), int(p.y))] = {"i": panes.size(), "c": Vector2(p.x + 0.5, p.y + 0.5), "at": Vector2(p.ix, p.iz), "rot": p.rot, "hp": 12.0, "broken": false, "node": mi}
 		var q := QuadMesh.new()
 		q.size = Vector2(0.94, 1.36 * U)
 		mi.mesh = q
@@ -368,7 +463,10 @@ func ground_remove(i: int) -> Dictionary:   # 拿走。已經不在就回傳空�
 func pack() -> Dictionary:
 	return {
 		"sd": "".join(spots.map(func(s): return "1" if s.done else "0")),
-		"dr": "".join(doors.map(func(o): return "1" if o.open else "0")),
+		"dr": "".join(doors.map(func(o): return "2" if o.broken else "1" if o.open else "3" if o.cracked else "0")),
+		"dh": doors.map(func(o): return roundi(o.hp)),
+		"pn": "".join(panes.values().map(func(p): return "1" if p.broken else "0")),
+		"z": foes.map(func(f): return f.pack()),
 		"gi": ground.map(func(g): return [g.gid, g.id, g.n, g.mag, g.at.x, g.at.y, g.st]),
 		"seen": fog.pack(),
 	}
@@ -377,12 +475,21 @@ func unpack(o: Dictionary) -> void:
 	var sd: String = o.get("sd", "")
 	var dr: String = o.get("dr", "")
 	for i in mini(sd.length(), spots.size()): spots[i].done = sd[i] == "1"
+	var dh: Array = o.get("dh", [])
 	for i in mini(dr.length(), doors.size()):
-		doors[i].open = dr[i] == "1"
-		doors[i].a = 1.0 if doors[i].open else 0.0
-		paint(doors[i].wall, 255 if opaque_door(doors[i]) else 0)
-		pose_door(doors[i])
-	occ_tex.update(occ_image())
+		var q := doors[i]
+		if i < dh.size(): q.hp = float(dh[i])
+		if dr[i] == "2": break_door(q)
+		else: set_door(q, dr[i] == "1")
+		if dr[i] == "3": crack_door(q)
+		q.a = 1.0 if q.open else 0.0
+		pose_door(q)
+	var pn: String = o.get("pn", "")
+	for p: Dictionary in panes.values(): if p.i < pn.length() and pn[p.i] == "1": break_pane(p)
+	if o.has("z"):   # 第 2 段的存檔沒有感染者：照地圖原本的位置生成
+		for f in foes: f.queue_free()
+		foes.clear()
+		for a: Array in o.z: foe_add(Foe.unpack(a))
 	for a: Array in o.get("gi", []):
 		if Items.has(a[1]): ground_add({"gid": int(a[0]), "id": a[1], "n": int(a[2]), "mag": int(a[3]), "at": Vector2(a[4], a[5]), "st": a[6]})
 	fog.unpack(o.get("seen", ""))

@@ -1,28 +1,46 @@
 class_name Rig
 extends Node3D
-# 人物：把模型綁到動作檔的骨架上、播動作（照 src/body.js 的 attachBody、updateBody）。這一段只有空手的麥琪；槍與感染者在第 3 段加。
+# 人物：把模型綁到動作檔的骨架上、播動作，再把手接到槍上（照 src/body.js 的 attachBody、updateBody）。麥琪與感染者共用。
+# 座標：下面說的「模型空間」＝模型原點在腳下、面向 +z、左手在 +x，還沒縮放。
 const BONES := ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r"]   # 模型裡骨頭編號的順序
 const HEIGHT := 1.8
+const SWING := [[Vector3(-0.3, 1.5, 0.12), Vector3(-0.35, 0.85, 0.1)], [Vector3(-0.1, 1.35, 0.42), Vector3(0.1, 0.35, 0.93)], [Vector3(0.08, 1.08, 0.4), Vector3(0.7, -0.4, 0.5)]]   # 揮近戰：舉起、砸中、收勢（位置、方向）
+static var skins := {}           # 模型 → 綁定（同一種模型共用）
+static var held := {}            # 武器 → 模型
+var model: Node3D
 var skel: Skeleton3D
 var ap: AnimationPlayer
+var S: Transform3D               # 骨架 → 模型空間
+var bone := {}                   # 骨頭名稱 → 編號
+var hero := false
 var cur := ""
-var sp := 0.0       # 平順化的速度：走、跑的切換標準不同，速度抖動時動作才不會一直從頭播
+var sp := 0.0                    # 平順化的速度：走、跑的切換標準不同，速度抖動時動作才不會一直從頭播
 var run_f := 0.0
 var run := false
+var phase := 0.0
+var gun := MeshInstance3D.new()
+var gun_id := ""
+var holds := {}                  # 拿槍的位置 → 相對上半身的 Transform3D
+var hold := Transform3D.IDENTITY
+var t := 0.0
 
-func _init() -> void:
-	var model: Node3D = load("res://pack/anims.scn").instantiate()
+func _init(mesh_name := "maggie", dress := []) -> void:
+	hero = mesh_name == "maggie"
+	model = load("res://pack/anims.scn").instantiate()
 	add_child(model)
 	skel = model.find_children("*", "Skeleton3D", true, false)[0]
 	ap = model.find_children("*", "AnimationPlayer", true, false)[0]
-	var s := Transform3D.IDENTITY   # 骨架 → 模型原點
+	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL   # 自己推進：動作播完才接手，不然會被蓋掉；看不到的人也不用算
+	for i in skel.get_bone_count(): bone[skel.get_bone_name(i)] = i
+	S = Transform3D.IDENTITY
 	var nd: Node3D = skel
 	while nd != model:
-		s = nd.transform * s
+		S = nd.transform * S
 		nd = nd.get_parent()
-	var inv := s.affine_inverse()
-	model.scale = Vector3.ONE * HEIGHT * 0.5 / ((s * skel.get_bone_global_rest(skel.find_bone("Head"))).origin.y + 0.24)
-	var mesh: ArrayMesh = load("res://pack/maggie.res")
+	var inv := S.affine_inverse()
+	model.scale = Vector3.ONE * HEIGHT * 0.5 / (rest("Head").y + 0.24)
+	var arm_y := rest("upperarm_l").y
+	var mesh: ArrayMesh = load("res://pack/%s.res" % mesh_name)
 	var joints: Dictionary = mesh.get_meta("joints")
 	for i in skel.get_bone_count():   # 骨架的關節移到這個模型的關節位置（父骨頭一定排在前面）
 		var bn := skel.get_bone_name(i)
@@ -32,16 +50,34 @@ func _init() -> void:
 		r.origin = skel.get_bone_global_rest(skel.get_bone_parent(i)).affine_inverse() * (inv * Vector3(j[0], j[1], j[2]))
 		skel.set_bone_rest(i, r)
 		skel.set_bone_pose_position(i, r.origin)
-	var skin := Skin.new()
-	for bn: String in BONES: skin.add_named_bind(bn, skel.get_bone_global_rest(skel.find_bone(bn)).affine_inverse() * inv)
+	if not skins.has(mesh_name):
+		var skin := Skin.new()
+		for bn: String in BONES: skin.add_named_bind(bn, skel.get_bone_global_rest(bone[bn]).affine_inverse() * inv)
+		skins[mesh_name] = skin
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = Mats.make("hero", {"u_face": load("res://pack/maggie-face.webp"), "u_cloth": load("res://pack/maggie-cloth.webp")})
-	mi.skin = skin
-	mi.layers = View.HERO_LAYER
+	mi.material_override = Mats.make("hero", {"u_face": load("res://pack/maggie-face.webp"), "u_cloth": load("res://pack/maggie-cloth.webp")}) if hero else Mats.body(dress)
+	mi.skin = skins[mesh_name]
 	skel.add_child(mi)
 	mi.skeleton = NodePath("..")
-	ap.play("Idle_Loop")
+	if hero:
+		mi.layers = View.HERO_LAYER
+		gun.layers = View.HERO_LAYER
+		gun.material_override = Mats.gun
+		model.add_child(gun)
+		var back := rigid(S * skel.get_bone_global_rest(bone.spine_03)).affine_inverse()
+		for k: String in Foe.d.hold:
+			var h: Array = Foe.d.hold[k]
+			holds[k] = back * pose(Vector3(h[0][0], h[0][1] + rest("upperarm_l").y - arm_y, h[0][2]), Vector3(h[1][0], h[1][1], h[1][2]))
+		hold = holds.low
+	play("Idle_Loop")
+	ap.advance(0.0)
+
+# ---------------- 小工具 ----------------
+func rest(b: String) -> Vector3: return (S * skel.get_bone_global_rest(bone[b])).origin
+func at(b: String) -> Vector3: return S * skel.get_bone_global_pose(bone[b]).origin   # 關節現在在模型空間的哪裡
+static func rigid(x: Transform3D) -> Transform3D: return Transform3D(x.basis.orthonormalized(), x.origin)
+static func pose(p: Vector3, d: Vector3) -> Transform3D: return Transform3D(Basis(Quaternion(Vector3.BACK, d.normalized())), p)
 
 func play(anim: String, k := 1.0) -> void:
 	if cur != anim:
@@ -49,12 +85,103 @@ func play(anim: String, k := 1.0) -> void:
 		ap.play(anim, 0.15)
 	ap.speed_scale = k
 
-func tick(dt: float, speed: float, running: bool, sneak: bool) -> void:
+func turn(b: String, q: Quaternion) -> void:   # 讓骨頭在模型空間裡多轉 q
+	var i: int = bone[b]
+	var p := (S.basis * skel.get_bone_global_pose(skel.get_bone_parent(i)).basis).get_rotation_quaternion()
+	skel.set_bone_pose_rotation(i, p.inverse() * q * p * skel.get_bone_pose_rotation(i))
+
+func reach(side: String, to: Vector3, pole: Vector3) -> void:   # 兩節手臂：讓手碰到 to，手肘往 pole 折
+	var a := at("upperarm_" + side)
+	var e := at("lowerarm_" + side)
+	var h := at("hand_" + side)
+	var l1 := a.distance_to(e)
+	var l2 := e.distance_to(h)
+	var l := clampf(a.distance_to(to), l1 * 0.2, (l1 + l2) * 0.995)
+	var v := a.direction_to(to)
+	var k := (l1 * l1 - l2 * l2 + l * l) / (2.0 * l)
+	var up := (v * k + (pole - v * pole.dot(v)).normalized() * sqrt(maxf(0.0, l1 * l1 - k * k))).normalized()
+	turn("upperarm_" + side, Quaternion(a.direction_to(e), up))
+	e = at("lowerarm_" + side)
+	turn("lowerarm_" + side, Quaternion(e.direction_to(at("hand_" + side)), e.direction_to(a + v * l)))
+
+# 走路、跑步的動作：速度先平順化，切換標準不同才不會一直從頭播
+func gait(dt: float, speed: float, want_run: bool, sneak: bool, still: String, stride: float) -> void:
 	sp += (speed - sp) * minf(1.0, dt * 10.0)
 	var v := maxf(sp, 0.06) if speed > 0.05 else sp
-	run_f += ((1.0 if running else 0.0) - run_f) * minf(1.0, dt * 10.0)
+	run_f += ((1.0 if want_run else 0.0) - run_f) * minf(1.0, dt * 10.0)
 	run = run_f > 0.7 if run else run_f > 0.9
-	if v <= 0.05: play("Crouch_Idle_Loop" if sneak else "Idle_Loop")
-	elif sneak: play("Crouch_Fwd_Loop", clampf(v / 0.75, 0.5, 1.8))
+	if v <= 0.05: play("Crouch_Idle_Loop" if sneak else still)
+	elif sneak: play("Crouch_Fwd_Loop", clampf(v / stride, 0.5, 1.8))
 	elif run: play("Jog_Fwd_Loop", clampf(v / 1.6, 0.75, 1.6))
-	else: play("Walk_Loop", clampf(v / 0.75, 0.5, 1.8))
+	else: play("Walk_Loop", clampf(v / stride, 0.5, 1.8))
+
+# ---------------- 麥琪 ----------------
+func hero_tick(dt: float, me: Player) -> void:
+	t += dt
+	var a := me.arms
+	var v := me.vit
+	if v.dead:
+		gun.visible = false
+		if cur != "Death01": play("Death01")
+		return ap.advance(dt)
+	var id := a.bag.firearm if a.bag.hand == "gun" else a.bag.melee if a.bag.melee != "fists" else ""
+	if held.is_empty():
+		var r: Node = load("res://pack/held.scn").instantiate()
+		for c: MeshInstance3D in r.get_children(): held[String(c.name)] = c.mesh
+		r.free()
+	if not held.has(id): id = ""
+	if id != gun_id:
+		gun_id = id
+		gun.mesh = held.get(id)
+	gun.visible = id != ""
+	var shoot: bool = Foe.d.guns.has(id)
+	var aiming := a.on and shoot
+	if not v.heal.is_empty(): play("Interact")
+	elif id == "" and a.punch_t > 0.0: play("Punch_Jab")
+	elif v.hurt_t > 0.35: play("Hit_Chest")
+	else: gait(dt, me.speed, me.running, me.sneak, "Pistol_Aim_Neutral" if aiming else "Idle_Loop", 0.75)
+	ap.advance(dt)
+	if id == "": return
+	var short: bool = not shoot or Foe.d.guns[id].short
+	var body := rigid(S * skel.get_bone_global_pose(bone.spine_03))
+	var want: Transform3D = holds[("aim" if aiming else "low") + ("1" if short else "")]
+	var k := 1.0 - exp(-dt * 14.0)
+	if not shoot and (a.punch_t > 0.0 or a.on):   # 近戰：按著右搖桿先舉起來，放開從右上往左前砸下去
+		var x := (1.0 - a.punch_t / 0.3) * 2.0 if a.punch_t > 0.0 else 0.0
+		var i := mini(1, int(x))
+		var f: float = x - i
+		want = body.affine_inverse() * pose((SWING[i][0] as Vector3).lerp(SWING[i + 1][0], f), (SWING[i][1] as Vector3).slerp(SWING[i + 1][1], f))
+		if a.punch_t > 0.0: k = 1.0 - exp(-dt * 40.0)
+	hold = Transform3D(Basis(hold.basis.get_rotation_quaternion().slerp(want.basis.get_rotation_quaternion(), k)), hold.origin.lerp(want.origin, k))
+	var g := body * hold
+	gun.transform = g * Transform3D(Basis.from_scale(Vector3(1.25, 1.25, 1.0) if shoot else Vector3.ONE), Vector3.ZERO)
+	reach("r", gun.transform * Vector3(0, -0.03 if shoot else 0.0, -0.07), Vector3(-0.5, -1, -0.4))
+	var rel := a.rel > 0.0
+	if not shoot or not v.heal.is_empty() or (short and not aiming and not rel): return   # 用藥、單手拿短槍放低：左手照動作檔
+	var fore: Array = Foe.d.guns[id].fore
+	reach("l", gun.transform * (Vector3(0, -0.13 + sin(t * 8.33) * 0.025, -0.01 if short else 0.1) if rel else Vector3(fore[0] + 0.02, fore[1] - 0.02, fore[2] - 0.07)), Vector3(0.5, -1, -0.3))
+
+# ---------------- 感染者：上身前傾、歪頭，追人時雙手往前伸 ----------------
+func lie_down() -> void:   # 讀檔時已經倒在地上
+	play("Death01")
+	ap.advance(9.0)
+	t = 99.0
+
+func foe_tick(dt: float, f: Foe) -> void:
+	if f.dead:
+		if t > 90.0: return   # 倒好了，不用再算
+		play("Death01")
+		ap.advance(dt)
+		if f.dead_t > ap.current_animation_length + 0.3: t = 99.0
+		return
+	phase += f.speed * dt * 9.0
+	if f.stag > 0.0: play("Hit_Chest")
+	else: gait(dt, f.speed, sp > (1.3 if run else 1.5), false, "Idle_Loop", 0.55)
+	ap.advance(dt)
+	turn("spine_02", Quaternion(Vector3.RIGHT, 0.3))
+	turn("Head", Quaternion(Vector3(0.5, 0, 1).normalized(), 0.3))
+	if f.state != "chase" and f.wind <= 0.0: return
+	var s := sin(phase * 0.5) * 0.06
+	var e := 0.12 if f.wind > 0.0 or not f.skill.is_empty() else 0.0
+	reach("l", Vector3(0.16, 1.3 + s + e, 0.66 + e), Vector3(0.5, -1, -0.2))
+	reach("r", Vector3(-0.16, 1.24 - s + e, 0.62 + e), Vector3(-0.5, -1, -0.2))
