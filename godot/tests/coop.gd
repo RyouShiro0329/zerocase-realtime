@@ -1,7 +1,7 @@
 extends "res://tests/walk.gd"
 # 連線一起玩：每個玩家一個獨立的程序，從主頁開房、輸入房號加入，一路走到 1 樓西側門。由 tests/coop.sh 啟動。
 # 走路、開門、打感染者的方法跟 walk.gd 一樣（推搖桿、按鈕）。各程序用資料夾裡的檔案互相等（meet），等齊了各自寫下自己看到的世界，再互相比對。
-# 參數：--db= 資料庫、--dir= 共用資料夾、--who=0 房主／1～3 隊友、--n= 幾個人、--plan=full（各種規則）、bite（感染者咬隊友、抱住隊友）、fall（倒下時房主換樓層、全隊倒下）、away（隊友切到背景 30 秒）、hostaway（房主切到背景 20 秒）、walk（走完全程）、lost（房主突然不見）、bye（房主離開）、look（雲端截圖，要用 xvfb）
+# 參數：--db= 資料庫、--dir= 共用資料夾、--who=0 房主／1～3 隊友、--n= 幾個人、--plan=full（各種規則）、bite（感染者咬隊友、抱住隊友）、gun（開槍、揮擊、開關門互相看得到）、fall（倒下時房主換樓層、全隊倒下）、away（隊友切到背景 30 秒）、hostaway（房主切到背景 20 秒）、walk（走完全程）、lost（房主突然不見）、bye（房主離開）、look（雲端截圖，要用 xvfb）
 var dir := ""
 var who := 0
 var n := 2
@@ -39,6 +39,7 @@ func run() -> void:
 	match plan:
 		"full": await checks()
 		"bite": await bite()
+		"gun": await gun()
 		"fall": await fall()
 		"away": await away()
 		"hostaway": await host_away()
@@ -205,6 +206,42 @@ func bite() -> void:   # 感染者挑比較近的隊友：抱住他、咬他；�
 	var v := await meet("end")
 	same(v, "房主打倒牠")
 	if who == 1: ok("隊友分到打倒感染者的經驗：%s" % g.me.stats.xp, g.me.stats.xp > 0)
+
+func gun() -> void:   # 兩個人輪流開槍、揮擊、開門，另一個人都看得到
+	await meet("start")
+	g.loot.bag.add("pistol")
+	g.loot.bag.set_gun("pistol", 10, [100.0, 100.0, "", false, {}])
+	g.loot.equip("pistol")
+	await meet("armed")
+	var m: Mate = mate(1 - who)
+	await sec(func(): return m.arms.bag.hand == "gun" and m.arms.bag.firearm == "pistol", 5, "看得到%s手上換成手槍" % names[1 - who])
+	for turn in 2:
+		await meet("turn%d" % turn)
+		if who == turn:
+			await hold(0.5)
+			g.shoot_or_not(Vector2.LEFT, true)
+			await sec(func(): return g.me.arms.mag() == 9, 5, "我開了一槍")
+			await hold(1.0)
+			g.tap("swap")
+			await sec(func(): return g.me.arms.swap <= 0.0 and g.loot.bag.hand == "melee", 5, "換成鐵撬")
+			await hold(0.5)
+			g.shoot_or_not(Vector2.LEFT, true)
+		else:
+			await sec(func(): return not g.fx.shots.is_empty() and g.fx.flash > 0.0, 8, "看得到%s開槍的彈道與火光" % names[turn])
+			await sec(func(): return m.arms.bag.hand == "melee", 8, "看得到他換成鐵撬")
+			await sec(func(): return m.arms.punch_t > 0.0, 8, "看得到他揮擊")
+	var way := path(g.lv, g.lv.spawn, stair("hotel_2f"))   # 往樓梯路上的第一扇門
+	var o: Dictionary = {}
+	var k := 0
+	while o.is_empty():
+		k += 1
+		for d: Dictionary in g.lv.doors: if not d.open and way[k].distance_to(d.at) < 0.3: o = d
+	await meet("door")
+	if who == 1:
+		await go(way[maxi(0, k - 5)])
+		if not o.open: await use("打開" + o.name)
+	await sec(func(): return o.open, 30, "隊友推開%s，兩邊都開了" % o.name)
+	same(await meet("opened"), "開門以後")
 
 func fall() -> void:   # 隊友倒下時房主走了：他死亡、只能看；房主也倒下就結束
 	await meet("start")

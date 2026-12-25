@@ -94,7 +94,11 @@ func tick(dt: float) -> void:
 	for m: Mate in mates.values(): m.follow(dt, lv)
 	aid(dt)
 
-func draw(dt: float) -> void: for m: Mate in mates.values(): m.draw(dt, lv)
+func draw(dt: float) -> void:   # 每一盞有影子的手電筒都要整個畫面多畫一次：太遠的不點；畫質調低時只點最近的那一盞
+	var e := eye()
+	var list: Array = mates.values()
+	list.sort_custom(func(a, b): return a.at.distance_squared_to(e.at) < b.at.distance_squared_to(e.at))
+	for i in list.size(): list[i].draw(dt, lv, list[i].at.distance_to(e.at) < 22.0 and (i == 0 or Opts.on("fine")))
 
 # ---------------- 聲音、火光、血跡：讓別人也看到 ----------------
 func share(m: Array) -> void: spread(["fx", fn] + m)

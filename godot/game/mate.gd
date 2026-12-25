@@ -105,9 +105,9 @@ func follow(dt: float, lv: Level) -> void:   # 兩包之間照原本的方向繼
 		var c := lv.cell(clampi(floori(at.x), 0, lv.W - 1), clampi(floori(at.y), 0, lv.H - 1))
 		Sfx.at("step_hard" if lv.d.hard[c] == 1 else "step", 0.6 if running else 0.2 if sneak else 0.4, at, 12.0)
 
-func draw(dt: float, lv: Level) -> void:
+func draw(dt: float, lv: Level, lit: bool) -> void:
 	show_body(dt)
-	torch.visible = light and not vit.dead and not out
+	torch.visible = lit and light and not vit.dead and not out
 	if not torch.visible: return
 	var o := View.flash_back(self, lv)
 	torch.position = Vector3(0, 0.78, o)

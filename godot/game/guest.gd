@@ -15,6 +15,10 @@ func begin() -> bool:
 	ask(["here"])
 	while waiting:
 		if over: return false
+		var l: Net.Link = net.links.get(net.host_id)
+		if l == null or l.silence() > 40.0:   # 進遊戲的時候房主就不見了
+			lost("")
+			return false
 		g.ui.black_text.text = "等房主…"
 		await g.get_tree().process_frame
 	Build.apply(Build.now, me, g.loot)

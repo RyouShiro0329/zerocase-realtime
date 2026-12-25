@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 連線一起玩的自動測試：開幾個獨立的遊戲程序，連到本機的假資料庫，真的走一遍。用法：bash tests/coop.sh <計畫> <幾個人> <輸出資料夾> [其他參數]
-# 計畫：full 各種規則、bite 感染者咬隊友、fall 全隊倒下、away 隊友切到背景 30 秒、hostaway 房主切到背景 20 秒、walk 走完全程、lost 房主突然不見、bye 房主離開。--db= 換成別的資料庫就不開假的。
+# 計畫：full 各種規則、bite 感染者咬隊友、gun 開槍揮擊開門、fall 全隊倒下、away 隊友切到背景 30 秒、hostaway 房主切到背景 20 秒、walk 走完全程、lost 房主突然不見、bye 房主離開。--db= 換成別的資料庫就不開假的。
 set -uo pipefail
 cd "$(dirname "$0")/.."
 PLAN=$1; N=$2; L=$3; shift 3

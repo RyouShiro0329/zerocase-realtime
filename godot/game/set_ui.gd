@@ -5,6 +5,7 @@ const ADDON := "res://addons/webrtc_native"
 signal changed
 signal quit                # 遊戲中：回到選單
 var in_game := false
+var leave := ["回到選單", "上次躺下以後的進度會消失。"]   # 遊戲中「離開」那一列：按鈕、說明（一起玩時 game.gd 會換掉）
 var body: VBoxContainer
 var grid := GridContainer.new()
 var back := Ui.button("回設定", func(): credits(false), 14)
@@ -54,7 +55,7 @@ func refresh() -> void:
 	row("畫質", "fine", "高", "低", "畫面卡的時候改成低，像素會變粗。")
 	row("張數", "fps", "開", "關", "左下角顯示每秒幾張。")
 	add("授權", Ui.button("製作與授權", func(): credits(true), 14), "用到的字型、模型、音效的作者與授權。")
-	if in_game: add("離開", Ui.button("回到選單", quit.emit, 14), "上次躺下以後的進度會消失。")
+	if in_game: add("離開", Ui.button(leave[0], quit.emit, 14), leave[1])
 	else: grid.add_child(Ui.text("%s\n%s" % [Ui.version(), Engine.get_meta("pack_status", "")], 11, Ui.MUTED))
 
 func row(name_text: String, k: String, yes: String, no: String, tip: String) -> void:

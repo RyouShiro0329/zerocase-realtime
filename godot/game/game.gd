@@ -74,7 +74,8 @@ func _ready() -> void:
 		ui.drop.visible = false
 		rest())
 	set_ui.quit.connect(func():
-		if await ui.ask("離開房間" if team else "回到選單", quit_text(), ["離開房間" if team else "離開這一局", "取消"]) == 0: to_menu())
+		if await ui.ask(set_ui.leave[0], quit_text(), ["離開房間" if team else "離開這一局", "取消"]) == 0: to_menu())
+	if team: set_ui.leave = ["離開房間", quit_text()]
 	set_ui.changed.connect(view.fit)
 	bag_ui.to_equip.connect(equip_ui.open)
 	equip_ui.to_bag.connect(bag_ui.open)
@@ -440,7 +441,7 @@ func rest() -> void:   # 床、沙發、地板都能睡。眼睛闔上、睡著�
 	ui.say("你靠著背包躺下，閉上眼睛。" if bed.is_empty() else "你在%s上躺下，閉上眼睛。" % bed.ref.name)
 
 func top(id: String) -> void:   # 上方列的按鈕
-	if busy or ui.popup or not me.needs.sleep.is_empty() or me.vit.dead: return
+	if busy or ui.popup or not me.needs.sleep.is_empty() or me.vit.dead and not (team and id == "set"): return   # 倒下、觀戰時還是要離得開房間
 	if id != "stat": ui.drop.visible = false
 	match id:
 		"stat": ui.drop.flip()
