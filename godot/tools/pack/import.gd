@@ -11,6 +11,7 @@ func _initialize() -> void:
 	maggie()
 	body("male_a")
 	body("female_b")
+	body("male_b")
 	anims()
 	for k: String in ["items", "foes", "life", "grow", "credits"]:   # 數值表存成資源檔：json 要改匯出設定才會進內容包，那會動到殼
 		var it := Resource.new()

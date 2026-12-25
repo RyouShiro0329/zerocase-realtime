@@ -3,6 +3,7 @@ extends Node3D
 # 麥琪：移動、體力、朝向、腳步聲。數字照 src/main.js 的 update()。身體狀況在 vitals.gd、疲勞與飢渴在 needs.gd、手上的武器在 arms.gd。
 signal noisy(r: float)    # 發出聲音：多遠聽得到（腳步、開門、翻找）
 const RADIUS := 0.22
+const CRAWL := 0.5       # 連線時倒下：爬行的速度（照 src/rescue.js）
 const WINDED := 30.0     # 跑到沒體力以後，體力回到多少才能再跑
 var at := Vector2.ZERO
 var dir := Vector2(1, 0)
@@ -17,10 +18,12 @@ var vit := Vitals.new()
 var needs := Needs.new()
 var stats := Stats.new()
 var arms := Arms.new()
-var rig := Rig.new()
+var rig: Rig
+var vel := Vector2.ZERO  # 這張畫面真的走了多快（連線時送給隊友）
 var lying := 0.0         # 躺下的程度 0～1（睡覺）
 
-func _init() -> void:
+func _init(body: Rig = null) -> void:   # body：連線時隊友用別的模型（mate.gd）
+	rig = body if body else Rig.new()
 	arms.me = self
 	needs.vit = vit
 	vit.stats = stats
@@ -29,13 +32,15 @@ func _init() -> void:
 # mv：世界座標的移動方向（長度 0～1 是搖桿推多少）。瞄準的方向看 arms。回傳要顯示的訊息（沒有就空字串）
 func tick(dt: float, mv: Vector2, lv: Level) -> String:
 	var aiming := arms.on and not vit.dead
-	var mag := 0.0 if busy() else mv.length()
+	var crawl := vit.dead and vit.crawl
+	var mag := 0.0 if busy() and not crawl else mv.length()
 	var msg := ""
+	var was := at
 	speed = 0.0
 	running = false
 	if mag > 0.12:
-		running = mag > 0.92 and not aiming and not sneak and stamina > 5.0 and not winded and vit.limb != "leg"
-		speed = (0.55 if sneak else 0.5 if aiming else 1.75 if running else 0.95 * minf(1.0, mag / 0.8)) * (0.7 if vit.limb == "leg" else 1.0) * (1.0 if running else needs.walk())   # 疲勞只拖慢走路；跑步的差別在體力掉得快
+		running = mag > 0.92 and not crawl and not aiming and not sneak and stamina > 5.0 and not winded and vit.limb != "leg"
+		speed = CRAWL if crawl else (0.55 if sneak else 0.5 if aiming else 1.75 if running else 0.95 * minf(1.0, mag / 0.8)) * (0.7 if vit.limb == "leg" else 1.0) * (1.0 if running else needs.walk())   # 疲勞只拖慢走路；跑步的差別在體力掉得快
 		if running:
 			stamina = maxf(0.0, stamina - 14.0 * needs.stamina() * dt)
 			if stamina <= 5.0:   # 改成走路，體力回來才能再跑；不然會在跑和走之間一張一張跳
@@ -49,11 +54,12 @@ func tick(dt: float, mv: Vector2, lv: Level) -> String:
 			step = 0.55
 			var x := clampi(floori(at.x), 0, lv.W - 1)
 			var y := clampi(floori(at.y), 0, lv.H - 1)
-			Sfx.play("step_hard" if lv.d.hard[lv.cell(x, y)] == 1 else "step", 0.6 if running else 0.2 if sneak else 0.4)
-			noisy.emit(5.0 if running else 0.9 if sneak else 2.2)
+			Sfx.play("step_hard" if lv.d.hard[lv.cell(x, y)] == 1 else "step", 0.6 if running else 0.2 if sneak or crawl else 0.4)
+			noisy.emit(5.0 if running else 0.9 if sneak or crawl else 2.2)
 	if aiming: turn(arms.dir, dt * 16.0)
 	if not running: stamina = minf(100.0, stamina + (15.0 if vit.pain > 0.0 else 9.0) * (0.5 if vit.limb == "torso" else 1.0) * dt)
 	if winded and stamina >= WINDED: winded = false
+	vel = (at - was) / maxf(dt, 1e-4)
 	return msg
 
 func grown() -> void:   # 屬性變了：最大生命（傷勢照比例）、背包排數

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Godot 版的整套檢查，約 1 分半。用法：bash godot/tests/run_all.sh   需要 godot 4.8、xvfb-run、python3、openssl、node（先在倉庫根目錄 npm ci）
 # 零、素材　一、殼有沒有改過　二、內容包規則　三、遊戲規則（碰撞、走得到、文字）、搜索與背包、戰鬥、過日子（時間、飢渴、休息、卡彈）、屬性與升級（都和網頁版比對）　四、更新實際開機　五、手指點按　六、自動打完全程、搜索點的亮光看不看得到　七、畫面比對（只提醒）
+# 連線一起玩另外跑：bash godot/tests/coop_all.sh
 # 測不到：安卓實機、觸控手感、幀率（待主人實機驗收）。
 set -uo pipefail
 cd "$(dirname "$0")/.."
 L="$(mktemp -d)"; FAIL=0; SRV=
 trap '[ -n "$SRV" ] && kill $SRV; rm -rf "$L"' EXIT
+bash tools/fetch_addons.sh || exit 1
 node tools/pack/bake.cjs > "$L/bake" 2>&1 || { echo "失敗 素材轉檔"; tail -5 "$L/bake"; exit 1; }
 godot --headless --path . --import > "$L/import" 2>&1
 grep -qE "SCRIPT ERROR|Parse Error|SHADER ERROR" "$L/import" && { echo "失敗 匯入有程式錯誤"; grep -A1 -E "SCRIPT ERROR|Parse Error|SHADER ERROR" "$L/import" | head; FAIL=1; }

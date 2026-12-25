@@ -137,6 +137,7 @@ func shoot() -> void:
 	Sfx.play(g.fire)
 	if g.has("shell"): Sfx.play(g.shell, 0.5, 0.25 + randf() * 0.2)
 	b.fx.muzzle(b.lv, me.at, v)
+	var ends := PackedVector2Array()
 	var hits := {}
 	var things := []   # [東西, 傷害]
 	for k in int(g.pel):
@@ -156,6 +157,8 @@ func shoot() -> void:
 			if i < 0: things.append([o, dm])
 			else: things[i][1] += dm
 		b.fx.tracer(me.at + a * 0.4, h.at)
+		ends.append(h.at)
+	b.share(["shot", id, me.at, v, ends])
 	for x: Array in things:
 		if x[1] == 0.0: b.hit_glass(x[0])
 		else: b.hit_door(x[0], x[1])
@@ -274,6 +277,7 @@ func punch() -> void:
 	me.needs.swing()
 	var hits := Battle.swing(x, me.at, me.dir, b.lv.foes, func(f): return b.lv.reachable(me.at, f.at))
 	Sfx.play(x.snd if not hits.is_empty() else "whoosh", 1.0 if not hits.is_empty() else 0.6)
+	b.share(["swing", x.snd if not hits.is_empty() else "whoosh", me.at])
 	var base := randi_range(int(x.dmg[0]), int(x.dmg[1])) * me.stats.melee_dmg(x) * me.needs.melee()   # 餓壞了：傷害、打退都少一成
 	for h: Array in hits:
 		var dm := roundi(base * h[1])

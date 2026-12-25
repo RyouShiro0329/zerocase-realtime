@@ -1,6 +1,6 @@
 class_name Rig
 extends Node3D
-# 人物：把模型綁到動作檔的骨架上、播動作，再把手接到槍上（照 src/body.js 的 attachBody、updateBody）。麥琪與感染者共用。
+# 人物：把模型綁到動作檔的骨架上、播動作，再把手接到槍上（照 src/body.js 的 attachBody、updateBody）。麥琪、隊友、感染者共用。
 # 座標：下面說的「模型空間」＝模型原點在腳下、面向 +z、左手在 +x，還沒縮放。
 const BONES := ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r"]   # 模型裡骨頭編號的順序
 const HEIGHT := 1.8
@@ -12,7 +12,6 @@ var skel: Skeleton3D
 var ap: AnimationPlayer
 var S: Transform3D               # 骨架 → 模型空間
 var bone := {}                   # 骨頭名稱 → 編號
-var hero := false
 var cur := ""
 var sp := 0.0                    # 平順化的速度：走、跑的切換標準不同，速度抖動時動作才不會一直從頭播
 var run_f := 0.0
@@ -24,8 +23,9 @@ var holds := {}                  # 拿槍的位置 → 相對上半身的 Transf
 var hold := Transform3D.IDENTITY
 var t := 0.0
 
-func _init(mesh_name := "maggie", dress := []) -> void:
-	hero = mesh_name == "maggie"
+func _init(mesh_name := "maggie", dress := [], layer := 0) -> void:   # layer：麥琪與隊友才有，拿得了武器；自己不擋自己的手電筒（view.gd）
+	var hero := mesh_name == "maggie"
+	if hero: layer = View.HERO_LAYER
 	model = load("res://pack/anims.scn").instantiate()
 	add_child(model)
 	skel = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -56,13 +56,13 @@ func _init(mesh_name := "maggie", dress := []) -> void:
 		skins[mesh_name] = skin
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = Mats.make("hero", {"u_face": load("res://pack/maggie-face.webp"), "u_cloth": load("res://pack/maggie-cloth.webp")}) if hero else Mats.body(dress)
+	mi.material_override = Mats.make("hero", {"u_face": load("res://pack/maggie-face.webp"), "u_cloth": load("res://pack/maggie-cloth.webp")}) if hero else Mats.body(dress, layer > 0)
 	mi.skin = skins[mesh_name]
 	skel.add_child(mi)
 	mi.skeleton = NodePath("..")
-	if hero:
-		mi.layers = View.HERO_LAYER
-		gun.layers = View.HERO_LAYER
+	if layer > 0:
+		mi.layers = layer
+		gun.layers = layer
 		gun.material_override = Mats.gun
 		model.add_child(gun)
 		var back := rigid(S * skel.get_bone_global_rest(bone.spine_03)).affine_inverse()

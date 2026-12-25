@@ -2,6 +2,7 @@ extends Control
 # 遊戲主場景：載入三層樓、每張畫面的流程、互動、換樓層。
 # 每張畫面的順序：搖桿 → 世界往前走（world：身體狀況 → 移動 → 手上的武器 → 感染者 → 疲勞飢渴）→ 鏡頭 → 擺人物 → 打鬥的畫面。誰打中誰由 battle.gd 結算。
 # 睡著時不畫 3D，同一張畫面讓世界連走很多小步（快轉），所有規則照常。
+# 一起玩（Net.now 有東西）：battle 換成 host.gd 或 guest.gd，其他照單人的走；不存檔、不能暫停、還不能休息，只有房主能帶大家換樓層。
 # 測試參數（寫在 -- 後面）：--at=樓層,x,z,朝向度數 開場位置；--open 門全開；--see 整層都算看過；--shot=檔名 截圖後離開
 const FLOORS := ["hotel_3f", "hotel_2f", "hotel_1f"]
 const REACH := 1.0            # 互動距離（格）：門、調查點、樓梯都一樣
@@ -19,7 +20,8 @@ var char_ui := CharUi.new(me)
 var equip_ui := EquipUi.new(loot)
 var set_ui := SetUi.new(true)
 var pages: Array[Control] = [bag_ui, pick_ui, char_ui, equip_ui, set_ui]   # 整頁的畫面，一次開一頁
-var battle := Battle.new()
+var battle: Battle = Crew.setup(self)
+var team: Crew = battle as Crew   # 一起玩才有
 var fx: Fx
 var levels := {}
 var lv: Level
@@ -35,6 +37,7 @@ var b_sneak: Dictionary
 var b_light: Dictionary
 var b_rel: Dictionary
 var b_swap: Dictionary
+var b_bag: Dictionary
 var args := {}
 
 func _ready() -> void:
@@ -61,7 +64,7 @@ func _ready() -> void:
 		loot.job = {}
 		me.needs.rise(true, "你被痛醒了。"))
 	me.needs.said.connect(ui.say)
-	me.vit.bled.connect(func(): fx.mark(lv, "blood", me.at))
+	me.vit.bled.connect(func(): battle.mark("blood", me.at))
 	me.vit.fought.connect(func(): fx.shake(0.08))
 	me.vit.died.connect(die)
 	me.noisy.connect(func(r: float): battle.noise(me.at, r))
@@ -71,7 +74,7 @@ func _ready() -> void:
 		ui.drop.visible = false
 		rest())
 	set_ui.quit.connect(func():
-		if await ui.ask("回到選單", "上次躺下以後的進度會消失。", ["離開這一局", "取消"]) == 0: to_menu())
+		if await ui.ask("離開房間" if team else "回到選單", quit_text(), ["離開房間" if team else "離開這一局", "取消"]) == 0: to_menu())
 	set_ui.changed.connect(view.fit)
 	bag_ui.to_equip.connect(equip_ui.open)
 	equip_ui.to_bag.connect(bag_ui.open)
@@ -81,6 +84,9 @@ func _ready() -> void:
 	for p in pages: add_child(p)
 	add_child(ui)
 	loot.me = me
+	loot.b = battle
+	ui.team = team
+	ui.drop.nap.visible = team == null
 	loot.said.connect(ui.say)
 	chore.loot = loot
 	chore.b = battle
@@ -92,7 +98,7 @@ func _ready() -> void:
 	b_light = pad.add("light", "手電", Vector2(105.5, 239.4), KEY_F)
 	b_rel = pad.add("rel", "裝填", Vector2(239.4, 105.5), KEY_R)
 	b_swap = pad.add("swap", "切換", Vector2(169.9, 217.9), KEY_Q)
-	pad.add("bag", "背包", Vector2(38.4, 229.9), KEY_TAB)
+	b_bag = pad.add("bag", "背包", Vector2(38.4, 229.9), KEY_TAB)
 	b_light.on = true
 	pad.tapped.connect(tap)
 	pad.let_go.connect(shoot_or_not)
@@ -108,7 +114,10 @@ func _ready() -> void:
 	await warm_up()
 	ui.black_text.text = ""
 	var at: PackedStringArray = args.get("--at", "").split(",")
-	if at.size() == 4:
+	if team:
+		if not await team.begin(): return
+		ui.black_text.text = ""
+	elif at.size() == 4:
 		me.dir = Vector2.from_angle(deg_to_rad(float(at[3])))
 		use_floor(at[0], Vector2(float(at[1]), float(at[2])))
 	elif not save.is_empty(): resume(save)
@@ -171,14 +180,19 @@ func use_floor(id: String, at: Vector2) -> void:
 	me.show_body(0.0)
 	view.tick(0.0, me, lv)
 
-func change_floor(id: String, at: Vector2, text: String) -> void:
+func change_floor(id: String, at: Vector2, text: String, o := {}) -> void:   # o：房主送來的那一層現在的樣子
 	busy = true
+	if not o.is_empty():
+		ui.picked.emit(-1)
+		for p in pages: p.visible = false
 	pad.release()
 	pad.locked = true
 	me.arms.aim(false, Vector2.ZERO, false)
 	Sfx.play("stairs", 0.8)
 	await ui.fade(true)
+	if not o.is_empty(): levels[id].unpack(o)
 	use_floor(id, at)
+	if team is Host: team.arrive(text)
 	for i in 3: await get_tree().process_frame
 	busy = false
 	pad.locked = false
@@ -186,11 +200,13 @@ func change_floor(id: String, at: Vector2, text: String) -> void:
 	ui.fade(false)
 
 func _process(dt: float) -> void:
-	if busy or frozen: return
+	battle.pulse(dt)
+	if busy or frozen or not is_inside_tree(): return
 	dt = minf(dt, 0.05)
 	var page := pages.any(func(p): return p.visible)
 	var n := me.needs
-	var talk := ui.popup != null or page or me.vit.dead or not n.sleep.is_empty()   # 看背包、看卡片時世界不停，但角色停下
+	var down := me.vit.dead and not me.vit.crawl
+	var talk: bool = ui.popup != null or page or down or not n.sleep.is_empty() or team is Guest and team.cut > 4.0   # 看背包、看卡片時世界不停，但角色停下；和房主斷線時也停下
 	pad.locked = talk
 	ui.hud(not page and not night)
 	pad.visible = not page and not night
@@ -199,32 +215,39 @@ func _process(dt: float) -> void:
 	ui.sleep.tick(dt, me, battle, view.shut if not page else 0.0)
 	if n.asleep() != night: nod(not night)
 	if night: return fast(dt)
-	me.arms.aim(not pad.r.is_empty() and not talk, pad.aim(), pad.aim_far())
+	me.arms.aim(not pad.r.is_empty() and not talk and not me.vit.dead, pad.aim(), pad.aim_far())
 	world(dt, mv)
-	Sfx.ear = me.at
+	var e := battle.eye()
+	Sfx.ear = e.at
 	thunder -= dt
 	if thunder <= 0.0:   # 外面在下雨，隔一陣子遠遠打一聲雷
 		thunder = randf_range(70.0, 160.0)
 		Sfx.play("thunder", 0.12)
 	view.sky(Needs.hour(battle.now))
-	lv.fog.tick(me.at, me.dir, dt)
-	view.tick(dt, me, lv, fx.quake)
-	lv.look(me, dt)
+	lv.fog.tick(e.at, e.dir, dt)
+	view.tick(dt, e, lv, fx.quake, e == me)
+	lv.look(e, dt)
 	me.show_body(dt)
+	battle.draw(dt)
 	for f in lv.foes:
 		f.show_body(dt)
 		if f.seen and not f.dead and not met and not talk:
 			met = true
 			ui.meet(f)
-	fx.tick(dt, lv, me, battle, talk)
+	fx.tick(dt, lv, e, battle, talk)
 	if ui.popup == null: loot.tick(dt, mv.length() > 0.12 or me.busy())
 	pick_ui.tick()
 	var job: Dictionary = me.vit.doing if not me.vit.doing.is_empty() else me.arms.fix
 	ui.progress = -1.0 if page else loot.progress() if job.is_empty() or not loot.job.is_empty() else 1.0 - job.t / job.dur
 	find_acts()
-	ui.tick(dt, lv.lit(me.at), battle.now, lv.d.name)
+	ui.tick(dt, lv.lit(e.at), battle.now, lv.d.name)
 	guide()
-	if lv.exit_at != Vector2.INF and me.at.distance_to(lv.exit_at) < 0.9 and not talk: leave()
+	if lv.exit_at == Vector2.INF or me.at.distance_to(lv.exit_at) >= 0.9 or talk or me.vit.dead: return
+	if not team is Guest:
+		leave()
+		return
+	if not team.exit_said: ui.say("要由房主帶大家離開。在這裡等房主過來。", Ui.WARN)
+	team.exit_said = true
 
 func world(dt: float, mv: Vector2) -> void:   # 世界往前走一步
 	me.vit.tick(dt, pad.side())
@@ -273,6 +296,9 @@ func see(p: Vector2) -> bool: return lv.reachable(me.at, p)
 
 func find_acts() -> void:
 	acts.clear()
+	for m in battle.fallen():   # 倒下的隊友：身上有急救包時排第一
+		var l := m.at.distance_to(me.at)
+		if l <= Crew.REV.r and see(m.at): acts.append({"k": "aid", "dist": -0.5 if loot.bag.count(Crew.REV.item) > 0 else l, "ref": m, "label": "急救：" + (m as Mate).title})
 	for o in lv.doors:
 		if o.broken: continue
 		var v: Vector2 = o.near - me.at
@@ -289,7 +315,7 @@ func find_acts() -> void:
 	var gs := loot.near()   # 地上的東西併成一列，點了進拾取清單
 	if not gs.is_empty(): acts.append({"k": "pick", "dist": gs[0].at.distance_to(me.at), "ref": gs[0], "label": "撿起：" + Items.amount(gs[0].id, gs[0].n) + ("（身邊 %d 樣）" % gs.size() if gs.size() > 1 else "")})
 	var bed := lv.bed_near(me.at)
-	if not bed.is_empty(): acts.append({"k": "rest", "dist": bed.dist, "ref": bed.ref, "label": "休息：" + bed.ref.name})
+	if not bed.is_empty() and team == null: acts.append({"k": "rest", "dist": bed.dist, "ref": bed.ref, "label": "休息：" + bed.ref.name})
 	var sink := lv.sink_near(me.at)
 	if not sink.is_empty():
 		acts.append({"k": "drink", "dist": sink.dist + 0.001, "ref": sink.ref, "label": "喝水：" + sink.ref.name})
@@ -308,7 +334,8 @@ func find_acts() -> void:
 	b_rel.text = "裝填" if jam.is_empty() else "排除" if jam.known else "檢查"
 	b_rel.on = not jam.is_empty()
 	b_rel.dim = g.is_empty() or jam.is_empty() and (me.arms.mag() >= int(g.cap) or loot.bag.count(g.ammo) == 0)
-	b_swap.dim = me.vit.grab > 0.0 or me.vit.free > 0.0 or loot.bag.firearm == ""
+	for b: Dictionary in [b_sneak, b_light, b_bag]: b.dim = me.vit.dead
+	b_swap.dim = me.vit.dead or me.vit.grab > 0.0 or me.vit.free > 0.0 or loot.bag.firearm == ""
 	pad.queue_redraw()
 
 static func verb(label: String) -> String:   # 只有一樣可以做時，按鈕上直接寫要做的事
@@ -316,7 +343,7 @@ static func verb(label: String) -> String:   # 只有一樣可以做時，按鈕
 	return label.left(2)
 
 func tap(id: String) -> void:
-	if busy: return
+	if busy or me.vit.dead: return
 	match id:
 		"light":
 			me.light = not me.light
@@ -333,7 +360,7 @@ func tap(id: String) -> void:
 			bag_ui.open()
 		"act":
 			if not loot.job.is_empty() or me.busy(): return   # 正在翻找、處理傷勢：先讓它做完
-			if acts.size() == 1: return do(acts[0])
+			if acts.size() == 1 or not acts.is_empty() and acts[0].dist < 0.0: return do(acts[0])   # 有急救包時，救人不用選
 			var list := acts.duplicate()   # 清單開著時時間照走：點的那一樣如果已經變了就不做
 			var i := await ui.ask("互動", "", list.map(func(a): return a.label))
 			if i < 0: return
@@ -359,7 +386,7 @@ func do(a: Dictionary) -> void:
 				if t.contains("鎖纏") or t.contains("鐵鍊") or t.contains("門鏈"): Sfx.play("chain", 0.7)
 				return ui.say(t if t != "" else o.name + "鎖著。")
 			if o.open and me.at.distance_to(o.at) < 0.45: return   # 人站在門口，關不起來
-			lv.set_door(o, not o.open)
+			battle.turn(o, not o.open)
 			Sfx.play("door_open" if o.open else "door_close", 0.9)
 			me.noisy.emit(2.5)
 			ui.say("你推開了%s。" % o.name if o.open else "你把%s關上。" % o.name)
@@ -369,6 +396,7 @@ func do(a: Dictionary) -> void:
 			pad.release()
 			pick_ui.open()
 		"rest": rest()
+		"aid": team.rescue(a.ref)
 		"drink": chore.sink_drink()
 		"fill": chore.sink_fill()
 		"feed": chore.feed(a.ref)
@@ -379,6 +407,7 @@ func do(a: Dictionary) -> void:
 		"stairs":
 			var s: Dictionary = a.ref
 			if s.to == "": return ui.say(s.block if s.block != "" else "堵住了，過不去。")
+			if team is Guest: return ui.say("換樓層由房主帶隊：請房主走到樓梯。", Ui.WARN)
 			var down := Level.num(s.to) < Level.num(lv.id)
 			change_floor(s.to, s.arrive, ("你踩著積灰的樓梯往下走，來到%s。" if down else "你往上走，來到%s。") % levels[s.to].d.name + s.one_way)
 
@@ -392,6 +421,7 @@ func no_rest() -> String:   # 現在不能躺下的原因
 
 func rest() -> void:   # 床、沙發、地板都能睡。眼睛闔上、睡著的那一刻存檔（nod）
 	pad.release()
+	if team: return ui.say("一起玩的時候還不能休息。", Ui.WARN)
 	var bed := lv.bed_near(me.at)
 	var place: String = "floor" if bed.is_empty() else "bed" if bed.ref.bed else "sofa"
 	var fire := place == "floor" and lv.warm(me.at)
@@ -441,17 +471,29 @@ func resume(s: Dictionary) -> void:   # 樓層在建好的時候就讀回來了�
 func leave() -> void:
 	busy = true
 	pad.release()
+	if team is Host:
+		team.over = true
+		for id: String in team.mates: Net.now.send(id, ["end"])
+	ui.picked.emit(-1)
+	for p in pages: p.visible = false
 	Sfx.play("door_open", 0.9)
 	Opts.put("wins", Opts.all().wins + 1)
 	await ui.fade(true, 0.8)
-	await ui.ask("你離開了旅館", "你推開旅館的玻璃門，雨水打在臉上。街上比裡面更糟。\n\n（這一版到這裡結束。）", ["回主選單"], false)
+	var gone: bool = team != null and me.vit.dead
+	await ui.ask("隊友離開了旅館" if gone else "你離開了旅館", "隊友推開旅館的玻璃門，走進雨裡。你沒能跟上。\n\n（這一版到這裡結束。）" if gone else "你推開旅館的玻璃門，雨水打在臉上。街上比裡面更糟。\n\n（這一版到這裡結束。）", ["回主選單"], false)
 	to_menu()
 
-func die() -> void:   # 死了：從上次躺下的地方再來，存檔不刪
+func halt() -> void:   # 把開著的頁面、卡片都收掉
 	ui.picked.emit(-1)
 	for p in pages: p.visible = false
 	ui.drop.visible = false
 	pad.release()
+
+func die() -> void:   # 死了：從上次躺下的地方再來，存檔不刪。一起玩的時候是倒下，等隊友來救
+	halt()
+	if team:
+		team.fell()
+		return
 	await get_tree().create_timer(2.2).timeout
 	var s := Save.read()
 	var t := "雨水沖淡了地上的血。\n\n旅館裡的東西慢慢圍了過來。\n\n" + ("上次存檔：%s" % Save.summary(s) if not s.is_empty() else "你還沒有躺下休息過，沒有存檔。")
@@ -464,7 +506,7 @@ func die() -> void:   # 死了：從上次躺下的地方再來，存檔不刪
 	get_tree().change_scene_to_file("res://game/game.tscn")
 
 func pause() -> void:   # 返回鍵：先關掉開著的東西，都沒有才跳暫停
-	if me.vit.dead: return
+	if me.vit.dead and team == null: return
 	if ui.popup: return ui.picked.emit(-1)
 	if ui.drop.visible:
 		ui.drop.visible = false
@@ -472,14 +514,22 @@ func pause() -> void:   # 返回鍵：先關掉開著的東西，都沒有才跳
 	for p in pages: if p.visible: return p.close()
 	if not me.needs.sleep.is_empty(): return me.needs.rise(false, "你撐著坐起來。")
 	pad.release()
+	if team:   # 一起玩不能暫停
+		if await ui.ask("離開房間", quit_text(), ["留下來", "離開房間"]) == 1: to_menu()
+		return
 	pad.locked = true
 	frozen = true   # 感染者也停下
 	var i := await ui.ask("暫停", "", ["繼續", "回主選單"])
 	frozen = false
 	if i == 1: to_menu()
 
+func quit_text() -> String: return "上次躺下以後的進度會消失。" if team == null else "你是房主：你一離開，這一局對大家都結束了。" if team is Host else "離開以後，這一局就回不來了。"
+
 func to_menu() -> void:
 	busy = true
+	if team:
+		team.over = true
+		if Net.now: Net.now.close()
 	get_tree().change_scene_to_file(MENU)
 
 func _notification(what: int) -> void:

@@ -1,7 +1,7 @@
 class_name Battle
 extends RefCounted
 # 打鬥的結算中心：聲音引來感染者、誰被打中、扣多少血、門和玻璃壞了沒，全部在這裡決定（規則照 src/main.js、src/enemies.js）。
-# 主角（Arms）和感染者（Foe）都只提出「我要做什麼」。以後連線時這一份只在房主那邊跑。
+# 主角（Arms）和感染者（Foe）都只提出「我要做什麼」。這一份是單人的；連線時換成 host.gd（房主結算）或 guest.gd（隊友，要改世界的都送給房主）。
 signal said(text: String, col: Color)
 const HITMSG := "感染者撲上來咬住你。"
 const HIT_SOUND := {"iron": "iron_hit", "jam": "jam_crack"}
@@ -14,6 +14,29 @@ var dreams := []                # 睡著時聽到的動靜（sleep_ui.gd 拿去�
 const BANG := ["door_bang", "iron_hit", "jam_crack", "glass_hit", "crack", "glass"]   # 撞門、破門、砸玻璃：睡得再沉也會醒
 
 func say(text: String, col := Ui.INK) -> void: said.emit(text, col)
+
+# ---------------- 連線時會不一樣的地方：單人馬上成立 ----------------
+func prey(_f: Foe) -> Player: return me                                             # 感染者追誰
+func others() -> Array[Player]: return []                                           # 這一層還站著的隊友
+func eye() -> Player: return me                                                     # 從誰的眼睛看（死亡觀戰時是隊友）
+func fallen() -> Array[Player]: return []                                           # 倒下、等人救的隊友
+func tell(_p: Player, text: String, col := Ui.INK) -> void: say(text, col)          # 只跟這個人說
+func share(_m: Array) -> void: pass                                                 # 讓隊友也看到、聽到：開槍、揮擊
+func thud(k: String, vol: float, p: Vector2, r := 18.0) -> void: Sfx.at(k, vol, p, r)   # 打中的聲音：不會在腳邊指方向
+func mark(kind: String, p: Vector2) -> void: fx.mark(lv, kind, p)                   # 地上留下血跡、碎玻璃
+func turn(o: Dictionary, open: bool) -> void: lv.set_door(o, open)                  # 開關門
+func place(l: Level, g: Dictionary) -> void: l.ground_add(g)                        # 放到地上
+func claim(l: Level, k: String, i: int, done: Callable) -> void:                    # 搜到、撿到：先完成的人拿到，拿到才叫 done
+	if k == "spot":
+		if l.mark_spot(i): done.call({})
+		return
+	var g := l.ground_remove(i)
+	if not g.is_empty(): done.call(g)
+func camp_new(p: Vector2) -> void: lv.camp_add({"at": p.snapped(Vector2(0.01, 0.01)), "until": now + Needs.d.camp.burnH * 3600.0})
+func camp_feed(c: Dictionary) -> void: lv.camp_burn(c, minf(now + Needs.d.camp.maxH * 3600.0, maxf(c.until, now) + Needs.d.camp.burnH * 3600.0))
+func rescued(_id: String) -> void: pass                                             # 急救做完了
+func pulse(_dt: float) -> void: pass                                                # 每張畫面，載入時也會叫：收送訊息
+func draw(_dt: float) -> void: pass                                                 # 擺隊友
 func near_say(p: Vector2, r: float, text: String, col: Color) -> void: if me.at.distance_to(p) < r: say(text, col)
 
 func tick(dt: float) -> void:
@@ -76,8 +99,8 @@ func damage(f: Foe, dm: int, v: Vector2, head := false, stag := 0.45, push := 0.
 	f.hp -= dm
 	f.stag = stag
 	f.at = lv.move(f.at, v * (0.25 + push), Foe.RADIUS)
-	Sfx.at("headshot" if head else "flesh", 0.95 if head else 0.85, f.at)
-	if randf() < 0.6: fx.mark(lv, "blood", f.at + v * 0.3)
+	thud("headshot" if head else "flesh", 0.95 if head else 0.85, f.at)
+	if randf() < 0.6: mark("blood", f.at + v * 0.3)
 	if f.hp <= 0:
 		f.die()
 		if f.seen: say(f.say_name("倒下了。"), Color("c0b0a0"))
@@ -88,12 +111,12 @@ func foe_bite(f: Foe, l: float) -> void:   # 感染者揮抓、撕咬
 	var m: Dictionary = f.t.melee
 	f.cd = m.cd
 	if l > m.reach + 0.15:
-		if f.seen: say(f.say_name("撲了個空。"))
+		if f.noticed(self): tell(f.who, f.say_name("撲了個空。"))
 		return
 	sound(m.hit, 1.0, f.at)
-	me.vit.hurt(randi_range(int(f.t.dmg[0]), int(f.t.dmg[1])), HITMSG)
-	if randf() < f.t.bite: me.vit.start_bleed()
-	me.vit.add_infect(f.t.infect)
+	f.who.vit.hurt(randi_range(int(f.t.dmg[0]), int(f.t.dmg[1])), HITMSG)
+	if randf() < f.t.bite: f.who.vit.start_bleed()
+	f.who.vit.add_infect(f.t.infect)
 
 # 一揮打到哪些：身體碰到扇形就算，由近到遠吃不同倍率 [[感染者, 倍率]]（照 src/gear.js 的 meleeTargets）
 static func swing(m: Dictionary, p: Vector2, dir: Vector2, list: Array[Foe], see: Callable) -> Array:
@@ -118,7 +141,7 @@ static func door_hp(o: Dictionary) -> float: return Foe.d.door.get(o.look, Foe.d
 
 func hit_door(o: Dictionary, dm: float) -> void:   # 主角打門
 	if o.open: return
-	Sfx.at(door_sound(o), 0.9, o.at, 24.0)
+	thud(door_sound(o), 0.9, o.at, 24.0)
 	noise(o.at, 7.0)
 	if Level.tough(o): return tough_hit(o)
 	wear(o, dm)
@@ -142,9 +165,9 @@ func foe_bash(f: Foe, o: Dictionary) -> void:   # 感染者撞門
 	wear(o, Foe.d.bash.dmg)
 	sound(door_sound(o) if o.glass or o.tough != "" else "door_bang", 1.0, o.at, 24.0)
 	noise(o.at, 7.0, f)
-	if not o.warned and me.at.distance_to(o.at) < 10.0:
+	if not o.warned and (me.at.distance_to(o.at) < 10.0 or others().any(func(p): return p.at.distance_to(o.at) < 10.0)):
 		o.warned = true
-		say("有東西在撞%s……" % o.name, Ui.WARN)
+		near_say(o.at, 10.0, "有東西在撞%s……" % o.name, Ui.WARN)
 	if o.hp > 0.0: return
 	if not Level.tough(o): return wreck(o, f)
 	o.hp = -1.0   # 沒鎖的鐵門撞不破，但是會被推開
@@ -158,17 +181,17 @@ func wreck(o: Dictionary, f: Foe) -> void:
 	lv.break_door(o)
 	sound("glass" if o.glass else "crack", 1.0, o.at, 30.0)
 	noise(o.at, 10.0, f)
-	if o.glass: fx.mark(lv, "glass", o.at)
+	if o.glass: mark("glass", o.at)
 	near_say(o.at, 12.0, ("玻璃門被撞得粉碎！" if f else "玻璃門碎了一地！") if o.glass else "%s被%s爛了！" % [o.name, "撞" if f else "打"], Ui.RED)
 
 func hit_pane(p: Dictionary, dm: float) -> void:
 	if p.broken: return
 	p.hp -= dm
-	if p.hp > 0.0: return Sfx.at("glass_hit", 0.5, p.c, 14.0)
+	if p.hp > 0.0: return thud("glass_hit", 0.5, p.c, 14.0)
 	lv.break_pane(p)
-	Sfx.at("glass", 1.0, p.c, 30.0)
+	thud("glass", 1.0, p.c, 30.0)
 	noise(p.c, 10.0)
-	fx.mark(lv, "glass", p.at)
+	mark("glass", p.at)
 	near_say(p.c, 12.0, "窗戶玻璃碎了一地。", Color("c0b0a0"))
 
 func hit_glass(o: Dictionary) -> void:   # 子彈穿過玻璃：窗戶或玻璃門

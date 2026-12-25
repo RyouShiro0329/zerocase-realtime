@@ -87,9 +87,10 @@ func show_down(on: bool) -> void:
 	else: b.remove_theme_color_override("font_color")
 	b.queue_redraw()
 
-func tick(name: String, now: float) -> void:
+func tick(name: String, now: float, link := "單人") -> void:
 	var h := Needs.hour(now)
 	place.text = name
+	sub.text = link
 	when.text = "%s・%s" % [Needs.date(now).left(-6), PART[part(h)]]
 	if absf(h - sky.hour) > 0.1:   # 太陽、月亮每 6 分鐘（現實 12 秒）才重畫一次
 		sky.hour = h

@@ -34,7 +34,7 @@ func _init() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.positional_shadow_atlas_size = 2048
 	vp.positional_shadow_atlas_16_bits = false
-	vp.positional_shadow_atlas_quad_0 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1
+	for i in 4: vp.set_positional_shadow_atlas_quadrant_subdiv(i, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)   # 四個人的手電筒各佔一格
 	add_child(vp)
 	texture = vp.get_texture()
 	var env := Environment.new()
@@ -53,16 +53,7 @@ func _init() -> void:
 	cam.far = FAR
 	cam.basis = FACING
 	vp.add_child(cam)
-	# three.js 的強度 ÷ π＝Godot 的 energy
-	flash.light_color = Color8(0xff, 0xf1, 0xdc)
-	flash.light_energy = 9.0 / PI
-	flash.spot_range = 13.0
-	flash.spot_attenuation = 1.0
-	flash.spot_angle = rad_to_deg(0.42)
-	flash.spot_angle_attenuation = 0.62   # 邊緣的柔和程度，對齊舊版的 penumbra .55
-	flash.shadow_enabled = true
-	flash.shadow_bias = 0.03
-	flash.shadow_normal_bias = 0.5
+	beam(flash)
 	flash.shadow_caster_mask = 0xFFFFF & ~HERO_LAYER
 	vp.add_child(flash)
 	moon.shadow_enabled = true
@@ -114,9 +105,10 @@ func sky(hour: float) -> void:
 	moon.light_color = Color8(0x9a, 0xb0, 0xe0).srgb_to_linear().lerp(Color8(0xff, 0xf2, 0xdc).srgb_to_linear(), day).lerp(warm, w * 0.6).linear_to_srgb()
 	moon.light_energy = (0.18 + 0.2 * day) / PI
 
+func on_screen(p: Vector3) -> Vector2: return cam.unproject_position(p) * size / Vector2(vp.size)   # 場景裡的一點在介面上的位置
 func snap(p: Vector2) -> void: target = p
 
-func tick(dt: float, me: Player, lv: Level, shake := 0.0) -> void:
+func tick(dt: float, me: Player, lv: Level, shake := 0.0, own := true) -> void:   # own：看的是自己（死亡觀戰時是隊友，他自己帶著燈）
 	var a := me.arms   # 瞄準時鏡頭往前看；鎖定的目標很近就不用看那麼遠
 	var far := 0.8 if not a.on else minf(1.6, a.tgt.at.distance_to(me.at) * 0.4) if a.tgt else 1.6
 	target = target.lerp(me.at + me.dir * far, minf(1.0, dt * 4.0))
@@ -128,11 +120,22 @@ func tick(dt: float, me: Player, lv: Level, shake := 0.0) -> void:
 	post.set_shader_parameter("u_tired", tired * (0.8 + 0.08 * sin(hurt / 0.9)))
 	post.set_shader_parameter("u_shut", shut)
 	Mats.put("u_me", me.at)
-	flash.visible = me.light and not me.vit.dead
+	flash.visible = own and me.light and not me.vit.dead
 	# 手電筒貼著牆時光源往後退，不然會伸進牆裡、整片變黑（照 main.js 的 flashAt）
 	var o := flash_back(me, lv)
 	flash.position = Vector3(me.at.x + me.dir.x * o, 0.78, me.at.y + me.dir.y * o)
 	flash.look_at(Vector3(me.at.x + me.dir.x * 4.0, 0.2, me.at.y + me.dir.y * 4.0))
+
+static func beam(l: SpotLight3D) -> void:   # 手電筒（隊友的也是同一種）。three.js 的強度 ÷ π＝Godot 的 energy
+	l.light_color = Color8(0xff, 0xf1, 0xdc)
+	l.light_energy = 9.0 / PI
+	l.spot_range = 13.0
+	l.spot_attenuation = 1.0
+	l.spot_angle = rad_to_deg(0.42)
+	l.spot_angle_attenuation = 0.62   # 邊緣的柔和程度，對齊舊版的 penumbra .55
+	l.shadow_enabled = true
+	l.shadow_bias = 0.03
+	l.shadow_normal_bias = 0.5
 
 static func flash_back(me: Player, lv: Level) -> float:
 	var o := 0.2

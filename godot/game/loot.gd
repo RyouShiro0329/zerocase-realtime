@@ -1,7 +1,7 @@
 class_name Loot
 extends RefCounted
 # 搜索、撿、丟、互換、裝備（規則照 src/main.js）。要花時間的事一次只做一件（job），人一動就停。
-# 樓層的狀態只透過 Level 的 mark_spot、ground_add、ground_remove 改：以後連線時由房主呼叫，同一樣東西只有先到的人拿得到。
+# 搜到、撿到要先問 Battle.claim：連線時房主說了算，同一樣東西只有先完成的人拿得到。
 signal said(text: String, col: Color)
 signal card(title: String, text: String)
 const SEARCH := 1.6
@@ -10,26 +10,27 @@ const REACH := 1.0
 var bag := Bag.new()
 var me: Player
 var lv: Level
+var b := Battle.new()    # game.gd 會換成這一局的
 var job := {}            # {k: "spot"/"gi", ref, t, dur}
 
 func tick(dt: float, moving: bool) -> void:
 	if job.is_empty(): return
 	var gone: bool = job.lv != lv or (job.ref.done if job.k == "spot" else lv.ground_find(job.ref.gid).is_empty())
 	if gone or moving:
+		var same: bool = job.lv == lv
+		var spot: bool = job.k == "spot"
 		job = {}
-		if moving: said.emit("你一動，就停下了翻找。", Ui.WARN)
+		if not gone: said.emit("你一動，就停下了翻找。", Ui.WARN)
+		elif same: said.emit("隊友先搜走了。" if spot else "東西已經被拿走了。", Ui.WARN)
 		return
 	job.t += dt
 	if job.t < job.dur: return
 	var j := job
 	job = {}
-	if j.k == "spot":
-		if not lv.mark_spot(j.ref.i): return
+	if j.k == "spot": b.claim(lv, "spot", j.ref.i, func(_g: Dictionary) -> void:
 		card.emit(j.ref.name, grant(j.ref))
-		me.stats.earn("search")
-	else:
-		var g := lv.ground_remove(j.ref.gid)
-		if not g.is_empty(): take_ground(g)
+		me.stats.earn("search"))
+	else: b.claim(lv, "gi", j.ref.gid, take_ground)
 
 func progress() -> float: return -1.0 if job.is_empty() else clampf(job.t / job.dur, 0.0, 1.0)
 
@@ -87,7 +88,7 @@ func put(id: String, n: int, mag := 0, st := [], at := Vector2.INF) -> void:   #
 		if lv.roomy(q, 0.1) and lv.reachable(p, q):
 			p = q
 			break
-	lv.ground_add({"id": id, "n": n, "mag": mag, "at": p.snapped(Vector2(0.01, 0.01)), "st": st})
+	b.place(lv, {"id": id, "n": n, "mag": mag, "at": p.snapped(Vector2(0.01, 0.01)), "st": st})
 
 func pick(g: Dictionary) -> bool:
 	if not job.is_empty(): return false
@@ -111,7 +112,7 @@ func take_ground(g: Dictionary) -> void:
 	Sfx.play("pickup", 0.8)
 	said.emit("你撿起%s。" % Items.amount(g.id, n) + ("背包放不下剩下的。" if n < g.n else ""), Ui.INK)
 
-func drop(it: Dictionary) -> bool:
+func drop(it: Dictionary, quiet := false) -> bool:
 	var i := index(it)
 	if i < 0: return false
 	if bag.equipped(it.id): return no("裝備中的東西要先收起來才能丟。")
@@ -120,6 +121,7 @@ func drop(it: Dictionary) -> bool:
 		put(it.id, it.n, bag.mags.get(it.id, 0), bag.gun_state(it.id))
 		bag.forget_gun(it.id)
 	else: put(it.id, it.n)
+	if quiet: return true
 	Sfx.play("rummage", 0.4)
 	said.emit("你把%s放在地上。" % Items.amount(it.id, it.n), Ui.INK)
 	return true

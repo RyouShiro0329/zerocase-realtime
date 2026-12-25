@@ -14,9 +14,15 @@ env:
   GODOT_VER: '4.8'
 jobs:
   godot:
-    name: Godot 檢查
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Godot 檢查, run: run_all.sh }
+          - { name: 連線一起玩, run: coop_all.sh }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -39,9 +45,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci && npx playwright install --with-deps chromium   # 素材轉檔要用瀏覽器跑舊版的 world.js
-      - run: bash godot/tests/run_all.sh
+      - run: bash godot/tests/${{ matrix.run }}
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.run == 'run_all.sh'
         with:
           name: godot-visual
           path: godot/data/visual

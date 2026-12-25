@@ -3,6 +3,7 @@ extends Asker
 # 遊戲中的介面：生命、體力、狀態、彈藥、目標、訊息、互動提示、感染者說明卡、換樓層的黑幕。清單與卡片在 asker.gd。
 
 var me: Player
+var team: Crew               # 一起玩才有
 var line: Array = []         # 生命條下面那行字 [[文字, 顏色]]
 var met := Panel.new()   # 第一次看到感染者的說明卡
 var met_t := 0.0
@@ -80,10 +81,24 @@ func _draw() -> void:
 		Ui.shadowed(self, font, Vector2(x, corner.y + 38), p[0], 11, p[1])
 		x += font.get_string_size(p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 	ammo(font)
+	if team: crew(font)
 	if goal.text == "": return
 	var at := goal.position + Vector2(-14, 9)
 	var a := Vector2.from_angle(arrow)
 	draw_colored_polygon([at + a * 8, at + a.rotated(2.5) * 7, at - a * 2.5, at + a.rotated(-2.5) * 7], Color("bff0c8"))
+
+func crew(font: Font) -> void:   # 目標下面：隊友的名字、生命、狀況
+	var at := Vector2(face.position.x + 2, goal.position.y + goal.size.y + 8)
+	for m: Mate in team.mates.values():
+		if not m.out:   # 頭上的名字
+			var head := team.g.view.on_screen(Vector3(m.at.x, 0.55 if m.vit.dead else 1.3, m.at.y)) as Vector2
+			Ui.shadowed(self, Ui.name_font(m.title), head - Vector2(80, 0), m.title, 12, Ui.RED if m.vit.dead else Mate.tint(m.seat).lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, 160)
+		var bad := m.out or m.vit.dead or m.away
+		draw_rect(Rect2(at + Vector2(0, 1), Vector2(4, 20)), Mate.tint(m.seat))
+		Ui.shadowed(self, Ui.name_font(m.title), at + Vector2(10, 11), m.title, 12, Ui.MUTED if m.out else Ui.INK)
+		Ui.shadowed(self, font, at + Vector2(112, 11), "死亡" if m.out else "斷線" if m.away else "倒下，等人救" if m.vit.dead else team.how(m.id), 11, Ui.RED if bad else Ui.MUTED)
+		Ui.gauge(self, Rect2(at + Vector2(10, 16), Vector2(94, 4)), 0.0 if m.vit.dead or m.out else float(m.vit.hp) / m.vit.hp_max, Color("c23f36"))
+		at.y += 27
 
 func ammo(font: Font) -> void:   # 正下方：手上的武器、槍裡幾發、背包幾發、正在做什麼
 	var a := me.arms
@@ -144,7 +159,7 @@ func meet(f: Foe) -> void:   # 第一次看到感染者：右上角的說明卡�
 	met_t = 8.0
 
 func tick(dt: float, lit: bool, now: float, place := "") -> void:
-	bar.tick(place, now)
+	bar.tick(place, now, team.link_text() if team else "單人")
 	bar.show_down(drop.visible)
 	drop.now = now
 	line = me.vit.status(lit, me.sneak) + me.needs.status()

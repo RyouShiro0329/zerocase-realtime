@@ -14,6 +14,7 @@ APK="$OUT/zerocase.apk"
 die() { echo "$1"; exit 1; }
 [ -f "$KS" ] || die "找不到簽章檔 $KS：不准另外產生新的，從主人的雲端硬碟取回 zerocase-release-keystore.tar.gz"
 [ -f "$PK" ] || die "找不到內容包私鑰 $PK：不准另外產生新的，從主人的雲端硬碟取回 zerocase-pack-signing-key.tar.gz"
+bash tools/fetch_addons.sh   # 直連用的外掛
 bash tools/shell.sh check
 node tools/pack/bake.cjs   # 素材（pack/）不進倉庫，從舊版的 world.js 重新讀出來；沒變就跳過
 SHELL_N="$(sed -n 's/^const SHELL := \([0-9]*\).*/\1/p' boot/pack_store.gd)"
@@ -40,6 +41,7 @@ CERT="$("$BT"/apksigner verify --print-certs "$APK" | grep -m1 'SHA-256 digest' 
 BADGE="$("$BT"/aapt2 dump badging "$APK")"
 grep -q "name='io.github.ryoushiro0329.zerocase' versionCode='$CODE'" <<< "$BADGE" || die "套件名稱或版本代碼不對"
 grep -q "uses-permission: name='android.permission.INTERNET'" <<< "$BADGE" || die "APK 沒有網路權限，不能檢查更新"
+unzip -l "$APK" | grep -q 'lib/arm64-v8a/libwebrtc_native' || die "APK 裡沒有直連用的外掛"
 bash tools/verify.sh "$OUT/update.json" "$PCK"
 printf '%s・版本代碼 %s・%s\n' "$NAME" "$CODE" "$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')" > "$OUT/version.txt"
 echo "完成：$NAME，版本代碼 $CODE，APK $(du -h "$APK" | cut -f1)，內容包 $(du -h "$PCK" | cut -f1)（$OUT）"

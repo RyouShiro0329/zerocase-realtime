@@ -18,6 +18,7 @@ var cues: Array[Dictionary] = []  # 隔牆的聲音 {raw, a, t}
 var flash := 0.0
 var quake := 0.0
 var now := 0.0
+var mates: Array = []             # 連線的隊友：他們的手電筒照到的也算亮處
 
 func _init() -> void:
 	m_flat = Mats.make("fx", {}, Mats.FLAT)
@@ -105,7 +106,7 @@ func tick(dt: float, lv: Level, me: Player, b: Battle, talk: bool) -> void:
 		var k: float = 1.0 - cues[i].t / Foe.d.sense.cueT
 		if k <= 0.0 or me.vit.dead: cues.remove_at(i)
 		else: arrow(me.at, cues[i].a, 1.0, Color(0.604, 0.604, 0.604, 0.9 * k), 0.5 * k)
-	if me.arms.on and me.arms.ready_ and not talk and not me.busy(): aim(me, b)
+	if me == b.me and me.arms.on and me.arms.ready_ and not talk and not me.busy(): aim(me, b)
 	mesh.clear_surfaces()
 	for q: Array in [[fv, fc, m_flat], [tv, tc, m_top]]:
 		if q[0].is_empty(): continue
@@ -125,7 +126,7 @@ func foe_marks(f: Foe, lv: Level, me: Player) -> void:
 		card(c, -0.29, -0.29 + 0.58 * k, 0.0225, Color(0.816, 0.188, 0.157, 0.95))
 	var S: Dictionary = Foe.d.sense   # 紅色箭頭：站在暗處、站著不動的，要更近才感覺得到
 	var l := me.at.distance_to(f.at)
-	var bright := lv.lit(f.at) or (me.light and l <= 13.0 and me.dir.dot(f.at - me.at) >= l * cos(0.42))
+	var bright := lv.lit(f.at) or (me.light and l <= 13.0 and me.dir.dot(f.at - me.at) >= l * cos(0.42)) or mates.any(func(m): return m.shines(f.at))
 	if l <= S.range * me.stats.up("per") * (1.0 if bright else S.dark) * (1.0 if f.speed > S.stillSpd else S.still): arrow(me.at, me.at.angle_to_point(f.at), 0.7, Color(RED, 0.95), 0.55)
 
 func aim(me: Player, b: Battle) -> void:

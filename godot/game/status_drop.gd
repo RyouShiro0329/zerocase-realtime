@@ -9,6 +9,7 @@ var level_l := Ui.label("", 12, Ui.MUTED)
 var cells := Cells.new()
 var lines := Ui.label("", 12, Color("cfc8bc"))
 var acc := 0.0
+var nap := Ui.button("休息", rest.emit, 14)   # 一起玩時收起來（game.gd）
 
 func _ready() -> void:
 	visible = false
@@ -30,7 +31,7 @@ func _ready() -> void:
 	v.add_child(cells)
 	lines.add_theme_constant_override("line_spacing", 4)
 	v.add_child(lines)
-	v.add_child(Ui.button("休息", rest.emit, 14))
+	v.add_child(nap)
 
 func flip() -> void:
 	visible = not visible

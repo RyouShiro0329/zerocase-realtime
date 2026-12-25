@@ -4,6 +4,7 @@ extends Node3D
 # 資料由 tools/pack 從舊版的 world.js 讀出來（pack/<樓層>.scn）；碰撞與視線的規則照舊版 main.js 的 collide、roomy 與 world.js 的 los。
 # 單位：1＝1 格＝1.9 公尺，跟舊版相同，所有數字可以直接對照。座標用 Vector2(x, z)。
 
+signal changed(m: Array)     # 樓層變了：門、窗、搜索點、地上的東西、營火。連線時房主把它原樣送給隊友（host.gd），隊友用 apply 照做
 const U := 1.0 / 1.9
 const OCC := 16             # 擋視線的圖：1 格 16 點；迷霧的著色器和 los() 用同一份
 
@@ -270,12 +271,13 @@ func pose_door(o: Dictionary) -> void:
 		"doorjam0", "doorjam1": pass
 		_: o.pivot.rotation.y = -o.a * 1.45
 
-# 開關門只走這裡（以後連線由房主呼叫）
+# 開關門只走這裡
 func set_door(o: Dictionary, open: bool) -> void:
 	o.open = open
 	paint(o.wall, 255 if opaque_door(o) else 0)
 	occ_tex.update(occ_image())
 	nav.set_point_solid(Vector2i(o.x, o.y), shut_for_good(o))
+	if not o.broken: changed.emit(["door", o.i, open])
 
 # 打不打得破，看門就知道（docs/DESIGN.md）：鐵門、鐵捲門、裡面頂住的、卡死的都打不破
 static func tough(o: Dictionary) -> bool: return o.look == "shutter" or o.tough != ""
@@ -287,10 +289,12 @@ func break_door(o: Dictionary) -> void:   # 門破掉：從此開著，留下剩
 	o.a = 1.0
 	o.leaf.visible = false
 	if not o.glass and o.look != "shutter" and o.look != "liftdoor": part("doorwreck", o.g, Mats.door)
+	changed.emit(["wreck", o.i])
 
 func crack_door(o: Dictionary) -> void:   # 裡面頂住的木門：裂得更開，但還是打不開
 	o.cracked = true
 	o.leaf.mesh = parts()["doorjam1"]
+	changed.emit(["crack", o.i])
 
 func break_pane(p: Dictionary) -> void:
 	p.broken = true
@@ -298,6 +302,7 @@ func break_pane(p: Dictionary) -> void:
 	var m := part("glassbroken", self, Mats.door)
 	m.position = Vector3(p.c.x, 0, p.c.y)
 	m.rotation.y = p.rot
+	changed.emit(["pane", p.i])
 
 func shut_door_at(p: Vector2) -> Dictionary:   # 這一格關著的門
 	var o: Dictionary = door_at.get(cell(floori(p.x), floori(p.y)), {})
@@ -431,10 +436,11 @@ func build_objects() -> void:
 		add_child(g)
 		spots.append({"i": spots.size(), "ob": ob, "name": ob.name, "text": ob.get("text", ""), "from": Vector2(q.from[0], q.from[1]), "see": Vector2(q.see[0], q.see[1]), "done": false, "glint": g})
 
-# ---------------- 搜過的點、地上的東西（只透過這幾個函式改；以後連線由房主呼叫） ----------------
-func mark_spot(i: int) -> bool:   # 搜過了。已經被搜過就回傳 false
+# ---------------- 搜過的點、地上的東西（只透過這幾個函式改） ----------------
+func mark_spot(i: int, by := "") -> bool:   # 搜過了。已經被搜過就回傳 false。by：連線時是誰
 	if spots[i].done: return false
 	spots[i].done = true
+	changed.emit(["spot", i, by])
 	return true
 
 func sink_near(p: Vector2) -> Dictionary: return beside(p, sinks)
@@ -455,6 +461,11 @@ func camp_add(c: Dictionary) -> void:
 	c.node.burn(false)
 	add_child(c.node)
 	camps.append(c)
+	changed.emit(["camp", c.at, c.until])
+
+func camp_burn(c: Dictionary, until: float) -> void:   # 添柴
+	c.until = until
+	changed.emit(["burn", camps.find_custom(func(o): return is_same(o, c)), until])
 
 func camp_near(p: Vector2, r: float) -> Dictionary:
 	var best := {}
@@ -480,22 +491,36 @@ func ground_add(g: Dictionary) -> void:
 	g.node = Drop.new(g.id, g.at)
 	add_child(g.node)
 	ground.append(g)
+	changed.emit(["put", g.gid, g.id, g.n, g.mag, g.at, g.st])
 
 func ground_find(i: int) -> Dictionary:
 	for g in ground: if g.gid == i: return g
 	return {}
 
-func ground_remove(i: int) -> Dictionary:   # 拿走。已經不在就回傳空的
+func ground_remove(i: int, by := "") -> Dictionary:   # 拿走。已經不在就回傳空的
 	var g := ground_find(i)
 	if g.is_empty(): return g
 	ground.remove_at(ground.find_custom(func(o): return o.gid == i))
 	g.node.queue_free()
 	g.erase("node")
+	changed.emit(["gone", i, by])
 	return g
 
+func apply(m: Array) -> void:   # 隊友那邊：照房主送來的改（changed 送出來的那幾種）
+	match m[0]:
+		"door": if doors[m[1]].open != m[2]: set_door(doors[m[1]], m[2])
+		"wreck": if not doors[m[1]].broken: break_door(doors[m[1]])
+		"crack": if not doors[m[1]].cracked: crack_door(doors[m[1]])
+		"pane": if not panes.values()[m[1]].broken: break_pane(panes.values()[m[1]])
+		"spot": mark_spot(m[1])
+		"put": if ground_find(m[1]).is_empty(): ground_add({"gid": m[1], "id": m[2], "n": m[3], "mag": m[4], "at": m[5], "st": m[6]})
+		"gone": ground_remove(m[1])
+		"camp": camp_add({"at": m[1], "until": m[2]})
+		"burn": if m[1] < camps.size(): camp_burn(camps[m[1]], m[2])
+
 # ---------------- 存檔 ----------------
-func pack() -> Dictionary:
-	return {
+func pack(seen := true) -> Dictionary:   # seen：連同看過的地方（存檔要，送給隊友不用）
+	var o := {
 		"sd": "".join(spots.map(func(s): return "1" if s.done else "0")),
 		"dr": "".join(doors.map(func(o): return "2" if o.broken else "1" if o.open else "3" if o.cracked else "0")),
 		"dh": doors.map(func(o): return roundi(o.hp)),
@@ -503,10 +528,11 @@ func pack() -> Dictionary:
 		"z": foes.map(func(f): return f.pack()),
 		"gi": ground.map(func(g): return [g.gid, g.id, g.n, g.mag, g.at.x, g.at.y, g.st]),
 		"camp": camps.map(func(c): return [c.at.x, c.at.y, c.until]),
-		"seen": fog.pack(),
 	}
+	if seen: o.seen = fog.pack()
+	return o
 
-func unpack(o: Dictionary) -> void:
+func unpack(o: Dictionary) -> void:   # 剛建好的、已經玩過一陣子的都可以蓋上去（連線時隊友每次換樓層都會收到一份）
 	var sd: String = o.get("sd", "")
 	var dr: String = o.get("dr", "")
 	for i in mini(sd.length(), spots.size()): spots[i].done = sd[i] == "1"
@@ -514,18 +540,22 @@ func unpack(o: Dictionary) -> void:
 	for i in mini(dr.length(), doors.size()):
 		var q := doors[i]
 		if i < dh.size(): q.hp = float(dh[i])
+		if q.broken: continue
 		if dr[i] == "2": break_door(q)
 		else: set_door(q, dr[i] == "1")
-		if dr[i] == "3": crack_door(q)
+		if dr[i] == "3" and not q.cracked: crack_door(q)
 		q.a = 1.0 if q.open else 0.0
 		pose_door(q)
 	var pn: String = o.get("pn", "")
-	for p: Dictionary in panes.values(): if p.i < pn.length() and pn[p.i] == "1": break_pane(p)
+	for p: Dictionary in panes.values(): if p.i < pn.length() and pn[p.i] == "1" and not p.broken: break_pane(p)
 	if o.has("z"):   # 第 2 段的存檔沒有感染者：照地圖原本的位置生成
 		for f in foes: f.queue_free()
 		foes.clear()
 		for a: Array in o.z: foe_add(Foe.unpack(a))
+	for i: int in ground.map(func(g): return g.gid): ground_remove(i)
+	for c in camps: c.node.queue_free()
+	camps.clear()
 	for a: Array in o.get("gi", []):
 		if Items.has(a[1]): ground_add({"gid": int(a[0]), "id": a[1], "n": int(a[2]), "mag": int(a[3]), "at": Vector2(a[4], a[5]), "st": a[6]})
 	for a: Array in o.get("camp", []): camp_add({"at": Vector2(a[0], a[1]), "until": a[2]})
-	fog.unpack(o.get("seen", ""))
+	if o.has("seen"): fog.unpack(o.seen)

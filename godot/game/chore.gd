@@ -42,7 +42,7 @@ func tick(dt: float) -> void:
 	var j := me.vit.doing
 	if j.is_empty(): return
 	j.t -= dt
-	if MED.get(j.id, {}).get("wrap", false):
+	if MED.get(j.id, {}).get("wrap", false) or j.id == "revive":
 		wrap_t -= dt
 		if wrap_t <= 0.0 and j.t > 0.35:
 			wrap_t = 0.95
@@ -53,6 +53,7 @@ func tick(dt: float) -> void:
 		"sink": say("你喝了幾口自來水，有一股鐵鏽味。" + me.needs.gain(d.sink.thi, 0.0, d.sink.inf), Ui.OK)
 		"cook": cooked(j.k)
 		"service": serviced(j.gun)
+		"revive": b.rescued(j.who)
 		"mod": modded(j.gun, j.slot, j.part)
 		_: if bag.take(j.id, 1) > 0: used(j.id)
 
@@ -146,7 +147,7 @@ func sink_fill() -> void:   # 空瓶裝成沒消毒的自來水
 func build_fire() -> void:   # 放在面前一步；面前是牆就放腳邊
 	var p := me.at + me.dir * 0.7
 	if not loot.lv.roomy(p, 0.1) or not loot.lv.los(me.at, p): p = me.at
-	loot.lv.camp_add({"at": p.snapped(Vector2(0.01, 0.01)), "until": b.now + d.camp.burnH * 3600.0})
+	b.camp_new(p)
 	Sfx.play("fire_on", 0.8)
 	me.noisy.emit(2.0)
 	say("火點起來了。一份木柴大約燒 %d 小時。火光會把遠處的東西引過來。" % int(d.camp.burnH), Ui.OK)
@@ -157,7 +158,7 @@ func feed(c: Dictionary) -> void:
 	if bag.count(d.camp.fuel) == 0: return say("你身上沒有木柴可以添。" if on else "火熄了。要有木柴和打火機才能重新點燃。", Ui.WARN)
 	if not on and bag.count(d.camp.tool) == 0: return say("火熄了，沒有打火機點不起來。", Ui.WARN)
 	bag.take(d.camp.fuel, 1)
-	c.until = minf(b.now + d.camp.maxH * 3600.0, maxf(c.until, b.now) + d.camp.burnH * 3600.0)
+	b.camp_feed(c)
 	Sfx.play("wood_add", 0.8)
 	if not on: Sfx.play("fire_on", 0.8, 0.7)
 	say("你添了一份木柴。（還能燒 %.1f 小時）" % ((c.until - b.now) / 3600.0) if on else "你把火重新點了起來。", Ui.OK)

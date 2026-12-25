@@ -1,6 +1,7 @@
 class_name SetUi
 extends Control
 # 設定頁（照舊版 #set）：主選單和遊戲中共用。遊戲中打開時角色停下、時間照走。
+const ADDON := "res://addons/webrtc_native"
 signal changed
 signal quit                # 遊戲中：回到選單
 var in_game := false
@@ -40,6 +41,10 @@ func credits(on: bool) -> void:   # 製作與授權：內容取自 docs/CREDITS.
 	v.add_theme_constant_override("separation", 5)
 	for t: Array in load("res://pack/credits.res").get_meta("d").lines: v.add_child(Ui.pure(Ui.text(t[1], 15 if t[0] else 12, Ui.GOLD if t[0] else Color("a8a090"))))
 	paper.add_child(v)
+	for f in DirAccess.get_files_at(ADDON):   # 直連外掛要求附上授權全文
+		if not f.begins_with("LICENSE"): continue
+		v.add_child(Ui.text(f.trim_prefix("LICENSE."), 15, Ui.GOLD))
+		for part in FileAccess.get_file_as_string(ADDON + "/" + f).split("\n\n", false): v.add_child(Ui.text(part, 10, Color("a8a090")))   # 一段一個標籤：整份塞在一個裡面排版會卡住
 
 func refresh() -> void:
 	for c in grid.get_children():

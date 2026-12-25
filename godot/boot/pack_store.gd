@@ -12,7 +12,7 @@ extends RefCounted
 #   bad                                開不起來的版本代碼，不再下載同一版
 
 const Key := preload("res://boot/pack_key.gd")
-const SHELL := 2                  # 殼是第幾代，只由 tools/shell.sh bump 改
+const SHELL := 3                  # 殼是第幾代，只由 tools/shell.sh bump 改
 const APP := "zerocase"       # 清單裡要寫同一個名字：實驗版的清單不能拿去餵正式版
 const BASE := "https://ryoushiro0329.github.io/zerocase-play/app/"   # 只連這裡；清單裡就算有網址也不採用
 const APK := "zerocase.apk"

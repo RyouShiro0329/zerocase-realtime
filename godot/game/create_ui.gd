@@ -8,6 +8,7 @@ var tabs := {}
 var body := VBoxContainer.new()
 var sc := ScrollContainer.new()
 var foot := HBoxContainer.new()    # 剩幾點、生命多少
+var go: Button
 var sync: Array[Callable] = []    # 加減之後，每一列自己更新數字與按鈕
 
 func _ready() -> void:
@@ -34,12 +35,13 @@ func _ready() -> void:
 	foot.size_flags_horizontal = SIZE_EXPAND_FILL
 	foot.add_theme_constant_override("separation", 6)
 	f.add_child(foot)
-	var go := Ui.gold(Ui.button("開始", start, 17))
+	go = Ui.gold(Ui.button("開始", start, 17))
 	go.custom_minimum_size = Vector2(130, 42)
 	f.add_child(go)
 	v.add_child(f)
 
-func open() -> void:
+func open(word := "開始") -> void:   # word：在房間裡改角色時是「改好了」
+	go.text = word
 	b = Build.read()
 	visible = true
 	show_tab("who")

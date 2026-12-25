@@ -52,9 +52,14 @@ static func worth(key: String) -> float: return d.tier[d.foe.get(key.trim_prefix
 func level() -> int: return level_of(xp)
 func points() -> int: return level() - spent                   # 還沒分配的點數
 
-func earn(key: String) -> void:   # key：kill:infected、search、jam、service
+var pool := Callable()                                         # 連線時換成「交給房主平分」（crew.gd）
+func earn(key: String) -> void:   # key：kill:infected、search、jam、service、revive
+	if pool.is_valid(): pool.call(key)
+	else: gain(worth(key))
+
+func gain(n: float) -> void:
 	var was := level()
-	xp += worth(key)
+	xp += n
 	if level() == was: return
 	Sfx.play("equip", 0.7)
 	said.emit("升級了！等級 %d，有 %d 點可以分配（上面的「角色」）。" % [level(), points()], Color("ffd76a"))

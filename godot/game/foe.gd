@@ -49,6 +49,12 @@ var wander_stop := false
 var groan_t := randf_range(2.0, 8.0)
 var step_t := 0.0
 var bash_t := 0.3
+var who: Player                 # 現在盯著誰（連線時是最近的那個人，見 host.gd）
+var puppet := false             # 隊友的手機上：自己不決定、不動，照房主送來的走（obey、echo）
+var net_at := Vector2.ZERO
+var net_dir := Vector2.RIGHT
+var net_v := 0.0
+var net_t := 99.0               # 上一次收到是幾秒前
 var skill := {}                 # {id, t, act, dir, dist, hold, bite}
 var skill_cd := {}
 var look_t := randf() * 0.1
@@ -61,10 +67,11 @@ func _init(p := Vector2.ZERO, name_ := "") -> void:
 	if name_ != "": label = name_
 
 func say_name(text: String) -> String: return label + text
+func noticed(b: Battle) -> bool: return seen if who == b.me else at.distance_to(who.at) <= Fog.FAR and Fog.in_view(who.at, who.dir, at) and b.lv.los(who.at, at)   # 牠盯著的那個人看不看得到牠
 
 # ---------------- 察覺 ----------------
 func alert_to(p: Vector2) -> void:
-	if dead or state == "chase": return
+	if dead or puppet or state == "chase": return
 	state = "investigate"
 	tgt = p + Vector2(randf_range(-1, 1), randf_range(-1, 1))
 	path.clear()
@@ -73,14 +80,15 @@ func alert_to(p: Vector2) -> void:
 func hear(p: Vector2, r: float) -> void: if at.distance_to(p) <= r * t.hear: alert_to(p)
 
 func provoke(b: Battle) -> void:   # 發現你了
-	if dead: return
+	if dead or puppet: return
+	if who == null: who = b.prey(self)
 	var first := state != "chase"
 	state = "chase"
-	tgt = b.me.at
+	tgt = who.at
 	lost = 0.0
 	alert = 1.0
 	if not first: return
-	if seen: b.say(say_name("發現你了。"), Ui.RED)
+	if noticed(b): b.tell(who, say_name("發現你了。"), Ui.RED)
 	b.groan(1.0, at)
 
 func shoved() -> void:   # 被掙脫、推開
@@ -88,7 +96,7 @@ func shoved() -> void:   # 被掙脫、推開
 	push = 0.6
 
 func think(b: Battle, v: Vector2, l: float) -> void:
-	var me := b.me
+	var me := who
 	var r: float = t.sight * (0.8 if state == "idle" else 1.4 if state == "chase" else 1.0)
 	if b.lv.lit(me.at): r *= 1.5
 	if me.light and -v.dot(me.dir) / l > 0.7: r = maxf(r, 13.0)   # 手電筒照著牠：很遠就看到
@@ -135,7 +143,7 @@ func try_skill(b: Battle, v: Vector2, l: float) -> void:
 		dir = v / l
 		wind = 0.0
 		if id == "call": b.sound("roar", 1.0, at, 30.0, 0.0, randf_range(0.9, 1.1))
-		if seen or l < 7.0: b.say("%s%s【%s】" % [label, s.say, s.name], Color("ff9a6a"))
+		if l < 7.0 or noticed(b): b.tell(who, "%s%s【%s】" % [label, s.say, s.name], Color("ff9a6a"))
 		return
 
 func can_call(o: Foe) -> bool: return o != self and not o.dead and o.state != "chase" and o.at.distance_to(at) < 10.0
@@ -153,21 +161,21 @@ func run_skill(b: Battle, dt: float) -> void:
 			var n := 0
 			for o in b.lv.foes:
 				if o == self or o.dead or o.at.distance_to(at) >= 10.0: continue
-				o.alert_to(b.me.at)
+				o.alert_to(who.at)
 				n += 1
 			b.noise(at, 10.0, self)
-			if n > 0: b.say("附近有 %d 隻感染者被嘶吼聲吸引過來。" % n, Ui.RED)
+			if n > 0: b.tell(who, "附近有 %d 隻感染者被嘶吼聲吸引過來。" % n, Ui.RED)
 			return end_skill()
 	if not s.hold:
 		if lunge(b, dt): end_skill()
 		return
-	var vit := b.me.vit
+	var vit := who.vit
 	if vit.grab_by != self or vit.grab <= 0.0 or stag > 0.0:
 		if vit.grab_by == self:
 			vit.let_go()
-			b.say("你掙脫了感染者。", Ui.OK)
+			b.tell(who, "你掙脫了感染者。", Ui.OK)
 		return end_skill()
-	var v := b.me.at - at
+	var v := who.at - at
 	var l := maxf(v.length(), 1e-4)
 	dir = v / l
 	if l > 0.5: at = b.lv.move(at, v / l * (l - 0.45), RADIUS)
@@ -185,11 +193,11 @@ func lunge(b: Battle, dt: float) -> bool:   # 往前撲。回傳 true＝撲完�
 	at = b.lv.move(at, s.dir * step, RADIUS)
 	s.dist += step
 	speed = 4.0
-	if b.me.at.distance_to(at) < RADIUS + Player.RADIUS + 0.15 and not b.me.vit.dead:
+	if who.at.distance_to(at) < RADIUS + Player.RADIUS + 0.15 and not who.vit.dead:
 		s.hold = true
 		s.bite = 0.7
-		b.me.vit.seized(self)
-		b.me.vit.hurt(randi_range(6, 9), "感染者撲上來死死抱住你！（左搖桿左右甩動掙脫，或直接開槍）")
+		who.vit.seized(self)
+		who.vit.hurt(randi_range(6, 9), "感染者撲上來死死抱住你！（左搖桿左右甩動掙脫，或直接開槍）")
 		b.sound("bite", 1.0, at)
 		return false
 	return at.distance_to(was) < step * 0.35 or s.dist >= SKILL.grab.max
@@ -202,15 +210,18 @@ func end_skill() -> void:
 
 # ---------------- 每張畫面 ----------------
 func tick(dt: float, b: Battle) -> void:
-	var me := b.me
 	look_t -= dt
 	if look_t <= 0.0:
 		look_t = 0.1
-		clear = b.lv.los(me.at, at) if me.at.distance_to(at) <= Fog.FAR else false
-		seen = clear and Fog.in_view(me.at, me.dir, at)
+		var e := b.eye()
+		clear = b.lv.los(e.at, at) if e.at.distance_to(at) <= Fog.FAR else false
+		seen = clear and Fog.in_view(e.at, e.dir, at)
 	if dead:
 		dead_t += dt
 		return
+	if puppet: return echo(dt, b)
+	who = b.prey(self)
+	var me := who
 	for k: String in skill_cd: skill_cd[k] -= dt
 	cd = maxf(0.0, cd - dt)
 	stag = maxf(0.0, stag - dt)
@@ -254,11 +265,7 @@ func tick(dt: float, b: Battle) -> void:
 			spd = t.walk * 0.6
 	pace = move_toward(pace, spd, dt * 3.0) if mv != Vector2.ZERO else 0.0
 	if mv != Vector2.ZERO: walk(b, mv, pace, dt)
-	if speed > 0.3:
-		step_t -= dt * speed
-		if step_t <= 0.0:
-			step_t = 0.45
-			b.sound("zstep", 0.6 if running else 0.4, at, d.step.run if speed > t.walk * d.step.runK else d.step.walk)
+	steps(dt, b)
 	crowd(b, v, l)
 	at = b.lv.collide(at, RADIUS)
 	if state == "chase":
@@ -266,6 +273,13 @@ func tick(dt: float, b: Battle) -> void:
 		if groan_t <= 0.0:
 			groan_t = randf_range(3.0, 7.0)
 			b.groan(0.7, at)
+
+func steps(dt: float, b: Battle) -> void:
+	if speed <= 0.3: return
+	step_t -= dt * speed
+	if step_t > 0.0: return
+	step_t = 0.45
+	b.sound("zstep", 0.6 if running else 0.4, at, d.step.run if speed > t.walk * d.step.runK else d.step.walk)
 
 func follow() -> Vector2:
 	if path.is_empty(): return Vector2.ZERO
@@ -297,7 +311,7 @@ func walk(b: Battle, mv: Vector2, spd: float, dt: float) -> void:
 		stuck = 0.0
 		force_a = 2.0
 		path_t = 0.0
-		var p := b.lv.route(at, b.me.at if sees or tgt == Vector2.INF else tgt)
+		var p := b.lv.route(at, who.at if sees or tgt == Vector2.INF else tgt)
 		if not p.is_empty(): path = p
 
 func crowd(b: Battle, v: Vector2, l: float) -> void:   # 不和別隻、主角疊在一起
@@ -309,10 +323,13 @@ func crowd(b: Battle, v: Vector2, l: float) -> void:   # 不和別隻、主角�
 			at += q / n * (TOUCH - n) / 2.0
 	var mn := RADIUS + Player.RADIUS - 0.04
 	if l < mn: at -= v / l * (mn - l)
+	for p in b.others():
+		var n := p.at.distance_to(at)
+		if p != who and n < mn and n > 1e-4: at -= at.direction_to(p.at) * (mn - n)
 
 # ---------------- 撞門 ----------------
 func door_ahead(b: Battle) -> Dictionary:
-	var to := path[0] if not path.is_empty() else b.me.at if sees else tgt
+	var to := path[0] if not path.is_empty() else who.at if sees else tgt
 	if to == Vector2.INF: return {}
 	var v := (to - at).normalized()
 	for k: float in [0.35, 0.7]:
@@ -335,6 +352,39 @@ func die() -> void:
 	state = "idle"
 	sees = false
 	skill = {}
+
+# ---------------- 連線：房主把每一隻縮成 6 個整數，隊友照著做 ----------------
+const STATES := ["idle", "wander", "investigate", "chase"]
+func brief() -> PackedInt32Array:
+	return [roundi(at.x * 100), roundi(at.y * 100), roundi(dir.angle() * 1000), roundi(speed * 100), hp, STATES.find(state) | int(running) << 2 | int(wind > 0.0 or not skill.is_empty()) << 3 | int(stag > 0.0) << 4 | int(dead) << 5]
+
+func obey(a: PackedInt32Array, k: int, b: Battle) -> void:
+	if dead: return
+	net_at = Vector2(a[k], a[k + 1]) / 100.0
+	net_dir = Vector2.from_angle(a[k + 2] / 1000.0)
+	net_v = a[k + 3] / 100.0
+	net_t = 0.0
+	hp = mini(hp, a[k + 4])   # 只會變少：自己剛打的那一下，房主可能還沒收到
+	var f := a[k + 5]
+	state = STATES[f & 3]
+	running = f & 4 > 0
+	wind = 0.25 if f & 8 > 0 else 0.0
+	stag = 0.25 if f & 16 > 0 else 0.0
+	if f & 32 == 0: return
+	at = net_at
+	die()
+	if seen: b.say(say_name("倒下了。"), Color("c0b0a0"))
+
+func echo(dt: float, b: Battle) -> void:   # 兩包之間照原本的方向繼續走，新的到了再慢慢靠過去
+	net_t += dt
+	if net_t < 0.6: net_at = b.lv.move(net_at, net_dir * net_v * dt, RADIUS)
+	var v := net_at - at
+	at = net_at if v.length() > 2.0 else at + v * minf(1.0, dt * 10.0)
+	speed = net_v if net_t < 0.6 else 0.0
+	wind = maxf(0.0, wind - dt)
+	stag = maxf(0.0, stag - dt)
+	dir = Vector2.from_angle(lerp_angle(dir.angle(), net_dir.angle(), minf(1.0, dt * 10.0)))
+	steps(dt, b)
 
 # ---------------- 畫面 ----------------
 func show_body(dt: float) -> void:

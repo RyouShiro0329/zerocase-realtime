@@ -1,5 +1,5 @@
 extends Control
-# 開頭畫面（照舊版 tpl.html 的 #load，主人 2026-12-15 定案）：封面 → 主頁（三張角色卡、底下一列）→ 有存檔先問 → 建立倖存者。
+# 開頭畫面（照舊版 tpl.html 的 #load，主人 2026-12-15 定案）：封面 → 主頁（三張角色卡、底下一列）→ 有存檔先問 → 建立倖存者。一起玩的房間頁在 room_ui.gd。
 const CATS := [["custom", "倖存者", "自己決定名字、屬性和帶什麼東西。"], ["story", "劇情角色", "固定的職業與人物。在某些地方，會有只屬於他們的劇情和選項。"], ["guest", "訪客", "故事外的獨立角色，有專屬的天賦與技能。"]]
 static var inside := false     # 這次打開 App 進過主頁了：從遊戲回來直接到主頁，不用再看一次封面
 
@@ -10,6 +10,7 @@ var save_body: VBoxContainer
 var ask := Asker.new()
 var create := CreateUi.new()
 var opts := SetUi.new()
+var room := RoomUi.new()
 var runs := Ui.label("", 11, Ui.MUTED)
 
 func _ready() -> void:
@@ -24,12 +25,24 @@ func _ready() -> void:
 	make_cover()
 	make_home()
 	save_body = Ui.page(saves, "存檔", [Ui.spring()], show_page.bind(home), "返回", true)
+	room.ask = ask
+	room.edit.connect(create.open.bind("改好了"))
+	room.play.connect(func():
+		Build.now = Build.read()
+		Save.next = {}   # 一個人玩的存檔留著，不會動到
+		start())
+	add_child(room)
 	add_child(create)
 	add_child(opts)
 	add_child(ask)
 	create.done.connect(func():
+		if room.visible:
+			create.visible = false
+			room.renamed()
+			return
 		Save.remove()
 		start())
+	Net.sweep(get_tree())
 	show_page(home if inside else cover)
 	# 真的畫出來一陣子才算開機成功。計時器掛在整個 App 上、不掛在選單：馬上點進遊戲也會確認
 	if Engine.has_meta("pack_store"): get_tree().create_timer(0.5).timeout.connect(Callable(Engine.get_meta("pack_store"), "confirm"))
@@ -124,7 +137,9 @@ func make_home() -> void:
 	f.add_theme_constant_override("separation", 9)
 	v.add_child(f)
 	f.add_child(Ui.Face.new(42.0))
-	for t: String in ["開房間", "加入房間", "收藏與解鎖"]:
+	f.add_child(Ui.button("開房間", room.host, 15))
+	f.add_child(Ui.button("加入房間", room.join, 15))
+	for t: String in ["收藏與解鎖"]:
 		var x := Ui.button("", func(): pass)
 		x.disabled = true
 		var w := VBoxContainer.new()
@@ -179,6 +194,7 @@ func _notification(what: int) -> void:   # 返回鍵：一頁一頁退回去，�
 	if ask.popup: ask.picked.emit(-1)
 	elif opts.visible: opts.close()
 	elif create.visible: create.close()
+	elif room.visible: room.leave()
 	elif saves.visible: show_page(home)
 	elif home.visible: show_page(cover)
 	else: get_tree().quit()

@@ -24,6 +24,7 @@ var free := 0.0                 # 剛掙脫：這段時間切換鈕沒作用，�
 var wig := 0                    # 左搖桿上次甩到哪一邊
 var wig_cd := 0.0
 var dead := false
+var crawl := false              # 連線：血量歸零是倒下，還能慢慢爬、等隊友來救（crew.gd）；單人就是死了
 
 func say(t: String, col := Ui.INK) -> void: said.emit(t, col)
 func busy() -> bool: return dead or grab > 0.0 or not doing.is_empty()   # 不能走動

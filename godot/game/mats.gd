@@ -52,8 +52,8 @@ static func ground(id: String) -> ShaderMaterial:
 	if not grounds.has(id): grounds[id] = make("ground", {"u_tex": load("res://pack/%s.webp" % id)})
 	return grounds[id]
 
-static func body(dress: Array) -> ShaderMaterial:   # [上衣, 褲子] 的顏色
-	if not bodies.has(dress): bodies[dress] = make("body", {"u_shirt": Color.hex(int(dress[0]) << 8 | 0xff), "u_pants": Color.hex(int(dress[1]) << 8 | 0xff)})
+static func body(dress: Array, human := false) -> ShaderMaterial:   # [上衣, 褲子] 的顏色；human：隊友，正常的膚色、沒有血
+	if not bodies.has(dress): bodies[dress] = make("body", {"u_shirt": Color.hex(int(dress[0]) << 8 | 0xff), "u_pants": Color.hex(int(dress[1]) << 8 | 0xff), "u_human": human})
 	return bodies[dress]
 
 static func put(k: String, v: Variant) -> void:
