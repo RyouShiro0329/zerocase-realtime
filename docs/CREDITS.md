@@ -14,7 +14,7 @@ Godot Engine 4.8，Copyright © 2014-present Godot Engine contributors、2007-20
 - 字型作者未替遊戲背書。
 
 ## 開頭畫面
-- 案件封面（`assets/ui/cover.webp`）、零號標誌（`assets/ui/zero-mark.webp`）：主人用 AI 生成，主人擁有（主人 2026-12-10 在對話中說明）。取自文字版的 `img/opening-case-cover.png`、`img/opening-zero-mark.png`，縮小並轉為 WebP。
+- 案件封面（`assets/ui/cover.webp`）、零號標誌（`assets/ui/zero-mark.webp`）：主人用 AI 生成，主人擁有（主人 2026-12-10 在對話中說明）。取自文字版的 `img/opening-case-cover.png`、`img/opening-zero-mark.png`，縮小並轉為 WebP。Godot 版的 `godot/boot/cover.webp`、`mark.webp` 是同樣的檔案，App 圖示（`godot/icon/*.png`）用零號標誌做的；`godot/boot/*.woff2` 是從「字型」的兩份挑字。
 - 第二頁三張角色卡的圖（`assets/ui/cat_custom.webp`、`cat_story.webp`、`cat_guest.webp`）：主人的素材，取自文字版（RyouShiro0329/zerocase）的 `img/cat_custom.webp`、`img/cat_story.webp`、`img/cat_guest.webp`，720×720，原檔照搬沒有修改（主人 2026-12-15 在對話中同意沿用）。
 
 ## 人物的骨架與動作

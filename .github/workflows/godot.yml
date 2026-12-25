@@ -3,7 +3,7 @@
 name: Godot 檢查
 on:
   push:
-    paths: ['godot/**', 'src/world.js', 'src/glint.js', 'data/**', 'assets/**', '.github/workflows/godot.yml']
+    paths: ['godot/**', 'src/**', 'data/**', 'assets/**', 'docs/CREDITS.md', '.github/workflows/godot.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,6 +12,7 @@ concurrency:
   cancel-in-progress: true
 env:
   GODOT_VER: '4.8'
+  GODOT_SHA: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893   # 官方公布的 linux.x86_64.zip；換引擎版本時一起改
 jobs:
   godot:
     name: ${{ matrix.name }}
@@ -36,6 +37,7 @@ jobs:
           set -e
           mkdir -p ~/.cache/zc-godot && cd ~/.cache/zc-godot
           curl -fsSL -o g.zip "https://github.com/godotengine/godot-builds/releases/download/$GODOT_VER-stable/Godot_v$GODOT_VER-stable_linux.x86_64.zip"
+          echo "$GODOT_SHA  g.zip" | sha256sum -c --quiet -
           unzip -q g.zip && rm g.zip && mv Godot_v* godot
           python3 "$GITHUB_WORKSPACE/godot/tools/fetch_template.py" "$GODOT_VER" linux_release.x86_64 "$PWD/$GODOT_VER/linux_release.x86_64"
       - name: 安裝顯示用的套件

@@ -151,6 +151,11 @@ func saves(lvs: Dictionary) -> void:
 	for id: String in lvs: fl[id] = lvs[id].pack()
 	var s := {"v": Save.VER, "at": 1.0e9, "name": "旅館 2 樓", "f": "hotel_2f", "me": {"x": 14.0, "z": 13.5}, "bag": b.pack(), "fl": fl}
 	ok("存檔：寫得進去、讀得回來", Save.write(s) and Save.valid(Save.read()))
+	var kept := FileAccess.get_file_as_string(Save.path)
+	DirAccess.make_dir_absolute(Save.path + ".new")   # 旁邊那個檔的位置被資料夾佔住＝新的一份寫不進去
+	var failed := not Save.write({"v": Save.VER})
+	DirAccess.remove_absolute(Save.path + ".new")
+	ok("存檔：新的一份寫不進去時，舊的那一份原封不動", failed and FileAccess.get_file_as_string(Save.path) == kept, failed)
 	var r := Save.read()
 	var b2 := Bag.new()
 	b2.unpack(r.bag)
