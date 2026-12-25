@@ -51,7 +51,7 @@ func run() -> void:
 	touch(0, stick, false)
 	ok("左手推搖桿，麥琪會走", g.me.at.distance_to(from) > 0.02)
 	ok("左手推著搖桿時，右手按得到手電", not g.me.light)
-	await process_frame
+	await bag_and_pick(g)
 	touch(0, pad_button("menu"), true)
 	touch(0, pad_button("menu"), false)
 	await tap("回主選單")
@@ -60,6 +60,42 @@ func run() -> void:
 	await expect("可以再進一次遊戲", func(): return at(GAME) and not current_scene.busy)
 	print("點按 全部通過")
 	quit()
+
+func bag_and_pick(g: Node) -> void:
+	var l: Loot = g.loot
+	l.bag.add("water", 2)
+	await process_frame
+	press(pad_button("bag"))
+	await expect("按得到「背包」", func(): return g.bag_ui.visible)
+	for i in 3: await process_frame
+	press(g.bag_ui.grid.global_position + Vector2(30, 30))
+	await tap("丟在地上")
+	ok("背包裡點得到東西，「丟在地上」有用", l.bag.items.is_empty() and g.lv.ground.size() == 1)
+	await tap("關閉")
+	await expect("背包關得掉", func(): return not g.bag_ui.visible)
+	for i in 3: await process_frame
+	ok("互動提示變成撿起地上的東西", not g.acts.is_empty() and g.acts.any(func(a): return a.k == "pick"))
+	g.do(g.acts.filter(func(a): return a.k == "pick")[0])
+	for i in 4: await process_frame
+	var p: PickUi = g.pick_ui
+	press(p.list.global_position + Vector2(60, 20))
+	await expect("清單點一下就撿起來", func(): return l.bag.count("water") == 2 and g.lv.ground.is_empty())
+	for i in 3: await process_frame
+	var from: Vector2 = p.grid.global_position + Vector2(25, 25)
+	var to: Vector2 = p.bin.get_global_rect().get_center()
+	touch(0, from, true)
+	for i in 6:
+		drag(0, from.lerp(to, i / 5.0))
+		await process_frame
+	touch(0, to, false)
+	await expect("從背包拖到右邊就丟掉", func(): return l.bag.items.is_empty() and g.lv.ground.size() == 1)
+	await tap("關閉")
+	await expect("撿東西頁關得掉", func(): return not p.visible)
+	for i in 3: await process_frame
+
+func press(pos: Vector2) -> void:
+	touch(0, pos, true)
+	touch(0, pos, false)
 
 func ok(name: String, cond: bool) -> void:
 	print("通過 " if cond else "失敗 ", name)

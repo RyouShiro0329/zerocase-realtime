@@ -1,5 +1,5 @@
 extends SceneTree
-# 自動走完全程：312 醒來 → 3 樓西側逃生梯 → 2 樓主樓梯 → 1 樓 → 西側門 → 結尾畫面 → 回主選單。
+# 自動走完全程：312 醒來 → 搜一個點 → 躺下存檔 → 回主選單按「繼續」→ 3 樓西側逃生梯 → 2 樓主樓梯 → 1 樓 → 西側門 → 結尾畫面 → 回主選單。
 # 用真的遊戲場景：推搖桿走路、按互動鈕開門與上下樓，跟人玩的一樣；只有「往哪走」是程式找路。
 # 用法：godot --headless --fixed-fps 30 --path godot -s tests/walk.gd
 
@@ -10,10 +10,12 @@ var opened := 0
 func _initialize() -> void: run()
 
 func run() -> void:
+	Save.remove()
 	change_scene_to_file("res://game/game.tscn")
 	await until(func(): return current_scene != null and current_scene.scene_file_path.ends_with("game.tscn") and not current_scene.busy, 600, "遊戲載入")
 	g = current_scene
 	ok("從 3 樓 312 醒來", g.lv.id == "hotel_3f" and g.me.at.distance_to(g.lv.spawn) < 0.3)
+	await search_and_sleep()
 	await go(stair("hotel_2f"))
 	await use("往下：2 樓")
 	await until(func(): return not g.busy and g.lv.id == "hotel_2f", 300, "走到 2 樓")
@@ -26,6 +28,50 @@ func run() -> void:
 	await until(func(): return current_scene != null and current_scene.scene_file_path.ends_with("menu.tscn"), 300, "結尾畫面回到主選單")
 	print("走完全程 全部通過（開了 %d 扇門）" % opened)
 	quit()
+
+func search_and_sleep() -> void:   # 搜第一個有東西、走得到的點，丟一樣在地上，找床躺下；讀回來要跟躺下時一模一樣
+	var s: Dictionary
+	for o in g.lv.spots: if s.is_empty() and not o.ob.get("rewards", []).is_empty() and not path(g.lv, g.me.at, near(g.lv, o.from)).is_empty(): s = o
+	await go(near(g.lv, s.from))
+	await use("搜索：" + s.name)
+	await until(func(): return g.ui.popup != null and s.done and not g.loot.bag.items.is_empty(), 120, "搜索「%s」，東西進背包" % s.name)
+	g.ui.picked.emit(-1)
+	g.loot.put("water", 2)
+	var b: Dictionary
+	for o in g.lv.beds: if b.is_empty() and o.bed and not path(g.lv, g.me.at, near(g.lv, mid(o.rect))).is_empty(): b = o
+	await go(near(g.lv, mid(b.rect)))
+	await use("休息：" + b.name)
+	await process_frame
+	g.ui.picked.emit(0)
+	await until(func(): return not g.busy and not Save.read().is_empty(), 300, "在「%s」躺下，存檔" % b.name)
+	var was: Dictionary = g.pack()
+	change_scene_to_file("res://game/menu.tscn")
+	await until(func(): return at_scene("menu.tscn") and find_btn(root, "繼續") != null, 300, "主選單出現「繼續」")
+	find_btn(root, "繼續").pressed.emit()
+	await until(func(): return at_scene("game.tscn") and not current_scene.busy, 600, "按「繼續」讀檔")
+	g = current_scene
+	var now: Dictionary = g.pack()
+	var bad := []
+	for k: String in ["f", "bag", "fl"]: if norm(now[k]) != norm(was[k]): bad.append(k)
+	ok("讀回來：樓層、背包、搜過的點、門、地上的東西都一樣 %s" % str(bad if not bad.is_empty() else ""), bad.is_empty() and g.me.at.distance_to(Vector2(was.me.x, was.me.z)) < 0.05)
+
+func norm(v: Variant) -> String: return JSON.stringify(JSON.parse_string(JSON.stringify(v)))
+func at_scene(f: String) -> bool: return current_scene != null and current_scene.scene_file_path.ends_with(f)
+func mid(r: Array) -> Vector2: return Vector2(r[0] + r[2], r[1] + r[3]) / 2
+
+func near(lv: Level, p: Vector2) -> Vector2:   # 離那個東西最近、站得下、看得到它的地方
+	var best := Vector2.INF
+	for x in range(-20, 21): for y in range(-20, 21):
+		var q := ((p + Vector2(x, y) * STEP) / STEP).round() * STEP
+		if q.distance_to(p) < best.distance_to(p) and lv.roomy(q, 0.26) and lv.reachable(q, p): best = q
+	return best
+
+func find_btn(n: Node, t: String) -> Button:
+	if n is Button and n.text == t: return n
+	for c in n.get_children():
+		var b := find_btn(c, t)
+		if b: return b
+	return null
 
 func ok(name: String, cond: bool) -> void:
 	print("通過 " if cond else "失敗 ", name)

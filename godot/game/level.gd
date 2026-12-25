@@ -17,11 +17,15 @@ var doors: Array[Dictionary] = []
 var door_at := {}                           # 格子編號 → 門
 var spots: Array[Dictionary] = []
 var stairs: Array[Dictionary] = []
+var beds: Array[Dictionary] = []            # 可以休息的地方：床、沙發 {name, bed, rect}
 var exit_at := Vector2.INF
 var spawn := Vector2.INF
 var occ: PackedByteArray
 var occ_tex: ImageTexture
 var fog: Fog
+var ground: Array[Dictionary] = []          # 地上的東西：{gid, id, n, mag, at, st, node}
+var glass := {}                             # 有玻璃的格子：看得穿，但手伸不過去
+static var gid := 1
 
 func _init(floor_id: String) -> void:
 	id = floor_id
@@ -156,6 +160,16 @@ func los(a: Vector2, b: Vector2) -> bool:   # 兩點之間有沒有東西擋住�
 		if opaque(a.lerp(b, float(i) / n)): return false
 	return true
 
+func reachable(a: Vector2, b: Vector2) -> bool:   # 手伸得到嗎：看得到，而且中間沒有隔著玻璃
+	if not los(a, b): return false
+	var n := ceili(a.distance_to(b) / 0.06)
+	for i in range(1, n):
+		var p := a.lerp(b, float(i) / n)
+		var c := cell(floori(p.x), floori(p.y))
+		var q: PackedFloat32Array = walls[c] if glass.has(c) else door_at[c].wall if door_at.has(c) and not door_at[c].open else PackedFloat32Array()
+		for k in range(0, q.size(), 4): if p.x > q[k] and p.x < q[k + 2] and p.y > q[k + 1] and p.y < q[k + 3]: return false
+	return true
+
 # ---------------- 門 ----------------
 func opaque_door(o: Dictionary) -> bool: return not o.open and o.look != "auto"   # 玻璃門關著也看得穿
 
@@ -261,9 +275,14 @@ func tick(dt: float) -> void:
 		pose_door(o)
 	for s in spots: s.glint.tick(dt)
 
+func look(me: Player, dt: float) -> void:   # 亮光、地上的東西：看得到才畫
+	for s in spots: s.glint.seen = not s.done and Fog.can_see(self, me.at, me.dir, s.see)
+	for g in ground: g.node.tick(dt, Fog.can_see(self, me.at, me.dir, g.at))
+
 # ---------------- 窗玻璃、樓梯、調查點 ----------------
 func build_windows() -> void:
 	for p: Dictionary in d.panes:
+		glass[cell(int(p.x), int(p.y))] = true
 		var mi := MeshInstance3D.new()
 		var q := QuadMesh.new()
 		q.size = Vector2(0.94, 1.36 * U)
@@ -281,6 +300,7 @@ func build_objects() -> void:
 		var at := Vector2(o.x - 0.5, o.y - 0.5)
 		match o.kind:
 			"spawn": spawn = at
+			"bed", "sofa": beds.append({"name": o.name, "bed": o.kind == "bed", "rect": o.get("rect", [o.x - 1, o.y - 1, o.x - 1 + o.get("w", 1), o.y - 1 + o.get("h", 1)])})
 			"exit":
 				exit_at = at
 				var r := MeshInstance3D.new()
@@ -309,3 +329,60 @@ func build_objects() -> void:
 		var g := Glint.new(Vector3(q.at[0], q.at[1], q.at[2]), q.near, q.gp)
 		add_child(g)
 		spots.append({"i": spots.size(), "ob": ob, "name": ob.name, "text": ob.get("text", ""), "from": Vector2(q.from[0], q.from[1]), "see": Vector2(q.see[0], q.see[1]), "done": false, "glint": g})
+
+# ---------------- 搜過的點、地上的東西（只透過這幾個函式改；以後連線由房主呼叫） ----------------
+func mark_spot(i: int) -> bool:   # 搜過了。已經被搜過就回傳 false
+	if spots[i].done: return false
+	spots[i].done = true
+	return true
+
+func bed_near(p: Vector2) -> Dictionary:   # 身邊可以休息的地方：床優先，再來沙發 {dist, ref}
+	var best := {}
+	for b in beds:
+		var n := Vector2(clampf(p.x, b.rect[0], b.rect[2]), clampf(p.y, b.rect[1], b.rect[3]))
+		var l := p.distance_to(n)
+		if l > 1.0 or not reachable(p, n): continue
+		if best.is_empty() or (b.bed and not best.ref.bed) or (b.bed == best.ref.bed and l < best.dist): best = {"dist": l, "ref": b}
+	return best
+
+func ground_add(g: Dictionary) -> void:
+	if not g.has("gid"): g.gid = gid
+	gid = maxi(gid, g.gid + 1)
+	g.node = Drop.new(g.id, g.at)
+	add_child(g.node)
+	ground.append(g)
+
+func ground_find(i: int) -> Dictionary:
+	for g in ground: if g.gid == i: return g
+	return {}
+
+func ground_remove(i: int) -> Dictionary:   # 拿走。已經不在就回傳空的
+	var g := ground_find(i)
+	if g.is_empty(): return g
+	ground.remove_at(ground.find_custom(func(o): return o.gid == i))
+	g.node.queue_free()
+	g.erase("node")
+	return g
+
+# ---------------- 存檔 ----------------
+func pack() -> Dictionary:
+	return {
+		"sd": "".join(spots.map(func(s): return "1" if s.done else "0")),
+		"dr": "".join(doors.map(func(o): return "1" if o.open else "0")),
+		"gi": ground.map(func(g): return [g.gid, g.id, g.n, g.mag, g.at.x, g.at.y, g.st]),
+		"seen": fog.pack(),
+	}
+
+func unpack(o: Dictionary) -> void:
+	var sd: String = o.get("sd", "")
+	var dr: String = o.get("dr", "")
+	for i in mini(sd.length(), spots.size()): spots[i].done = sd[i] == "1"
+	for i in mini(dr.length(), doors.size()):
+		doors[i].open = dr[i] == "1"
+		doors[i].a = 1.0 if doors[i].open else 0.0
+		paint(doors[i].wall, 255 if opaque_door(doors[i]) else 0)
+		pose_door(doors[i])
+	occ_tex.update(occ_image())
+	for a: Array in o.get("gi", []):
+		if Items.has(a[1]): ground_add({"gid": int(a[0]), "id": a[1], "n": int(a[2]), "mag": int(a[3]), "at": Vector2(a[4], a[5]), "st": a[6]})
+	fog.unpack(o.get("seen", ""))

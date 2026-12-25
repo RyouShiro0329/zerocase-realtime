@@ -2,6 +2,8 @@
 // 擺放、貼牆、碰撞的規則只有 world.js 一份，Godot 版不另外寫，兩邊才不會不一樣。由 bake.cjs 打包、執行。
 import * as THREE from 'three';
 import * as WD from '../../../src/world.js';
+import * as GEAR from '../../../src/gear.js';
+import { WCLS, ICLS_NAME } from '../../../src/stats.js';
 
 const HARD = new Set(['tile', 'road', 'lot', 'walk', 'alley']);   // 踩起來是硬的地面（腳步聲，同 main.js）
 const CH = 8, PX = 48;   // 靜態模型每 8×8 格合成一塊；地板貼圖每格 48 點（畫面上一格約 45 點）
@@ -45,7 +47,7 @@ export function bakeFloor(id) {
   const solids = new Set(); for (const l of FRN) for (const q of l || []) solids.add(q);
   const walls = []; f.tiles.forEach((t, i) => { if (t !== 'wall') return; for (const q of WD.wallShape(i) || []) walls.push([...q.map(r4), c.OPQ[i]]); });   // 最後一個數：擋不擋視線
   const voids = []; f.tiles.forEach((t, i) => { if (t === 'void') voids.push(i); });
-  const keep = ['name', 'kind', 'x', 'y', 'w', 'h', 'state', 'locked', 'lockText', 'oneWay', 'oneWayText', 'blockText', 'variant', 'tough', 'toughText', 'inside', 'near', 'who', 'targetFloor', 'arrivalX', 'arrivalY', 'enemyId', 'head'];
+  const keep = ['name', 'kind', 'x', 'y', 'w', 'h', 'state', 'locked', 'lockText', 'oneWay', 'oneWayText', 'blockText', 'variant', 'tough', 'toughText', 'inside', 'near', 'noise', 'who', 'targetFloor', 'arrivalX', 'arrivalY', 'enemyId', 'head'];
   const slim = o => { const q = {}; for (const k of keep) if (o[k] !== undefined && o[k] !== '' && o[k] !== null) q[k] = o[k]; const it = o.interaction; if (it?.text) q.text = it.text; if (it?.rewards?.length) q.rewards = it.rewards; return q; };
   return {
     id, name: f.name, level: f.level, W, H, ground: gc.toDataURL('image/webp', .92), warn,
@@ -63,4 +65,10 @@ export function bakeFloor(id) {
 export function bakeParts(names) {
   const out = {}; for (const k of names) { const g = new THREE.Group(), m = WD.furn(k, g, true), b = new Bucket(); g.updateMatrixWorld(true); eachTri(m, (_, T) => { for (const t of T) b.add(...t); }); out[k] = b.out(); } return out;
 }
-Object.assign(window, { bakeFloor, bakeParts });
+// 道具、武器、改裝、背包大小：舊版 src/gear.js 那一份原樣帶過來，不在 Godot 另外抄一張表
+export function bakeItems() {
+  const { ITEMS, WPN, MELEE, ICLS, PART, SLOT, INV } = GEAR, items = {};
+  for (const [k, d] of Object.entries(ITEMS)) items[k] = { name: d.name, cat: d.cat, w: d.w, stack: d.stack, desc: d.desc || '', icon: d.icon || '' };
+  return { items, wpn: WPN, melee: MELEE, icls: ICLS, iname: ICLS_NAME, wcls: WCLS, part: PART, slot: SLOT, cols: INV.cols, rows: INV.rows, fists: MELEE.fists.name };
+}
+Object.assign(window, { bakeFloor, bakeParts, bakeItems });

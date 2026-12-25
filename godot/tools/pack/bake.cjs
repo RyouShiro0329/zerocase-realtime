@@ -6,15 +6,19 @@ const ROOT = path.resolve(__dirname, '../../..'), G = path.join(ROOT, 'godot'), 
 const FLOORS = ['hotel_3f', 'hotel_2f', 'hotel_1f'], PARTS = ['doorframe', 'doorleaf', 'irondoor', 'liftdoor', 'doorjam0', 'doorjam1', 'doorwreck', 'keypad', 'glassbroken'];
 const COPY = { 'assets/models/maggie-cloth.webp': 'maggie-cloth.webp', 'assets/models/maggie-face.webp': 'maggie-face.webp', 'assets/fonts/zc-kai.woff2': 'zc-kai.woff2', 'assets/fonts/zc-latin.woff2': 'zc-latin.woff2', 'assets/ui/cover.webp': 'cover.webp' };
 // 音效：用到哪些就帶哪些（名稱 → assets/sfx/ 的檔案；多個檔案輪流播）
-const SFX = ['step', 'step_hard', 'stairs', 'door_open', 'door_close', 'door_locked', 'chain', 'rain_in', 'switch_on', 'switch_off', 'click', 'thunder'];
+const SFX = ['step', 'step_hard', 'stairs', 'door_open', 'door_close', 'door_locked', 'chain', 'rain_in', 'switch_on', 'switch_off', 'click', 'thunder',
+  'rummage', 'search_bag', 'search_cloth', 'search_paper', 'search_metal', 'search_bottle', 'search_box', 'pickup', 'equip', 'zipper', 'iron_hit'];
 for (const f of fs.readdirSync(P('assets/sfx'))) if (SFX.includes(f.replace(/(_\d+)?\.mp3$/, ''))) COPY['assets/sfx/' + f] = 'sfx/' + f;
-const inputs = ['src/world.js', 'src/glint.js', 'data/furn.json', 'data/floors.json', 'assets/models/mh-maggie.json', 'assets/models/quaternius-ual-anims.glb', 'package.json', ...Object.keys(COPY), ...['entry.js', 'bake.cjs', 'import.gd'].map(f => 'godot/tools/pack/' + f)];
+for (const f of fs.readdirSync(P('assets/icons'))) COPY['assets/icons/' + f] = 'icons/' + f;
+// 寫在 main.js 裡的兩張小表（搜到東西時的叫法、翻找聲音）：直接從原始碼讀，找不到就停
+const MAIN = fs.readFileSync(P('src/main.js'), 'utf8'), table = n => { const m = MAIN.match(new RegExp(`^const ${n} = (\\{.*\\});$`, 'm')); if (!m) throw new Error(`src/main.js 裡找不到 ${n}`); return eval('(' + m[1] + ')'); };
+const inputs = ['src/main.js', 'src/gear.js', 'src/stats.js', 'src/jam.js', 'src/gamedata.json', 'src/sounds.json', 'src/world.js', 'src/glint.js', 'data/furn.json', 'data/floors.json', 'assets/models/mh-maggie.json', 'assets/models/quaternius-ual-anims.glb', 'package.json', ...Object.keys(COPY), ...['entry.js', 'bake.cjs', 'import.gd'].map(f => 'godot/tools/pack/' + f)];
 const h = crypto.createHash('sha256'); for (const f of inputs) h.update(f).update(fs.readFileSync(P(f)));
 const stamp = h.digest('hex').slice(0, 16), SF = path.join(OUT, 'stamp.txt');
 if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF, 'utf8') === stamp) { console.log('素材沒有變，不用重做'); process.exit(0); }
 (async () => {
   const t0 = Date.now(), { chromium } = require(P('node_modules/playwright')), esbuild = require(P('node_modules/esbuild'));
-  fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(RAW, { recursive: true }); fs.mkdirSync(path.join(OUT, 'sfx')); fs.writeFileSync(path.join(RAW, '.gdignore'), '');
+  fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(RAW, { recursive: true }); fs.mkdirSync(path.join(OUT, 'sfx')); fs.mkdirSync(path.join(OUT, 'icons')); fs.writeFileSync(path.join(RAW, '.gdignore'), '');
   const js = (await esbuild.build({ entryPoints: [path.join(__dirname, 'entry.js')], bundle: true, format: 'iife', target: 'es2020', write: false, nodePaths: [P('node_modules')], logLevel: 'warning' })).outputFiles[0].text;
   const all = JSON.parse(fs.readFileSync(P('data/floors.json'), 'utf8')), b = await chromium.launch(), pg = await b.newPage(), errs = [];
   pg.on('pageerror', e => errs.push(String(e))); await pg.setContent('<html><body></body></html>');
@@ -25,6 +29,7 @@ if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF
     fs.writeFileSync(path.join(RAW, id + '.json'), JSON.stringify(r));
   }
   fs.writeFileSync(path.join(RAW, 'parts.json'), JSON.stringify(await pg.evaluate(n => window.bakeParts(n), PARTS)));
+  const items = await pg.evaluate(() => window.bakeItems()); items.found = table('RW'); items.sound = table('SRCH_SND'); fs.writeFileSync(path.join(RAW, 'items.json'), JSON.stringify(items)); console.log(`道具 ${Object.keys(items.items).length} 種、槍 ${Object.keys(items.wpn).length} 把`);
   await b.close(); if (errs.length) throw new Error('瀏覽器裡有錯誤：' + errs.join('\n'));
   fs.copyFileSync(P('assets/models/mh-maggie.json'), path.join(RAW, 'maggie.json'));
   for (const [a, d] of Object.entries(COPY)) fs.copyFileSync(P(a), path.join(OUT, d));

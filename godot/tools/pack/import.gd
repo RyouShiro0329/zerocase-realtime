@@ -9,6 +9,9 @@ func _initialize() -> void:
 	parts()
 	maggie()
 	anims()
+	var it := Resource.new()   # 道具表存成資源檔：json 要改匯出設定才會進內容包，那會動到殼
+	it.set_meta("d", read("items"))
+	keep(it, "items.res")
 	print("轉檔完成")
 	quit()
 

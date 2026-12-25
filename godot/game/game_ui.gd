@@ -1,7 +1,6 @@
 class_name GameUi
-extends Control
-# 遊戲中的介面：體力、目標、訊息、互動提示、清單與卡片、換樓層的黑幕。
-signal picked(i: int)
+extends Asker
+# 遊戲中的介面：體力、目標、訊息、互動提示、換樓層的黑幕。清單與卡片在 asker.gd。
 
 var bar := ColorRect.new()
 var goal := Ui.label("", 12, Color("bff0c8"), true)
@@ -12,10 +11,10 @@ var log_box := VBoxContainer.new()
 var black := ColorRect.new()
 var black_text := Ui.label("", 16, Ui.MUTED)
 var arrow := 0.0            # 目標在畫面上的哪個方向
-var popup: Control
 var acc := 0.0
 var worst := 0.0
-var left := MarginContainer.new()
+var progress := -1.0         # 翻找的進度 0～1；負的＝不畫
+var on := true               # 左上角的體力、目標要不要畫（看背包時收起來）
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -55,11 +54,16 @@ func place() -> void:   # 避開手機的瀏海
 	info.position = Vector2(24 + s.x, 4 + s.y)
 
 func _draw() -> void:
+	if progress >= 0.0:
+		var c := Vector2(size.x / 2 - 70, size.y * 0.58)
+		draw_rect(Rect2(c, Vector2(140, 6)), Color(1, 1, 1, 0.18))
+		draw_rect(Rect2(c, Vector2(140 * progress, 6)), Color("e6e0d4"))
+	if not on: return
 	draw_rect(Rect2(bar.position - Vector2.ONE, Vector2(152, 8)), Color(1, 1, 1, 0.14))
 	if goal.text == "": return
-	var c := goal.position + Vector2(-14, 9)
+	var at := goal.position + Vector2(-14, 9)
 	var a := Vector2.from_angle(arrow)
-	draw_colored_polygon([c + a * 8, c + a.rotated(2.5) * 7, c - a * 2.5, c + a.rotated(-2.5) * 7], Color("bff0c8"))
+	draw_colored_polygon([at + a * 8, at + a.rotated(2.5) * 7, at - a * 2.5, at + a.rotated(-2.5) * 7], Color("bff0c8"))
 
 func tick(dt: float, stamina: float, winded: bool) -> void:
 	bar.size = Vector2(150.0 * stamina / 100.0, 6)
@@ -71,6 +75,13 @@ func tick(dt: float, stamina: float, winded: bool) -> void:
 	info.text = "每秒 %d 張・最慢 %.0f 毫秒" % [Engine.get_frames_per_second(), worst * 1000.0]
 	acc = 0.0
 	worst = 0.0
+
+func hud(show_it: bool) -> void:
+	if on == show_it: return
+	on = show_it
+	bar.visible = on
+	goal.visible = on
+	info.visible = on and not "--nofps" in OS.get_cmdline_user_args()
 
 func say(text: String, col := Ui.INK) -> void:   # 下方的訊息，最多留 4 行，慢慢淡掉
 	var l := Ui.label(text, 13, col, true)
@@ -88,39 +99,6 @@ func hint(text: String) -> void:
 	act.text = text
 	act_box.visible = text != ""
 	act_box.reset_size()
-
-# 跳出來的清單或卡片，等玩家選。回傳選了第幾個；按旁邊空白或返回鍵是 -1
-func ask(title: String, body: String, options: Array, cancel := true) -> int:
-	close()
-	popup = ColorRect.new()
-	popup.color = Color(0, 0, 0, 0.55)
-	popup.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	add_child(popup)
-	if cancel: popup.gui_input.connect(func(e: InputEvent): if e is InputEventMouseButton and e.pressed: picked.emit(-1))
-	var c := CenterContainer.new()
-	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	c.mouse_filter = MOUSE_FILTER_IGNORE
-	popup.add_child(c)
-	var p := PanelContainer.new()
-	p.custom_minimum_size.x = 340
-	c.add_child(p)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	p.add_child(v)
-	v.add_child(Ui.label(title, 18, Ui.GOLD))
-	if body != "":
-		var l := Ui.label(body, 15)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = 380
-		v.add_child(l)
-	for i in options.size(): v.add_child(Ui.button(options[i], func(): picked.emit(i)))
-	var got: int = await picked
-	close()
-	return got
-
-func close() -> void:
-	if popup: popup.queue_free()
-	popup = null
 
 func fade(on: bool, sec := 0.35) -> void:
 	black.mouse_filter = MOUSE_FILTER_STOP if on else MOUSE_FILTER_IGNORE

@@ -9,9 +9,13 @@
 | `game/level.gd` | 一層樓：模型、門窗、碰撞、視線（規則照舊版 `main.js`、`world.js`） |
 | `game/fog.gd`、`view.gd`、`mats.gd` | 迷霧；子視窗、鏡頭、燈、後製；共用材質 |
 | `game/player.gd`、`rig.gd` | 麥琪的移動與體力；骨架與動作 |
-| `game/pad.gd`、`game_ui.gd`、`ui.gd`、`menu.gd`、`sfx.gd` | 雙搖桿與圓按鈕；遊戲中的介面；共同樣式；主選單；音效 |
+| `game/items.gd`、`bag.gd` | 道具資料表（轉檔時讀舊版 `src/gear.js`，不另外抄）；背包與裝備的規則，不碰畫面 |
+| `game/loot.gd`、`drop.gd` | 搜索、撿、丟、互換的結算；地上的東西。樓層狀態只透過 `level.gd` 的 `mark_spot`、`ground_add`、`ground_remove` 改（之後連線由房主呼叫） |
+| `game/save.gd` | 存檔：躺下那一刻存一份；加新欄位時讀的地方要給預設值 |
+| `game/bag_ui.gd`、`pick_ui.gd`、`bag_grid.gd` | 背包頁、撿東西頁、共用的格子 |
+| `game/pad.gd`、`game_ui.gd`、`asker.gd`、`ui.gd`、`menu.gd`、`sfx.gd` | 雙搖桿與圓按鈕；遊戲中的介面；清單與卡片；共同樣式；主選單；音效 |
 | `shaders/` | 打光、牆的剖切與半透明、細像素後製。相容模式的顏色規則寫在 `common.gdshaderinc` 開頭 |
-| `tools/pack/` | 素材轉檔：在瀏覽器裡跑舊版的 `src/world.js`，把蓋好的樓層讀成 Godot 檔，放在 `pack/`（不進倉庫） |
+| `tools/pack/` | 素材轉檔：在瀏覽器裡跑舊版的 `src/world.js`，把蓋好的樓層、道具表讀成 Godot 檔，放在 `pack/`（不進倉庫） |
 
 **地圖、家具、碰撞只有一份**：改 `tools/hotel/spec.cjs` → `data/floors.json`，Godot 版重新轉檔就跟上，不在這裡另外擺。
 

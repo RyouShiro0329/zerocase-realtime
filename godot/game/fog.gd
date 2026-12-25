@@ -54,6 +54,17 @@ func tick(me: Vector2, dir: Vector2, dt: float) -> void:
 	mats[2].set_shader_parameter("u_on", 0.0 if fresh > 0 or preview else 1.0)
 	fresh -= 1
 
+# 存檔：看過的地方存成一張黑白小圖。沒有畫面（雲端測試）時是空字串
+func pack() -> String:
+	var img := seen.get_texture().get_image() if DisplayServer.get_name() != "headless" else null
+	if img == null or img.is_empty(): return ""
+	img.convert(Image.FORMAT_L8)
+	return Marshalls.raw_to_base64(img.save_png_to_buffer())
+
+func unpack(s: String) -> void:
+	var img := Image.new()
+	if s != "" and img.load_png_from_buffer(Marshalls.base64_to_raw(s)) == OK and img.get_size() == seen.size: mats[2].set_shader_parameter("u_load", ImageTexture.create_from_image(img))
+
 # 程式要問「現在看得到這一點嗎」時用（亮光、敵人、互動）；跟貼圖同一套規則
 static func can_see(lv: Level, me: Vector2, dir: Vector2, p: Vector2) -> bool:
 	var v := p - me

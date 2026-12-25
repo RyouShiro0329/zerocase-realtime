@@ -88,3 +88,48 @@ static func button(text: String, cb: Callable, size := 16) -> Button:
 		Sfx.play("click", 0.5)
 		cb.call())
 	return b
+
+static func text(t: String, size := 14, col := INK) -> Label:   # 會自動換行的字
+	var l := label(t, size, col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+static func page() -> StyleBoxFlat:   # 整頁的底（背包、拾取清單），左右避開瀏海
+	var s := box(Color(0.055, 0.052, 0.044, 0.94), Color(0, 0, 0, 0), 0.0, 0)
+	var m := safe()
+	s.content_margin_left = 18 + m.x
+	s.content_margin_right = 18 + m.z
+	s.content_margin_top = 10 + m.y
+	s.content_margin_bottom = 12 + m.w
+	return s
+
+static func head(title: String, extra: Control, close: Callable) -> HBoxContainer:   # 整頁的標題列：名稱、說明、關閉
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 14)
+	h.add_child(label(title, 20, GOLD))
+	extra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(extra)
+	h.add_child(button("關閉", close, 15))
+	return h
+
+# 道具的圖：有圖示就等比縮放放中間，沒有的寫名字
+static func draw_item(c: CanvasItem, r: Rect2, id: String, font: Font) -> void:
+	var t := Items.icon(id)
+	if t:
+		var k := minf(r.size.x / t.get_width(), r.size.y / t.get_height())
+		var s := t.get_size() * k
+		c.draw_texture_rect(t, Rect2(r.position + (r.size - s) / 2, s), false)
+	else: c.draw_multiline_string(font, r.position + Vector2(3, 13), Items.title(id), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 6, 11, 3, Color("cfc8b8"), TextServer.BREAK_GRAPHEME_BOUND | TextServer.BREAK_MANDATORY)
+
+class Pic extends Control:
+	var id := ""
+	func _init(item: String, size_px: Vector2) -> void:
+		id = item
+		custom_minimum_size = size_px
+		size = size_px
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.35))
+		Ui.draw_item(self, Rect2(Vector2.ZERO, size).grow(-3), id, Ui.theme.default_font)
+		draw_rect(Rect2(Vector2.ZERO, size), Color("625e53"), false, 1.0)
