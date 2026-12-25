@@ -1,9 +1,8 @@
 class_name Fx
 extends Node3D
-# 打鬥的畫面：彈道、火光、血跡、瞄準線、近戰扇形、撲抱預警、血條、感知箭頭（數字照 src/main.js 的 aimLine、senseDraw）。
+# 打鬥的畫面：彈道、火光、血跡、瞄準線、近戰扇形、血條、感知箭頭（數字照 src/main.js 的 aimLine、senseDraw）。敵人招式不畫攻擊範圍（主人 2026-12-25）。
 # 會動的東西每張畫面合成兩塊網格一次畫完：flat 會被牆擋住、top 永遠看得到。
 const RED := Color("ff3948")
-const TELE := Color("ff3a1a")
 const FAN := 16
 const MARKS := 60                 # 每層樓最多留幾灘
 static var quads: Array[ArrayMesh] = []
@@ -118,8 +117,6 @@ func tick(dt: float, lv: Level, me: Player, b: Battle, talk: bool) -> void:
 		mesh.surface_set_material(mesh.get_surface_count() - 1, q[2])
 
 func foe_marks(f: Foe, lv: Level, me: Player) -> void:
-	if f.skill.get("id", "") == "grab" and not f.skill.hold:   # 撲抱：地上一條閃動的紅色
-		strip(false, f.at, f.at + f.skill.dir * 1.5, 0.045, 0.6, Color(TELE, 0.22 + 0.18 * sin(now * 14.3)))
 	if not f.seen: return
 	if f.hp < f.hp_max:
 		var c := Vector3(f.at.x, 1.2, f.at.y)
