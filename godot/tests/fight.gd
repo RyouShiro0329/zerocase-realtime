@@ -7,6 +7,7 @@ var msgs: Array = []
 var lv: Level
 var me: Player
 var b: Battle
+var c: Chore
 
 func ok(name: String, cond: bool, extra: Variant = "") -> void:
 	print("通過 " if cond else "失敗 ", name, "" if cond or str(extra) == "" else "：" + str(extra))
@@ -49,8 +50,12 @@ func fresh(id: String, at := Vector2(20.5, 14.5)) -> void:   # 走廊上，沒�
 	l.lv = lv
 	me.arms.bag = l.bag
 	me.arms.b = b
+	me.arms.roll = func(_g, _c, _h): return ""   # 卡彈在 tests/life.gd 測
+	c = Chore.new()
+	c.loot = l
+	c.b = b
 	me.noisy.connect(func(r: float): b.noise(me.at, r))
-	for s: Signal in [b.said, me.arms.said, me.vit.said]: s.connect(func(t, _c): msgs.append(t))
+	for s: Signal in [b.said, me.arms.said, me.vit.said, c.said]: s.connect(func(t, _c): msgs.append(t))
 	msgs.clear()
 
 func foe(at: Vector2, dir := Vector2.LEFT) -> Foe:
@@ -66,7 +71,7 @@ func step(sec: float, stop := Callable(), mv := Vector2.ZERO, side := 0.0) -> fl
 		if stop.is_valid() and stop.call(): break
 		t += 1.0 / 30.0
 		me.vit.tick(1.0 / 30.0, side)
-		me.vit.heal_tick(1.0 / 30.0, me.arms.bag)
+		c.tick(1.0 / 30.0)
 		me.tick(1.0 / 30.0, mv, lv)
 		me.arms.tick(1.0 / 30.0)
 		b.tick(1.0 / 30.0)
@@ -408,29 +413,29 @@ func body() -> void:
 	step(15.1)
 	ok("流血：每 1.5 秒扣 1", v.hp == 90, v.hp)
 	var at := me.at
-	v.use("bandage")
+	c.use("bandage")
 	step(1.0, Callable(), Vector2.RIGHT)
 	var still := me.at == at
 	v.hurt(1, "測試")
-	ok("用藥：不能走動；被打中就中斷，東西還在", still and v.heal.is_empty() and me.arms.bag.count("bandage") == 1 and v.bleeding, [still, v.heal])
-	v.use("bandage")
+	ok("用藥：不能走動；被打中就中斷，東西還在", still and v.doing.is_empty() and me.arms.bag.count("bandage") == 1 and v.bleeding, [still, v.doing])
+	c.use("bandage")
 	step(2.1)
 	ok("繃帶：2 秒止血、用掉一個", not v.bleeding and me.arms.bag.count("bandage") == 0 and said("止住了血"))
 	var hp := v.hp
-	v.use("med")
+	c.use("med")
 	step(3.1)
 	ok("急救敷料包：3 秒 +45", v.hp == hp + 45, [hp, v.hp])
 	v.add_infect(50.0)
-	v.use("antibiotic")
+	c.use("antibiotic")
 	step(1.1)
-	v.use("painkiller")
+	c.use("painkiller")
 	step(1.1)
 	ok("抗生素：感染 −30；止痛藥 90 秒", v.infect == 20.0 and v.pain > 88.0, [v.infect, v.pain])
 	v.limb = "leg"
 	me.tick(1.0 / 30.0, Vector2.RIGHT, lv)
 	var slow := me.speed
 	me.arms.bag.add("splint")
-	v.use("splint")
+	c.use("splint")
 	step(3.1)
 	me.tick(1.0 / 30.0, Vector2.RIGHT, lv)
 	ok("腿部重傷：不能跑、走路七成；夾板 3 秒治好", is_equal_approx(slow, 0.95 * 0.7) and v.limb == "" and me.speed == 1.75, [slow, v.limb, me.speed])

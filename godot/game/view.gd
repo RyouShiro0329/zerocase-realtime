@@ -18,6 +18,9 @@ var post: ShaderMaterial
 var target := Vector2.ZERO
 var pix := 1
 var hurt := 0.0
+var tired := 0.0
+var shut := 0.0                           # 眼睛閉了多少（game.gd 每張畫面給）
+var shown := -1.0                         # 現在的天色是幾點的
 
 func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -79,7 +82,7 @@ func _init() -> void:
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cam.add_child(q)
 	q.position.z = -NEAR - 1.0
-	sky(0.0)
+	sky(20.0)
 
 func _ready() -> void:
 	cam.make_current()
@@ -94,15 +97,20 @@ func fit() -> void:
 	size = Vector2(vp.size) * pix / w.content_scale_factor
 	post.set_shader_parameter("u_res", Vector2(vp.size))
 
-# 天色：day 0＝夜晚、1＝白天（室內只亮一點，照 main.js 的 skyLight）
-func sky(day: float) -> void:
+# 天色跟著時鐘走，日出日落前後偏橘（室內只亮一點，照 main.js 的 skyLight）
+func sky(hour: float) -> void:
+	if absf(hour - shown) < 0.02: return   # 遊戲裡過一分多鐘才換一次
+	shown = hour
+	var day := Needs.daylight(hour)
+	var warm := Color8(0xe8, 0x9a, 0x58).srgb_to_linear()
+	var w := Needs.warm(hour)
 	var k := (0.55 + 0.35 * day) / PI
-	var c := Color8(0x6a, 0x7a, 0xa0).srgb_to_linear().lerp(Color8(0xc4, 0xd2, 0xe6).srgb_to_linear(), day)
+	var c := Color8(0x6a, 0x7a, 0xa0).srgb_to_linear().lerp(Color8(0xc4, 0xd2, 0xe6).srgb_to_linear(), day).lerp(warm, w * 0.35)
 	var g := Color8(0x1a, 0x18, 0x14).srgb_to_linear()
 	Mats.put("u_sky", Vector3(c.r, c.g, c.b) * k)
 	Mats.put("u_gnd", Vector3(g.r, g.g, g.b) * k)
 	Mats.put("u_exp", 1.35 * (1.0 + 0.1 * day))
-	moon.light_color = Color8(0x9a, 0xb0, 0xe0).lerp(Color8(0xff, 0xf2, 0xdc), day)
+	moon.light_color = Color8(0x9a, 0xb0, 0xe0).srgb_to_linear().lerp(Color8(0xff, 0xf2, 0xdc).srgb_to_linear(), day).lerp(warm, w * 0.6).linear_to_srgb()
 	moon.light_energy = (0.18 + 0.2 * day) / PI
 
 func snap(p: Vector2) -> void: target = p
@@ -115,6 +123,9 @@ func tick(dt: float, me: Player, lv: Level, shake := 0.0) -> void:
 	if shake > 0.01: cam.position += Vector3(randf() - 0.5, 0, randf() - 0.5) * shake
 	hurt += dt
 	post.set_shader_parameter("u_hurt", me.vit.hurt_t / 0.6 + (0.35 + 0.15 * sin(hurt * 4.0) if me.vit.hp < 60 else 0.0))
+	tired += (me.needs.tier().get("vig", 0.0) - tired) * minf(1.0, dt * 1.5)   # 太累：慢慢暗下來，微微起伏
+	post.set_shader_parameter("u_tired", tired * (0.8 + 0.08 * sin(hurt / 0.9)))
+	post.set_shader_parameter("u_shut", shut)
 	Mats.put("u_me", me.at)
 	flash.visible = me.light and not me.vit.dead
 	# 手電筒貼著牆時光源往後退，不然會伸進牆裡、整片變黑（照 main.js 的 flashAt）

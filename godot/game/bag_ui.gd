@@ -2,6 +2,9 @@ class_name BagUi
 extends PanelContainer
 # 背包頁：左邊格子，右邊是選到的東西與可以做的事。打開時角色停下、時間照走。
 var loot: Loot
+var chore: Chore
+var gun := ""          # 正在看這把槍的改裝欄位；空的＝一般的背包頁
+var slot := ""         # 展開了哪一欄
 var grid: BagGrid
 var cap := Ui.label("", 13, Ui.MUTED)
 var side := VBoxContainer.new()
@@ -27,6 +30,7 @@ func _ready() -> void:
 	grid.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and e.pressed:
 			grid.sel = grid.item_at(e.position)
+			gun = ""
 			Sfx.play("click", 0.6)
 			refresh())
 	var sc := ScrollContainer.new()
@@ -39,6 +43,7 @@ func _ready() -> void:
 
 func open() -> void:
 	grid.sel = {}
+	gun = ""
 	visible = true
 	Sfx.play("zipper", 0.7)
 	refresh()
@@ -56,9 +61,11 @@ func refresh() -> void:
 	if grid.sel.is_empty():
 		side.add_child(Ui.label("點一個物品查看。" if not bag.items.is_empty() else "背包是空的。", 14, Ui.MUTED))
 		side.add_child(Ui.label("槍　　%s\n近戰　%s" % [Items.title(bag.firearm) if bag.firearm != "" else "沒有", Items.title(bag.melee) if bag.melee != "fists" else Items.d.fists], 14))
+		side.add_child(StatusCard.new(loot.me))
 		return
 	var it := grid.sel
 	var id: String = it.id
+	if gun == id: return mods(id)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	var pic := Ui.Pic.new(id, Vector2(96, 64))
@@ -71,18 +78,59 @@ func refresh() -> void:
 	top.add_child(t)
 	side.add_child(top)
 	side.add_child(Ui.text(Items.defs[id].desc, 14, Color("d8d2c4")))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	var row := HFlowContainer.new()   # 槍有裝備、保養、改裝、丟：一排放不下就換行
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
 	side.add_child(row)
-	if Vitals.HEAL.has(id): row.add_child(Ui.button(Vitals.HEAL[id].label, use.bind(id), 15))
-	if bag.equipped(id): row.add_child(Ui.button("收起", act.bind(loot.unequip.bind(id)), 15))
+	if Chore.label(id) != "": row.add_child(Ui.button(Chore.label(id), work.bind(chore.use.bind(id)), 15))
+	if bag.equipped(id):
+		row.add_child(Ui.button("收起", act.bind(loot.unequip.bind(id)), 15))
+		if Items.gun(id): tune(row, id)
 	else:
 		if Items.gun(id) or Items.melee.has(id): row.add_child(Ui.button("裝備", act.bind(loot.equip.bind(id)), 15))
+		if Items.gun(id): tune(row, id)
 		row.add_child(Ui.button("丟在地上", act.bind(loot.drop.bind(it)), 15))
 
-func use(id: String) -> void:   # 用藥：關掉背包、停下來處理
-	loot.job = {}
-	if loot.me.vit.use(id): close()
+func tune(row: Control, id: String) -> void:   # 槍的保養與改裝
+	if loot.bag.count("gunkit") > 0: row.add_child(Ui.button("保養", work.bind(chore.service.bind(id)), 15))
+	if not Items.wpn[id].get("slots", []).is_empty(): row.add_child(Ui.button("改裝", page.bind(id, ""), 15))
+
+func page(id: String, s: String) -> void:
+	gun = id
+	slot = s
+	refresh()
+
+func mods(id: String) -> void:   # 改裝：一欄一列，照現實構造有哪些欄位；空的可以選零件
+	var bag := loot.bag
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.add_child(Ui.button("返回", page.bind("", ""), 15))
+	h.add_child(Ui.label("改裝：" + Items.title(id), 16, Ui.GOLD))
+	side.add_child(h)
+	var on: Dictionary = bag.mods.get(id, {})
+	for s: String in Items.wpn[id].slots:
+		var cur: String = on.get(s, "")
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 10)
+		var a := Ui.label(Items.d.slot[s], 14, Ui.MUTED)
+		a.custom_minimum_size.x = 64
+		var b := Ui.label(Items.title(cur) if cur != "" else "空", 14, Ui.INK if cur != "" else Ui.MUTED)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		r.add_child(a)
+		r.add_child(b)
+		r.add_child(Ui.button("拆下（%s 秒）" % Chore.num(Items.part[cur].off), work.bind(chore.mod.bind(id, s, "")), 14) if cur != "" else Ui.button("收合" if slot == s else "選零件", page.bind(id, "" if slot == s else s), 14))
+		side.add_child(r)
+		if slot != s or cur != "": continue
+		var have := {}
+		for it in bag.items: if Items.part.has(it.id) and Items.part[it.id].slot == s: have[it.id] = true
+		if have.is_empty(): side.add_child(Ui.text("　背包裡沒有能裝在這一欄的零件。", 13, Ui.MUTED))
+		for p: String in have:
+			side.add_child(Ui.button("裝上%s（%s 秒）" % [Items.title(p), Chore.num(Items.part[p].t)], work.bind(chore.mod.bind(id, s, p)), 14) if Bag.part_fits(p, id) else Ui.text("　%s：這把槍裝不上。" % Items.title(p), 13, Ui.MUTED))
+	for p: String in on.values(): if Items.part[p].has("hip"): side.add_child(Ui.text("%s：腰射與移動時的瞄準線 ×%s（最細不變）。" % [Items.title(p), Chore.num(Items.part[p].hip)], 13, Ui.OK))
+	side.add_child(Ui.text("裝上、拆下時要停下來，不能移動；受傷會中斷，零件不會不見。", 12, Ui.MUTED))
+
+func work(cb: Callable) -> void:   # 要停下來做幾秒的事：開始了就關掉背包
+	if cb.call(): close()
 
 func act(cb: Callable) -> void:
 	cb.call()
@@ -92,8 +140,12 @@ static func about(bag: Bag, id: String) -> String:   # 名字下面那幾行：�
 	if Items.gun(id):
 		var w: Dictionary = Items.wpn[id]
 		var c: Array = bag.cond.get(id, [100, 100])
-		var word := "良好" if c[0] >= 93 else "磨損" if c[0] >= 60 else "很差" if c[0] >= 30 else "快壞了"
-		return "%s\n槍內 %d / %d 發・備用 %d 發\n%s・%s\n狀態 %d%%／最大 %d%%（%s）" % [Items.d.wcls[w.cls], bag.mags.get(id, 0), w.cap, bag.count(w.ammo), "%d 發點放" % w.burst if w.mode == "burst" else Items.MODE[w.mode], "逐發填彈" if w.reload == "single" else "更換彈匣", c[0], c[1], word]
+		var more := ""
+		var on: Array = bag.mods.get(id, {}).values()
+		if not on.is_empty(): more += "\n改裝：" + "、".join(on.map(func(k): return Items.title(k)))
+		if bag.jam.has(id): more += "\n卡彈：" + Jam.kind[bag.jam[id].k].name if bag.jam[id].known else "\n卡彈（還沒檢查）"
+		if bag.heat.get(id, 0.0) > Jam.d.heatHot: more += "\n槍管過熱"
+		return "%s\n槍內 %d / %d 發・備用 %d 發\n%s・%s\n狀態 %d%%／最大 %d%%（%s）" % [Items.d.wcls[w.cls], bag.mags.get(id, 0), w.cap, bag.count(w.ammo), "%d 發點放" % w.burst if w.mode == "burst" else Items.MODE[w.mode], "逐發填彈" if w.reload == "single" else "更換彈匣", roundi(c[0]), roundi(c[1]), Jam.word(c[0])] + more
 	if Items.melee.has(id): return Items.d.wcls[Items.melee[id].cls]
 	if Items.defs[id].cat == "ammunition":
 		var who := Items.wpn.keys().filter(func(k): return Items.wpn[k].ammo == id).map(func(k): return Items.title(k))

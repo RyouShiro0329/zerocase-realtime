@@ -8,14 +8,21 @@ const HIT_SOUND := {"iron": "iron_hit", "jam": "jam_crack"}
 var me: Player
 var lv: Level
 var fx: Fx
-var clock := 0.0
+var clock := 0.0                # 真實秒數
+var now := 0.0                  # 遊戲裡的時鐘：開場後過了幾秒（第 1 天 20:00 起算，走得比真實時間快 30 倍）
+var dreams := []                # 睡著時聽到的動靜（sleep_ui.gd 拿去顯示）
+const BANG := ["door_bang", "iron_hit", "jam_crack", "glass_hit", "crack", "glass"]   # 撞門、破門、砸玻璃：睡得再沉也會醒
 
 func say(text: String, col := Ui.INK) -> void: said.emit(text, col)
 func near_say(p: Vector2, r: float, text: String, col: Color) -> void: if me.at.distance_to(p) < r: say(text, col)
 
 func tick(dt: float) -> void:
 	clock += dt
+	now += dt * Needs.d.time.scale
+	lv.camp_tick(self)
 	for f in lv.foes: f.tick(dt, self)
+	var s := me.needs.sleep   # 小睡是淺眠：有東西走近、或正在追你就醒；站著不動的不算
+	if s.get("kind", "") == "nap" and lv.foes.any(func(f): return not f.dead and f.at.distance_to(me.at) <= Needs.d.rest.napWake and (f.state == "chase" or f.speed > 0.05)): me.needs.rise(true, "有東西靠近，你驚醒了。")
 
 func in_chase() -> bool: return lv.foes.any(func(f): return not f.dead and f.state == "chase")
 func aware() -> bool: return lv.foes.any(func(f): return not f.dead and f.state == "investigate" and f.at.distance_to(me.at) <= 20.0)
@@ -25,12 +32,22 @@ func noise(p: Vector2, r: float, src: Foe = null) -> void:   # 引來感染者
 	for f in lv.foes: if not f.dead and f != src: f.hear(p, r)
 
 func sound(k: String, vol: float, p: Vector2, r := 18.0, _delay := 0.0, rate := 0.0) -> void:   # 播給玩家聽；隔著牆就在腳邊指個大概方向
+	var quiet := Sfx.mute   # 快轉時只播撞門、破門聲
+	if k in BANG: Sfx.mute = false
 	Sfx.at(k, vol, p, r, rate)
-	fx.cue(lv, me, p, r)
+	Sfx.mute = quiet
+	heard(k, p, r)
+	if k in BANG and me.at.distance_to(p) <= Needs.d.rest.bangWake: me.needs.rise(true, "撞門的聲音把你吵醒了。")
 
 func groan(vol: float, p: Vector2) -> void:
 	Sfx.groan(vol, p)
-	fx.cue(lv, me, p, 16.0)
+	heard("groan", p, 16.0)
+
+func heard(k: String, p: Vector2, r: float) -> void:   # 隔著牆的聲音：醒著時在腳邊指方向，睡著時寫在黑畫面上
+	if not fx.cue(lv, me, p, r) or not me.needs.asleep(): return
+	var t: String = Needs.d.dream.get("bang" if k in BANG and not k in ["crack", "glass"] else k, "")
+	var l := me.at.distance_to(p)
+	if t != "": dreams.append("隔著牆，%s%s。" % ["就在附近" if l <= Needs.d.dreamCfg.near else "不遠處" if l <= Needs.d.dreamCfg.mid else "遠處", t])
 
 # ---------------- 打在人身上 ----------------
 # 一條射線先碰到什麼：{at, t, foe}；foe 空的＝牆或到了射程盡頭

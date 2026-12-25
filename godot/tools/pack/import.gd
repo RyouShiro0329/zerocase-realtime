@@ -12,7 +12,7 @@ func _initialize() -> void:
 	body("male_a")
 	body("female_b")
 	anims()
-	for k: String in ["items", "foes"]:   # 數值表存成資源檔：json 要改匯出設定才會進內容包，那會動到殼
+	for k: String in ["items", "foes", "life"]:   # 數值表存成資源檔：json 要改匯出設定才會進內容包，那會動到殼
 		var it := Resource.new()
 		it.set_meta("d", read(k))
 		keep(it, k + ".res")

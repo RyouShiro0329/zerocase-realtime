@@ -136,7 +136,7 @@ func hero_tick(dt: float, me: Player) -> void:
 	gun.visible = id != ""
 	var shoot: bool = Foe.d.guns.has(id)
 	var aiming := a.on and shoot
-	if not v.heal.is_empty(): play("Interact")
+	if not v.doing.is_empty(): play("Interact")
 	elif id == "" and a.punch_t > 0.0: play("Punch_Jab")
 	elif v.hurt_t > 0.35: play("Hit_Chest")
 	else: gait(dt, me.speed, me.running, me.sneak, "Pistol_Aim_Neutral" if aiming else "Idle_Loop", 0.75)
@@ -157,7 +157,7 @@ func hero_tick(dt: float, me: Player) -> void:
 	gun.transform = g * Transform3D(Basis.from_scale(Vector3(1.25, 1.25, 1.0) if shoot else Vector3.ONE), Vector3.ZERO)
 	reach("r", gun.transform * Vector3(0, -0.03 if shoot else 0.0, -0.07), Vector3(-0.5, -1, -0.4))
 	var rel := a.rel > 0.0
-	if not shoot or not v.heal.is_empty() or (short and not aiming and not rel): return   # 用藥、單手拿短槍放低：左手照動作檔
+	if not shoot or not v.doing.is_empty() or (short and not aiming and not rel): return   # 用藥、單手拿短槍放低：左手照動作檔
 	var fore: Array = Foe.d.guns[id].fore
 	reach("l", gun.transform * (Vector3(0, -0.13 + sin(t * 8.33) * 0.025, -0.01 if short else 0.1) if rel else Vector3(fore[0] + 0.02, fore[1] - 0.02, fore[2] - 0.07)), Vector3(0.5, -1, -0.3))
 

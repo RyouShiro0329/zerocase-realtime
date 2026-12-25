@@ -1,6 +1,7 @@
 extends Control
 # 遊戲主場景：載入三層樓、每張畫面的流程、互動、換樓層。
-# 每張畫面的順序：搖桿 → 身體狀況 → 移動 → 手上的武器 → 感染者 → 鏡頭 → 擺人物 → 打鬥的畫面。誰打中誰由 battle.gd 結算。
+# 每張畫面的順序：搖桿 → 世界往前走（world：身體狀況 → 移動 → 手上的武器 → 感染者 → 疲勞飢渴）→ 鏡頭 → 擺人物 → 打鬥的畫面。誰打中誰由 battle.gd 結算。
+# 睡著時不畫 3D，同一張畫面讓世界連走很多小步（快轉），所有規則照常。
 # 測試參數（寫在 -- 後面）：--at=樓層,x,z,朝向度數 開場位置；--open 門全開；--see 整層都算看過；--shot=檔名 截圖後離開
 const FLOORS := ["hotel_3f", "hotel_2f", "hotel_1f"]
 const REACH := 1.0            # 互動距離（格）：門、調查點、樓梯都一樣
@@ -11,6 +12,7 @@ var me := Player.new()
 var pad := Pad.new()
 var ui := GameUi.new()
 var loot := Loot.new()
+var chore := Chore.new()
 var bag_ui := BagUi.new(loot)
 var pick_ui := PickUi.new(loot)
 var battle := Battle.new()
@@ -21,6 +23,7 @@ var busy := true              # 載入、換樓層時整個停下
 var frozen := false           # 暫停選單開著
 var met := false              # 看過感染者了嗎（說明卡只跳一次）
 var clean := false
+var night := false            # 睡著了：畫面停下、時間快轉
 var thunder := 40.0            # 幾秒後打雷
 var acts: Array[Dictionary] = []   # 身邊可以互動的東西，近的在前：{k, dist, label, ref}
 var b_act: Dictionary
@@ -50,18 +53,27 @@ func _ready() -> void:
 	me.arms.said.connect(ui.say)
 	me.arms.acted.connect(func(): loot.job = {})
 	me.vit.said.connect(ui.say)
-	me.vit.hit.connect(func(): loot.job = {})
+	me.vit.hit.connect(func():
+		loot.job = {}
+		me.needs.rise(true, "你被痛醒了。"))
+	me.needs.said.connect(ui.say)
 	me.vit.bled.connect(func(): fx.mark(lv, "blood", me.at))
 	me.vit.fought.connect(func(): fx.shake(0.08))
 	me.vit.died.connect(die)
 	me.noisy.connect(func(r: float): battle.noise(me.at, r))
 	ui.me = me
+	ui.stat.pressed.connect(status)
+	ui.sleep.up.connect(func(): me.needs.rise(false, "你撐著坐起來。"))
 	add_child(pad)
 	add_child(bag_ui)
 	add_child(pick_ui)
 	add_child(ui)
 	loot.me = me
 	loot.said.connect(ui.say)
+	chore.loot = loot
+	chore.b = battle
+	chore.said.connect(ui.say)
+	bag_ui.chore = chore
 	loot.card.connect(func(title: String, text: String): ui.ask(title, text, ["關閉"]))
 	b_act = pad.add("act", "互動", Vector2(217.9, 169.9), KEY_E)
 	b_sneak = pad.add("sneak", "潛行", Vector2(229.9, 38.4), KEY_C)
@@ -100,7 +112,7 @@ func _ready() -> void:
 
 # 第一次畫某種材質時，手機要現場編譯，會頓一下：躲在黑幕後面先把每一層、每一種都畫過
 func warm_up() -> void:
-	var junk: Array[Drop] = [Drop.new("bandage", Vector2.ZERO), Drop.new("water", Vector2.ZERO)]   # 有圖示、沒圖示各一個
+	var junk: Array[Node3D] = [Drop.new("bandage", Vector2.ZERO), Drop.new("water", Vector2.ZERO), Camp.new(Vector2.ZERO)]   # 有圖示、沒圖示各一個，還有營火
 	for j in junk: view.vp.add_child(j)
 	fx.tracer(me.at, me.at + Vector2.RIGHT)
 	for id: String in FLOORS:
@@ -164,27 +176,26 @@ func _process(dt: float) -> void:
 	if busy or frozen: return
 	dt = minf(dt, 0.05)
 	var page := bag_ui.visible or pick_ui.visible
-	var talk := ui.popup != null or page or me.vit.dead   # 看背包、看卡片時世界不停，但角色停下
+	var n := me.needs
+	var talk := ui.popup != null or page or me.vit.dead or not n.sleep.is_empty()   # 看背包、看卡片時世界不停，但角色停下
 	pad.locked = talk
-	ui.hud(not page)
-	pad.visible = not page
+	ui.hud(not page and not night)
+	pad.visible = not page and not night
 	var mv := pad.move()
-	var v := me.vit
+	view.shut = n.eyes(dt)
+	ui.sleep.tick(dt, me, battle, view.shut if not page else 0.0)
+	if n.asleep() != night: nod(not night)
+	if night: return fast(dt)
 	me.arms.aim(not pad.r.is_empty() and not talk, pad.aim(), pad.aim_far())
-	v.tick(dt, pad.side())
-	v.heal_tick(dt, loot.bag)
-	var msg := me.tick(dt, mv, lv)
-	if msg != "": ui.say(msg, Ui.WARN)
-	me.arms.tick(dt)
+	world(dt, mv)
 	Sfx.ear = me.at
 	thunder -= dt
 	if thunder <= 0.0:   # 外面在下雨，隔一陣子遠遠打一聲雷
 		thunder = randf_range(70.0, 160.0)
 		Sfx.play("thunder", 0.12)
-	battle.tick(dt)
+	view.sky(Needs.hour(battle.now))
 	lv.fog.tick(me.at, me.dir, dt)
 	view.tick(dt, me, lv, fx.quake)
-	lv.tick(dt)
 	lv.look(me, dt)
 	me.show_body(dt)
 	for f in lv.foes:
@@ -193,13 +204,42 @@ func _process(dt: float) -> void:
 			met = true
 			ui.meet(f)
 	fx.tick(dt, lv, me, battle, talk)
-	if ui.popup == null: loot.tick(dt, mv.length() > 0.12 or v.busy())
+	if ui.popup == null: loot.tick(dt, mv.length() > 0.12 or me.busy())
 	pick_ui.tick()
-	ui.progress = -1.0 if page else loot.progress() if v.heal.is_empty() else 1.0 - v.heal.t / v.heal.dur
+	var job: Dictionary = me.vit.doing if not me.vit.doing.is_empty() else me.arms.fix
+	ui.progress = -1.0 if page else loot.progress() if job.is_empty() or not loot.job.is_empty() else 1.0 - job.t / job.dur
 	find_acts()
-	ui.tick(dt, lv.lit(me.at))
+	ui.tick(dt, lv.lit(me.at), battle.now)
 	guide()
 	if lv.exit_at != Vector2.INF and me.at.distance_to(lv.exit_at) < 0.9 and not talk: leave()
+
+func world(dt: float, mv: Vector2) -> void:   # 世界往前走一步
+	me.vit.tick(dt, pad.side())
+	chore.tick(dt)
+	var msg := me.tick(dt, mv, lv)
+	if msg != "": ui.say(msg, Ui.WARN)
+	me.arms.tick(dt)
+	battle.tick(dt)
+	me.needs.tick(dt, me.doing(), battle.now)
+	lv.tick(dt)
+
+func nod(on: bool) -> void:   # 睡著、醒來的那一刻。睡著時存檔
+	night = on
+	if on:
+		var ok := Save.write(pack())
+		ui.sleep.begin(battle.now, "（已存檔）" if ok else "（存檔失敗，手機的空間可能滿了）")
+	fx.clear()
+	lv.fog.active(not on)
+	view.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+
+func fast(dt: float) -> void:   # 睡覺快轉：每張畫面最多花一點點時間，慢的手機就睡久一點
+	var R: Dictionary = Needs.d.rest
+	var t := Time.get_ticks_usec()
+	Sfx.mute = true
+	for i in maxi(1, roundi(R.ff * dt / R.step)):
+		world(R.step, Vector2.ZERO)
+		if not me.needs.asleep() or Time.get_ticks_usec() - t > R.budget * 1000: break
+	Sfx.mute = false
 
 # 目前目標與箭頭
 func guide() -> void:
@@ -237,17 +277,29 @@ func find_acts() -> void:
 	if not gs.is_empty(): acts.append({"k": "pick", "dist": gs[0].at.distance_to(me.at), "ref": gs[0], "label": "撿起：" + Items.amount(gs[0].id, gs[0].n) + ("（身邊 %d 樣）" % gs.size() if gs.size() > 1 else "")})
 	var bed := lv.bed_near(me.at)
 	if not bed.is_empty(): acts.append({"k": "rest", "dist": bed.dist, "ref": bed.ref, "label": "休息：" + bed.ref.name})
+	var sink := lv.sink_near(me.at)
+	if not sink.is_empty():
+		acts.append({"k": "drink", "dist": sink.dist + 0.001, "ref": sink.ref, "label": "喝水：" + sink.ref.name})
+		if chore.can_fill(): acts.append({"k": "fill", "dist": sink.dist + 0.002, "ref": sink.ref, "label": "裝水：" + sink.ref.name})
+	var c := lv.camp_near(me.at, REACH)
+	if not c.is_empty() and see(c.at):
+		var l: float = c.at.distance_to(me.at)
+		acts.append({"k": "feed", "dist": l, "ref": c, "label": "添柴：營火（還能燒 %.1f 小時）" % ((c.until - battle.now) / 3600.0) if c.on else "點火：熄掉的營火"})
+		if c.on and (loot.bag.count("pot") > 0 or loot.bag.count("tin") > 0): acts.append({"k": "cook", "dist": l + 0.001, "ref": c, "label": "煮東西：營火"})
 	acts.sort_custom(func(a, b): return a.dist < b.dist)
-	ui.hint("" if acts.is_empty() or ui.popup or bag_ui.visible or pick_ui.visible or not loot.job.is_empty() else acts[0].label if acts.size() == 1 else "互動：身邊 %d 樣" % acts.size())
+	ui.hint("" if acts.is_empty() or ui.popup or not me.needs.sleep.is_empty() or bag_ui.visible or pick_ui.visible or not loot.job.is_empty() else acts[0].label if acts.size() == 1 else "互動：身邊 %d 樣" % acts.size())
 	b_act.text = verb(acts[0].label) if acts.size() == 1 else "互動"
-	b_act.dim = acts.is_empty() or me.vit.busy()
+	b_act.dim = acts.is_empty() or me.busy()
 	var g := me.arms.w()
-	b_rel.dim = g.is_empty() or me.arms.mag() >= int(g.cap) or loot.bag.count(g.ammo) == 0
+	var jam := me.arms.jammed()   # 卡彈時「裝填」變成「檢查」、「排除」
+	b_rel.text = "裝填" if jam.is_empty() else "排除" if jam.known else "檢查"
+	b_rel.on = not jam.is_empty()
+	b_rel.dim = g.is_empty() or jam.is_empty() and (me.arms.mag() >= int(g.cap) or loot.bag.count(g.ammo) == 0)
 	b_swap.dim = me.vit.grab > 0.0 or me.vit.free > 0.0 or loot.bag.firearm == ""
 	pad.queue_redraw()
 
 static func verb(label: String) -> String:   # 只有一樣可以做時，按鈕上直接寫要做的事
-	for v: String in ["搜索", "撿起", "打開", "關上", "查看", "往下", "往上"]: if label.begins_with(v): return v
+	for v: String in ["搜索", "撿起", "打開", "關上", "查看", "往下", "往上", "煮"]: if label.begins_with(v): return v
 	return label.left(2)
 
 func tap(id: String) -> void:
@@ -268,13 +320,13 @@ func tap(id: String) -> void:
 			pad.release()
 			bag_ui.open()
 		"act":
-			if not loot.job.is_empty() or me.vit.busy(): return   # 正在翻找、處理傷勢：先讓它做完
+			if not loot.job.is_empty() or me.busy(): return   # 正在翻找、處理傷勢：先讓它做完
 			if acts.size() == 1: return do(acts[0])
 			var list := acts.duplicate()   # 清單開著時時間照走：點的那一樣如果已經變了就不做
 			var i := await ui.ask("互動", "", list.map(func(a): return a.label))
 			if i < 0: return
 			for a in acts:
-				if is_same(a.ref, list[i].ref) and a.label == list[i].label: return do(a)
+				if is_same(a.ref, list[i].ref) and a.k == list[i].k and (a.label == list[i].label or a.k == "feed"): return do(a)   # 營火的字裡有還能燒多久，會一直變
 			ui.say("那邊的情況變了，再按一次。")
 
 func shoot_or_not(v: Vector2, far: bool) -> void:   # 右搖桿放開：推得夠遠才開槍（或揮擊）
@@ -284,7 +336,7 @@ func shoot_or_not(v: Vector2, far: bool) -> void:   # 右搖桿放開：推得�
 	me.arms.fire()
 
 func do(a: Dictionary) -> void:
-	if me.vit.busy(): return
+	if me.busy(): return
 	match a.k:
 		"door":
 			var o: Dictionary = a.ref
@@ -304,7 +356,14 @@ func do(a: Dictionary) -> void:
 		"pick":
 			pad.release()
 			pick_ui.open()
-		"rest": rest(a.ref)
+		"rest": rest()
+		"drink": chore.sink_drink()
+		"fill": chore.sink_fill()
+		"feed": chore.feed(a.ref)
+		"cook":
+			var list := chore.menu()
+			var i := await ui.ask("煮東西", "先用身上沒消毒的水，煮過就乾淨了。煮的時候不能走動。", list.map(func(m): return m[1]))
+			if i >= 0: chore.cook(list[i][0])
 		"stairs":
 			var s: Dictionary = a.ref
 			if s.to == "": return ui.say(s.block if s.block != "" else "堵住了，過不去。")
@@ -313,33 +372,40 @@ func do(a: Dictionary) -> void:
 
 # ---------------- 休息與存檔 ----------------
 func no_rest() -> String:   # 現在不能躺下的原因
-	if me.vit.busy(): return "現在不是休息的時候。"
+	if me.vit.grab > 0.0 or me.vit.dead or not me.needs.sleep.is_empty(): return "現在不是休息的時候。"
+	if me.busy() or not loot.job.is_empty() or not me.arms.fix.is_empty(): return "先把手上的事做完。"
 	if me.vit.bleeding: return "你還在流血。先包紮，不然睡下去就醒不來了。"
 	if battle.in_chase(): return "這一層有東西正在追人，遲早會找過來，現在睡不得。"
 	return "附近有東西察覺到你了，現在睡不得。" if battle.aware() else ""
 
-func rest(b: Dictionary) -> void:   # 躺下那一刻存檔。時間、疲勞在第 4 段接上
+func rest() -> void:   # 床、沙發、地板都能睡。眼睛闔上、睡著的那一刻存檔（nod）
+	pad.release()
+	var bed := lv.bed_near(me.at)
+	var place: String = "floor" if bed.is_empty() else "bed" if bed.ref.bed else "sofa"
+	var fire := place == "floor" and lv.warm(me.at)
+	var n := me.needs
+	var R: Dictionary = Needs.d.rest
 	var no := no_rest()
-	if no != "": return ui.say(no, Ui.WARN)
-	if await ui.ask("休息", "地點：%s。\n\n躺下的時候會存檔。" % b.name, ["躺下"]) != 0 or busy: return
+	var body := "地點：%s，恢復 ×%s%s。疲勞 %d%%（%s），%s。\n\n%s" % ["營火旁的地板" if fire else "地板" if bed.is_empty() else "%s（%s）" % [bed.ref.name, R.placeName[place]], Chore.num(Needs.quality(place, fire)), "，醒來會痠痛一陣子" if place == "floor" else "", int(n.tired), n.tier().name, Needs.date(battle.now),
+		no if no != "" else "小睡淺眠，有東西走近就醒；深睡要等撞門或被打到才醒。睡著時外面的東西照樣在走動。睡著的時候會存檔。"]
+	var kinds := ["nap", "deep"]
+	var i := await ui.ask("休息", body, ["知道了"] if no != "" else kinds.map(func(k): return "%s：%d 小時，疲勞 −%d%%" % [R[k].name, int(R[k].h), roundi(Needs.recover(k, place, fire))]))
+	if no != "" or i < 0 or busy: return
 	no = no_rest()   # 看著卡片的時候世界沒停：再確認一次
 	if no != "": return ui.say(no, Ui.WARN)
-	busy = true
+	me.arms.drop_work()
+	n.lie_down(kinds[i], place, fire)
+	ui.say("你靠著背包躺下，閉上眼睛。" if bed.is_empty() else "你在%s上躺下，閉上眼睛。" % bed.ref.name)
+
+func status() -> void:   # 左上角的時鐘：身體狀況，也可以就地休息
+	if busy or ui.popup or not me.needs.sleep.is_empty() or me.vit.dead: return
 	pad.release()
-	pad.locked = true
-	ui.say("你在%s上躺下，閉上眼睛。" % b.name)
-	await ui.fade(true, 1.0)
-	var ok := Save.write(pack())
-	await get_tree().create_timer(0.6).timeout
-	busy = false
-	pad.locked = false
-	ui.say("（已存檔）" if ok else "存檔失敗，手機的空間可能滿了。", Ui.MUTED if ok else Ui.WARN)
-	ui.fade(false, 1.0)
+	if await ui.ask("狀態　" + Needs.date(battle.now), "", ["休息", "關閉"], true, StatusCard.new(me)) == 0: rest()
 
 func pack() -> Dictionary:
 	var fl := {}
 	for id: String in levels: fl[id] = levels[id].pack()
-	return {"v": Save.VER, "at": Time.get_unix_time_from_system(), "name": lv.d.name, "f": lv.id, "me": {"x": me.at.x, "z": me.at.y, "dx": me.dir.x, "dz": me.dir.y, "light": me.light, "vit": me.vit.pack(), "met": met}, "bag": loot.bag.pack(), "fl": fl}
+	return {"v": Save.VER, "at": Time.get_unix_time_from_system(), "name": lv.d.name, "f": lv.id, "now": battle.now, "me": {"x": me.at.x, "z": me.at.y, "dx": me.dir.x, "dz": me.dir.y, "light": me.light, "vit": me.vit.pack(), "needs": me.needs.pack(), "met": met}, "bag": loot.bag.pack(), "fl": fl}
 
 func resume(s: Dictionary) -> void:   # 樓層在建好的時候就讀回來了，這裡放主角
 	me.dir = Vector2(s.me.get("dx", 1.0), s.me.get("dz", 0.0))
@@ -347,6 +413,8 @@ func resume(s: Dictionary) -> void:   # 樓層在建好的時候就讀回來了�
 	b_light.on = me.light
 	met = s.me.get("met", false)
 	me.vit.unpack(s.me.get("vit", {}))
+	battle.now = s.get("now", 0.0)   # 第 3 段以前的存檔沒有時間、疲勞、飢渴：從第 1 天 20:00 算
+	me.needs.unpack(s.me.get("needs", {}), battle.now)
 	loot.bag.unpack(s.bag)
 	use_floor(s.f if levels.has(s.f) else "hotel_3f", Vector2(s.me.x, s.me.z))
 	ui.say("你回到上次躺下的地方。", Ui.OK)
@@ -380,6 +448,7 @@ func pause() -> void:   # 返回鍵：先關掉開著的東西，都沒有才跳
 	if ui.popup: return ui.picked.emit(-1)
 	if bag_ui.visible: return bag_ui.close()
 	if pick_ui.visible: return pick_ui.close()
+	if not me.needs.sleep.is_empty(): return me.needs.rise(false, "你撐著坐起來。")
 	pad.release()
 	pad.locked = true
 	frozen = true   # 感染者也停下

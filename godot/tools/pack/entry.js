@@ -6,6 +6,10 @@ import * as GEAR from '../../../src/gear.js';
 import * as FOE from '../../../src/enemies.js';
 import * as STATS from '../../../src/stats.js';
 import * as SENSE from '../../../src/sense.js';
+import * as FT from '../../../src/fatigue.js';
+import * as FD from '../../../src/food.js';
+import * as RT from '../../../src/rest.js';
+import * as JM from '../../../src/jam.js';
 const { WCLS, ICLS_NAME } = STATS;
 
 const HARD = new Set(['tile', 'road', 'lot', 'walk', 'alley']);   // 踩起來是硬的地面（腳步聲，同 main.js）
@@ -79,6 +83,14 @@ export function bakeFoes() {
   const { REC, SHORT } = STATS, { VIEW, SENSE: S, STEP } = SENSE, d = FOE.EDEF.infected;
   return { infected: { ...FOE.RT.infected, name: d.name, hp: d.hp, dmg: d.dmg, threat: d.threat, moves: d.moves.map(t => t.replace('連按「近戰」', '左右甩動左搖桿')), about: d.rt }, aim: GEAR.AIM, rec: REC, short: SHORT, hp: STATS.BASE_HP, view: VIEW, sense: S, step: STEP };
 }
+// 時間、疲勞、飢渴、休息、營火、卡彈的數值。睡著時聽得到什麼：把舊版的句子拆成「遠近」和「後半句」，Godot 那邊再接起來
+export function bakeLife() {
+  const rest = k => RT.dreamLine(k, 1e9, false)?.slice(2, -1), dream = {}; for (const k of ['bang', 'crack', 'glass', 'zstep', 'groan', 'door_open', 'door_close', 'claw', 'bite']) dream[k] = rest(k);
+  const curve = f => Array.from({ length: 41 }, (_, i) => r4(f(i / 40)));
+  return { time: FT.TIME, fat: FT.FAT, tiers: FT.TIERS, tierMsg: FT.TIER_MSG, needs: FD.NEEDS, thirst: FD.THIRST, hunger: FD.HUNGER, empty: FD.EMPTY, thiMsg: FD.THI_MSG, hunMsg: FD.HUN_MSG, hpMsg: FD.HP_MSG,
+    food: FD.FOOD, cook: FD.COOK, tinSlow: FD.TIN_SLOW, clean: FD.CLEAN, cookWater: FD.COOK_WATER, bottleOf: FD.BOTTLE_OF, sink: FD.SINK,
+    rest: RT.REST, dreamCfg: RT.DREAM, dream, rain: RT.rainLine(true), close: RT.CLOSE, faint: RT.FAINT, droop: curve(RT.droopCurve), startle: curve(RT.wakeCurve), shut: curve(RT.closeCurve), eye: RT.EYE, camp: RT.CAMP, jam: JM.JAM, malf: JM.MALF };
+}
 // 拿在手上的東西：一把一塊，零件的寫法照 src/body.js 的 GUNS（b 方塊、c 圓管），座標原點在握把、+z 是槍口
 export function bakeHeld(defs) {
   const out = {};
@@ -98,4 +110,4 @@ export function bakeMarks() {
     g.restore(); }
   return c.toDataURL('image/png');
 }
-Object.assign(window, { bakeFloor, bakeParts, bakeItems, bakeFoes, bakeHeld, bakeMarks });
+Object.assign(window, { bakeFloor, bakeParts, bakeItems, bakeFoes, bakeLife, bakeHeld, bakeMarks });

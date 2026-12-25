@@ -1,6 +1,6 @@
 class_name Player
 extends Node3D
-# 麥琪：移動、體力、朝向、腳步聲。數字照 src/main.js 的 update()。身體狀況在 vitals.gd、手上的武器在 arms.gd。
+# 麥琪：移動、體力、朝向、腳步聲。數字照 src/main.js 的 update()。身體狀況在 vitals.gd、疲勞與飢渴在 needs.gd、手上的武器在 arms.gd。
 signal noisy(r: float)    # 發出聲音：多遠聽得到（腳步、開門、翻找）
 const RADIUS := 0.22
 const WINDED := 30.0     # 跑到沒體力以後，體力回到多少才能再跑
@@ -14,25 +14,28 @@ var light := true
 var speed := 0.0
 var step := 0.0
 var vit := Vitals.new()
+var needs := Needs.new()
 var arms := Arms.new()
 var rig := Rig.new()
+var lying := 0.0         # 躺下的程度 0～1（睡覺）
 
 func _init() -> void:
 	arms.me = self
+	needs.vit = vit
 	add_child(rig)
 
 # mv：世界座標的移動方向（長度 0～1 是搖桿推多少）。瞄準的方向看 arms。回傳要顯示的訊息（沒有就空字串）
 func tick(dt: float, mv: Vector2, lv: Level) -> String:
 	var aiming := arms.on and not vit.dead
-	var mag := 0.0 if vit.busy() else mv.length()
+	var mag := 0.0 if busy() else mv.length()
 	var msg := ""
 	speed = 0.0
 	running = false
 	if mag > 0.12:
 		running = mag > 0.92 and not aiming and not sneak and stamina > 5.0 and not winded and vit.limb != "leg"
-		speed = (0.55 if sneak else 0.5 if aiming else 1.75 if running else 0.95 * minf(1.0, mag / 0.8)) * (0.7 if vit.limb == "leg" else 1.0)
+		speed = (0.55 if sneak else 0.5 if aiming else 1.75 if running else 0.95 * minf(1.0, mag / 0.8)) * (0.7 if vit.limb == "leg" else 1.0) * (1.0 if running else needs.walk())   # 疲勞只拖慢走路；跑步的差別在體力掉得快
 		if running:
-			stamina = maxf(0.0, stamina - 14.0 * dt)
+			stamina = maxf(0.0, stamina - 14.0 * needs.stamina() * dt)
 			if stamina <= 5.0:   # 改成走路，體力回來才能再跑；不然會在跑和走之間一張一張跳
 				winded = true
 				msg = "你喘不過氣，跑不動了。"
@@ -51,9 +54,13 @@ func tick(dt: float, mv: Vector2, lv: Level) -> String:
 	if winded and stamina >= WINDED: winded = false
 	return msg
 
+func busy() -> bool: return vit.busy() or not needs.sleep.is_empty()   # 不能走動、不能做別的事
+func doing() -> String: return "run" if running else "move" if speed > 0.05 else ""
+
 func show_body(dt: float) -> void:   # 這張畫面的位置都算好以後才擺人物
-	position = Vector3(at.x, 0, at.y)
-	rotation.y = atan2(dir.x, dir.y)
+	lying += ((0.0 if needs.sleep.is_empty() else 1.0) - lying) * minf(1.0, dt * 10.0)
+	position = Vector3(at.x, 0.1 * lying, at.y)
+	rotation = Vector3(-1.4 * lying, atan2(dir.x, dir.y), 0.0)
 	rig.hero_tick(dt, self)
 
 func turn(to: Vector2, k: float) -> void:

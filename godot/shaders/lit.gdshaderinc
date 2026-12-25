@@ -8,11 +8,13 @@ varying vec3 v_wp;
 varying vec3 v_wn;
 varying vec3 l_alb;
 uniform vec4 u_muz = vec4(0.0);   // 槍口火光：位置、強度（7 格內）。寫在自發光裡：多開一盞燈要整個畫面重畫一次
-vec3 muzzle(vec3 p, vec3 n) {
-	if (u_muz.w < 0.05) return vec3(0.0);
-	vec3 v = u_muz.xyz - p; float d2 = max(dot(v, v), 0.01); float w = clamp(1.0 - d2 * d2 / 2401.0, 0.0, 1.0);
-	return vec3(1.0, 0.6308, 0.2542) * u_muz.w / PI * w * w / d2 * max(dot(n, v) / sqrt(d2), 0.0);
+uniform vec4 u_fire = vec4(0.0);  // 離主角最近的營火，同樣的算法
+vec3 small_light(vec4 l, vec3 col, vec3 p, vec3 n) {
+	if (l.w < 0.05) return vec3(0.0);
+	vec3 v = l.xyz - p; float d2 = max(dot(v, v), 0.01); float w = clamp(1.0 - d2 * d2 / 2401.0, 0.0, 1.0);
+	return col * l.w / PI * w * w / d2 * max(dot(n, v) / sqrt(d2), 0.0);
 }
+vec3 muzzle(vec3 p, vec3 n) { return small_light(u_muz, vec3(1.0, 0.6308, 0.2542), p, n) + small_light(u_fire, vec3(1.0, 0.55, 0.2), p, n); }
 vec3 ambient(vec3 n) { return mix(u_gnd, u_sky, n.y * 0.5 + 0.5); }
 #define LIT_V v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 #define LIT(alb, glow) l_alb = alb; ALBEDO = vec3(1.0); EMISSION = to_engine(inv_enc(l_alb * (ambient(normalize(v_wn)) + muzzle(v_wp, normalize(v_wn)) + glow))); ROUGHNESS = 1.0; SPECULAR = 0.0;

@@ -88,7 +88,7 @@ func think(b: Battle, v: Vector2, l: float) -> void:
 	var r: float = t.sight * (0.8 if state == "idle" else 1.4 if state == "chase" else 1.0)
 	if b.lv.lit(me.at): r *= 1.5
 	if me.light and -v.dot(me.dir) / l > 0.7: r = maxf(r, 13.0)   # 手電筒照著牠：很遠就看到
-	if me.sneak: r *= 0.6
+	if me.sneak or not me.needs.sleep.is_empty(): r *= 0.6   # 躺著睡覺的人跟潛行一樣不顯眼
 	var vis := l < r and (v.dot(dir) / l > -0.2 or l < 1.2) and b.lv.los(at, me.at)
 	if vis:
 		if state == "chase":

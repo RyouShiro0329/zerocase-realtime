@@ -1,6 +1,7 @@
 extends SceneTree
 # 用模擬的手指從開機場景一路點過去：更新提示按「更新」→ 選單 → 進旅館 → 左手推搖桿走路、右手同時按手電 → 背包、撿東西 → 右手瞄準開槍、裝填、切換、用藥 → 暫停 → 回選單。
 # 擋的是「看得到、點不到」（鋪滿畫面的介面節點把觸控吃掉）與「第二根手指按不到」。
+# 加 --life：另一半，卡彈的檢查與排除、改裝、保養、喝水、休息（分成兩個一起跑，比較快）。
 # 用法：xvfb-run godot --rendering-driver opengl3 --path godot -s tests/tap.gd -- --site=假網站資料夾 --update-base=http://127.0.0.1:埠/
 # 內容包在這裡現做（只換掉 build_info.json），用臨時鑰匙。
 
@@ -12,6 +13,9 @@ func _initialize() -> void: run()
 
 func run() -> void:
 	var site := ""
+	if "--life" in OS.get_cmdline_user_args():
+		await life()
+		return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--site="): site = a.substr(7)
 	var crypto := Crypto.new()
@@ -142,7 +146,7 @@ func guns_and_wounds(g: Node) -> void:
 	press(pad_button("bag"))
 	for i in 4: await process_frame
 	press(g.bag_ui.grid.global_position + Vector2(30, 30))
-	await tap(Vitals.HEAL.bandage.label)
+	await tap(Chore.MED.bandage.label)
 	await expect("背包裡按繃帶，止住了血", func(): return not g.me.vit.bleeding and l.bag.count("bandage") == 0)
 	var f: Foe = g.lv.foes[0]
 	f.at = g.me.at + Vector2(0.9, 0)
@@ -155,6 +159,67 @@ func guns_and_wounds(g: Node) -> void:
 	await tap("關閉")
 	await expect("招式說明關得掉", func(): return g.ui.popup == null)
 	f.at = Vector2(1, 1)
+
+func life() -> void:
+	change_scene_to_file(GAME)
+	await expect("直接進遊戲", func(): return at(GAME) and not current_scene.busy)
+	await gun_care(current_scene)
+	await rest_and_drink(current_scene)
+	print("點按 全部通過")
+	quit()
+
+func hurry(g: Node, id: String, sec: float) -> void:   # 要幾秒在 life.gd 測過了：這裡確認開始做了就快轉到最後
+	await expect("開始做，背包自己關上，要 %d 秒" % sec, func(): return not g.bag_ui.visible and g.me.vit.doing.get("id", "") == id and is_equal_approx(g.me.vit.doing.dur, sec))
+	g.me.vit.doing.t = 0.1
+
+func gun_care(g: Node) -> void:   # 卡彈的「檢查」「排除」、保養、改裝，全部用手指點
+	var bag: Bag = g.loot.bag
+	bag.items.clear()
+	for id: String in ["pistol", "gunkit", "laser"]: bag.add(id)
+	bag.set_gun("pistol", 5, [60, 90, "feed", false, {}])
+	g.loot.equip("pistol")
+	for f: Foe in g.lv.foes: f.at = Vector2(1, 1)
+	bag.jam.pistol = {"k": "eject", "known": false}
+	await expect("手槍拿好", func(): return g.me.arms.swap <= 0.0)
+	for t: String in ["檢查", "排除"]:
+		await expect("卡彈時右邊的鈕變成「%s」" % t, func(): return g.b_rel.text == t and not g.b_rel.dim and g.me.arms.fix.is_empty())
+		press(pad_button("rel"))
+	await expect("按完兩次，卡彈排除了", func(): return bag.jam.is_empty() and g.b_rel.text == "裝填")
+	press(pad_button("bag"))
+	for i in 4: await process_frame
+	press(g.bag_ui.grid.global_position + Vector2(30, 30))
+	await tap("改裝")
+	await tap("選零件")
+	await tap("裝上雷射瞄準器（6 秒）")
+	await hurry(g, "mod", 6.0)
+	await expect("背包裡點得到「改裝」，雷射裝上去了", func(): return bag.mods.get("pistol", {}).get("side", "") == "laser")
+	press(pad_button("bag"))
+	for i in 4: await process_frame
+	press(g.bag_ui.grid.global_position + Vector2(30, 30))
+	await tap("保養")
+	await hurry(g, "service", 8.0)
+	await expect("背包裡點得到「保養」，狀態回到最大", func(): return bag.cond.pistol[0] == bag.cond.pistol[1] and bag.count("gunkit") == 0)
+
+func rest_and_drink(g: Node) -> void:   # 左上角的時鐘 → 狀態卡 → 休息 → 睡著 → 起來；背包喝水
+	var bag: Bag = g.loot.bag
+	bag.items.clear()
+	bag.add("water")
+	press(pad_button("bag"))
+	for i in 4: await process_frame
+	press(g.bag_ui.grid.global_position + Vector2(30, 30))
+	await tap("喝")
+	await hurry(g, "water", 3.0)
+	await expect("背包裡按「喝」，口渴補回來，留下空瓶", func(): return bag.count("bottle") == 1 and g.me.needs.thirst > 95.0)
+	await tap(g.ui.stat.text)
+	await expect("左上角的時鐘點得開狀態卡", func(): return g.ui.popup != null and find_text(g.ui.popup, "狀態"))
+	await tap("休息")
+	await tap("小睡片刻：4 小時，疲勞 −21%")
+	await expect("躺下，眼睛闔上，睡著", func(): return g.night)
+	var was: float = g.battle.now
+	await expect("睡著時時間快轉", func(): return g.battle.now - was > 1200.0)
+	await tap("起來")
+	await expect("按得到「起來」，畫面回來", func(): return not g.night and g.me.needs.sleep.is_empty() and g.view.vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
+	await expect("眼睛完全睜開", func(): return g.view.shut == 0.0 and not g.pad.locked)
 
 func press(pos: Vector2) -> void:
 	touch(0, pos, true)

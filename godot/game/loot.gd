@@ -42,7 +42,7 @@ static func spot_dist(s: Dictionary, p: Vector2) -> float:
 
 func search(s: Dictionary) -> void:
 	if not job.is_empty() or s.done: return
-	job = {"k": "spot", "ref": s, "lv": lv, "t": 0.0, "dur": SEARCH}
+	job = {"k": "spot", "ref": s, "lv": lv, "t": 0.0, "dur": SEARCH * me.needs.work()}
 	Sfx.play(Items.search_sound(s.ob), 0.8)
 	me.noisy.emit(2.0)
 
@@ -144,7 +144,7 @@ func index(it: Dictionary) -> int:   # 同一格（不是內容一樣的另一�
 func equip(id: String) -> void:
 	if not bag.equip(id): return
 	if Items.gun(id): me.arms.drawn(0.6)
-	else: me.arms.swap = 0.6
+	else: me.arms.swap = 0.6 * me.needs.slow()
 	Sfx.play("equip", 0.8)
 	said.emit("你換上%s。" % Items.title(id), Ui.INK)
 

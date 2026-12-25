@@ -1,5 +1,5 @@
 extends SceneTree
-# 自動打完全程：312 醒來 → 搜一個點 → 躺下存檔 → 回主選單按「繼續」→ 站著被咬死 → 從上次躺下的地方繼續 → 拿鐵撬 → 2 樓拿手槍和子彈 → 1 樓 → 西側門 → 結尾畫面 → 回主選單。
+# 自動打完全程：312 醒來 → 搜一個點 → 躺下睡 4 小時（睡著時存檔）→ 回主選單按「繼續」→ 站著被咬死 → 從上次躺下的地方繼續 → 喝水、吃東西 → 拿鐵撬 → 2 樓拿手槍和子彈 → 槍卡住、檢查、排除 → 1 樓保養手槍、裝雷射 → 西側門 → 結尾畫面 → 回主選單。
 # 用真的遊戲場景：推搖桿走路、按互動鈕開門與上下樓、右搖桿拖開再放手開槍或揮擊，跟人玩的一樣；武器、子彈、藥品都是路上撿的，沒有另外給。只有「往哪走、打誰」是程式決定。
 # 用法：godot --headless --fixed-fps 30 --path godot -s tests/walk.gd   （-- --seed=數字 換一組亂數）
 
@@ -23,15 +23,26 @@ func run() -> void:
 	ok("從 3 樓 312 醒來", g.lv.id == "hotel_3f" and g.me.at.distance_to(g.lv.spawn) < 0.3)
 	await search_and_sleep()
 	await die_once()
+	await grab("312 迷你吧", "water")
+	await work("喝水：口渴補回來", func(): g.chore.use("water"), func(): return g.loot.bag.count("bottle") == 1, "thirst")
+	await grab("310 迷你吧", "nuts")
+	await work("吃堅果：飢餓補回來", func(): g.chore.use("nuts"), func(): return g.loot.bag.count("nuts") == 0, "hunger")
 	await grab("電梯門", "crowbar")
 	await go(stair("hotel_2f"))
 	await use("往下：2 樓")
 	await until(func(): return not g.busy and g.lv.id == "hotel_2f", 300, "走到 2 樓")
 	await grab("握著槍的男人", "pistol")
 	await grab("204 衣櫃", "ammo9")
+	await jam_once()
 	await go(stair("hotel_1f"))
 	await use("往下：1 樓")
 	await until(func(): return not g.busy and g.lv.id == "hotel_1f", 300, "走到 1 樓")
+	await grab("被撬開的長箱", "gunkit")
+	var c: Array = g.loot.bag.state("pistol")
+	var top: float = c[1]
+	await work("保養手槍：狀態回到最大", func(): g.chore.service("pistol"), func(): return c[0] == c[1] and c[1] < top)
+	await grab("監控台", "laser")
+	await work("手槍裝上雷射", func(): g.chore.mod("pistol", "side", "laser"), func(): return g.loot.bag.mods.get("pistol", {}).get("side", "") == "laser")
 	await go(g.lv.exit_at)
 	await until(func(): return g.ui.popup != null, 300, "走出西側門，出現結尾畫面")
 	g.ui.picked.emit(0)
@@ -50,11 +61,16 @@ func search_and_sleep() -> void:   # 搜第一個有東西、走得到的點，�
 	var b: Dictionary
 	for o in g.lv.beds: if b.is_empty() and o.bed and not path(g.lv, g.me.at, near(g.lv, mid(o.rect))).is_empty(): b = o
 	await go(near(g.lv, mid(b.rect)))
+	g.me.needs.tired = 60.0   # 先弄累一點，才看得出睡覺有恢復
 	await use("休息：" + b.name)
 	await process_frame
 	g.ui.picked.emit(0)
-	await until(func(): return not g.busy and not Save.read().is_empty(), 300, "在「%s」躺下，存檔" % b.name)
-	var was: Dictionary = g.pack()
+	await until(func(): return g.night, 300, "在「%s」躺下，眼睛闔上，睡著" % b.name)
+	var was := Save.read()
+	ok("睡著的那一刻存檔", not was.is_empty())
+	await until(func(): return not g.night, 1200, "睡醒，畫面回來")
+	var h: float = (g.battle.now - was.now) / 3600.0
+	ok("小睡 %.1f 小時：時鐘走到 %s，疲勞 60%% → %d%%" % [h, Needs.clock(g.battle.now), roundi(g.me.needs.tired)], h > 3.9 and h < 4.1 and absf(g.me.needs.tired - 25.0) < 1.0)
 	change_scene_to_file("res://game/menu.tscn")
 	await until(func(): return at_scene("menu.tscn") and find_btn(root, "繼續") != null, 300, "主選單出現「繼續」")
 	find_btn(root, "繼續").pressed.emit()
@@ -63,7 +79,9 @@ func search_and_sleep() -> void:   # 搜第一個有東西、走得到的點，�
 	var now: Dictionary = g.pack()
 	var bad := []
 	for k: String in ["f", "bag", "fl"]: if norm(now[k]) != norm(was[k]): bad.append(k)
-	ok("讀回來：樓層、背包、搜過的點、門、地上的東西都一樣 %s" % str(bad if not bad.is_empty() else ""), bad.is_empty() and g.me.at.distance_to(Vector2(was.me.x, was.me.z)) < 0.05)
+	for k: String in ["fat", "thi", "hun"]: if absf(now.me.needs[k] - was.me.needs[k]) > 0.1: bad.append(k)   # 讀完已經過了幾張畫面
+	if absf(now.now - was.now) > 60.0: bad.append("時間")
+	ok("讀回來：樓層、背包、搜過的點、門、地上的東西、時間、疲勞、飢渴都一樣 %s" % str(bad if not bad.is_empty() else ""), bad.is_empty() and g.me.at.distance_to(Vector2(was.me.x, was.me.z)) < 0.05)
 
 func die_once() -> void:   # 走到感染者面前站著不動：會被咬死，出現死亡畫面，按「繼續」回到躺下的地方
 	var was: Dictionary = Save.read()
@@ -79,12 +97,40 @@ func die_once() -> void:   # 走到感染者面前站著不動：會被咬死，
 	g = current_scene
 	ok("死後回到躺下的地方：位置、生命、背包、感染者都和存檔一樣", not g.me.vit.dead and g.me.at.distance_to(Vector2(was.me.x, was.me.z)) < 0.05 and norm(g.pack().me.vit) == norm(was.me.vit) and norm(g.loot.bag.pack()) == norm(was.bag) and g.lv.foes.all(func(x): return not x.dead) and Mats.door != null)
 
+func work(name: String, begin: Callable, done: Callable, gauge := "") -> void:   # 停下來做一件要幾秒的事；中途有東西來就先打，打完再做
+	var n: Needs = g.me.needs
+	var was: float = n.get(gauge) if gauge != "" else 0.0
+	for i in 3000:
+		if done.call(): return ok(name + ("（%d → %d）" % [was, n.get(gauge)] if gauge != "" else ""), gauge == "" or n.get(gauge) > was)
+		if not await fight() and not g.me.busy(): begin.call()
+		await process_frame
+	ok(name, false)
+
+func jam_once() -> void:   # 讓下一發一定供彈不良，照人的方式按兩次鈕：檢查、排除
+	var a: Arms = g.me.arms
+	a.roll = func(_g, _c, _h): return "feed"
+	await until(func(): return a.swap <= 0.0 and a.fix.is_empty() and a.rel <= 0.0 and not g.me.busy(), 300, "手上空下來")
+	if g.loot.bag.hand != "gun": a.swap_hand()
+	await until(func(): return a.swap <= 0.0, 100, "拿著手槍")
+	a.bag.mags.pistol = maxi(2, a.mag())
+	a.fire()
+	await until(func(): return not a.jammed().is_empty(), 30, "開一槍，槍卡住了")
+	a.roll = Jam.roll
+	for k: String in ["檢查", "排除"]:
+		await until(func(): return g.b_rel.text == k and not g.b_rel.dim and a.fix.is_empty(), 200, "右邊的鈕變成「%s」" % k)
+		g.tap("rel")
+	await until(func(): return a.jammed().is_empty() and g.b_rel.text == "裝填", 300, "排除完，鈕變回「裝填」")
+
 func grab(spot: String, id: String) -> void:   # 走過去搜，拿到以後裝備起來
 	var s: Dictionary
 	for o in g.lv.spots: if o.name == spot: s = o
-	await go(near(g.lv, s.from))
-	await use("搜索：" + s.name)
-	await until(func(): return g.ui.popup != null and g.loot.bag.count(id) > 0, 240, "搜索「%s」，拿到%s" % [spot, Items.title(id)])
+	var to := near(g.lv, s.from)
+	for i in 3000:   # 搜到一半有東西撲過來：先打，打完再搜
+		if g.loot.bag.count(id) > 0: break
+		if g.me.at.distance_to(to) > 0.3: await go(to)
+		elif not await fight() and g.loot.job.is_empty(): for a: Dictionary in g.acts: if a.label == "搜索：" + s.name: g.do(a)
+		await process_frame
+	ok("搜索「%s」，拿到%s" % [spot, Items.title(id)], g.loot.bag.count(id) > 0)
 	g.ui.picked.emit(-1)
 	if Items.gun(id) or Items.melee.has(id): g.loot.equip(id)
 
@@ -113,8 +159,11 @@ func fight() -> bool:
 		if me.vit.busy(): return true
 		for id: String in ["bandage"] if me.vit.bleeding else ["med", "bandage"] if me.vit.hp < 110 else []:
 			if g.loot.bag.count(id) > 0:
-				me.vit.use(id)
+				g.chore.use(id)
 				return true
+		if not a.jammed().is_empty():
+			g.tap("rel")
+			return true
 		if a.mag() < 6 and not a.w().is_empty() and g.loot.bag.count(a.w().ammo) > 0 and a.rel <= 0.0: a.reload()
 		return a.rel > 0.0
 	g.pad.l = {}

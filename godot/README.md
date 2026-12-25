@@ -11,10 +11,13 @@
 | `game/player.gd`、`vitals.gd`、`arms.gd` | 麥琪的移動與體力；生命、流血、感染、重傷、用藥、被抱住、死亡；手上的武器（瞄準、開槍、裝填、近戰） |
 | `game/foe.gd`、`battle.gd` | 感染者（看、聽、追、咬、撲抱、嘶吼、撞門）；打鬥結算：誰打中誰、扣多少、門窗破了沒、聲音傳多遠都集中在 `battle.gd`（之後連線由房主呼叫） |
 | `game/fx.gd`、`rig.gd` | 彈道、火光、血跡、血條、瞄準線、感知箭頭；骨架與動作（麥琪和感染者共用） |
+| `game/needs.gd`、`jam.gd` | 時鐘、天色、疲勞、口渴、飢餓、睡覺；卡彈與過熱的機率。數值在 `pack/life.res`（轉檔時讀舊版 `src/fatigue.js`、`food.js`、`rest.js`、`jam.js`，不另外抄） |
+| `game/chore.gd`、`camp.gd` | 要停下來做幾秒的事（吃喝、用藥、裝水、生火、煮食、保養、改裝）；營火的模型與火光 |
 | `game/items.gd`、`bag.gd` | 道具資料表（轉檔時讀舊版 `src/gear.js`，不另外抄）；背包與裝備的規則，不碰畫面 |
 | `game/loot.gd`、`drop.gd` | 搜索、撿、丟、互換的結算；地上的東西。樓層狀態只透過 `level.gd` 的 `mark_spot`、`ground_add`、`ground_remove` 改（之後連線由房主呼叫） |
 | `game/save.gd` | 存檔：躺下那一刻存一份；加新欄位時讀的地方要給預設值 |
 | `game/bag_ui.gd`、`pick_ui.gd`、`bag_grid.gd` | 背包頁、撿東西頁、共用的格子 |
+| `game/status_card.gd`、`sleep_ui.gd` | 狀態卡（左上角「狀態」鈕、背包右邊共用）；眼皮與睡覺的黑畫面 |
 | `game/pad.gd`、`game_ui.gd`、`asker.gd`、`ui.gd`、`menu.gd`、`sfx.gd` | 雙搖桿與圓按鈕；遊戲中的介面；清單與卡片；共同樣式；主選單；音效 |
 | `shaders/` | 打光、牆的剖切與半透明、細像素後製。相容模式的顏色規則寫在 `common.gdshaderinc` 開頭 |
 | `tools/pack/` | 素材轉檔：在瀏覽器裡跑舊版的 `src/world.js`，把蓋好的樓層、道具表讀成 Godot 檔，放在 `pack/`（不進倉庫） |

@@ -18,6 +18,7 @@ static var glass: ShaderMaterial
 static var mark: ShaderMaterial
 static var grounds := {}
 static var gun: ShaderMaterial
+static var flame: ShaderMaterial     # 營火的火焰
 static var spot: ShaderMaterial      # 地上的血跡、碎玻璃
 static var bodies := {}      # 感染者的衣服配色 → 材質
 static var shared := {}      # put() 設過的值：之後才建立的材質也要套用
@@ -43,6 +44,7 @@ static func ensure() -> void:
 	door = make("wall", {}, 0, ghost({"u_door": true, "u_k": 1.75}))
 	glass = make("overlay", {"u_col": Color(0.3, 0.38, 0.45, 0.14)}, 105, ghost({"u_k": 0.4, "u_tint": Vector3(0.62, 0.77, 0.83)}))
 	gun = make("solid")
+	flame = make("flame", {}, GLOW)
 	spot = make("mark", {"u_tex": load("res://pack/marks.png")})
 	mark = make("overlay", {"u_col": Color(0.72, 0.6, 0.41, 0.4), "u_mark": true}, 112)
 

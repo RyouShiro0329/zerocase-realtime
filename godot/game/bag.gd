@@ -11,6 +11,7 @@ var hand := "melee"                 # 現在拿在手上的是 gun 還是 melee
 var mags := {}                      # 槍裡幾發
 var cond := {}                      # [目前, 最大] 狀態（%）
 var jam := {}                       # 卡住的故障 {k, known}
+var heat := {}                      # 槍管熱度 0～1，慢慢散掉，不存檔
 var mods := {}                      # {欄位: 零件}
 
 # 排好的樣子：[{it, r, c, w}]；放不下回傳空陣列（沒有東西時也是空的，用 fits() 分）
@@ -102,20 +103,23 @@ static func found_state() -> Array:   # 撿到、搜到的槍（世界的骰子�
 	var c := roundi(40.0 + randf() * 55.0)
 	return [c, mini(100, c + roundi(randf() * 15.0)), "", false, {}]
 
+func state(id: String) -> Array: return cond.get_or_add(id, [100.0, 100.0])   # [目前, 最大]，改它就是改那把槍
+static func part_fits(p: String, id: String) -> bool: return Items.part.has(p) and Items.gun(id) and Items.part[p].slot in Items.wpn[id].get("slots", []) and id in Items.part[p].guns
+
 func gun_state(id: String) -> Array:
-	var c: Array = cond.get(id, [100, 100])
+	var c := state(id)
 	var j: Dictionary = jam.get(id, {})
 	return [c[0], c[1], j.get("k", ""), j.get("known", false), mods.get(id, {}).duplicate()]
 
 func set_gun(id: String, mag: int, st: Array) -> void:
 	forget_gun(id)
 	mags[id] = mag
-	cond[id] = [st[0], st[1]]
+	cond[id] = [float(st[0]), float(st[1])]
 	if st[2] != "": jam[id] = {"k": st[2], "known": st[3]}
 	if not st[4].is_empty(): mods[id] = st[4].duplicate()
 
 func forget_gun(id: String) -> void:
-	for m: Dictionary in [mags, cond, jam, mods]: m.erase(id)
+	for m: Dictionary in [mags, cond, jam, heat, mods]: m.erase(id)
 
 # ---------------- 存檔 ----------------
 func pack() -> Dictionary:

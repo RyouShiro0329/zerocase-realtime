@@ -12,6 +12,8 @@ var act := Ui.label("", 12, Ui.GOLD)
 var act_box := PanelContainer.new()
 var info := Ui.label("", 10, Color(Ui.INK, 0.5), true)
 var log_box := VBoxContainer.new()
+var stat := Ui.button("", func(): pass, 13)   # 左上角的時鐘，點按看身體狀況
+var sleep := SleepUi.new()
 var black := ColorRect.new()
 var black_text := Ui.label("", 16, Ui.MUTED)
 var arrow := 0.0            # 目標在畫面上的哪個方向
@@ -45,7 +47,8 @@ func _ready() -> void:
 	act_box.offset_bottom = -138
 	act_box.visible = false
 	info.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
-	for c: Control in [goal, info, log_box, act_box, black]: add_child(c)
+	stat.custom_minimum_size = Vector2(96, 34)
+	for c: Control in [goal, info, log_box, act_box, stat, sleep, black]: add_child(c)
 	info.visible = not "--nofps" in OS.get_cmdline_user_args()
 	place()
 	get_tree().root.size_changed.connect(place)
@@ -55,6 +58,7 @@ func place() -> void:   # 避開手機的瀏海
 	corner = Vector2(24 + s.x, 24 + s.y)
 	goal.position = Vector2(48 + s.x, 58 + s.y)
 	info.position = Vector2(24 + s.x, 4 + s.y)
+	stat.position = corner + Vector2(160, -17)
 
 func _draw() -> void:
 	if progress >= 0.0:
@@ -89,10 +93,14 @@ func ammo(font: Font) -> void:   # 正下方：手上的武器、槍裡幾發、
 	var top := Items.title(id) if not g.is_empty() else "近戰"
 	var big := str(a.mag()) if not g.is_empty() else Items.title(id) if Items.has(id) else str(Items.d.fists)
 	var small := ""
+	var warn := ["", Ui.RED]
 	if not g.is_empty():
 		small = " / %d" % a.bag.count(g.ammo)
 		if a.swap > 0.0: small += "　換槍中"
+		elif not a.fix.is_empty(): small += "　檢查中" if a.fix.k == "inspect" else "　排除中"
+		elif not a.jammed().is_empty(): warn[0] = "　卡彈"
 		elif a.rel > 0.0: small += "　裝填中"
+		elif a.bag.heat.get(id, 0.0) > Jam.d.heatHot: warn = ["　過熱", Ui.WARN]
 		elif a.cyc > 0.0 and g.has("cyc"): small += "　上膛" if g.mode == "pump" else "　拉槍機" if g.mode == "bolt" else ""
 	var w := 0.0
 	if icon: w = minf(64.0, 30.0 * icon.get_width() / icon.get_height())
@@ -101,7 +109,8 @@ func ammo(font: Font) -> void:   # 正下方：手上的武器、槍裡幾發、
 		var h := w * icon.get_height() / icon.get_width()
 		draw_texture_rect(icon, Rect2(at + Vector2(0, (32 - h) / 2), Vector2(w, h)), false)
 	var x := at.x + w + 6
-	for p: Array in [[Vector2(x, at.y + 11), top, 11, Ui.MUTED], [Vector2(x, at.y + 30), big, 18, Ui.INK], [Vector2(x + font.get_string_size(big, 0, -1, 18).x, at.y + 30), small, 11, Ui.MUTED]]:
+	var x2 := x + font.get_string_size(big, 0, -1, 18).x
+	for p: Array in [[Vector2(x, at.y + 11), top, 11, Ui.MUTED], [Vector2(x, at.y + 30), big, 18, Ui.INK], [Vector2(x2, at.y + 30), small, 11, Ui.MUTED], [Vector2(x2 + font.get_string_size(small, 0, -1, 11).x, at.y + 30), warn[0], 11, warn[1]]]:
 		draw_string_outline(font, p[0], p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, p[2], 5, Color(0, 0, 0, 0.8))
 		draw_string(font, p[0], p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, p[2], p[3])
 
@@ -133,8 +142,9 @@ func meet(f: Foe) -> void:   # 第一次看到感染者：右上角的說明卡�
 	move_child(met, 0)
 	met_t = 8.0
 
-func tick(dt: float, lit: bool) -> void:
-	line = me.vit.status(lit, me.sneak)
+func tick(dt: float, lit: bool, now: float) -> void:
+	line = me.vit.status(lit, me.sneak) + me.needs.status()
+	stat.text = "狀態 " + Needs.clock(now)
 	if met_t > 0.0: met_t -= dt
 	met.visible = met_t > 0.0 and on
 	queue_redraw()
@@ -149,6 +159,7 @@ func hud(show_it: bool) -> void:
 	if on == show_it: return
 	on = show_it
 	goal.visible = on
+	stat.visible = on
 	info.visible = on and not "--nofps" in OS.get_cmdline_user_args()
 
 func say(text: String, col := Ui.INK) -> void:   # 下方的訊息，最多留 4 行，慢慢淡掉

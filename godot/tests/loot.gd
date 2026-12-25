@@ -108,7 +108,7 @@ func hands(lv: Level) -> void:
 	ok("丟：落在腳邊、站得到的地方", lv.ground[0].at.distance_to(l.me.at) < 0.5 and lv.roomy(lv.ground[0].at, 0.09))
 	ok("撿：地上那把槍的子彈、狀態、卡彈、改裝都還在", l.pick(l.near()[0]))
 	run(l)
-	ok("撿：撿起來一模一樣", l.bag.count("pistol") == 1 and l.bag.mags.pistol == 7 and l.bag.gun_state("pistol") == [61, 80, "eject", true, {"side": "laser"}] and lv.ground.is_empty(), l.bag.gun_state("pistol"))
+	ok("撿：撿起來一模一樣", l.bag.count("pistol") == 1 and l.bag.mags.pistol == 7 and l.bag.gun_state("pistol") == [61.0, 80.0, "eject", true, {"side": "laser"}] and lv.ground.is_empty(), l.bag.gun_state("pistol"))
 	l.put("pistol", 1, 3, [90, 90, "", false, {}])
 	ok("撿：同一種槍只帶一把", not l.pick(l.near()[0]) and l.job.is_empty())
 	lv.ground_remove(lv.ground[0].gid)

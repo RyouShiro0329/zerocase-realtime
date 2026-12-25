@@ -7,6 +7,7 @@ static var far: Array[AudioStreamPlayer2D] = []   # 有左右聲道的（別人�
 static var ear := Vector2.ZERO                    # 主角的位置
 static var loop: AudioStreamPlayer
 static var groans: Array[AudioStreamWAV] = []
+static var mute := false        # 睡覺快轉時不出聲
 static var played: Array[String] = []   # 最近播過的，測試用
 
 static func ensure() -> void:
@@ -31,6 +32,7 @@ static func node() -> AudioStreamPlayer:
 
 static func pick(k: String) -> AudioStream:
 	ensure()
+	if mute: return null
 	played.append(k)
 	if played.size() > 40: played.pop_front()
 	if not sets.has(k): return null
@@ -71,6 +73,7 @@ static func send(s: AudioStream, vol: float, p: Vector2, rate: float) -> void:
 
 # 感染者低吼：沒有素材，用算的（60～105 Hz 的鋸齒波、只留 420 Hz 附近，1.3 秒；照 gear.js 的 groan）
 static func groan(vol: float, p: Vector2) -> void:
+	if mute: return
 	played.append("groan")
 	warm()
 	send(groans.pick_random(), vol * maxf(0.0, 1.0 - p.distance_to(ear) / 16.0), p, randf_range(0.95, 1.12))

@@ -61,17 +61,18 @@ func mark(lv: Level, kind: String, p: Vector2) -> void:   # 地上留下血跡�
 	lv.marks.append(m)
 	if lv.marks.size() > MARKS: lv.marks.pop_front().queue_free()
 
-func cue(lv: Level, me: Player, p: Vector2, r: float) -> void:   # 牆後面有聲音：腳邊指個大概方向，故意歪一點
+func cue(lv: Level, me: Player, p: Vector2, r: float) -> bool:   # 牆後面有聲音：腳邊指個大概方向，故意歪一點
 	var v := p - me.at
 	var l := v.length()
 	var S: Dictionary = Foe.d.sense
-	if l < 0.05 or l > r * S.wall or me.vit.dead or lv.los(me.at, p): return
+	if l < 0.05 or l > r * S.wall or me.vit.dead or lv.los(me.at, p): return false   # 回傳聽不聽得到
 	for c in cues:
 		if absf(angle_difference(c.raw, v.angle())) < S.arc:   # 同一個方向又有聲音：延長，不重新歪
 			c.t = 0.0
-			return
+			return true
 	cues.append({"raw": v.angle(), "a": v.angle() + randf_range(-1.0, 1.0) * S.arc * S.jit, "t": 0.0})
 	if cues.size() > 8: cues.pop_front()
+	return true
 
 func clear() -> void:   # 換樓層
 	cues.clear()
@@ -85,6 +86,10 @@ func tick(dt: float, lv: Level, me: Player, b: Battle, talk: bool) -> void:
 		flash = flash * pow(0.6, dt * 60.0) if flash > 0.1 else 0.0
 		var u: Vector4 = Mats.shared.u_muz
 		Mats.put("u_muz", Vector4(u.x, u.y, u.z, flash))
+	var fire := {}   # 離鏡頭最近的一堆營火照亮四周，火光會閃
+	for c in lv.camps: if c.on and (fire.is_empty() or c.at.distance_to(me.at) < fire.at.distance_to(me.at)): fire = c
+	if not fire.is_empty(): Mats.put("u_fire", Vector4(fire.at.x, 0.7, fire.at.y, 12.0 * (0.75 + 0.18 * sin(now * 11.0) + 0.12 * sin(now * 23.0))))
+	elif Mats.shared.get("u_fire", Vector4.ZERO).w > 0.0: Mats.put("u_fire", Vector4.ZERO)
 	fv.clear()
 	fc.clear()
 	tv.clear()
@@ -100,7 +105,7 @@ func tick(dt: float, lv: Level, me: Player, b: Battle, talk: bool) -> void:
 		var k: float = 1.0 - cues[i].t / Foe.d.sense.cueT
 		if k <= 0.0 or me.vit.dead: cues.remove_at(i)
 		else: arrow(me.at, cues[i].a, 1.0, Color(0.604, 0.604, 0.604, 0.9 * k), 0.5 * k)
-	if me.arms.on and me.arms.ready_ and not talk and not me.vit.busy(): aim(me, b)
+	if me.arms.on and me.arms.ready_ and not talk and not me.busy(): aim(me, b)
 	mesh.clear_surfaces()
 	for q: Array in [[fv, fc, m_flat], [tv, tc, m_top]]:
 		if q[0].is_empty(): continue
@@ -139,6 +144,9 @@ func aim(me: Player, b: Battle) -> void:
 	var k := a.tight(g)
 	var r := clampf(b.ray(me.at, a.dir, 26.0, []).t, 1.2, 3.4)
 	for e: float in [-s, s]: strip(true, me.at + a.dir.rotated(e) * 0.45, me.at + a.dir.rotated(e) * r, 0.72, 0.04, Color(1, 1, 1, 1.0 if k >= 1.0 else 0.8))
+	if "laser" in a.bag.mods.get(a.bag.firearm, {}).values():   # 雷射瞄準器：一條紅線到打得到的地方
+		var h := b.ray(me.at, a.dir, 26.0, [])
+		strip(true, me.at + a.dir * 0.5, h.at, 0.72, 0.022, Color(Color("ff2010") if h.foe else Color("ff8060"), 0.7))
 	if a.tgt == null or k < 1.0 or g.pel != 1: return
 	var c := Vector3(a.tgt.at.x, 0.8, a.tgt.at.y)   # 合完了：這一槍打中就是爆頭
 	var gold := Color("ffd23a")

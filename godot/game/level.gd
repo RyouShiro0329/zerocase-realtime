@@ -18,6 +18,8 @@ var door_at := {}                           # 格子編號 → 門
 var spots: Array[Dictionary] = []
 var stairs: Array[Dictionary] = []
 var beds: Array[Dictionary] = []            # 可以休息的地方：床、沙發 {name, bed, rect}
+var sinks: Array[Dictionary] = []           # 洗手台 {name, rect}
+var camps: Array[Dictionary] = []           # 營火 {at, until: 燒到什麼時候（遊戲秒）, on, lure, node}
 var exit_at := Vector2.INF
 var spawn := Vector2.INF
 var occ: PackedByteArray
@@ -353,7 +355,8 @@ func walk_clear(a: Vector2, b: Vector2, r: float) -> bool:   # 用身體寬度�
 			if c != t and nav_solid(c.x, c.y): return false
 	return true
 
-func lit(p: Vector2) -> bool: return inb(floori(p.x), floori(p.y)) and d.lit[cell(floori(p.x), floori(p.y))] == 1   # 本來就有燈的地方
+func lit(p: Vector2) -> bool:   # 亮處：本來就有燈，或營火照得到
+	return inb(floori(p.x), floori(p.y)) and (d.lit[cell(floori(p.x), floori(p.y))] == 1 or camps.any(func(c): return c.on and c.at.distance_to(p) <= Needs.d.camp.lit and los(c.at, p)))
 
 func foe_add(f: Foe) -> void:
 	foes.append(f)
@@ -395,7 +398,10 @@ func build_objects() -> void:
 		var at := Vector2(o.x - 0.5, o.y - 0.5)
 		match o.kind:
 			"spawn": spawn = at
-			"bed", "sofa": beds.append({"name": o.name, "bed": o.kind == "bed", "rect": o.get("rect", [o.x - 1, o.y - 1, o.x - 1 + o.get("w", 1), o.y - 1 + o.get("h", 1)])})
+			"bed", "sofa", "sink":
+				var it := {"name": o.name, "rect": o.get("rect", [o.x - 1, o.y - 1, o.x - 1 + o.get("w", 1), o.y - 1 + o.get("h", 1)])}
+				if o.kind != "sink": it.bed = o.kind == "bed"
+				(sinks if o.kind == "sink" else beds).append(it)
 			"exit":
 				exit_at = at
 				var r := MeshInstance3D.new()
@@ -431,14 +437,42 @@ func mark_spot(i: int) -> bool:   # 搜過了。已經被搜過就回傳 false
 	spots[i].done = true
 	return true
 
-func bed_near(p: Vector2) -> Dictionary:   # 身邊可以休息的地方：床優先，再來沙發 {dist, ref}
+func sink_near(p: Vector2) -> Dictionary: return beside(p, sinks)
+func bed_near(p: Vector2) -> Dictionary: return beside(p, beds)   # 身邊可以休息的地方：床優先，再來沙發 {dist, ref}
+func beside(p: Vector2, list: Array[Dictionary]) -> Dictionary:
 	var best := {}
-	for b in beds:
+	for b in list:
 		var n := Vector2(clampf(p.x, b.rect[0], b.rect[2]), clampf(p.y, b.rect[1], b.rect[3]))
 		var l := p.distance_to(n)
 		if l > 1.0 or not reachable(p, n): continue
-		if best.is_empty() or (b.bed and not best.ref.bed) or (b.bed == best.ref.bed and l < best.dist): best = {"dist": l, "ref": b}
+		var up: int = int(b.get("bed", false)) - int(best.ref.get("bed", false)) if not best.is_empty() else 1
+		if up > 0 or (up == 0 and l < best.dist): best = {"dist": l, "ref": b}
 	return best
+
+# ---------------- 營火 ----------------
+func camp_add(c: Dictionary) -> void:
+	c.merge({"on": false, "lure": 0.0, "node": Camp.new(c.at)})
+	c.node.burn(false)
+	add_child(c.node)
+	camps.append(c)
+
+func camp_near(p: Vector2, r: float) -> Dictionary:
+	var best := {}
+	for c in camps: if c.at.distance_to(p) <= r and (best.is_empty() or c.at.distance_to(p) < best.at.distance_to(p)): best = c
+	return best
+
+func warm(p: Vector2) -> bool: return camps.any(func(c): return c.on and c.at.distance_to(p) <= Needs.d.camp.warm)
+
+func camp_tick(b: Battle) -> void:   # 火光會把看得到火的感染者引過來
+	for c in camps:
+		var on: bool = c.until > b.now
+		if on != c.on:
+			c.on = on
+			c.node.burn(on)
+			if not on: b.near_say(c.at, 8.0, "營火熄了。", Color("c8b898"))
+		if not on or b.now < c.lure: continue
+		c.lure = b.now + Needs.d.camp.lureEvery
+		for f in foes: if not f.dead and f.at.distance_to(c.at) <= Needs.d.camp.lure and los(c.at, f.at): f.hear(c.at, Needs.d.camp.lure / f.t.hear)
 
 func ground_add(g: Dictionary) -> void:
 	if not g.has("gid"): g.gid = gid
@@ -468,6 +502,7 @@ func pack() -> Dictionary:
 		"pn": "".join(panes.values().map(func(p): return "1" if p.broken else "0")),
 		"z": foes.map(func(f): return f.pack()),
 		"gi": ground.map(func(g): return [g.gid, g.id, g.n, g.mag, g.at.x, g.at.y, g.st]),
+		"camp": camps.map(func(c): return [c.at.x, c.at.y, c.until]),
 		"seen": fog.pack(),
 	}
 
@@ -492,4 +527,5 @@ func unpack(o: Dictionary) -> void:
 		for a: Array in o.z: foe_add(Foe.unpack(a))
 	for a: Array in o.get("gi", []):
 		if Items.has(a[1]): ground_add({"gid": int(a[0]), "id": a[1], "n": int(a[2]), "mag": int(a[3]), "at": Vector2(a[4], a[5]), "st": a[6]})
+	for a: Array in o.get("camp", []): camp_add({"at": Vector2(a[0], a[1]), "until": a[2]})
 	fog.unpack(o.get("seen", ""))

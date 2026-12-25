@@ -1,20 +1,12 @@
 class_name Vitals
 extends RefCounted
-# 麥琪的身體：生命、流血、感染、重傷、用藥、被抱住、死亡（規則照 src/main.js 的 hurt、HEAL、struggle）。扣血一律走 hurt()。
+# 麥琪的身體：生命、流血、感染、重傷、被抱住、死亡（規則照 src/main.js 的 hurt、struggle）。被打走 hurt()，脫水、餓壞了走 waste()。
 signal said(text: String, col: Color)
 signal bled                     # 地上多一灘血
 signal hit                      # 被打中：手上的事都中斷
 signal fought                   # 掙扎了一下
 signal died
 const LIMB := {"arm": "手臂", "leg": "腿", "torso": "軀幹"}
-# t 要幾秒、label 背包裡的按鈕、snd 一開始的聲音、wrap 期間一直有纏繃帶的聲音
-const HEAL := {
-	"med": {"t": 3.0, "label": "使用"},
-	"bandage": {"t": 2.0, "label": "包紮", "wrap": true},
-	"painkiller": {"t": 1.0, "label": "服用", "snd": "pills"},
-	"splint": {"t": 3.0, "label": "使用", "wrap": true},
-	"antibiotic": {"t": 1.0, "label": "服用", "snd": "blister"},
-}
 var hp_max: int = int(Foe.d.hp)
 var hp := hp_max
 var bleeding := false
@@ -23,8 +15,8 @@ var infect := 0.0
 var limb := ""                  # 哪裡受了重傷
 var pain := 0.0                 # 止痛藥還有幾秒
 var hurt_t := 0.0               # 剛被打中：畫面邊緣發紅
-var heal := {}                  # {id, t, dur}：正在用藥
-var wrap_t := 0.0
+var doing := {}                 # 停下來做到一半的事 {id, t, dur, …}：用藥、吃喝、保養……（chore.gd）
+var cough := 20.0
 var grab := 0.0                 # 被抱住：掙脫還要多少
 var grab_by: Foe
 var free := 0.0                 # 剛掙脫：這段時間切換鈕沒作用，狂按不會順手換了武器
@@ -33,7 +25,7 @@ var wig_cd := 0.0
 var dead := false
 
 func say(t: String, col := Ui.INK) -> void: said.emit(t, col)
-func busy() -> bool: return dead or grab > 0.0 or not heal.is_empty()   # 不能走動
+func busy() -> bool: return dead or grab > 0.0 or not doing.is_empty()   # 不能走動
 
 func tick(dt: float, stick: float) -> void:   # stick：左搖桿的左右（-1～1）
 	hurt_t = maxf(0.0, hurt_t - dt)
@@ -59,7 +51,11 @@ func tick(dt: float, stick: float) -> void:   # stick：左搖桿的左右（-1�
 			bleed_t = 1.5
 			hp = maxi(1, hp - 1)
 			if randf() < 0.25: bled.emit()
-	if not heal.is_empty(): heal.t -= dt
+	if infect > 0.0 and not dead:   # 感染會咳嗽，越嚴重越常咳；不會引來敵人
+		cough -= dt
+		if cough <= 0.0:
+			cough = (20.0 if infect >= 50.0 else 45.0) * randf_range(1.0, 2.0)
+			Sfx.play("cough", 0.5)
 
 func let_go() -> void:
 	grab = 0.0
@@ -85,13 +81,18 @@ func struggle() -> void:   # 左右甩一次掙脫一點
 
 func hurt(dm: int, text: String) -> void:
 	if dead: return
-	hp = maxi(0, hp - dm)
 	hurt_t = 0.6
-	heal = {}
-	say("%s（-%d）" % [text, dm], Ui.RED)
+	doing = {}
 	hit.emit()
 	if randf() < 0.5: bled.emit()
+	waste(dm, text)
+
+func waste(dm: int, text: String) -> void:   # 只扣血：手上的事不會停
+	if dead: return
+	hp = maxi(0, hp - dm)
+	say("%s（-%d）" % [text, dm], Ui.RED)
 	if hp > 0: return
+	doing = {}
 	dead = true
 	let_go()
 	died.emit()
@@ -103,54 +104,6 @@ func start_bleed() -> void:
 	say("傷口在流血。打開背包用繃帶包紮。", Ui.RED)
 
 func add_infect(n: float) -> void: infect = clampf(infect + n, 0.0, 100.0)
-
-# ---------------- 用藥：停下來幾秒，被打就中斷、東西不會用掉 ----------------
-func use(id: String) -> bool:
-	if dead or grab > 0.0 or not heal.is_empty() or not HEAL.has(id): return false
-	var no := ""
-	match id:
-		"med": if hp >= hp_max: no = "你沒有受傷。"
-		"splint": if limb == "": no = "目前沒有需要固定的傷。"
-		"antibiotic": if infect <= 0.0: no = "目前沒有感染。"
-	if no != "":
-		say(no, Ui.WARN)
-		return false
-	var h: Dictionary = HEAL[id]
-	heal = {"id": id, "t": h.t, "dur": h.t}
-	wrap_t = 0.0
-	if h.has("snd"): Sfx.play(h.snd, 0.8)
-	say("你停下來處理傷勢……（%s 秒，不能移動）" % str(h.t).trim_suffix(".0"))
-	return true
-
-func heal_tick(dt: float, bag: Bag) -> void:
-	if heal.is_empty(): return
-	if HEAL[heal.id].get("wrap", false):
-		wrap_t -= dt
-		if wrap_t <= 0.0 and heal.t > 0.35:
-			wrap_t = 0.95
-			Sfx.play("bandage", 0.8)
-	if heal.t > 0.0: return
-	var id: String = heal.id
-	heal = {}
-	if bag.take(id, 1) == 0: return
-	match id:
-		"med":
-			hp = mini(hp_max, hp + 45)
-			Sfx.play("heal", 0.9)
-			say("你用急救敷料包處理好傷口。（+45）", Ui.OK)
-		"bandage":
-			hp = mini(hp_max, hp + 5)
-			say("你用繃帶壓住傷口，止住了血。" if bleeding else "你把繃帶纏緊。", Ui.OK)
-			bleeding = false
-		"painkiller":
-			pain = 90.0
-			say("你乾吞了一顆止痛藥。疼痛慢慢退下去。（90 秒內體力恢復較快）", Ui.OK)
-		"splint":
-			limb = ""
-			say("你用夾板固定受傷的地方。", Ui.OK)
-		"antibiotic":
-			add_infect(-30.0)
-			say("你吞下抗生素。", Ui.OK)
 
 func status(lit: bool, sneak: bool) -> Array:   # 生命條下面那行字：[[文字, 顏色]]
 	var out := [["%d/%d　" % [hp, hp_max], Ui.MUTED], ["站在亮處", Color("ffcf70")] if lit else ["暗處", Ui.MUTED]]
