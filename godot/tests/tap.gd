@@ -84,6 +84,7 @@ func settings(g: Node) -> void:
 	var rows: Array = g.set_ui.grid.get_children()
 	await tap_at(rows[0], "開")
 	ok("音效關得掉", AudioServer.is_bus_mute(0) and not Opts.on("sound"))
+	ok("音效關掉時，音量的「−」「＋」不能按", ["−", "＋"].all(func(x): return find_btn(g.set_ui.grid.get_child(2), x).disabled))
 	await tap_at(g.set_ui.grid.get_child(0), "關")
 	ok("音效開得回來", not AudioServer.is_bus_mute(0))
 	var loud := AudioServer.get_bus_volume_db(0)
@@ -94,6 +95,16 @@ func settings(g: Node) -> void:
 	ok("音量按「−」變小聲、寫著幾 %%，重開還記得（%d%%、小 %.0f 分貝）" % [Opts.all().vol, loud - half], Opts.all().vol == 50 and find_text(g.set_ui.grid.get_child(2), "50%") and absf(loud - half - 10.0) < 0.5)
 	for i in 5: await tap_at(g.set_ui.grid.get_child(2), "−")
 	ok("音量最小 10%：不會調到沒聲音", Opts.all().vol == 10 and find_btn(g.set_ui.grid.get_child(2), "−").disabled)
+	var file := FileAccess.get_file_as_string(Opts.PATH)
+	var read := []
+	for v: Variant in [-5, 53, 9999, "x"]:   # 檔案裡的數字怪怪的
+		var j: Dictionary = JSON.parse_string(file)
+		j.vol = v
+		FileAccess.open(Opts.PATH, FileAccess.WRITE).store_string(JSON.stringify(j))
+		Opts.d = {}
+		read.append(Opts.all().vol)
+	ok("設定檔裡的音量怪怪的：拉回 10～100%%、整數的 10%%（%s）" % [read], read == [10, 50, 100, 100])
+	Opts.put("vol", 10)
 	for i in 10: await tap_at(g.set_ui.grid.get_child(2), "＋")
 	ok("音量按「＋」調得回 100%，不會再往上", Opts.all().vol == 100 and is_equal_approx(AudioServer.get_bus_volume_db(0), loud) and find_btn(g.set_ui.grid.get_child(2), "＋").disabled)
 	var was: Vector2i = g.view.vp.size

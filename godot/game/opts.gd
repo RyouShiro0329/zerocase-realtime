@@ -10,7 +10,7 @@ static func all() -> Dictionary:
 		var j := JSON.new()
 		if FileAccess.file_exists(PATH) and j.parse(FileAccess.get_file_as_string(PATH)) == OK and j.data is Dictionary:
 			for k: String in d: if typeof(j.data.get(k)) == typeof(d[k]) or k in ["vol", "runs", "wins"] and j.data.get(k) is float: d[k] = j.data[k]
-			d.vol = clampi(roundi(d.vol), STEP, 100)
+			d.vol = snappedi(clampf(d.vol, STEP, 100), STEP)
 	return d
 
 static func on(k: String) -> bool: return all()[k]

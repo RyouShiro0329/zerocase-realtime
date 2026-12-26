@@ -86,7 +86,7 @@ func volume() -> void:   # 音量：－、＋，中間寫幾 %。音效關掉時
 		b.disabled = not Opts.on("sound") or n + d < Opts.STEP or n + d > 100
 		h.add_child(b)
 		if d < 0: h.add_child(mid)
-	add("音量", h, "所有聲音一起變大、變小。" if Opts.on("sound") else "音效打開才能調。")
+	add("音量", h, "所有聲音一起調。" if Opts.on("sound") else "音效打開才能調。")
 
 func add(name_text: String, b: Control, tip: String) -> void:
 	var v := VBoxContainer.new()
