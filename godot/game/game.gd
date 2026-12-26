@@ -169,7 +169,7 @@ func warm_up() -> void:
 func use_floor(id: String, at: Vector2) -> void:
 	battle.lobs.clear()
 	if lv:
-		lv.douse()
+		if lv != levels[id]: lv.douse()
 		lv.fog.active(false)
 		view.vp.remove_child(lv)
 	lv = levels[id]

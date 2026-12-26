@@ -94,7 +94,7 @@ func refresh() -> void:
 		row.add_child(Ui.button("收起", act.bind(loot.unequip.bind(id)), 15))
 		if Items.gun(id): tune(row, id)
 	else:
-		if Items.toss.has(id): row.add_child(Ui.button("收起", act.bind(loot.unequip.bind(id)), 15) if bag.toss == id else Ui.button("拿在手上", act.bind(loot.equip.bind(id)), 15))
+		if Items.toss.has(id): row.add_child(Ui.button("收起", act.bind(loot.unequip.bind(id)), 15) if bag.toss == id and bag.hand == "throw" else Ui.button("拿在手上", act.bind(loot.equip.bind(id)), 15))
 		if Items.gun(id) or Items.melee.has(id): row.add_child(Ui.button("裝備", act.bind(loot.equip.bind(id, it)), 15))
 		if Items.gun(id): tune(row, id)
 		row.add_child(Ui.button("丟在地上", act.bind(loot.drop.bind(it)), 15))

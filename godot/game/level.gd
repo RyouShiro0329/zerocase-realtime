@@ -194,6 +194,14 @@ func fling(a: Vector2, b: Vector2) -> Vector2:   # 從 a 往 b 丟，會落在�
 		if not inside(blocks(floori(p.x), floori(p.y)), p): out = p
 	return out
 
+func glass_at(p: Vector2, v: Vector2) -> Dictionary:   # 丟到 p 落下的東西，是不是被前面（方向 v）還沒破的玻璃擋住的；不是就空的
+	for i in 6:
+		var q := p + v * 0.05 * (i + 1)   # fling 停在障礙物前 0.2～0.25
+		if not shut_at(q): continue
+		var c := cell(floori(q.x), floori(q.y))
+		return panes[c] if panes.has(c) else door_at[c] if door_at.has(c) and door_at[c].glass else {}
+	return {}
+
 func open_to(a: Vector2, b: Vector2) -> bool: return reachable(a, b) and not inside(blocks(floori(b.x), floori(b.y)), b)   # 火燒得過去、東西滾得過去：沒有隔著牆、門、玻璃，也不是樓板的洞
 
 # ---------------- 門 ----------------
@@ -513,6 +521,11 @@ func blaze_add(p: Vector2) -> Blaze:
 	changed.emit(["fire", p])
 	return z
 
+func blaze_put(p: Vector2, t: float) -> void:   # 已經燒了 t 秒的火：火還在燒時才加入的隊友
+	var z := blaze_add(p)
+	z.t = t
+	z.tick(0.0)
+
 func douse() -> void:   # 全部熄掉：離開這一層
 	for z in blazes: z.queue_free()
 	blazes.clear()
@@ -564,6 +577,7 @@ func pack(seen := true) -> Dictionary:   # seen：連同看過的地方（存檔
 		"camp": camps.map(func(c): return [c.at.x, c.at.y, c.until]),
 	}
 	if seen: o.seen = fog.pack()
+	else: o.fire = blazes.map(func(z): return [z.at.x, z.at.y, z.t])   # 地上的火不存檔，只送給隊友
 	return o
 
 func unpack(o: Dictionary) -> void:   # 剛建好的、已經玩過一陣子的都可以蓋上去（連線時隊友每次換樓層都會收到一份）
@@ -593,4 +607,5 @@ func unpack(o: Dictionary) -> void:   # 剛建好的、已經玩過一陣子的�
 	for a: Array in o.get("gi", []):
 		if Items.has(a[1]): ground_add({"gid": int(a[0]), "id": a[1], "n": int(a[2]), "mag": int(a[3]), "at": Vector2(a[4], a[5]), "st": a[6]})
 	for a: Array in o.get("camp", []): camp_add({"at": Vector2(a[0], a[1]), "until": a[2]})
+	for a: Array in o.get("fire", []): blaze_put(Vector2(a[0], a[1]), a[2])
 	if o.has("seen"): fog.unpack(o.seen)

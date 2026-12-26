@@ -1,7 +1,7 @@
 class_name Blaze
 extends Node3D
 # 地上的火（燃燒瓶砸出來的）：先燒一塊，幾秒後往四邊蔓延成十字，再幾秒熄滅。這裡只管火在哪裡、長什麼樣子；燒到誰由 battle.gd 算。
-# 連線時每支手機各燒各的：從同一個點、同一份地圖長出來的都一樣。不存檔。
+# 連線時每支手機各燒各的：從同一個點、同一份地圖長出來的都一樣；中途加入的人從燒到一半接下去。不存檔。
 const FADE := 0.6                # 熄滅前幾秒火光慢慢變暗
 static var quad: QuadMesh
 static var d: Dictionary:
@@ -45,4 +45,4 @@ func tick(dt: float) -> bool:   # 回傳還在不在燒
 func glow() -> float: return clampf((d.end - t) / FADE, 0.0, 1.0)   # 火光多亮 0～1
 
 func over(p: Vector2) -> bool:   # 這個位置有沒有燒到
-	return spots.any(func(s): return absf(p.x - s.x) <= 0.5 and absf(p.y - s.y) <= 0.5 and lv.los(s, p))
+	return spots.any(func(s): return absf(p.x - s.x) <= 0.5 and absf(p.y - s.y) <= 0.5 and lv.reachable(s, p))

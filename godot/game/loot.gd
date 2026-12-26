@@ -169,4 +169,5 @@ func broke() -> void:   # 手上的近戰武器壞了：剩下的東西收進背
 		var n := bag.add(a[0], a[1], d)
 		if n < a[1]: put(a[0], int(a[1]) - n, d)
 	Sfx.play("crack", 0.7)
-	said.emit("%s壞了，剩下%s。你只能用拳頭了。" % [Items.title(it.id), "、".join(left.map(func(a): return Items.amount(a[0], a[1])))], Ui.RED)
+	var spare := bag.items.any(func(x): return Items.melee.has(x.id))
+	said.emit("%s壞了，剩下%s。%s" % [Items.title(it.id), "、".join(left.map(func(a): return Items.amount(a[0], a[1]))), "你先用拳頭撐著，背包裡還有別把。" if spare else "你只能用拳頭了。"], Ui.RED)

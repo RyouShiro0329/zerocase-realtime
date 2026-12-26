@@ -154,9 +154,9 @@ static func swing(m: Dictionary, p: Vector2, dir: Vector2, list: Array[Foe], see
 
 # ---------------- 投擲與地上的火（燃燒瓶照縱火客的火，src/enemies.js） ----------------
 static func fly_time(from: Vector2, to: Vector2) -> float: return maxf(0.25, Items.d.blaze.fly * from.distance_to(to) / 10.0)
-static func foe_at(list: Array[Foe], p: Vector2, r: float) -> Foe:   # 離這一點最近、身體碰得到的感染者
+func foe_at(p: Vector2, r: float) -> Foe:   # 離這一點最近、身體碰得到的感染者；隔著牆、門、玻璃的不算
 	var best: Foe
-	for f in list: if not f.dead and f.at.distance_to(p) <= r + Foe.RADIUS and (best == null or f.at.distance_to(p) < best.at.distance_to(p)): best = f
+	for f in lv.foes: if not f.dead and f.at.distance_to(p) <= r + Foe.RADIUS and lv.reachable(p, f.at) and (best == null or f.at.distance_to(p) < best.at.distance_to(p)): best = f
 	return best
 
 func lob(id: String, from: Vector2, to: Vector2) -> void:   # 我丟出去
@@ -172,7 +172,7 @@ func land(q: Dictionary) -> void:   # 落地：聲音引來感染者、砸中的
 	var v: Vector2 = q.from.direction_to(p)
 	var fire := x.has("fire")
 	noise(p, x.noise)
-	var f := foe_at(lv.foes, p, 0.3)
+	var f := foe_at(p, 0.3)
 	if f: f.who = q.by
 	if fire:
 		sound("glass", 0.9, p, 28.0)
@@ -193,9 +193,10 @@ func land(q: Dictionary) -> void:   # 落地：聲音引來感染者、砸中的
 			tell(q.by, "%s砸中%s。（-%d）" % [Items.title(q.id), f.label, dm], Color("ffd0a0"))
 		if not x.has("keep"): mark("glass", p)
 		else: place(lv, {"id": q.id, "n": 1, "mag": 0, "at": settle(p, q.from).snapped(Vector2(0.01, 0.01)), "st": []})
-	for o in lv.glass_on(q.from, p + v * 0.35):   # 窗戶、玻璃門被砸破；空罐太輕，彈開
-		if q.id != "tin": hit_glass(o)
-		else: thud("glass_hit", 0.5, p, 14.0)
+	var o := lv.glass_at(p, v)   # 是被窗戶、玻璃門擋下來的：砸破；空罐太輕，彈開
+	if o.is_empty(): return
+	if q.id != "tin": hit_glass(o)
+	else: thud("glass_hit", 0.5, p, 14.0)
 
 func settle(p: Vector2, from: Vector2) -> Vector2:   # 滾到撿得到的地方：不留在家具裡面
 	for i in 40:

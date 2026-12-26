@@ -580,6 +580,36 @@ func throws() -> void:   # 投擲（T-037）：數值還會調，這裡只查規
 		n += 1
 		if not lv.reachable(me.at, me.arms.landing()) or me.arms.landing().distance_to(me.at) > 1.5: over += 1
 	ok("投擲：隔著關著的門丟不過去（%d 扇）" % n, n > 3 and over == 0, over)
+	n = 0
+	over = 0
+	for i in lv.doors.size():   # 感染者貼在門後面，沿著門斜斜丟過去
+		var v := side(lv.doors[i], 1.0)
+		if lv.doors[i].open or lv.doors[i].glass or v == Vector2.INF or not lv.roomy(lv.doors[i].at - v * 0.31, 0.215): continue
+		var from: Vector2 = lv.doors[i].at + v * 0.2 + (v * 0.6 + v.orthogonal()).normalized() * 1.5
+		if not lv.reachable(from, lv.doors[i].at + v * 0.2): continue
+		for id: String in ["stone", "molotov"]:
+			var f := foe(lv.doors[i].at - v * 0.31, v)
+			b.land({"id": id, "from": from, "to": lv.doors[i].at + v * 0.2, "by": me, "lv": lv})
+			n += 1
+			if f.hp < 100 or f.state == "chase" or f.burn > 0.0: over += 1
+			f.dead = true
+			lv.douse()
+	ok("投擲：隔著關著的門砸不到、燒不到貼在門後的感染者（%d 次）" % n, n > 3 and over == 0, over)
+	n = 0
+	over = 0
+	var kept := 0
+	for o: Dictionary in lv.panes.values():
+		for v: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			var from: Vector2 = o.c + v * 2.0
+			if o.broken or not lv.roomy(from) or not lv.reachable(from, o.c + v * 0.5): continue
+			n += 1
+			b.land({"id": "stone", "from": from, "to": lv.fling(from, o.c + v * 0.8), "by": me, "lv": lv})
+			over += int(o.broken)
+			b.land({"id": "tin", "from": from, "to": lv.fling(from, o.c), "by": me, "lv": lv})
+			over += int(o.broken)
+			b.land({"id": "stone", "from": from, "to": lv.fling(from, o.c), "by": me, "lv": lv})
+			kept += int(not o.broken)
+	ok("投擲：石頭丟到窗上才會破，落在窗前的地板、丟空罐都不會破（%d 面）" % n, n > 3 and over == 0 and kept == 0, [over, kept])
 	var bag := Bag.new()
 	bag.unpack(JSON.parse_string(JSON.stringify(me.arms.bag.pack())))
 	var old := Bag.new()
@@ -611,6 +641,10 @@ func blaze() -> void:   # 燃燒瓶與地上的火（T-037）
 	var early := z.over(far)
 	step(D.spread)
 	var late := z.over(far)
+	var twin := Level.new("hotel_2f")
+	twin.unpack(JSON.parse_string(JSON.stringify(lv.pack(false))))
+	ok("地上的火：燒到一半才加入的隊友拿到一樣的火，存檔不會記", twin.blazes.size() == 1 and twin.blazes[0].spots == z.spots and absf(twin.blazes[0].t - z.t) < 0.01 and not lv.pack().has("fire"), [twin.blazes.size(), z.spots.size()])
+	twin.free()
 	me.at = z.at
 	var hp := me.vit.hp
 	step(D.end - z.t - 0.2)

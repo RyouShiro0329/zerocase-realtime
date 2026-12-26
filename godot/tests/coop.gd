@@ -632,8 +632,15 @@ func back() -> void:   # 房主離開、讀檔再開：麥琪先來，阿倫沒�
 	await sec(func(): return g.team.mates.size() == 2, 5, "已經出發了，他還是進得來")
 	same(await meet("late2"), "後來才進來的人")
 	await sec(func(): return net.roster.size() == 2, 20, "他離開")
+	if who == 0:   # 他還在載入時地上有一堆火（燒久一點，機器慢也等得到）
+		for i in 200:
+			var p: Vector2 = g.me.at + Vector2.from_angle(i * 2.4) * (2.5 + i * 0.02)
+			if not g.lv.roomy(p) or g.lv.foes.any(func(f): return f.at.distance_to(p) < 2.5) or ([g.me] + g.battle.others()).any(func(q): return q.at.distance_to(p) < 2.0): continue
+			g.lv.blaze_put(p, -90.0)
+			break
 	await sec(func(): return g.team.mates.size() == 2 and mate(2) != null and (who > 0 or mate(2).here), 60, "他用原本的手機再進來")
 	same(await meet("late3"), "他回來以後")
+	g.lv.douse()
 	var was := mate(2).id
 	await sec(func(): return mate(2) != null and mate(2).id != was and (who > 0 or mate(2).here), 60, "他的 App 被關掉，用原本的手機再進來")
 	ok("原本那個位子收掉了，沒有多出一個人：%s" % str(net.roster.map(func(r): return r.name)), net.roster.size() == 3 and g.team.mates.size() == 2)
@@ -655,7 +662,11 @@ func late(at: Vector2, had: int) -> void:   # 阿倫：第一次用別的手機�
 	Save.id = id
 	await join_room("code2")
 	await enter()
+	ok("火還在燒時才進來：看得到地上的火", g.lv.blazes.size() == 1 and g.lv.blazes[0].t < 0.0)
+	g.use_floor(g.lv.id, g.me.at)   # 載入時最後畫過的就是這一層（一樓）：進來時已經在這一層
+	ok("房主在一樓時才進來：火也不會被清掉", g.lv.blazes.size() == 1)
 	await meet("late3")
+	g.lv.douse()
 	net.free()   # App 被系統關掉：沒有機會說再見
 	Net.now = null
 	change_scene_to_file("res://game/menu.tscn")

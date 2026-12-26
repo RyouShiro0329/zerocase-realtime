@@ -200,7 +200,7 @@ func landing(a: Arms) -> void:   # 投擲：拋物線、會落在哪裡；對準
 		tri(true, [p + u * r, p + w * r, p + w * (r - 0.05)], 0.05, Color(c, 0.9))
 		tri(true, [p + u * r, p + w * (r - 0.05), p + u * (r - 0.05)], 0.05, Color(c, 0.9))
 	var n := maxi(6, roundi(a.me.at.distance_to(p) * 4.0))
-	for i in range(1, n):   # 虛線：一點一點，越遠越淡
+	for i in range(1, n):   # 虛線：一點一點
 		var q := arc(a.me.at, p, float(i) / n)
 		var s := 0.026
 		for d: Vector3 in [-View.FACING.x - View.FACING.y, View.FACING.x - View.FACING.y, View.FACING.x + View.FACING.y, -View.FACING.x - View.FACING.y, View.FACING.x + View.FACING.y, -View.FACING.x + View.FACING.y]: face(q + d * s, Color(c, 0.75))
