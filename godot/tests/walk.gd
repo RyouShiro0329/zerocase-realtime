@@ -16,6 +16,7 @@ func _initialize() -> void: run()
 func run() -> void:
 	seed(3)
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--seed="): seed(int(a.substr(7)))
+	steady()
 	Save.remove()
 	Build.path = "user://build_walk.json"
 	change_scene_to_file("res://game/menu.tscn")
@@ -43,6 +44,7 @@ func run() -> void:
 	await until(func(): return not g.busy and g.lv.id == "hotel_1f", 300, "走到 1 樓")
 	await grab("被撬開的長箱", "gunkit")
 	var c: Array = g.loot.bag.state("pistol")
+	c[0] = minf(c[0], c[1] - 5.0)   # 撿到的槍大約 3% 剛好在最好的狀態，遊戲會說不用保養：先磨損一點
 	var top: float = c[1]
 	await work("保養手槍：狀態回到最大", func(): g.chore.service("pistol"), func(): return c[0] == c[1] and c[1] < top)
 	await grab("監控台", "laser")
@@ -214,7 +216,7 @@ func fight() -> bool:
 		return true
 	var foe: Foe
 	wait = maxi(0, wait - 1)
-	for f: Foe in g.lv.foes: if not f.dead and f.seen and f.clear and wait < 300 and (f.state == "chase" or a.mag() > 0) and f.at.distance_to(me.at) < (5.0 if a.mag() > 0 else 2.2) and (foe == null or f.at.distance_to(me.at) < foe.at.distance_to(me.at)): foe = f
+	for f: Foe in g.lv.foes: if not f.dead and f.seen and f.clear and (wait < 300 or f.at.distance_to(me.at) < f.t.melee.reach) and (f.state == "chase" or a.mag() > 0) and f.at.distance_to(me.at) < (5.0 if a.mag() > 0 else 2.2) and (foe == null or f.at.distance_to(me.at) < foe.at.distance_to(me.at)): foe = f
 	if foe == null:
 		g.pad.r = {}
 		if me.vit.busy(): return true
@@ -229,7 +231,7 @@ func fight() -> bool:
 		if a.mag() < 6 and not a.w().is_empty() and g.loot.bag.count(a.w().ammo) > 0 and a.rel <= 0.0: a.reload()
 		return a.rel > 0.0
 	g.pad.l = {}
-	wait = 600 if wait >= 298 else wait + 2   # 10 秒都過不來（隔著東西）：不等了，繼續走
+	wait = 600 if wait >= 298 else wait + 2   # 10 秒都過不來（隔著東西）：不等了，繼續走；走到牠咬得到的地方還是要打
 	var d := foe.at.distance_to(me.at)
 	var gun: bool = g.loot.bag.firearm != "" and a.mag() > 0 and not stuck   # 槍卡住時換近戰先打，打完再排除
 	if (g.loot.bag.hand == "gun") != gun and g.loot.bag.firearm != "" and a.swap <= 0.0: g.tap("swap")
@@ -240,6 +242,10 @@ func fight() -> bool:
 		wait = 0
 		if log.is_empty() or log[-1] != foe.hp: log.append(foe.hp)
 	return true
+
+func steady() -> void:   # 同一組亂數每次跑出來都一樣：不讓「這台機器現在多快」影響遊戲
+	Needs.d.rest.budget = 1e9   # 睡覺快轉每張畫面固定算完，不看花了幾毫秒
+	process_frame.connect(func(): for p in Sfx.pool: p.stop())   # 挑音高會用掉亂數，而有沒有空的播放器要看上一個聲音真的播完了沒：每張畫面都清空
 
 func norm(v: Variant) -> String: return JSON.stringify(JSON.parse_string(JSON.stringify(v)))
 func at_scene(f: String) -> bool: return current_scene != null and current_scene.scene_file_path.ends_with(f)
