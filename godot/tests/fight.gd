@@ -1,7 +1,7 @@
 extends SceneTree
 # 戰鬥規則的檢查，不開畫面。用法：node godot/tests/fight_ops.cjs /tmp/fight.json; godot --headless --path godot -s tests/fight.gd -- --ops=/tmp/fight.json
 # 一、和舊版的函式比對：瞄準線、後座、裝填、鎖定誰、近戰打到誰、找路　二、感染者：位置、看、聽、追、咬、撲抱、嘶吼、撞門
-# 三、開槍、換彈、近戰、玻璃、門　四、流血、用藥、死亡　五、存檔讀回來一樣，第 2 段的舊存檔也讀得進來
+# 三、開槍、換彈、近戰、玻璃、門、耐久、弓弩與鐵管霰彈槍　四、流血、用藥、死亡　五、存檔讀回來一樣，第 2 段的舊存檔也讀得進來
 var fails := 0
 var msgs: Array = []
 var lv: Level
@@ -24,6 +24,8 @@ func _initialize() -> void:
 	doors()
 	guns()
 	melee()
+	wears()
+	bows()
 	body()
 	saves()
 	lv.free()
@@ -51,6 +53,7 @@ func fresh(id: String, at := Vector2(20.5, 14.5)) -> void:   # 走廊上，沒�
 	l.lv = lv
 	me.arms.bag = l.bag
 	me.arms.b = b
+	me.arms.broke.connect(l.broke)
 	me.arms.roll = func(_g, _c, _h): return ""   # 卡彈在 tests/life.gd 測
 	c = Chore.new()
 	c.loot = l
@@ -436,6 +439,89 @@ func melee() -> void:
 		step(1.3)
 		n += 1
 	ok("消防斧砸得破木門（%d 下）" % n, o.broken and n >= 1 and n <= 3 and said("被打爛了"), [n, o.hp])
+
+func wears() -> void:   # 近戰耐久（T-037）：數值還會調，這裡只查規則
+	fresh("hotel_2f")
+	give("kitchenKnife")
+	var a := me.arms
+	me.dir = Vector2.RIGHT
+	var top := Items.dur("kitchenKnife")
+	a.punch()
+	var miss: int = a.bag.blade().d
+	var f := foe(me.at + Vector2(0.6, 0))
+	f.stag = 99.0
+	step(2.0)
+	a.punch()
+	var hit: int = a.bag.blade().d
+	var bag := Bag.new()
+	bag.unpack(JSON.parse_string(JSON.stringify(a.bag.pack())))
+	ok("耐久：揮空不扣，打中扣 1；存檔讀回來一樣", miss == top and hit == top - 1 and f.hp < 100 and bag.blade().d == hit and bag.melee == "kitchenKnife", [top, miss, hit, bag.pack()])
+	a.bag.blade().d = 1
+	step(2.0)
+	a.punch()
+	var left: Array = Items.melee.kitchenKnife.left
+	ok("耐久用完：武器壞掉換成徒手，剩下材料", a.bag.melee == "fists" and a.bag.count("kitchenKnife") == 0 and left.all(func(x): return a.bag.count(x[0]) == int(x[1])), a.bag.pack())
+
+func bows() -> void:   # 弓弩、鐵管霰彈槍（T-037）
+	var aim := func(sec: float) -> void:   # 按著右搖桿幾秒
+		me.arms.aim(true, Vector2.RIGHT, true)
+		step(sec)
+	var a: Arms
+	for id: String in ["slingshot", "pvcBow", "compBow"]:
+		fresh("hotel_2f")
+		give(id, 1)
+		a = me.arms
+		var g := a.w()
+		a.bag.add(g.ammo, 5)
+		aim.call(a.full(g) * 0.6)
+		a.fire()
+		a.aim(false, Vector2.ZERO, false)
+		step(0.1)
+		var kept := a.mag() == 1 and said("還沒拉滿")
+		aim.call(a.full(g) + 0.1)
+		a.fire()
+		step(0.05)
+		var shot := a.mag() == 0 and a.t <= 0.0
+		step(g.cycle + a.reload_time(g) * 0.5)
+		var still := a.mag() == 0 and a.t <= 0.0
+		step(a.reload_time(g))
+		ok("%s：沒拉滿不會射出去，拉滿才射；自己搭下一發，搭的時候不能瞄準" % Items.title(id), kept and shot and still and a.mag() == 1 and a.bag.count(g.ammo) == 4, [kept, shot, still, a.mag(), a.bag.count(g.ammo)])
+	fresh("hotel_2f")
+	give("crossbow", 1)
+	a = me.arms
+	a.bag.add("crossBolt", 5)
+	a.dir = Vector2.RIGHT
+	a.fire()
+	step(1.0)
+	var empty := a.mag() == 0 and a.rel <= 0.0
+	a.reload()
+	aim.call(a.reload_time(a.w()) * 0.5)
+	var busy := a.mag() == 0 and a.t <= 0.0
+	step(a.reload_time(a.w()))
+	ok("十字弓：不用拉滿就能射，射完要自己上弦，上弦時不能瞄準", empty and busy and a.mag() == 1 and a.bag.count("crossBolt") == 4, [empty, busy, a.mag(), a.bag.count("crossBolt")])
+	var bag := Bag.new()
+	bag.unpack(JSON.parse_string(JSON.stringify(a.bag.pack())))
+	ok("存檔：弓弩裝了幾發、拿在手上，讀回來一樣", bag.firearm == "crossbow" and bag.hand == "gun" and bag.mags.crossbow == 1 and bag.count("crossBolt") == 4, bag.pack())
+	fresh("hotel_2f")
+	give("pipeGun", 1)
+	a = me.arms
+	a.bag.add("shell", 5)
+	var high := 0.0
+	for i in 200: high = maxf(high, Bag.found_state("pipeGun")[1])
+	var kinds := {}
+	for i in 5000: kinds[Jam.roll(a.w(), 5.0, 0.0)] = true
+	a.roll = func(_g, _c, _h): return "misfire"
+	a.dir = Vector2.RIGHT
+	a.fire()
+	step(0.1)
+	var stuck := not a.jammed().is_empty()
+	a.roll = func(_g, _c, _h): return ""
+	a.reload()
+	step(8.0, func(): return a.jammed().is_empty())
+	var out := a.mag() == 0
+	a.reload()
+	step(a.reload_time(a.w()) + 0.1)
+	ok("鐵管霰彈槍：狀態有上限，故障只會不擊發；退掉那一發，再裝一發", high <= Bag.top("pipeGun") and high < 100.0 and kinds.size() == 2 and kinds.has("misfire") and stuck and out and a.mag() == 1 and a.bag.count("shell") == 4, [high, kinds, stuck, out, a.mag(), a.bag.count("shell")])
 
 # ---------------- 四、身體 ----------------
 func body() -> void:

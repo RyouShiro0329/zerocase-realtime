@@ -114,7 +114,6 @@ func _ready() -> void:
 	var save := Save.next   # 主選單按了「繼續」
 	Save.next = {}
 	for id: String in save.get("fl", {}): if levels.has(id): levels[id].unpack(save.fl[id])
-	if save.is_empty() and (OS.has_feature("template") or "--trial" in args): Trial.lay(levels["hotel_3f"])
 	await warm_up()
 	ui.black_text.text = ""
 	var at: PackedStringArray = args.get("--at", "").split(",")
