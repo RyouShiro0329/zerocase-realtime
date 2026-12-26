@@ -7,7 +7,9 @@ var rows: int = Items.d.rows
 var items: Array[Dictionary] = []   # {id, n}，會壞的近戰武器多一個 d：還能打中幾次
 var firearm := ""
 var melee := "fists"
-var hand := "melee"                 # 現在拿在手上的是 gun 還是 melee
+var toss := ""                       # 拿在手上準備丟的東西，用完就空著
+var hand := "melee"                 # 現在拿在手上的是 gun、melee 還是 throw
+var was := "melee"                  # 拿投擲物之前拿的是哪一個：丟完換回來
 var mags := {}                      # 槍裡幾發
 var cond := {}                      # [目前, 最大] 狀態（%）
 var jam := {}                       # 卡住的故障 {k, known}
@@ -87,6 +89,7 @@ func room_for(id: String) -> bool:
 	return true
 
 func equipped(id: String) -> bool: return firearm == id or melee == id
+func held() -> String: return firearm if hand == "gun" else toss if hand == "throw" else melee   # 現在手上的東西
 func blade() -> Dictionary:   # 正在用的那一把近戰武器：同一種帶了好幾把時，排最前面的那一把。徒手是空的
 	for it in items: if it.id == melee: return it
 	return {}
@@ -97,6 +100,10 @@ func equip(id: String, it := {}) -> bool:   # it：指定是哪一把近戰武�
 	if Items.gun(id):
 		firearm = id
 		hand = "gun"
+	elif Items.toss.has(id):
+		if hand != "throw": was = hand
+		toss = id
+		hand = "throw"
 	elif Items.melee.has(id):
 		melee = id
 		if not it.is_empty():
@@ -106,9 +113,13 @@ func equip(id: String, it := {}) -> bool:   # it：指定是哪一把近戰武�
 	return true
 
 func unequip(slot: String) -> void:
-	if slot == "gun": firearm = ""
-	else: melee = "fists"
-	if firearm == "": hand = "melee"
+	match slot:
+		"gun": firearm = ""
+		"throw":
+			toss = ""
+			if hand == "throw": hand = was
+		_: melee = "fists"
+	if firearm == "" and hand == "gun": hand = "melee"
 
 static func found_wear(id: String) -> int: return roundi(Items.dur(id) * randf_range(0.4, 0.95))   # 搜到的近戰武器是舊的，跟槍一樣
 
@@ -138,7 +149,7 @@ func forget_gun(id: String) -> void:
 
 # ---------------- 存檔 ----------------
 func pack() -> Dictionary:
-	return {"items": items.map(func(it): return [it.id, it.n, it.d] if it.has("d") else [it.id, it.n]), "firearm": firearm, "melee": melee, "hand": hand, "mags": mags, "cond": cond, "jam": jam, "mods": mods}.duplicate(true)
+	return {"items": items.map(func(it): return [it.id, it.n, it.d] if it.has("d") else [it.id, it.n]), "firearm": firearm, "melee": melee, "toss": toss, "hand": hand, "mags": mags, "cond": cond, "jam": jam, "mods": mods}.duplicate(true)
 
 func unpack(o: Dictionary) -> void:   # 改版拿掉的道具直接略過，不會整個壞掉
 	items.clear()
@@ -153,4 +164,8 @@ func unpack(o: Dictionary) -> void:   # 改版拿掉的道具直接略過，不�
 	if count(firearm) == 0: firearm = ""
 	melee = o.get("melee", "fists")
 	if count(melee) == 0: melee = "fists"
-	hand = "gun" if o.get("hand", "") == "gun" and firearm != "" else "melee"
+	toss = o.get("toss", "")
+	if not Items.toss.has(toss) or count(toss) == 0: toss = ""
+	var h: String = o.get("hand", "")
+	was = "gun" if firearm != "" else "melee"
+	hand = h if h == "gun" and firearm != "" or h == "throw" and toss != "" else "melee"

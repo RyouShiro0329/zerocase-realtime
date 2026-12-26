@@ -148,12 +148,13 @@ func index(it: Dictionary) -> int:   # 同一格（不是內容一樣的另一�
 func equip(id: String, it := {}) -> void:
 	if not bag.equip(id, it): return
 	if Items.gun(id): me.arms.drawn(0.6)
+	elif Items.toss.has(id): me.arms.drawn(0.4)
 	else: me.arms.swap = 0.6 * me.needs.slow()
 	Sfx.play("equip", 0.8)
-	said.emit("你換上%s。" % Items.title(id), Ui.INK)
+	said.emit("你%s%s。" % ["拿起" if Items.toss.has(id) else "換上", Items.title(id)], Ui.INK)
 
 func unequip(id: String) -> void:
-	bag.unequip("gun" if Items.gun(id) else "melee")
+	bag.unequip("gun" if Items.gun(id) else "throw" if Items.toss.has(id) else "melee")
 	me.arms.swap = 0.3
 	Sfx.play("equip", 0.5)
 	said.emit("你把%s收起來。" % Items.title(id), Ui.INK)

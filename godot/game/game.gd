@@ -114,6 +114,7 @@ func _ready() -> void:
 	var save := Save.next   # 主選單按了「繼續」
 	Save.next = {}
 	for id: String in save.get("fl", {}): if levels.has(id): levels[id].unpack(save.fl[id])
+	if save.is_empty() and (OS.has_feature("template") or "--trial" in args): Trial.lay(levels["hotel_3f"])
 	await warm_up()
 	ui.black_text.text = ""
 	var at: PackedStringArray = args.get("--at", "").split(",")
@@ -167,7 +168,9 @@ func warm_up() -> void:
 	fx.clear()
 
 func use_floor(id: String, at: Vector2) -> void:
+	battle.lobs.clear()
 	if lv:
+		lv.douse()
 		lv.fog.active(false)
 		view.vp.remove_child(lv)
 	lv = levels[id]
@@ -342,7 +345,7 @@ func find_acts() -> void:
 	b_rel.on = not jam.is_empty()
 	b_rel.dim = g.is_empty() or jam.is_empty() and (me.arms.mag() >= int(g.cap) or loot.bag.count(g.ammo) == 0)
 	for b: Dictionary in [b_sneak, b_light, b_bag]: b.dim = me.vit.dead
-	b_swap.dim = me.vit.dead or me.vit.grab > 0.0 or me.vit.free > 0.0 or loot.bag.firearm == ""
+	b_swap.dim = me.vit.dead or me.vit.grab > 0.0 or me.vit.free > 0.0 or me.arms.hands().size() == 1
 	pad.queue_redraw()
 
 static func verb(label: String) -> String:   # 只有一樣可以做時，按鈕上直接寫要做的事
@@ -377,7 +380,7 @@ func tap(id: String) -> void:
 
 func shoot_or_not(v: Vector2, far: bool) -> void:   # 右搖桿放開：推得夠遠才開槍（或揮擊）
 	if busy or frozen or me.vit.dead: return
-	if not far: return ui.say("取消射擊。", Ui.MUTED)
+	if not far: return ui.say("不丟了。" if loot.bag.hand == "throw" else "取消射擊。", Ui.MUTED)
 	me.arms.aim(true, v, true)
 	me.arms.fire()
 

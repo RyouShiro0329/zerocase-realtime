@@ -21,6 +21,7 @@ var stairs: Array[Dictionary] = []
 var beds: Array[Dictionary] = []            # 可以休息的地方：床、沙發 {name, bed, rect, model, to}
 var sinks: Array[Dictionary] = []           # 洗手台 {name, rect}
 var camps: Array[Dictionary] = []           # 營火 {at, until: 燒到什麼時候（遊戲秒）, on, lure, node}
+var blazes: Array[Blaze] = []               # 燃燒瓶燒出來的火，不存檔
 var exit_at := Vector2.INF
 var spawn := Vector2.INF
 var occ: PackedByteArray
@@ -169,14 +170,31 @@ func los(a: Vector2, b: Vector2) -> bool:   # 兩點之間有沒有東西擋住�
 	return true
 
 func reachable(a: Vector2, b: Vector2) -> bool:   # 手伸得到嗎：看得到，而且中間沒有隔著玻璃
-	if not los(a, b): return false
 	var n := ceili(a.distance_to(b) / 0.06)
-	for i in range(1, n):
-		var p := a.lerp(b, float(i) / n)
-		var c := cell(floori(p.x), floori(p.y))
-		var q: PackedFloat32Array = walls[c] if panes.has(c) and not panes[c].broken else door_at[c].wall if door_at.has(c) and not door_at[c].open else PackedFloat32Array()
-		for k in range(0, q.size(), 4): if p.x > q[k] and p.x < q[k + 2] and p.y > q[k + 1] and p.y < q[k + 3]: return false
+	for i in range(1, n): if shut_at(a.lerp(b, float(i) / n)): return false
 	return true
+
+static func inside(q: PackedFloat32Array, p: Vector2) -> bool:   # 這一點在不在其中一塊裡面
+	for k in range(0, q.size(), 4): if p.x > q[k] and p.x < q[k + 2] and p.y > q[k + 1] and p.y < q[k + 3]: return true
+	return false
+
+func shut_at(p: Vector2) -> bool:   # 這一點是牆、關著的門、還沒破的玻璃：手和東西都穿不過去
+	if opaque(p): return true
+	var c := cell(floori(p.x), floori(p.y))
+	if panes.has(c): return not panes[c].broken and inside(walls[c], p)
+	return door_at.has(c) and not door_at[c].open and inside(door_at[c].wall, p)
+
+func fling(a: Vector2, b: Vector2) -> Vector2:   # 從 a 往 b 丟，會落在哪裡：碰到牆、關著的門、玻璃就停在前面，家具擋不住；落點不會在窗台上或樓板的洞裡
+	var v := a.direction_to(b) * 0.2
+	var n := ceili(a.distance_to(b) / 0.05)
+	var out := a
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / n)
+		if shut_at(p + v): break
+		if not inside(blocks(floori(p.x), floori(p.y)), p): out = p
+	return out
+
+func open_to(a: Vector2, b: Vector2) -> bool: return reachable(a, b) and not inside(blocks(floori(b.x), floori(b.y)), b)   # 火燒得過去、東西滾得過去：沒有隔著牆、門、玻璃，也不是樓板的洞
 
 # ---------------- 門 ----------------
 func opaque_door(o: Dictionary) -> bool: return not o.open and o.look != "auto"   # 玻璃門關著也看得穿
@@ -360,8 +378,8 @@ func walk_clear(a: Vector2, b: Vector2, r: float) -> bool:   # 用身體寬度�
 			if c != t and nav_solid(c.x, c.y): return false
 	return true
 
-func lit(p: Vector2) -> bool:   # 亮處：本來就有燈，或營火照得到
-	return inb(floori(p.x), floori(p.y)) and (d.lit[cell(floori(p.x), floori(p.y))] == 1 or camps.any(func(c): return c.on and c.at.distance_to(p) <= Needs.d.camp.lit and los(c.at, p)))
+func lit(p: Vector2) -> bool:   # 亮處：本來就有燈，或營火、燒起來的地板照得到
+	return inb(floori(p.x), floori(p.y)) and (d.lit[cell(floori(p.x), floori(p.y))] == 1 or camps.any(func(c): return c.on and c.at.distance_to(p) <= Needs.d.camp.lit and los(c.at, p)) or blazes.any(func(z): return z.at.distance_to(p) <= Needs.d.camp.lit and los(z.at, p)))
 
 func foe_add(f: Foe) -> void:
 	foes.append(f)
@@ -487,6 +505,19 @@ func camp_tick(b: Battle) -> void:   # 火光會把看得到火的感染者引�
 		c.lure = b.now + Needs.d.camp.lureEvery
 		for f in foes: if not f.dead and f.at.distance_to(c.at) <= Needs.d.camp.lure and los(c.at, f.at): f.hear(c.at, Needs.d.camp.lure / f.t.hear)
 
+# ---------------- 燃燒瓶的火 ----------------
+func blaze_add(p: Vector2) -> Blaze:
+	var z := Blaze.new(p, self)
+	add_child(z)
+	blazes.append(z)
+	changed.emit(["fire", p])
+	return z
+
+func douse() -> void:   # 全部熄掉：離開這一層
+	for z in blazes: z.queue_free()
+	blazes.clear()
+	for f in foes: f.burn = 0.0
+
 func ground_add(g: Dictionary) -> void:
 	if not g.has("gid"): g.gid = gid
 	gid = maxi(gid, g.gid + 1)
@@ -519,6 +550,7 @@ func apply(m: Array) -> void:   # 隊友那邊：照房主送來的改（changed
 		"gone": ground_remove(m[1])
 		"camp": camp_add({"at": m[1], "until": m[2]})
 		"burn": if m[1] < camps.size(): camp_burn(camps[m[1]], m[2])
+		"fire": blaze_add(m[1])
 
 # ---------------- 存檔 ----------------
 func pack(seen := true) -> Dictionary:   # seen：連同看過的地方（存檔要，送給隊友不用）
@@ -535,6 +567,7 @@ func pack(seen := true) -> Dictionary:   # seen：連同看過的地方（存檔
 	return o
 
 func unpack(o: Dictionary) -> void:   # 剛建好的、已經玩過一陣子的都可以蓋上去（連線時隊友每次換樓層都會收到一份）
+	douse()
 	var sd: String = o.get("sd", "")
 	var dr: String = o.get("dr", "")
 	for i in mini(sd.length(), spots.size()): spots[i].done = sd[i] == "1"

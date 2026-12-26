@@ -82,7 +82,7 @@ func refresh() -> void:
 	top.add_child(t)
 	side.add_child(top)
 	side.add_child(Ui.rule())
-	var about_l := Ui.text(Items.defs[id].desc, 14, Color("d8d2c4"))
+	var about_l := Ui.text(Items.defs[id].desc + ("\n" + Items.toss[id].tip if Items.toss.has(id) else ""), 14, Color("d8d2c4"))
 	about_l.add_theme_constant_override("line_spacing", 4)
 	side.add_child(about_l)
 	var row := HFlowContainer.new()   # 槍有裝備、保養、改裝、丟：一排放不下就換行
@@ -94,6 +94,7 @@ func refresh() -> void:
 		row.add_child(Ui.button("收起", act.bind(loot.unequip.bind(id)), 15))
 		if Items.gun(id): tune(row, id)
 	else:
+		if Items.toss.has(id): row.add_child(Ui.button("收起", act.bind(loot.unequip.bind(id)), 15) if bag.toss == id else Ui.button("拿在手上", act.bind(loot.equip.bind(id)), 15))
 		if Items.gun(id) or Items.melee.has(id): row.add_child(Ui.button("裝備", act.bind(loot.equip.bind(id, it)), 15))
 		if Items.gun(id): tune(row, id)
 		row.add_child(Ui.button("丟在地上", act.bind(loot.drop.bind(it)), 15))
@@ -157,6 +158,9 @@ static func about(bag: Bag, id: String) -> String:   # 名字下面那幾行：�
 		if bag.jam.has(id): more += "\n卡彈：" + Jam.kind[bag.jam[id].k].name if bag.jam[id].known else "\n卡彈（還沒檢查）"
 		if bag.heat.get(id, 0.0) > Jam.d.heatHot: more += "\n槍管過熱"
 		return "%s\n%s\n%s・%s\n狀態 %d%%／最大 %d%%（%s）" % [Items.d.wcls[w.cls], ammo, "%d 發點放" % w.burst if w.mode == "burst" else Items.MODE[w.mode], "逐發填彈" if w.reload == "single" else "更換彈匣", roundi(c[0]), roundi(c[1]), Jam.word(c[0])] + more
+	if Items.toss.has(id):
+		var x: Dictionary = Items.toss[id]
+		return "%s・%d 個\n砸中 %d～%d%s" % [Items.d.wcls.throw, bag.count(id), x.dmg[0], x.dmg[1], "，之後身上著火" if x.has("fire") else ""]
 	if Items.melee.has(id): return Items.d.wcls[Items.melee[id].cls]
 	if Items.defs[id].cat == "ammunition":
 		var who := Items.wpn.keys().filter(func(k): return Items.wpn[k].ammo == id).map(func(k): return Items.title(k))

@@ -60,6 +60,9 @@ var skill_cd := {}
 var look_t := randf() * 0.1
 var clear := false              # 和主角之間沒有遮擋（每 0.1 秒更新）
 var seen := false               # 主角現在看得到牠
+var burn := 0.0                 # 身上著火，還會燒幾秒；要扣多少由 Battle 算
+var sear := 0.0                 # 離下一次扣血幾秒
+var flames: Array[MeshInstance3D] = []
 var rig: Rig
 
 func _init(p := Vector2.ZERO, name_ := "") -> void:
@@ -220,6 +223,7 @@ func tick(dt: float, b: Battle) -> void:
 		seen = clear and Fog.in_view(e.at, e.dir, at)
 	if dead:
 		dead_t += dt
+		burn = clampf(burn - dt, 0.0, 4.0)   # 倒下以後身上的火再燒一下子
 		return
 	if puppet: return echo(dt, b)
 	who = b.prey(self)
@@ -358,7 +362,7 @@ func die() -> void:
 # ---------------- 連線：房主把每一隻縮成 6 個整數，隊友照著做 ----------------
 const STATES := ["idle", "wander", "investigate", "chase"]
 func brief() -> PackedInt32Array:
-	return [roundi(at.x * 100), roundi(at.y * 100), roundi(dir.angle() * 1000), roundi(speed * 100), hp, STATES.find(state) | int(running) << 2 | int(wind > 0.0 or not skill.is_empty()) << 3 | int(stag > 0.0) << 4 | int(dead) << 5]
+	return [roundi(at.x * 100), roundi(at.y * 100), roundi(dir.angle() * 1000), roundi(speed * 100), hp, STATES.find(state) | int(running) << 2 | int(wind > 0.0 or not skill.is_empty()) << 3 | int(stag > 0.0) << 4 | int(dead) << 5 | int(burn > 0.0) << 6]
 
 func obey(a: PackedInt32Array, k: int, b: Battle) -> void:
 	if dead: return
@@ -372,6 +376,7 @@ func obey(a: PackedInt32Array, k: int, b: Battle) -> void:
 	running = f & 4 > 0
 	wind = 0.25 if f & 8 > 0 else 0.0
 	stag = 0.25 if f & 16 > 0 else 0.0
+	burn = 1.0 if f & 64 > 0 else 0.0
 	if f & 32 == 0: return
 	at = net_at
 	die()
@@ -385,6 +390,7 @@ func echo(dt: float, b: Battle) -> void:   # 兩包之間照原本的方向繼�
 	speed = net_v if net_t < 0.6 else 0.0
 	wind = maxf(0.0, wind - dt)
 	stag = maxf(0.0, stag - dt)
+	burn = maxf(0.0, burn - dt)
 	dir = Vector2.from_angle(lerp_angle(dir.angle(), net_dir.angle(), minf(1.0, dt * 10.0)))
 	steps(dt, b)
 
@@ -396,6 +402,16 @@ func show_body(dt: float) -> void:
 	build()
 	rotation.y = atan2(dir.x, dir.y)
 	rig.foe_tick(dt, self)
+	if burn <= 0.0 and flames.is_empty(): return
+	if flames.is_empty():   # 身上的火：胸口、肩膀、腿
+		for q: Vector3 in [Vector3(0.02, 0.78, 0.06), Vector3(-0.08, 0.62, -0.04), Vector3(0.06, 0.4, 0.02)]:
+			flames.append(Blaze.tongue(q, 0.62))
+			add_child(flames[-1])
+	for i in flames.size():
+		var m := flames[i]
+		m.visible = burn > 0.0
+		m.global_basis = View.FACING.scaled(Vector3.ONE * 0.62)
+		if dead: m.position = m.position.lerp(Vector3(0.0, 0.2, -0.75 + i * 0.35), minf(1.0, dt * 4.0))   # 往後倒，火跟著到地上
 
 func build() -> void:   # 載入時先建好，第一次看到才不會頓一下
 	if rig: return

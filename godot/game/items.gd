@@ -11,6 +11,8 @@ static var wpn: Dictionary:
 	get: return d.wpn
 static var melee: Dictionary:
 	get: return d.melee
+static var toss: Dictionary:     # 丟得出去的東西
+	get: return d.toss
 static var part: Dictionary:
 	get: return d.part
 const ORDER := ["firearm", "melee-weapon", "healing", "treatment", "food", "tool", "ammunition", "material"]   # 背包照這個順序排

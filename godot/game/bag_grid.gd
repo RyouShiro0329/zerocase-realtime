@@ -44,9 +44,9 @@ func _draw() -> void:
 		if badge != "":
 			var at := r.end - Vector2(Ui.fat.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 4, 4)
 			Ui.shadowed(self, Ui.fat, at, badge, 11, Ui.RED if Items.worn(p.it.id, p.it.get("d", 0)) else Color.WHITE)
-		if eq:
+		if eq or p.it.id == bag.toss:
 			draw_rect(Rect2(r.position, Vector2(38, 13)), Color("8c3a2e"))
-			draw_string(font, r.position + Vector2(4, 10), "裝備中", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
+			draw_string(font, r.position + Vector2(4, 10), "裝備中" if eq else "手上", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
 	for y in bag.rows: for x in bag.cols:
 		if not used.has(Vector2i(x, y)): blank(Rect2(Vector2(x, y) * (cell + gap), Vector2(cell, cell)))
 

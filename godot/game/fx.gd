@@ -15,6 +15,7 @@ var fc := PackedColorArray()
 var tv := PackedVector3Array()
 var tc := PackedColorArray()
 var shots: Array[Array] = []      # 彈道 [起點, 終點, 過了幾秒, 箭多長（0＝子彈）]
+var lobs: Array[Dictionary] = []  # 飛在半空中的投擲物 {node, a, b, t, dur}
 var cues: Array[Dictionary] = []  # 隔牆的聲音 {raw, a, t}
 var flash := 0.0
 var quake := 0.0
@@ -33,6 +34,21 @@ func _init() -> void:
 # ---------------- 一次性的效果（Battle、Arms 呼叫） ----------------
 func shake(v: float) -> void: quake = maxf(quake, v)
 func tracer(a: Vector2, b: Vector2, fly := 0.0) -> void: shots.append([a, b, 0.0, fly])
+
+static func arc(a: Vector2, b: Vector2, k: float) -> Vector3:   # 拋物線上的一點：從手的高度到地上
+	var p := a.lerp(b, k)
+	return Vector3(p.x, lerpf(1.0, 0.06, k) + (0.7 + 0.12 * a.distance_to(b)) * k * (1.0 - k), p.y)
+
+func lob(id: String, a: Vector2, b: Vector2) -> void:   # 丟出去的東西在空中翻
+	var n := Node3D.new()
+	var m := MeshInstance3D.new()
+	m.mesh = Rig.held.get(id)
+	m.material_override = Mats.gun
+	n.add_child(m)
+	if id == "molotov":
+		n.add_child(Blaze.tongue(Vector3(0, 0.1, 0), 0.34))
+	add_child(n)
+	lobs.append({"node": n, "body": m, "a": a, "b": b, "t": 0.0, "dur": Battle.fly_time(a, b)})
 
 func muzzle(lv: Level, from: Vector2, v: Vector2) -> void:   # 貼牆開槍時火光不跑到牆後面
 	var o := 0.5
@@ -79,6 +95,8 @@ func cue(lv: Level, me: Player, p: Vector2, r: float) -> bool:   # 牆後面有�
 func clear() -> void:   # 換樓層
 	cues.clear()
 	shots.clear()
+	for q in lobs: q.node.queue_free()
+	lobs.clear()
 
 # ---------------- 每張畫面 ----------------
 func tick(dt: float, lv: Level, me: Player, b: Battle, talk: bool) -> void:
@@ -88,9 +106,12 @@ func tick(dt: float, lv: Level, me: Player, b: Battle, talk: bool) -> void:
 		flash = flash * pow(0.6, dt * 60.0) if flash > 0.1 else 0.0
 		var u: Vector4 = Mats.shared.u_muz
 		Mats.put("u_muz", Vector4(u.x, u.y, u.z, flash))
-	var fire := {}   # 離鏡頭最近的一堆營火照亮四周，火光會閃
-	for c in lv.camps: if c.on and (fire.is_empty() or c.at.distance_to(me.at) < fire.at.distance_to(me.at)): fire = c
-	if not fire.is_empty(): Mats.put("u_fire", Vector4(fire.at.x, 0.7, fire.at.y, 12.0 * (0.75 + 0.18 * sin(now * 11.0) + 0.12 * sin(now * 23.0))))
+	var fires := []   # [在哪裡, 多亮]。只有一盞火光：離鏡頭最近的一堆營火、地上的火、著火的感染者照亮四周，會閃
+	for c in lv.camps: if c.on: fires.append([c.at, 1.0])
+	for z in lv.blazes: fires.append([z.at, z.glow()])
+	for f in lv.foes: if f.burn > 0.0 and f.seen: fires.append([f.at, 0.6])
+	fires.sort_custom(func(x, y): return x[0].distance_squared_to(me.at) < y[0].distance_squared_to(me.at))
+	if not fires.is_empty(): Mats.put("u_fire", Vector4(fires[0][0].x, 0.7, fires[0][0].y, 12.0 * fires[0][1] * (0.75 + 0.18 * sin(now * 11.0) + 0.12 * sin(now * 23.0))))
 	elif Mats.shared.get("u_fire", Vector4.ZERO).w > 0.0: Mats.put("u_fire", Vector4.ZERO)
 	fv.clear()
 	fc.clear()
@@ -107,6 +128,15 @@ func tick(dt: float, lv: Level, me: Player, b: Battle, talk: bool) -> void:
 		else: strip(false, s[0], s[1], 0.7, 0.06, Color(1.0, 0.847, 0.565, 1.0 - s[2] / end))
 		s[2] += dt
 		if s[2] > end: shots.remove_at(i)
+	for i in range(lobs.size() - 1, -1, -1):
+		var q := lobs[i]
+		q.t += dt
+		if q.t >= q.dur:
+			q.node.queue_free()
+			lobs.remove_at(i)
+			continue
+		q.node.position = arc(q.a, q.b, q.t / q.dur)
+		q.body.rotation = Vector3(q.t * 11.0, (q.b - q.a).angle_to(Vector2.DOWN), 0.0)
 	for f in lv.foes: if not f.dead: foe_marks(f, lv, me)
 	for i in range(cues.size() - 1, -1, -1):
 		cues[i].t += dt
@@ -139,8 +169,8 @@ func foe_marks(f: Foe, lv: Level, me: Player) -> void:
 func aim(me: Player, b: Battle) -> void:
 	var a := me.arms
 	var g := a.w()
+	if a.bag.hand == "throw": return landing(a)
 	if g.is_empty():
-		if a.bag.hand != "melee": return
 		var m := a.m()   # 近戰：畫出打得到的扇形，感染者的身體碰到就算
 		var s := deg_to_rad(m.arc)
 		for i in FAN:
@@ -158,6 +188,22 @@ func aim(me: Player, b: Battle) -> void:
 	var gold := Color("ffd23a")
 	for i in 20: ring(c, TAU * i / 20, TAU * (i + 1) / 20, 0.135, 0.178, gold)
 	for i in 4: ring(c, TAU * i / 4 - 0.08, TAU * i / 4 + 0.08, 0.12, 0.3, gold)
+
+func landing(a: Arms) -> void:   # 投擲：拋物線、會落在哪裡；對準感染者時變黃色
+	if a.bag.toss == "" or a.bag.count(a.bag.toss) == 0: return
+	var p := a.landing()
+	var c := Color("ffd23a") if a.tgt else Color("ff9a5a") if Items.toss[a.bag.toss].has("fire") else Color(1, 1, 1)
+	var r := 0.5 if Items.toss[a.bag.toss].has("fire") else 0.26
+	for i in 28:
+		var u := Vector2.from_angle(TAU * i / 28.0)
+		var w := Vector2.from_angle(TAU * (i + 0.7) / 28.0)
+		tri(true, [p + u * r, p + w * r, p + w * (r - 0.05)], 0.05, Color(c, 0.9))
+		tri(true, [p + u * r, p + w * (r - 0.05), p + u * (r - 0.05)], 0.05, Color(c, 0.9))
+	var n := maxi(6, roundi(a.me.at.distance_to(p) * 4.0))
+	for i in range(1, n):   # 虛線：一點一點，越遠越淡
+		var q := arc(a.me.at, p, float(i) / n)
+		var s := 0.026
+		for d: Vector3 in [-View.FACING.x - View.FACING.y, View.FACING.x - View.FACING.y, View.FACING.x + View.FACING.y, -View.FACING.x - View.FACING.y, View.FACING.x + View.FACING.y, -View.FACING.x + View.FACING.y]: face(q + d * s, Color(c, 0.75))
 
 # ---------------- 畫形狀 ----------------
 func tri(top: bool, p: Array, y: float, c: Color) -> void:

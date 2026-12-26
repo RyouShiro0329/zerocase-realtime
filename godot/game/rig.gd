@@ -7,6 +7,7 @@ const HEIGHT := 1.8
 const SWING := [[Vector3(-0.3, 1.5, 0.12), Vector3(-0.35, 0.85, 0.1)], [Vector3(-0.1, 1.35, 0.42), Vector3(0.1, 0.35, 0.93)], [Vector3(0.08, 1.08, 0.4), Vector3(0.7, -0.4, 0.5)]]   # 揮近戰：舉起、砸中、收勢（位置、方向）
 const STAB := [[Vector3(-0.22, 1.12, -0.06), Vector3(0.08, 0.02, 1)], [Vector3(-0.06, 1.2, 0.5), Vector3(0.02, 0.0, 1)], [Vector3(-0.2, 1.1, 0.12), Vector3(0.1, -0.1, 1)]]   # 用刺的：往後拉、刺出去、收回來
 const POLE := [[-0.24, 0.98, 0.16], [0.12, 0.72, 0.68]]   # 矛沒在打的時候：單手拿著，矛頭朝上，不會插進地板
+const TOSS := [[-0.24, 1.06, 0.26], [0, 0.95, 0.3]]   # 準備要丟的東西：瓶口朝上拿在腰前面
 const BOW := {"aimb": [[0.04, 1.45, 0.5], [0, 0.14, 1]], "nock": [[0.08, 1.14, 0.34], [0.35, -0.3, 0.85]], "lowb": [[0.27, 0.88, 0.12], [0, -0.75, 0.66]]}   # 弓、彈弓：左手拿著；瞄準時往前推，搭箭時收到胸前
 static var skins := {}           # 模型 → 綁定（同一種模型共用）
 static var held := {}            # 武器 → 模型
@@ -23,6 +24,7 @@ var phase := 0.0
 var gun := MeshInstance3D.new()
 var gun_id := ""
 var cord: Array[MeshInstance3D] = []   # 弓弩的弦（兩段）和搭著的箭
+var wick: MeshInstance3D         # 燃燒瓶點著的火
 var grab := 0.0                  # 右手抓到弦上了幾成
 var holds := {}                  # 拿槍的位置 → 相對上半身的 Transform3D
 var hold := Transform3D.IDENTITY
@@ -71,6 +73,9 @@ func _init(mesh_name := "maggie", dress := [], layer := 0) -> void:   # layer：
 		gun.layers = layer
 		gun.material_override = Mats.gun
 		model.add_child(gun)
+		wick = Blaze.tongue(Vector3.ZERO, 0.22)
+		wick.visible = false
+		model.add_child(wick)
 		for i in 3:
 			var c := MeshInstance3D.new()
 			c.layers = layer
@@ -78,7 +83,7 @@ func _init(mesh_name := "maggie", dress := [], layer := 0) -> void:   # layer：
 			cord.append(c)
 			gun.add_child(c)
 		var back := rigid(S * skel.get_bone_global_rest(bone.spine_03)).affine_inverse()
-		var all: Dictionary = Foe.d.hold.merged({"pole": POLE}).merged(BOW)
+		var all: Dictionary = Foe.d.hold.merged({"pole": POLE, "toss": TOSS}).merged(BOW)
 		for k: String in all:
 			var h: Array = all[k]
 			holds[k] = back * pose(Vector3(h[0][0], h[0][1] + rest("upperarm_l").y - arm_y, h[0][2]), Vector3(h[1][0], h[1][1], h[1][2]))
@@ -136,9 +141,10 @@ func hero_tick(dt: float, me: Player) -> void:
 	if v.dead:
 		lie = []
 		gun.visible = false
+		wick.visible = false
 		if cur != "Death01": play("Death01")
 		return ap.advance(dt)
-	var id := a.bag.firearm if a.bag.hand == "gun" else a.bag.melee if a.bag.melee != "fists" else ""
+	var id := a.bag.held() if a.bag.held() != "fists" else ""
 	if held.is_empty():
 		var r: Node = load("res://pack/held.scn").instantiate()
 		for c: MeshInstance3D in r.get_children(): held[String(c.name)] = c.mesh
@@ -149,7 +155,9 @@ func hero_tick(dt: float, me: Player) -> void:
 		gun.mesh = held.get(id)
 		var of: Dictionary = Foe.d.guns.get(id, {})
 		for i in 3: cord[i].mesh = held.get("cord" if i < 2 else of.shaft) if of.has("cord") else null
-	gun.visible = id != ""
+	var toss := Items.toss.has(id)
+	gun.visible = id != "" and not (toss and (a.punch_t > 0.0 or a.cyc > 0.0 and a.bag.count(id) == 0))   # 剛丟出去，手是空的
+	wick.visible = id == "molotov" and a.on and gun.visible
 	var shoot: bool = Foe.d.guns.has(id)
 	var aiming := a.on and shoot
 	if not v.doing.is_empty(): play("Interact")
@@ -161,14 +169,14 @@ func hero_tick(dt: float, me: Player) -> void:
 	if id == "": return
 	var short: bool = not shoot or Foe.d.guns[id].short
 	var body := rigid(S * skel.get_bone_global_pose(bone.spine_03))
-	var m: Dictionary = {} if shoot else Items.melee[id]
+	var m: Dictionary = Items.melee.get(id, {})
 	var pole: bool = m.get("cls", "") == "polearm"
 	var bow: bool = shoot and Items.wpn[id].has("draw")   # 弓、彈弓：左手拿著，右手拉弦
-	var want: Transform3D = holds.pole if pole else holds.nock if bow and a.rel > 0.0 else holds[("aim" if aiming else "low") + ("b" if bow else "1" if short else "")]
+	var want: Transform3D = holds.pole if pole else holds.toss if toss else holds.nock if bow and a.rel > 0.0 else holds[("aim" if aiming else "low") + ("b" if bow else "1" if short else "")]
 	var k := 1.0 - exp(-dt * 14.0)
 	var hit: bool = not shoot and (a.punch_t > 0.0 or a.on)
 	if hit:   # 近戰：按著右搖桿先舉起來，放開從右上往左前砸下去；只打得到一隻的是用刺的
-		var path := STAB if m.fall[1] == 0 else SWING
+		var path := STAB if not toss and m.fall[1] == 0 else SWING
 		var x := (1.0 - a.punch_t / 0.3) * 2.0 if a.punch_t > 0.0 else 0.0
 		var i := mini(1, int(x))
 		var f: float = x - i
@@ -178,6 +186,9 @@ func hero_tick(dt: float, me: Player) -> void:
 	var g := body * hold
 	if not lie.is_empty(): g = g.interpolate_with(pose(Vector3(-0.06, 1.1 if short else 0.95, 0.17), Vector3(0.3, -0.95, 0.04)), lie[1])   # 睡覺：武器抱在胸前，槍口朝腳
 	gun.transform = g * Transform3D(Basis.from_scale(Vector3(1.25, 1.25, 1.0) if shoot else Vector3.ONE), Vector3.ZERO)
+	if wick.visible:   # 點著的布條
+		wick.position = gun.transform * Vector3(0, 0, 0.26)
+		wick.global_basis = View.FACING.scaled(Vector3.ONE * 0.22)
 	var nock := string(a, Foe.d.guns[id]) if shoot and Foe.d.guns[id].has("cord") else Vector3.ZERO
 	if bow:
 		grab += ((1.0 if (a.rel > 0.0 or aiming and a.mag() > 0) and v.doing.is_empty() else 0.0) - grab) * (1.0 - exp(-dt * 18.0))

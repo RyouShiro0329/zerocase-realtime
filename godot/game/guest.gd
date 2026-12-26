@@ -67,6 +67,9 @@ func hit_pane(p: Dictionary, dm: float) -> void: if not p.broken: ask(["pane", f
 func turn(o: Dictionary, open: bool) -> void:
 	super(o, open)   # 先開，房主說不行再改回來
 	ask(["door", fn, o.i, open])
+func launch(id: String, from: Vector2, to: Vector2, _by: Player) -> void: ask(["lob", fn, id, from, to])
+func scald(_z: Blaze) -> void: pass   # 燒到誰由房主算
+func singe(_dt: float) -> void: pass
 func place(_l: Level, q: Dictionary) -> void: ask(["put", fn, q.id, q.n, q.mag, q.at, q.st])
 func claim(_l: Level, k: String, i: int, done: Callable) -> void:
 	claims[k + str(i)] = done

@@ -131,6 +131,17 @@ export const RANGED = {
   crossbow: { cls: 'bow', str: 2, ammo: 'crossBolt', cap: 1, mode: 'one', cycle: .3, reload: 'single', rt: 4.5, dmg: [105, 135], pel: 1, pen: 2, spread: [.15, .012], aimTime: 1.2, range: 24, noise: 3, fire: 'xbow_fire', rl: 'bow_draw', rlEnd: 'click', nock: '上弦', unit: '支', fly: .45, rec: 0, heat: 0, said: ['你踩住弓頭，兩手把弦往上拉到扣住。', ''] },
   pipeGun: { cls: 'heavyGun', str: 1, ammo: 'shell', cap: 1, mode: 'one', cycle: .3, reload: 'single', rt: 3.5, dmg: [17, 30], pel: 8, pelSpread: .16, spread: [.2, .08], aimTime: .7, range: 7, noise: 17, fire: 'sg_fire', rl: 'pipe_open', rlEnd: 'pipe_close', rec: 45, heat: .04, top: 60, dud: 1, said: ['你把鐵管拆開，退掉空殼，塞進一發霰彈。', '你把鐵管拆開，摳出那發沒擊發的霰彈……'] },
 };
+// T-037 第 3 批 投擲（主人 2026-12-26 同意，數值見 docs/proposals/PROPOSAL_weapons.md 第四節）：一樣只有 Godot 版丟得出去
+// range＝丟多遠（力量每點多 5%）、cd＝丟完隔幾秒才能再丟、noise＝落地的聲音傳多遠、keep＝丟出去還撿得回來（玻璃會碎）
+export const THROW = {
+  stone: { range: 10, dmg: [8, 12], noise: 7, cd: .8, keep: 1, tip: '丟到遠一點的地方，附近的感染者會過去看。落地以後撿得回來。' },
+  tin: { range: 10, dmg: [2, 4], noise: 8, cd: .8, keep: 1, tip: '丟出去匡啷一聲，比石頭響，砸在身上不太痛。落地以後撿得回來。' },
+  glassBottle: { range: 10, dmg: [8, 12], noise: 10, cd: .8, tip: '丟出去就碎了，聲音傳得最遠。' },
+  molotov: { range: 8, dmg: [15, 25], noise: 8, cd: 1, fire: 1, tip: '落地就燒起來，過幾秒火會往旁邊蔓延，自己站太近一樣會燒傷。火很快就熄了，但是燒到的感染者身上會一直著火。' },
+};
+// 地上的火（照縱火客的火，src/enemies.js）：fly＝飛多久（秒，丟得近就短）、spread＝幾秒後蔓延成十字、end＝幾秒熄滅、每 every 秒燒一次 dmg；
+// burn＝感染者身上著火每秒扣多少、離開火以後還會燒 burnT 秒；stag＝被燃燒瓶直接砸中，站不穩幾秒
+export const BLAZE = { fly: .75, spread: 3, end: 6, every: 3, dmg: 15, burn: 8, burnT: 8, stag: 1.7 };
 export const fits = (part, gun) => !!PART[part] && !!WPN[gun]?.slots?.includes(PART[part].slot) && PART[part].guns.includes(gun);
 export const modsOf = id => INV.mods[id] || {};
 export const partIn = (id, slot) => modsOf(id)[slot] || null;
@@ -202,6 +213,10 @@ RANGEDI('pipeGun', '鐵管霰彈槍', 'firearm', 2, 1, '兩截水管套起來、
 RANGEDI('steelShot', '鋼珠與螺帽', 'ammunition', 1, 99, '彈弓用的鋼珠和螺帽。打出去就找不回來了。');
 RANGEDI('arrow', '箭', 'ammunition', 1, 20, '弓用的箭。射出去就收不回來了。');
 RANGEDI('crossBolt', '弩箭', 'ammunition', 1, 20, '十字弓用的短箭，比弓的箭粗。射出去就收不回來了。');
+// 投擲物（T-037 第 3 批）；空罐在下面食物那一段（吃喝完留下的）
+RANGEDI('stone', '石頭', 'material', 1, 3, '拳頭大的水泥塊，邊角還帶著一點鋼筋鏽。');
+RANGEDI('glassBottle', '玻璃瓶', 'material', 1, 3, '空的酒瓶，瓶口缺了一小塊。');
+RANGEDI('molotov', '燃燒瓶', 'material', 1, 2, '酒瓶裡裝了燃料，瓶口塞著一截浸透的布條。');
 // 道具類別（stats.js 的 ICLS_NAME）：新增道具時填這裡，效果自動套用（醫療吃智力）。材料、彈藥不屬於這四類
 // 營火的材料（T-024 第二個 PR，主人 2026-12-14：自己生火；配方最多三樣，因為之後的合成只有三格）：木柴＋打火機，打火機不會用掉
 ITEMS.firewood = { id: 'firewood', name: '木柴', cat: 'material', w: 1, stack: 5, desc: '拆下來的椅腳、抽屜板、棧板條，乾的。身上有打火機時，在背包按「生火」就在腳邊生一堆營火，一份大約燒 4 小時；走到營火旁可以再添。火會照亮周圍，睡在火邊的地板比較好睡，但火光也會把遠處的東西引過來。', use: '生火', weaponId: null, ammoLabel: '', icon: '' };

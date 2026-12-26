@@ -55,7 +55,7 @@ static func brief(p: Player, gone := false) -> Array:   # 我（或房主自己�
 	var v := p.vit
 	var a := p.arms
 	var f := RUN * int(p.running) | SNEAK * int(p.sneak) | LIGHT * int(p.light) | AIM * int(a.on) | DEAD * int(v.dead) | OUT * int(gone) | WORK * int(not v.doing.is_empty()) | PUNCH * int(a.punch_t > 0.0) | HURT * int(v.hurt_t > 0.35) | LOAD * int(a.rel > 0.0) | HELP * int(v.doing.get("id", "") == "revive") | BARE * int(a.mag() <= 0)
-	return [PackedInt32Array([roundi(p.at.x * 100), roundi(p.at.y * 100), roundi(p.dir.angle() * 1000), roundi(p.vel.x * 100), roundi(p.vel.y * 100), f, v.hp, v.hp_max, p.bunk.code if p.bunk and not p.needs.sleep.is_empty() else 0]), a.bag.firearm if a.bag.hand == "gun" else a.bag.melee]
+	return [PackedInt32Array([roundi(p.at.x * 100), roundi(p.at.y * 100), roundi(p.dir.angle() * 1000), roundi(p.vel.x * 100), roundi(p.vel.y * 100), f, v.hp, v.hp_max, p.bunk.code if p.bunk and not p.needs.sleep.is_empty() else 0]), a.bag.held()]
 
 func take(a: Array) -> void:
 	if a.size() != 2 or not a[0] is PackedInt32Array or a[0].size() != 9 or not a[1] is String: return
@@ -85,6 +85,9 @@ func take(a: Array) -> void:
 		g.firearm = a[1]
 		g.hand = "gun"
 		g.mags[a[1]] = 0 if f & (LOAD | BARE) > 0 else 1   # 只給 rig.gd 看：弦上有沒有箭
+	elif Items.toss.has(a[1]):
+		g.toss = a[1]
+		g.hand = "throw"
 	else:
 		g.melee = a[1]
 		g.hand = "melee"
