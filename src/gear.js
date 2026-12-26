@@ -120,10 +120,10 @@ export const PART = {
 // 彈匣欄：可拆彈匣的槍（貝瑞塔、MP5、FAL）和雷明頓 870（彈倉延長管）；Model 70 是固定彈倉、S&W 500 是左輪，沒有
 export const SLOTS = { win_model70: ['optic', 'stock'], pistol: ['side', 'mag'], mp5: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], fal: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], sw_model500: ['optic', 'side'], remington870: ['optic', 'side', 'mag', 'stock'] };
 for (const k in SLOTS) WPN[k].slots = SLOTS[k];
-// T-037 第 2 批（主人 2026-12-26 同意，數值與試算見 docs/proposals/PROPOSAL_weapons.md 第三節）：只有 Godot 版拿得到，所以不放進 WPN（網頁版逐把走訪它）
+// T-037 第 2 批（主人 2026-12-26 同意，數值與試算見 docs/DESIGN.md「新武器的數值與規則」）：只有 Godot 版拿得到，所以不放進 WPN（網頁版逐把走訪它）
 // draw＝要自己拉著弦：瞄準一半吃力量、一半吃感知（弓弩的 cls 都是 bow，射完瞄準從頭來、搭箭時不能瞄準、沒有狀態），沒拉滿放開不會射出去，射完自動搭下一發
 // nock＝裝填叫什麼、unit＝彈藥怎麼數、fly＝飛出去的東西多長（公尺；有寫的沒有槍口火光）、top＝最大狀態（沒寫是 100）、dud＝故障只會不擊發、said＝[裝填時、排除時] 說的話
-// 雷明頓 700 的數值也在提案裡，等 A.C.R.U.（T-007）掉得出來再放進來
+// 雷明頓 700 的數值也在那裡，等 A.C.R.U.（T-007）掉得出來再放進來
 export const RANGED = {
   slingshot: { cls: 'bow', draw: 1, ammo: 'steelShot', cap: 1, mode: 'one', cycle: .3, reload: 'single', rt: .8, dmg: [12, 18], pel: 1, spread: [.16, .05], aimTime: 1, range: 10, noise: 1.5, fire: 'bow_fire', rlEnd: 'click', nock: '裝填', unit: '顆', fly: .1, rec: 0, heat: 0 },
   pvcBow: { cls: 'bow', draw: 1, str: 1, ammo: 'arrow', cap: 1, mode: 'one', cycle: .3, reload: 'single', rt: 1.3, dmg: [40, 55], pel: 1, spread: [.2, .035], aimTime: 2, range: 14, noise: 2, pull: 'bow_draw', fire: 'bow_fire', rlEnd: 'click', nock: '搭箭', unit: '支', fly: .7, rec: 0, heat: 0 },
@@ -131,7 +131,7 @@ export const RANGED = {
   crossbow: { cls: 'bow', str: 2, ammo: 'crossBolt', cap: 1, mode: 'one', cycle: .3, reload: 'single', rt: 4.5, dmg: [105, 135], pel: 1, pen: 2, spread: [.15, .012], aimTime: 1.2, range: 24, noise: 3, fire: 'xbow_fire', rl: 'bow_draw', rlEnd: 'click', nock: '上弦', unit: '支', fly: .45, rec: 0, heat: 0, said: ['你踩住弓頭，兩手把弦往上拉到扣住。', ''] },
   pipeGun: { cls: 'heavyGun', str: 1, ammo: 'shell', cap: 1, mode: 'one', cycle: .3, reload: 'single', rt: 3.5, dmg: [17, 30], pel: 8, pelSpread: .16, spread: [.2, .08], aimTime: .7, range: 7, noise: 17, fire: 'sg_fire', rl: 'pipe_open', rlEnd: 'pipe_close', rec: 45, heat: .04, top: 60, dud: 1, said: ['你把鐵管拆開，退掉空殼，塞進一發霰彈。', '你把鐵管拆開，摳出那發沒擊發的霰彈……'] },
 };
-// T-037 第 3 批 投擲（主人 2026-12-26 同意，數值見 docs/proposals/PROPOSAL_weapons.md 第四節）：一樣只有 Godot 版丟得出去
+// T-037 第 3 批 投擲（主人 2026-12-26 同意，數值見 docs/DESIGN.md「新武器的數值與規則」）：一樣只有 Godot 版丟得出去
 // range＝丟多遠（力量每點多 5%）、cd＝丟完隔幾秒才能再丟、noise＝落地的聲音傳多遠、keep＝丟出去還撿得回來（玻璃會碎）
 export const THROW = {
   stone: { range: 10, dmg: [8, 12], noise: 7, cd: .8, keep: 1, tip: '丟到遠一點的地方，附近的感染者會過去看。落地以後撿得回來。' },
@@ -148,7 +148,7 @@ export const partIn = (id, slot) => modsOf(id)[slot] || null;
 // cls：徒手類／輕型近戰／重型近戰／長柄；str：力量需求（沒達到揮得慢、傷害少，所以力量 0 的實際傷害比 dmg 低）
 // 範圍攻擊（T-027，主人 2026-12-12 定案）：reach＝觸及距離（公尺，從人的中心量到敵人身體邊緣）、arc＝扇形半角（度）；
 // 扇形碰到身體就打到，由近到遠依序吃 fall 的倍率（最後一個倍率給之後全部；0＝打不到：用刺的只打最近的一隻）
-// T-037（主人 2026-12-26 同意，數值與試算見 docs/proposals/PROPOSAL_weapons.md）：door＝砸木門的倍率（沒寫是 DOOR_K）；
+// T-037（主人 2026-12-26 同意，數值與試算見 docs/DESIGN.md「新武器的數值與規則」）：door＝砸木門的倍率（沒寫是 DOOR_K）；
 // dur＝耐久，打中才扣 1（沒寫＝不會壞）；left＝壞了剩下什麼 [代號, 數量]，剩下的是武器時耐久剩一半。耐久只做在 Godot 版
 export const DOOR_K = .35;
 const SPLIT = [1, .6, .35], STAB = [1, 0];   // 橫掃、用刺的

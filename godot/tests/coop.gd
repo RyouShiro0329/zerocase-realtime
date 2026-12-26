@@ -258,6 +258,7 @@ func gun() -> void:   # 兩個人輪流開槍、揮擊、開門，另一個人�
 		await sec(func(): return g.fx.shots.any(func(x): return x[3] > 0.0) and g.fx.flash <= 0.0, 15, "看得到他射的箭，沒有槍口火光")
 		await sec(func(): return m.arms.mag() == 0 and m.arms.rel <= 0.0, 5, "他沒箭了：弓上不會還搭著一支")
 	await sec(func(): return g.lv.ground.any(func(q): return q.id == "kitchenKnife" and q.mag == 7), 10, "丟在地上的菜刀，兩邊看到的耐久一樣")
+	await lobbing(m)
 	var way := path(g.lv, g.lv.spawn, stair("hotel_2f"))   # 往樓梯路上的第一扇門
 	var o: Dictionary = {}
 	var k := 0
@@ -270,6 +271,32 @@ func gun() -> void:   # 兩個人輪流開槍、揮擊、開門，另一個人�
 		if not o.open: await use("打開" + o.name)
 	await sec(func(): return o.open, 30, "隊友推開%s，兩邊都開了" % o.name)
 	same(await meet("opened"), "開門以後")
+
+func lobbing(m: Mate) -> void:   # 隊友丟石頭、燃燒瓶：另一個人看得到，落地由房主算
+	await meet("lob")
+	var f: Foe = g.lv.foes.filter(func(x): return not x.dead)[0]
+	if who == 0:
+		f.at = g.lv.collide(m.at + Vector2(-3, 0), Foe.RADIUS)
+		f.path.clear()
+		f.state = "idle"
+		f.stag = 999.0
+		f.hp = 1
+	for id: String in ["stone", "molotov"]:
+		await meet("lob_" + id)
+		if who == 1:
+			g.loot.bag.add(id)
+			g.loot.equip(id)
+			await hold(1.0)
+			var v: Vector2 = Vector2.UP if id == "stone" else f.at - g.me.at
+			g.me.dir = v.normalized()
+			g.shoot_or_not(v.normalized() * 0.5, true)
+		else:
+			await sec(func(): return m.arms.bag.held() == id, 8, "看得到%s手上拿著%s" % [names[1], Items.title(id)])
+			await sec(func(): return not g.fx.lobs.is_empty(), 8, "看得到丟出去的%s在飛" % Items.title(id))
+		if id == "stone": await sec(func(): return g.lv.ground.any(func(q): return q.id == "stone"), 8, "石頭掉在地上，兩邊都看得到")
+	await sec(func(): return g.lv.blazes.size() == 1, 8, "燃燒瓶燒起來，兩邊都看得到火")
+	await sec(func(): return f.dead, 8, "被火燒到的感染者倒下，兩邊一樣")
+	await sec(func(): return g.lv.blazes.is_empty(), 12, "火熄了")
 
 func fall() -> void:   # 隊友倒下時房主走了：他死亡、只能看；房主也倒下就結束
 	await meet("start")

@@ -1,7 +1,7 @@
 extends SceneTree
 # 戰鬥規則的檢查，不開畫面。用法：node godot/tests/fight_ops.cjs /tmp/fight.json; godot --headless --path godot -s tests/fight.gd -- --ops=/tmp/fight.json
 # 一、和舊版的函式比對：瞄準線、後座、裝填、鎖定誰、近戰打到誰、找路　二、感染者：位置、看、聽、追、咬、撲抱、嘶吼、撞門
-# 三、開槍、換彈、近戰、玻璃、門、耐久、弓弩與鐵管霰彈槍　四、流血、用藥、死亡　五、存檔讀回來一樣，第 2 段的舊存檔也讀得進來
+# 三、開槍、換彈、近戰、玻璃、門、耐久、弓弩與鐵管霰彈槍、投擲與地上的火　四、流血、用藥、死亡　五、存檔讀回來一樣，第 2 段的舊存檔也讀得進來
 var fails := 0
 var msgs: Array = []
 var lv: Level
@@ -26,6 +26,8 @@ func _initialize() -> void:
 	melee()
 	wears()
 	bows()
+	throws()
+	blaze()
 	body()
 	saves()
 	lv.free()
@@ -86,7 +88,7 @@ func give(id: String, mag := 0) -> void:
 	me.arms.bag.add(id)
 	if Items.gun(id): me.arms.bag.set_gun(id, mag, [100, 100, "", false, {}])
 	me.arms.bag.equip(id)
-	me.arms.bag.hand = "gun" if Items.gun(id) else "melee"
+	me.arms.bag.hand = "gun" if Items.gun(id) else "throw" if Items.toss.has(id) else "melee"
 	me.arms.drawn(0.0)
 
 func said(t: String) -> bool: return msgs.any(func(m): return t in m)
@@ -486,6 +488,22 @@ func bows() -> void:   # 弓弩、鐵管霰彈槍（T-037）
 		var still := a.mag() == 0 and a.t <= 0.0
 		step(a.reload_time(g))
 		ok("%s：沒拉滿不會射出去，拉滿才射；自己搭下一發，搭的時候不能瞄準" % Items.title(id), kept and shot and still and a.mag() == 1 and a.bag.count(g.ammo) == 4, [kept, shot, still, a.mag(), a.bag.count(g.ammo)])
+	fresh("hotel_2f")   # 主人 2026-12-26（D-019）
+	give("compBow", 1)
+	a = me.arms
+	var fs := [foe(me.at + Vector2(4, 0)), foe(me.at + Vector2(-4, 0))]
+	for f: Foe in fs:
+		f.seen = true
+		f.clear = true
+	a.aim(true, Vector2.RIGHT, true)
+	var first: bool = a.tgt == fs[0]
+	a.t = a.full(a.w())
+	a.pull = a.t
+	a.aim(true, Vector2.LEFT, true)
+	var loose := a.t < a.full(a.w())
+	a.fire()
+	step(0.05)
+	ok("弓拉滿時換目標：準度重新對，弦不會鬆，馬上放開也射得出去", first and a.tgt == fs[1] and a.mag() == 0 and loose and not said("還沒拉滿"), [first, loose, a.mag()])
 	fresh("hotel_2f")
 	give("crossbow", 1)
 	a = me.arms
@@ -524,6 +542,85 @@ func bows() -> void:   # 弓弩、鐵管霰彈槍（T-037）
 	ok("鐵管霰彈槍：狀態有上限，故障只會不擊發；退掉那一發，再裝一發", high <= Bag.top("pipeGun") and high < 100.0 and kinds.size() == 2 and kinds.has("misfire") and stuck and out and a.mag() == 1 and a.bag.count("shell") == 4, [high, kinds, stuck, out, a.mag(), a.bag.count("shell")])
 
 # ---------------- 四、身體 ----------------
+func throws() -> void:   # 投擲（T-037）：數值還會調，這裡只查規則
+	var toss := func(v: Vector2) -> Vector2:   # 右搖桿推到底再放開，回傳落點
+		me.arms.aim(true, v, true)
+		var p := me.arms.landing()
+		me.arms.fire()
+		me.arms.aim(false, Vector2.ZERO, false)
+		return p
+	var bad := PackedStringArray()
+	for id: String in ["stone", "tin", "glassBottle"]:
+		fresh("hotel_2f")
+		var had := "pistol" if id == "tin" else "crowbar"
+		give(had, 7)
+		give(id)
+		me.arms.bag.add(id)
+		var f := foe(me.at + Vector2(6, 0), Vector2.RIGHT)   # 背對著，看不到人；站不穩＝先不走動，只看牠有沒有要過去
+		f.stag = 99.0
+		var p: Vector2 = toss.call(Vector2.RIGHT)
+		if me.arms.bag.count(id) != 1 or b.lobs.size() != 1 or f.state != "idle": bad.append(id + " 剛丟出去就不對")
+		step(Battle.fly_time(me.at, p) + 0.1)
+		if f.state != "investigate" or f.tgt.distance_to(p) > 2.0: bad.append("%s 落地沒有引感染者過去看（%s）" % [id, f.state])
+		if lv.ground.size() != (0 if id == "glassBottle" else 1): bad.append(id + " 地上留下的東西不對")
+		step(1.0)
+		toss.call(Vector2.LEFT)
+		step(1.5)
+		if me.arms.bag.toss != "" or me.arms.bag.held() != had: bad.append(id + " 丟完沒有換回" + Items.title(had))
+	ok("投擲：手上少一個，落地的聲音把感染者引過去；石頭、空罐撿得回來，玻璃瓶會碎；丟完換回原本的武器", bad.is_empty(), "、".join(bad))
+	fresh("hotel_2f")
+	give("stone")
+	var n := 0
+	var over := 0
+	for o in lv.doors:   # 站在每一扇關著的門前面往門丟
+		var v := side(o, 1.5)
+		if o.open or v == Vector2.INF or not lv.reachable(o.at + v, o.at + v * 0.3): continue
+		me.at = o.at + v
+		me.arms.aim(true, -v.normalized(), true)
+		n += 1
+		if not lv.reachable(me.at, me.arms.landing()) or me.arms.landing().distance_to(me.at) > 1.5: over += 1
+	ok("投擲：隔著關著的門丟不過去（%d 扇）" % n, n > 3 and over == 0, over)
+	var bag := Bag.new()
+	bag.unpack(JSON.parse_string(JSON.stringify(me.arms.bag.pack())))
+	var old := Bag.new()
+	old.unpack({"items": [["stone", 2]], "hand": "melee"})   # 還沒有投擲的舊存檔
+	ok("存檔：拿在手上準備丟的東西讀回來一樣，舊存檔也讀得進來", bag.held() == "stone" and bag.count("stone") == 1 and old.toss == "" and old.held() == "fists" and old.count("stone") == 2, [bag.pack(), old.pack()])
+
+func blaze() -> void:   # 燃燒瓶與地上的火（T-037）
+	var D: Dictionary = Items.d.blaze
+	fresh("hotel_2f")
+	give("molotov")
+	var f := foe(me.at + Vector2(5, 0))
+	f.hp = 1000
+	f.stag = 99.0
+	f.seen = true
+	f.clear = true
+	me.arms.aim(true, Vector2.RIGHT * 0.7, true)
+	var aimed := me.arms.tgt == f
+	me.arms.fire()
+	me.arms.aim(false, Vector2.ZERO, false)
+	step(3.0, func(): return not lv.blazes.is_empty())
+	var hurt := 1000 - f.hp
+	f.at = me.at + Vector2(-6, 0)   # 離開火
+	var was := f.hp
+	step(D.spread * 0.5)
+	ok("燃燒瓶：會對準感染者，砸中就受傷；離開火以後身上還在燒", aimed and hurt > 0 and f.burn > 0.0 and f.hp < was, [aimed, hurt, f.burn, was, f.hp])
+	var z: Blaze = lv.blazes[0]
+	var one := z.spots.size()
+	var far := z.at + Vector2(1, 0)
+	var early := z.over(far)
+	step(D.spread)
+	var late := z.over(far)
+	me.at = z.at
+	var hp := me.vit.hp
+	step(D.end - z.t - 0.2)
+	var burnt := me.vit.hp < hp
+	hp = me.vit.hp
+	step(1.0)
+	ok("地上的火：過幾秒往旁邊蔓延，人站進去會燒傷，時間到就熄滅", one == 1 and not early and late and burnt and lv.blazes.is_empty(), [one, early, late, burnt, lv.blazes.size()])
+	step(D.every + 0.5)
+	ok("火熄了就不會再燒到人", me.vit.hp == hp, [hp, me.vit.hp])
+
 func body() -> void:
 	fresh("hotel_2f")
 	var v := me.vit
