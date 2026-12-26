@@ -422,7 +422,7 @@ func melee() -> void:
 	var h := foe(me.at + Vector2(-0.7, 0))
 	for x: Foe in [f, g, h]: x.stag = 9.0
 	me.arms.punch()
-	ok("鐵撬一揮：前面兩隻都打到，近的比較痛，背後的沒事", f.hp < 75 and g.hp < 100 and g.hp > f.hp and h.hp == 100 and f.stag <= 1.0 and me.stamina == 90.0, [f.hp, g.hp, h.hp, me.stamina])
+	ok("鐵撬一揮：前面兩隻都打到，近的比較痛，背後的沒事", f.hp >= 74 and f.hp <= 82 and g.hp < 100 and g.hp > f.hp and h.hp == 100 and f.stag <= 1.0 and me.stamina == 90.0, [f.hp, g.hp, h.hp, me.stamina])
 	fresh("hotel_2f")
 	give("fireaxe")
 	var o: Dictionary = lv.doors.filter(func(d): return not Level.tough(d) and not d.glass and d.look.begins_with("door") and side(d, 0.7) != Vector2.INF)[0]

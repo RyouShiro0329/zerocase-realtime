@@ -58,13 +58,13 @@ func grant(s: Dictionary) -> String:
 	var got: Array[Dictionary] = []
 	for r: Dictionary in s.ob.get("rewards", []):
 		if not Items.has(r.kind) or ((Items.gun(r.kind) or Items.melee.has(r.kind)) and bag.count(r.kind) > 0): continue
-		got.append({"id": r.kind, "n": int(r.get("quantity", 1)), "mag": int(r.get("mag", 0))})
+		got.append({"id": r.kind, "n": int(r.get("quantity", 1)), "mag": Bag.found_wear(r.kind) if Items.melee.has(r.kind) else int(r.get("mag", 0))})
 	if got.is_empty(): return t if t != "" else "裡面沒有能用的東西。"
 	t += "\n\n你找到：" + "、".join(got.map(func(r): return Items.found_name(r.id) + (" ×%d" % r.n if r.n > 1 else ""))) + "。"
 	var lost := PackedStringArray()
 	for r in got:
 		var st := Bag.found_state() if Items.gun(r.id) else []
-		var n := bag.add(r.id, r.n)
+		var n := bag.add(r.id, r.n, r.mag)
 		if Items.gun(r.id) and n > 0: bag.set_gun(r.id, r.mag, st)
 		if n < r.n:
 			lost.append(Items.amount(r.id, r.n - n))
@@ -82,7 +82,7 @@ func near() -> Array[Dictionary]:   # 身邊看得到的，近的在前
 	return out
 
 func put(id: String, n: int, mag := 0, st := [], at := Vector2.INF) -> void:   # 放到地上：腳邊隨機散開一點，不會掉進牆或家具裡
-	var p := me.at if at == Vector2.INF else at
+	var p := me.at if at == Vector2.INF else at   # mag：槍裡幾發；近戰武器是剩下的耐久（0＝全新）
 	for i in 8:
 		var q := p + Vector2.from_angle(randf() * TAU) * (0.15 + randf() * 0.3)
 		if lv.roomy(q, 0.1) and lv.reachable(p, q):
@@ -103,7 +103,7 @@ func no(text: String) -> bool:
 	return false
 
 func take_ground(g: Dictionary) -> void:
-	var n := bag.add(g.id, g.n)
+	var n := bag.add(g.id, g.n, g.mag)
 	if Items.gun(g.id) and n > 0: bag.set_gun(g.id, g.mag, g.st if g.st.size() == 5 else Bag.found_state())
 	if n < g.n: put(g.id, g.n - n, g.mag, g.st, g.at)
 	if n == 0:
@@ -115,12 +115,12 @@ func take_ground(g: Dictionary) -> void:
 func drop(it: Dictionary, quiet := false) -> bool:
 	var i := index(it)
 	if i < 0: return false
-	if bag.equipped(it.id): return no("裝備中的東西要先收起來才能丟。")
+	if bag.in_use(it): return no("裝備中的東西要先收起來才能丟。")
 	bag.items.remove_at(i)
 	if Items.gun(it.id):
 		put(it.id, it.n, bag.mags.get(it.id, 0), bag.gun_state(it.id))
 		bag.forget_gun(it.id)
-	else: put(it.id, it.n)
+	else: put(it.id, it.n, it.get("d", 0))
 	if quiet: return true
 	Sfx.play("rummage", 0.4)
 	said.emit("你把%s放在地上。" % Items.amount(it.id, it.n), Ui.INK)
@@ -129,8 +129,8 @@ func drop(it: Dictionary, quiet := false) -> bool:
 # 把地上的東西拖到背包裡的某一樣上：先算好換不換得成，換得成才丟、再撿。同一種東西就是合併
 func swap(g: Dictionary, it: Dictionary) -> bool:
 	if not job.is_empty(): return false
-	if g.id == it.id and not Items.gun(g.id): return pick(g)
-	if bag.equipped(it.id): return no("裝備中的東西要先收起來才能換掉。")
+	if g.id == it.id and not Items.gun(g.id) and Items.dur(g.id) == 0: return pick(g)   # 會壞的武器一把一把算：同一種也是互換
+	if bag.in_use(it): return no("裝備中的東西要先收起來才能換掉。")
 	var i := index(it)
 	if i < 0: return false
 	bag.items.remove_at(i)
@@ -145,8 +145,8 @@ func index(it: Dictionary) -> int:   # 同一格（不是內容一樣的另一�
 	for i in bag.items.size(): if is_same(bag.items[i], it): return i
 	return -1
 
-func equip(id: String) -> void:
-	if not bag.equip(id): return
+func equip(id: String, it := {}) -> void:
+	if not bag.equip(id, it): return
 	if Items.gun(id): me.arms.drawn(0.6)
 	else: me.arms.swap = 0.6 * me.needs.slow()
 	Sfx.play("equip", 0.8)
@@ -157,3 +157,15 @@ func unequip(id: String) -> void:
 	me.arms.swap = 0.3
 	Sfx.play("equip", 0.5)
 	said.emit("你把%s收起來。" % Items.title(id), Ui.INK)
+
+func broke() -> void:   # 手上的近戰武器壞了：剩下的東西收進背包，放不下的放在腳邊，換成徒手
+	var it := bag.blade()
+	bag.items.remove_at(index(it))
+	bag.unequip("melee")
+	var left: Array = Items.melee[it.id].left
+	for a: Array in left:
+		var d := Items.dur(a[0]) / 2   # 剩下的是武器：耐久剩一半
+		var n := bag.add(a[0], a[1], d)
+		if n < a[1]: put(a[0], int(a[1]) - n, d)
+	Sfx.play("crack", 0.7)
+	said.emit("%s壞了，剩下%s。你只能用拳頭了。" % [Items.title(it.id), "、".join(left.map(func(a): return Items.amount(a[0], a[1])))], Ui.RED)

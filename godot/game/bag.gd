@@ -1,10 +1,10 @@
 class_name Bag
 extends RefCounted
 # 背包與裝備（規則照 src/gear.js）：5 欄、每種東西有佔幾格與一格疊幾個，自動排好。只管資料，不碰畫面。
-# 槍的彈匣、狀態、卡彈、改裝以槍的代號為鍵：一種槍只帶一把。
+# 槍的彈匣、狀態、卡彈、改裝以槍的代號為鍵：一種槍只帶一把。近戰武器可以帶好幾把一樣的，耐久記在那一格的 d，各算各的。
 var cols: int = Items.d.cols
 var rows: int = Items.d.rows
-var items: Array[Dictionary] = []   # {id, n}
+var items: Array[Dictionary] = []   # {id, n}，會壞的近戰武器多一個 d：還能打中幾次
 var firearm := ""
 var melee := "fists"
 var hand := "melee"                 # 現在拿在手上的是 gun 還是 melee
@@ -49,7 +49,11 @@ func count(id: String) -> int:
 	for it in items: if it.id == id: n += it.n
 	return n
 
-func add(id: String, n := 1) -> int:   # 回傳真的放進去幾個
+static func cell(id: String, n: int, d := 0) -> Dictionary:   # d：耐久，0＝全新
+	var top := Items.dur(id)
+	return {"id": id, "n": n, "d": mini(d, top) if d > 0 else top} if top > 0 else {"id": id, "n": n}
+
+func add(id: String, n := 1, d := 0) -> int:   # 回傳真的放進去幾個
 	if not Items.has(id): return 0
 	var stack: int = Items.defs[id].stack
 	var left := n
@@ -60,7 +64,7 @@ func add(id: String, n := 1) -> int:   # 回傳真的放進去幾個
 		left -= k
 	while left > 0:
 		var k := mini(stack, left)
-		items.append({"id": id, "n": k})
+		items.append(cell(id, k, d))
 		if not fits():
 			items.pop_back()
 			break
@@ -83,13 +87,21 @@ func room_for(id: String) -> bool:
 	return true
 
 func equipped(id: String) -> bool: return firearm == id or melee == id
+func blade() -> Dictionary:   # 正在用的那一把近戰武器：同一種帶了好幾把時，排最前面的那一把。徒手是空的
+	for it in items: if it.id == melee: return it
+	return {}
+func in_use(it: Dictionary) -> bool: return it.id == firearm or is_same(it, blade())
 
-func equip(id: String) -> bool:
-	if equipped(id) or count(id) == 0: return false
+func equip(id: String, it := {}) -> bool:   # it：指定是哪一把近戰武器
+	if count(id) == 0 or (equipped(id) and (it.is_empty() or in_use(it))): return false
 	if Items.gun(id):
 		firearm = id
 		hand = "gun"
-	elif Items.melee.has(id): melee = id
+	elif Items.melee.has(id):
+		melee = id
+		if not it.is_empty():
+			items.remove_at(items.find_custom(func(o): return is_same(o, it)))
+			items.push_front(it)
 	else: return false
 	return true
 
@@ -97,6 +109,8 @@ func unequip(slot: String) -> void:
 	if slot == "gun": firearm = ""
 	else: melee = "fists"
 	if firearm == "": hand = "melee"
+
+static func found_wear(id: String) -> int: return roundi(Items.dur(id) * randf_range(0.4, 0.95))   # 搜到的近戰武器是舊的，跟槍一樣
 
 # ---------------- 槍的狀態：丟在地上、撿起來都跟著那把槍 ----------------
 static func found_state() -> Array:   # 撿到、搜到的槍（世界的骰子）：狀態 40～95%，最大狀態多 0～15%
@@ -123,11 +137,11 @@ func forget_gun(id: String) -> void:
 
 # ---------------- 存檔 ----------------
 func pack() -> Dictionary:
-	return {"items": items.map(func(it): return [it.id, it.n]), "firearm": firearm, "melee": melee, "hand": hand, "mags": mags, "cond": cond, "jam": jam, "mods": mods}.duplicate(true)
+	return {"items": items.map(func(it): return [it.id, it.n, it.d] if it.has("d") else [it.id, it.n]), "firearm": firearm, "melee": melee, "hand": hand, "mags": mags, "cond": cond, "jam": jam, "mods": mods}.duplicate(true)
 
 func unpack(o: Dictionary) -> void:   # 改版拿掉的道具直接略過，不會整個壞掉
 	items.clear()
-	for a: Array in o.get("items", []): if Items.has(a[0]) and int(a[1]) > 0: items.append({"id": a[0], "n": int(a[1])})
+	for a: Array in o.get("items", []): if Items.has(a[0]) and int(a[1]) > 0: items.append(cell(a[0], int(a[1]), int(a[2]) if a.size() > 2 else 0))
 	for k: String in ["mags", "cond", "jam", "mods"]:
 		var m: Dictionary = get(k)
 		m.clear()

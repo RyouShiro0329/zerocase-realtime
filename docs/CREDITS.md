@@ -27,6 +27,11 @@ Godot Engine 4.8，Copyright © 2014-present Godot Engine contributors、2007-20
 ## 道具圖示（消防斧、鐵撬）
 - 道具圖示：主人以 Grok 生成（來自文字版 v0.71.0）。`assets/icons/fireaxe.webp`、`assets/icons/crowbar.webp` 取自文字版（RyouShiro0329/zerocase）的 `img/item/fireaxe.webp`、`img/item/crowbar.webp`，64×64，原檔照搬沒有修改（主人 2026-12-10 在對話中說明）。
 
+## 道具圖示、模型（T-037 新近戰武器）
+- 道具圖示：主人以 Grok 生成（來自文字版 v0.71.0，跟上面的消防斧、鐵撬同一批）。`assets/icons/` 的 `screwdriver`、`kitchenKnife`、`hammer`、`baton`、`pipe`、`bat`、`nailBat`、`spear`（.webp）取自文字版（RyouShiro0329/zerocase）的 `img/item/` 的 `screwdriver`、`kitchenknife`、`hammer`、`baton`、`pipeclub`、`bat`、`nailbat`、`mopspear`，64×64，原檔照搬沒有修改。
+- `assets/icons/` 的 `pan`、`machete`、`woodSpear`（.webp）：自己用程式做的模型拍的（`tools/icons/weapons.cjs`），沒有使用外部素材。
+- Godot 版拿在手上的近戰武器模型：用程式拼方塊與圓管（`godot/tools/pack/bake.cjs` 的 `BLADES`），沒有使用外部素材。
+
 ## 背景音樂（T-028，2026-12-13 主人指示從文字版搬過來）
 - 文字版的按鈕音效（`ui_click.mp3`，主人自製）2026-12-14 主人決定不用，已從倉庫拿掉；介面按鈕改用下面戰術版的 `click.mp3`。
 - **戰鬥曲**（`assets/sfx/bgm_boss.mp3`）：Kevin MacLeod〈Hitman〉（https://incompetech.com ，ISRC USUAN1300013），Creative Commons Attribution 4.0（CC BY 4.0，https://creativecommons.org/licenses/by/4.0/ ）。署名："Hitman" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0。改作：取原曲 0～114 秒（一般段）、首尾各 20ms 淡化、轉檔，不變速不變調（文字版 `tools/process-hitman.py` 做的）。檔案是文字版的 `sfx/bgm_hitman_battle.mp3` 原檔照搬（SHA-256 0bd92ae7…0010e9）。作者未參與或替本遊戲背書。

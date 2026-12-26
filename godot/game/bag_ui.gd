@@ -78,6 +78,7 @@ func refresh() -> void:
 	t.size_flags_horizontal = SIZE_EXPAND_FILL
 	t.add_child(Ui.strong(Ui.label(Items.title(id), 17)))
 	t.add_child(Ui.text(about(bag, id), 12, Color("a8a090")))
+	if it.has("d"): t.add_child(Ui.label("耐久 " + Items.wear(id, it.d), 12, Ui.RED if Items.worn(id, it.d) else Ui.INK))
 	top.add_child(t)
 	side.add_child(top)
 	side.add_child(Ui.rule())
@@ -89,11 +90,11 @@ func refresh() -> void:
 	row.add_theme_constant_override("v_separation", 8)
 	side.add_child(row)
 	if Chore.label(id) != "": row.add_child(Ui.button(Chore.label(id), work.bind(chore.use.bind(id)), 15))
-	if bag.equipped(id):
+	if bag.in_use(it):
 		row.add_child(Ui.button("收起", act.bind(loot.unequip.bind(id)), 15))
 		if Items.gun(id): tune(row, id)
 	else:
-		if Items.gun(id) or Items.melee.has(id): row.add_child(Ui.button("裝備", act.bind(loot.equip.bind(id)), 15))
+		if Items.gun(id) or Items.melee.has(id): row.add_child(Ui.button("裝備", act.bind(loot.equip.bind(id, it)), 15))
 		if Items.gun(id): tune(row, id)
 		row.add_child(Ui.button("丟在地上", act.bind(loot.drop.bind(it)), 15))
 

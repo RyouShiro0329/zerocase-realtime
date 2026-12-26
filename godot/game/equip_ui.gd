@@ -52,7 +52,8 @@ func refresh() -> void:
 		slot("gun", "槍", g, Items.title(g), "槍內 %d／%d　備用 %d" % [bag.mags.get(g, 0), w.cap, bag.count(w.ammo)], "狀態 %d%%%s" % [int(c), more], Ui.RED if more != "" else Jam.color(c), true)
 	else: slot("gun", "槍", "", "沒有", "在背包點一把槍，按「裝備」。", "", Ui.MUTED, false)
 	var m: Dictionary = Items.melee[bag.melee]
-	slot("melee", "近戰", bag.melee, Items.title(bag.melee) if bag.melee != "fists" else str(Items.d.fists), "傷害 %d～%d" % [m.dmg[0], m.dmg[1]], "", Ui.MUTED, bag.melee != "fists")
+	var d: int = bag.blade().get("d", 0)
+	slot("melee", "近戰", bag.melee, Items.title(bag.melee) if bag.melee != "fists" else str(Items.d.fists), "傷害 %d～%d" % m.dmg.map(func(n): return roundi(n * loot.me.stats.melee_dmg(m))), "耐久 " + Items.wear(bag.melee, d) if d > 0 else "", Ui.RED if Items.worn(bag.melee, d) else Ui.INK, bag.melee != "fists")
 	var slots: Array = Items.wpn[g].get("slots", []) if g != "" else []
 	right.add_child(Ui.label("槍的改裝", 12, Ui.MUTED))
 	if slots.is_empty(): right.add_child(Ui.text("這把槍沒有可以改裝的地方。" if g != "" else "沒有裝備槍。", 13, Ui.MUTED))

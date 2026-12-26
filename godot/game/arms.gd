@@ -5,8 +5,7 @@ extends RefCounted
 # 卡彈（機率在 jam.gd）：卡住時「裝填」變成「檢查」→「排除」，可以邊走邊做。
 signal said(text: String, col: Color)
 signal acted                    # 開槍、揮擊：翻找到一半的事停下來
-const FIST_DOOR := {"unarmed": 0.5}
-const TOOL_DOOR := {"fireaxe": 1.6, "crowbar": 1.2}   # 砸木門的倍率：斧頭、鐵撬快，拳頭、小刀慢
+signal broke                    # 手上的近戰武器耐久用完了（loot.gd 處理）
 var bag: Bag
 var me: Player
 var b: Battle
@@ -284,19 +283,31 @@ func punch() -> void:
 		var k: float = h[1] * me.stats.melee_push(x) * me.needs.melee()
 		b.damage(h[0], dm, me.dir, false, x.stag * k, 0.4 * k)
 		say("%s%s身上。（-%d）" % [x.verb, h[0].label, dm], Color("ffd0a0"))
-	if hits.is_empty(): smash(x, base)
+	if smash(x, base) if hits.is_empty() else true: wear()
 	b.noise(me.at, 3.5)
 
-func smash(x: Dictionary, base: float) -> void:   # 沒打到人：砸前面的窗戶或關著的門
+func wear() -> void:   # 打中東西才扣耐久，一揮打中幾隻都只扣 1
+	var it := bag.blade()
+	if not it.has("d"): return
+	it.d -= 1
+	if it.d <= 0: broke.emit()
+	elif it.d == Items.dur(it.id) / 5: say("%s快壞了。（耐久 %s）" % [Items.title(it.id), Items.wear(it.id, it.d)], Ui.WARN)
+
+func smash(x: Dictionary, base: float) -> bool:   # 沒打到人：砸前面的窗戶或關著的門。回傳有沒有砸到東西
 	var r := 0.2
 	while r <= x.reach + 0.15:
 		var p := me.at + me.dir * r
 		var o := b.lv.shut_door_at(p)
-		if not o.is_empty(): return b.hit_door(o, 99.0 if o.glass else base * TOOL_DOOR.get(bag.melee, FIST_DOOR.get(x.cls, 0.35)))
+		if not o.is_empty():
+			b.hit_door(o, 99.0 if o.glass else base * x.get("door", Items.d.door))
+			return true
 		var q: Dictionary = b.lv.panes.get(b.lv.cell(floori(p.x), floori(p.y)), {})
-		if not q.is_empty() and not q.broken: return b.hit_pane(q, 99.0)
-		if b.lv.opaque(p): return
+		if not q.is_empty() and not q.broken:
+			b.hit_pane(q, 99.0)
+			return true
+		if b.lv.opaque(p): return false
 		r += 0.05
+	return false
 
 # ---------------- 每張畫面 ----------------
 func tick(dt: float) -> void:

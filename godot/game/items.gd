@@ -20,6 +20,9 @@ static func has(id: String) -> bool: return defs.has(id)
 static func title(id: String) -> String: return defs[id].name
 static func amount(id: String, n: int) -> String: return title(id) + (" ×%d" % n if n > 1 else "")   # 「繃帶 ×2」
 static func gun(id: String) -> bool: return wpn.has(id)
+static func dur(id: String) -> int: return int(melee.get(id, {}).get("dur", 0))   # 近戰武器全新時的耐久；0＝不會壞
+static func wear(id: String, n: int) -> String: return "%d/%d" % [n if n > 0 else dur(id), dur(id)]
+static func worn(id: String, n: int) -> bool: return n > 0 and n * 5 <= dur(id)    # 剩兩成，快壞了
 
 static var icons := {}            # 要留著：畫到介面上的圖沒有人留著就會被收掉，變成白塊
 static func icon(id: String) -> Texture2D:   # 有些道具還沒有圖：回傳 null，畫名字
