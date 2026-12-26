@@ -120,19 +120,46 @@ export const PART = {
 // 彈匣欄：可拆彈匣的槍（貝瑞塔、MP5、FAL）和雷明頓 870（彈倉延長管）；Model 70 是固定彈倉、S&W 500 是左輪，沒有
 export const SLOTS = { win_model70: ['optic', 'stock'], pistol: ['side', 'mag'], mp5: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], fal: ['muzzle', 'optic', 'side', 'under', 'mag', 'stock'], sw_model500: ['optic', 'side'], remington870: ['optic', 'side', 'mag', 'stock'] };
 for (const k in SLOTS) WPN[k].slots = SLOTS[k];
+// T-037 第 2 批（主人 2026-12-26 同意，數值與試算見 docs/proposals/PROPOSAL_weapons.md 第三節）：只有 Godot 版拿得到，所以不放進 WPN（網頁版逐把走訪它）
+// draw＝要自己拉著弦：瞄準一半吃力量、一半吃感知（弓弩的 cls 都是 bow，射完瞄準從頭來、搭箭時不能瞄準、沒有狀態），沒拉滿放開不會射出去，射完自動搭下一發
+// nock＝裝填叫什麼、unit＝彈藥怎麼數、fly＝飛出去的東西多長（公尺；有寫的沒有槍口火光）、top＝最大狀態（沒寫是 100）、dud＝故障只會不擊發、said＝[裝填時、排除時] 說的話
+// 雷明頓 700 的數值也在提案裡，等 A.C.R.U.（T-007）掉得出來再放進來
+export const RANGED = {
+  slingshot: { cls: 'bow', draw: 1, ammo: 'steelShot', cap: 1, mode: 'one', cycle: .3, reload: 'single', rt: .8, dmg: [12, 18], pel: 1, spread: [.16, .05], aimTime: 1, range: 10, noise: 1.5, fire: 'bow_fire', rlEnd: 'click', nock: '裝填', unit: '顆', fly: .1, rec: 0, heat: 0 },
+  pvcBow: { cls: 'bow', draw: 1, str: 1, ammo: 'arrow', cap: 1, mode: 'one', cycle: .3, reload: 'single', rt: 1.3, dmg: [40, 55], pel: 1, spread: [.2, .035], aimTime: 2, range: 14, noise: 2, pull: 'bow_draw', fire: 'bow_fire', rlEnd: 'click', nock: '搭箭', unit: '支', fly: .7, rec: 0, heat: 0 },
+  compBow: { cls: 'bow', draw: 1, str: 2, ammo: 'arrow', cap: 1, mode: 'one', cycle: .3, reload: 'single', rt: 1.3, dmg: [60, 80], pel: 1, spread: [.18, .015], aimTime: 1.7, range: 22, noise: 2, pull: 'bow_draw', fire: 'bow_fire', rlEnd: 'click', nock: '搭箭', unit: '支', fly: .7, rec: 0, heat: 0 },
+  crossbow: { cls: 'bow', str: 2, ammo: 'crossBolt', cap: 1, mode: 'one', cycle: .3, reload: 'single', rt: 4.5, dmg: [105, 135], pel: 1, pen: 2, spread: [.15, .012], aimTime: 1.2, range: 24, noise: 3, fire: 'xbow_fire', rl: 'bow_draw', rlEnd: 'click', nock: '上弦', unit: '支', fly: .45, rec: 0, heat: 0, said: ['你踩住弓頭，兩手把弦往上拉到扣住。', ''] },
+  pipeGun: { cls: 'heavyGun', str: 1, ammo: 'shell', cap: 1, mode: 'one', cycle: .3, reload: 'single', rt: 3.5, dmg: [17, 30], pel: 8, pelSpread: .16, spread: [.2, .08], aimTime: .7, range: 7, noise: 17, fire: 'sg_fire', rl: 'pipe_open', rlEnd: 'pipe_close', rec: 45, heat: .04, top: 60, dud: 1, said: ['你把鐵管拆開，退掉空殼，塞進一發霰彈。', '你把鐵管拆開，摳出那發沒擊發的霰彈……'] },
+};
 export const fits = (part, gun) => !!PART[part] && !!WPN[gun]?.slots?.includes(PART[part].slot) && PART[part].guns.includes(gun);
 export const modsOf = id => INV.mods[id] || {};
 export const partIn = (id, slot) => modsOf(id)[slot] || null;
-// cls：徒手類／輕型近戰／重型近戰；str：力量需求（沒達到揮得慢、傷害少）
+// cls：徒手類／輕型近戰／重型近戰／長柄；str：力量需求（沒達到揮得慢、傷害少，所以力量 0 的實際傷害比 dmg 低）
 // 範圍攻擊（T-027，主人 2026-12-12 定案）：reach＝觸及距離（公尺，從人的中心量到敵人身體邊緣）、arc＝扇形半角（度）；
-// 扇形碰到身體就打到，由近到遠依序吃 fall 的倍率（最後一個倍率給之後全部；0＝打不到，例如軍刀刺不穿第二隻）
+// 扇形碰到身體就打到，由近到遠依序吃 fall 的倍率（最後一個倍率給之後全部；0＝打不到：用刺的只打最近的一隻）
+// T-037（主人 2026-12-26 同意，數值與試算見 docs/proposals/PROPOSAL_weapons.md）：door＝砸木門的倍率（沒寫是 DOOR_K）；
+// dur＝耐久，打中才扣 1（沒寫＝不會壞）；left＝壞了剩下什麼 [代號, 數量]，剩下的是武器時耐久剩一半。耐久只做在 Godot 版
+export const DOOR_K = .35;
+const SPLIT = [1, .6, .35], STAB = [1, 0];   // 橫掃、用刺的
 export const MELEE = {
-  fists: { cls: 'unarmed', dmg: [12, 18], cd: .5, reach: .7, arc: 30, fall: [1, .6, .35], snd: 'fist', stag: .6, st: 7, verb: '你一拳打在', name: '徒手' },
-  championKnuckles: { cls: 'unarmed', dmg: [30, 45], cd: .55, reach: .75, arc: 30, fall: [1, .6, .35], snd: 'fist', stag: .9, st: 8, verb: '冠軍指虎打在' },
+  fists: { cls: 'unarmed', dmg: [8, 12], cd: .5, reach: .7, arc: 30, fall: SPLIT, snd: 'fist', stag: .6, st: 7, door: .75, verb: '你一拳打在', name: '徒手' },
+  championKnuckles: { cls: 'unarmed', dmg: [22, 30], cd: .55, reach: .75, arc: 30, fall: SPLIT, snd: 'fist', stag: .9, st: 8, door: .5, verb: '冠軍指虎打在' },
   // 消防斧：很重，一下就能劈開骨頭，揮得慢、耗體力；鐵撬：沉重耐用（數值依文字版的傷害骰換算）
-  fireaxe: { cls: 'heavyMelee', str: 3, dmg: [55, 75], cd: .95, reach: 1.2, arc: 70, fall: [1, .6, .35], snd: 'axe', stag: 1, st: 14, verb: '消防斧劈進' },
-  crowbar: { cls: 'heavyMelee', str: 2, dmg: [35, 50], cd: .7, reach: 1, arc: 60, fall: [1, .6, .35], snd: 'fist', stag: 1, st: 10, verb: '鐵撬砸在' },
-  fieldKnife: { cls: 'lightMelee', dmg: [38, 55], cd: .6, reach: .9, arc: 12, fall: [1, 0], snd: 'stab', stag: .45, st: 7, verb: '野戰軍刀刺進' },
+  fireaxe: { cls: 'heavyMelee', str: 3, dmg: [40, 63], cd: .95, reach: 1.2, arc: 70, fall: SPLIT, snd: 'axe', stag: 1, st: 14, door: 1.6, dur: 270, left: [['firewood', 1], ['metal_parts', 1]], verb: '消防斧劈進' },
+  crowbar: { cls: 'heavyMelee', str: 2, dmg: [23, 33], cd: .7, reach: 1, arc: 60, fall: SPLIT, snd: 'fist', stag: 1, st: 10, door: 1.7, dur: 600, left: [['metal_parts', 2]], verb: '鐵撬砸在' },
+  fieldKnife: { cls: 'lightMelee', dmg: [28, 38], cd: .6, reach: .9, arc: 12, fall: STAB, snd: 'stab', stag: .45, st: 7, verb: '野戰軍刀刺進' },
+  screwdriver: { cls: 'lightMelee', dmg: [10, 14], cd: .5, reach: .8, arc: 12, fall: STAB, snd: 'stab', stag: .35, st: 5, dur: 40, left: [['metal_parts', 1]], verb: '螺絲起子刺進' },
+  kitchenKnife: { cls: 'lightMelee', dmg: [12, 16], cd: .55, reach: .85, arc: 30, fall: SPLIT, snd: 'stab', stag: .4, st: 6, dur: 40, left: [['metal_parts', 1]], verb: '菜刀砍在' },
+  machete: { cls: 'lightMelee', dmg: [40, 56], cd: .65, reach: 1, arc: 50, fall: SPLIT, snd: 'axe', stag: .6, st: 8, door: .5, dur: 200, left: [['metal_parts', 1]], verb: '開山刀劈進' },
+  pan: { cls: 'heavyMelee', dmg: [14, 20], cd: .7, reach: .85, arc: 45, fall: SPLIT, snd: 'fist', stag: 1, st: 9, door: .5, dur: 80, left: [['metal_parts', 1]], verb: '平底鍋拍在' },
+  hammer: { cls: 'heavyMelee', dmg: [16, 22], cd: .65, reach: .85, arc: 40, fall: SPLIT, snd: 'fist', stag: .9, st: 8, door: .9, dur: 180, left: [['metal_parts', 1]], verb: '鐵鎚敲在' },
+  baton: { cls: 'heavyMelee', dmg: [18, 24], cd: .6, reach: 1, arc: 50, fall: SPLIT, snd: 'fist', stag: .8, st: 7, door: .5, dur: 180, left: [['metal_parts', 1]], verb: '警棍打在' },
+  pipe: { cls: 'heavyMelee', str: 1, dmg: [22, 31], cd: .8, reach: 1.05, arc: 60, fall: SPLIT, snd: 'fist', stag: 1, st: 11, door: .8, dur: 180, left: [['metal_parts', 1]], verb: '鐵管砸在' },
+  bat: { cls: 'heavyMelee', str: 1, dmg: [22, 31], cd: .75, reach: 1.15, arc: 65, fall: SPLIT, snd: 'fist', stag: 1, st: 10, door: .8, dur: 180, left: [['firewood', 1]], verb: '球棒打在' },
+  nailBat: { cls: 'heavyMelee', str: 1, dmg: [29, 38], cd: .8, reach: 1.15, arc: 65, fall: SPLIT, snd: 'fist', stag: 1, st: 11, door: .6, dur: 90, left: [['bat', 1]], verb: '釘棒砸在' },
+  // 長柄：傷害、打退吃力量，揮速吃敏捷
+  woodSpear: { cls: 'polearm', dmg: [24, 32], cd: .85, reach: 1.6, arc: 8, fall: STAB, snd: 'stab', stag: .9, st: 9, dur: 40, left: [['firewood', 1]], verb: '木矛刺進' },
+  spear: { cls: 'polearm', dmg: [26, 36], cd: .85, reach: 1.7, arc: 8, fall: STAB, snd: 'stab', stag: .9, st: 10, dur: 60, left: [['kitchenKnife', 1]], verb: '長矛刺進' },
 };
 
 // 一揮打到哪些敵人（T-027）：身體（半徑 r）碰到扇形（距離 reach、半角 arc）就算，牆後的不算（see＝看不看得到）；
@@ -152,6 +179,29 @@ export function meleeTargets(m, px, pz, fx, fz, list, see) {
   return out.map(([e], i) => [e, m.fall[Math.min(i, m.fall.length - 1)]]).filter(h => h[1] > 0);
 }
 
+// 新近戰武器（T-037）：Godot 版才拿得到。圖示來源見 docs/CREDITS.md
+const MELEEI = (id, name, desc, w = 1) => { ITEMS[id] = { id, name, cat: 'melee-weapon', w, stack: 1, desc, use: '檢視', weaponId: null, ammoLabel: '', icon: `assets/icons/${id}.webp` }; };
+MELEEI('screwdriver', '螺絲起子', '一字螺絲起子。刺得很快，可是刺得淺，只能打到最近的一隻。沒有別的東西時才拿它打。');
+MELEEI('kitchenKnife', '菜刀', '廚房的剁刀。刀刃薄，砍在骨頭上很快就捲口。綁在長桿上當矛頭比拿在手上有用。');
+MELEEI('machete', '開山刀', '砍樹枝用的長刀，刀身厚、重心在前面，兩三下就能放倒一隻。');
+MELEEI('pan', '平底鍋', '鑄鐵平底鍋。拍下去能把對方打得站不穩，但是很短。');
+MELEEI('hammer', '鐵鎚', '羊角鎚。短，但是耐用，砸門也算順手。');
+MELEEI('baton', '警棍', '保全用的伸縮警棍。輕，揮得快，力氣小的人也用得順。');
+MELEEI('pipe', '鐵管', '一截鍍鋅水管。重，揮起來比球棒慢一點。');
+MELEEI('bat', '球棒', '木頭球棒。夠長，一揮能掃到前面好幾隻。');
+MELEEI('nailBat', '釘棒', '球棒頭釘滿了長釘。打得比較痛，可是釘子會彎、木頭會裂，不耐用。');
+MELEEI('woodSpear', '木矛', '一端削尖的長木桿。刺得到遠處的一隻，尖端很快就鈍了。邊退邊刺，不要被圍住。', 2);
+MELEEI('spear', '長矛', '用膠帶把菜刀綁在長木桿上。刺得最遠，一次只能刺一隻。', 2);
+// 新遠程武器與彈藥（T-037 第 2 批）：一樣只有 Godot 版拿得到
+const RANGEDI = (id, name, cat, w, stack, desc) => { ITEMS[id] = { id, name, cat, w, stack, desc, use: '檢視', weaponId: null, ammoLabel: '', icon: `assets/icons/${id}.webp` }; };
+RANGEDI('slingshot', '彈弓', 'firearm', 1, 1, '衣架彎成 Y 字，綁上止血帶。幾乎沒有聲音，但是打不太痛，要拉滿、瞄準頭才有用。');
+RANGEDI('pvcBow', '自製弓', 'firearm', 2, 1, '用火烤軟水管彎成弓臂，繩子當弦。幾乎沒有聲音。要站著拉滿才射得出去，力氣越大拉得越快。');
+RANGEDI('compBow', '複合弓', 'firearm', 2, 1, '打獵用的複合弓，弓臂兩端有滑輪。比自製弓準、射得遠，幾乎沒有聲音，但是弦很重。');
+RANGEDI('crossbow', '十字弓', 'firearm', 2, 1, '弦扣住以後不用一直拉著，隨時可以射，一箭能穿過兩隻。射完要花好幾秒重新上弦。');
+RANGEDI('pipeGun', '鐵管霰彈槍', 'firearm', 2, 1, '兩截水管套起來、鐵釘當撞針的單發霰彈槍。後座很大，貼近了才有用，有時候不會擊發，再怎麼保養也好不到哪裡去。');
+RANGEDI('steelShot', '鋼珠與螺帽', 'ammunition', 1, 99, '彈弓用的鋼珠和螺帽。打出去就找不回來了。');
+RANGEDI('arrow', '箭', 'ammunition', 1, 20, '弓用的箭。射出去就收不回來了。');
+RANGEDI('crossBolt', '弩箭', 'ammunition', 1, 20, '十字弓用的短箭，比弓的箭粗。射出去就收不回來了。');
 // 道具類別（stats.js 的 ICLS_NAME）：新增道具時填這裡，效果自動套用（醫療吃智力）。材料、彈藥不屬於這四類
 // 營火的材料（T-024 第二個 PR，主人 2026-12-14：自己生火；配方最多三樣，因為之後的合成只有三格）：木柴＋打火機，打火機不會用掉
 ITEMS.firewood = { id: 'firewood', name: '木柴', cat: 'material', w: 1, stack: 5, desc: '拆下來的椅腳、抽屜板、棧板條，乾的。身上有打火機時，在背包按「生火」就在腳邊生一堆營火，一份大約燒 4 小時；走到營火旁可以再添。火會照亮周圍，睡在火邊的地板比較好睡，但火光也會把遠處的東西引過來。', use: '生火', weaponId: null, ammoLabel: '', icon: '' };

@@ -84,7 +84,7 @@ func draw_list() -> void:
 		list.draw_style_box(rug_on if on else rug, r)
 		if Items.icon(g.id): Ui.draw_item(list, Rect2(r.position + Vector2(4, 3), Vector2(52, 36)), g.id, f)
 		list.draw_string(f, r.position + Vector2(66, 27), Items.title(g.id), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Ui.INK)
-		var badge := "%d/%d" % [g.mag, Items.wpn[g.id].cap] if Items.gun(g.id) else "×%d" % g.n if Items.defs[g.id].stack > 1 else ""
+		var badge := "%d/%d" % [g.mag, Items.wpn[g.id].cap] if Items.gun(g.id) else Items.wear(g.id, g.mag) if Items.dur(g.id) > 0 else "×%d" % g.n if Items.defs[g.id].stack > 1 else ""
 		list.draw_string(f, r.position + Vector2(r.size.x - 70, 27), badge, HORIZONTAL_ALIGNMENT_RIGHT, 60, 13, Color("a8a090"))
 		if on: Ui.gauge(list, Rect2(r.position + Vector2(4, r.size.y - 6), Vector2(r.size.x - 8, 3)), loot.progress(), Ui.GOLD)
 

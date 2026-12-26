@@ -12,10 +12,10 @@ static func heat_p(h: float) -> float: return 1.0 if h >= 1.0 else 0.0 if h <= d
 static func major_share(c: float) -> float: return d.majorMin + (d.majorMax - d.majorMin) * clampf((d.safe - c) / d.safe, 0.0, 1.0)
 static func chance(g: Dictionary, c: float, h := 0.0) -> float: return 1.0 - (1.0 - minf(1.0, cond_p(c) + mag_p(g, c))) * (1.0 - heat_p(h))
 
-# 扣一次扳機：回傳故障種類，正常是空字串。左輪只會不擊發；栓動、泵動沒有大故障
+# 扣一次扳機：回傳故障種類，正常是空字串。左輪、鐵管霰彈槍只會不擊發；栓動、泵動沒有大故障
 static func roll(g: Dictionary, c: float, h: float, rnd := randf) -> String:
 	if rnd.call() >= chance(g, c, h): return ""
-	if g.has("revolver"): return "misfire"
+	if g.has("revolver") or g.has("dud"): return "misfire"
 	if not g.has("manual"):
 		var m := mag_p(g, c)
 		var base := 1.0 - (1.0 - minf(1.0, cond_p(c))) * (1.0 - heat_p(h))

@@ -238,6 +238,26 @@ func gun() -> void:   # 兩個人輪流開槍、揮擊、開門，另一個人�
 			await sec(func(): return not g.fx.shots.is_empty() and g.fx.flash > 0.0, 8, "看得到%s開槍的彈道與火光" % names[turn])
 			await sec(func(): return m.arms.bag.hand == "melee", 8, "看得到他換成鐵撬")
 			await sec(func(): return m.arms.punch_t > 0.0, 8, "看得到他揮擊")
+	g.loot.bag.add("pvcBow")
+	g.loot.bag.set_gun("pvcBow", 1, Bag.found_state("pvcBow"))
+	g.loot.equip("pvcBow")
+	g.loot.bag.add("kitchenKnife", 1, 7)
+	await meet("bow")
+	if who == 1:
+		await hold(1.0)
+		var full: float = g.me.arms.full(g.me.arms.w())
+		g.pad.r = {"id": 1, "o": Vector2(700, 300), "d": Vector2(-60, 0)}
+		await sec(func(): return g.me.arms.t >= full, 10, "我把弓拉滿")
+		var v: Vector2 = g.pad.aim()
+		g.pad.r = {}
+		g.pad.let_go.emit(v, true)
+		await sec(func(): return g.me.arms.mag() == 0, 5, "我射了一箭")
+		g.loot.drop(item("kitchenKnife"))
+	else:
+		await sec(func(): return m.arms.bag.firearm == "pvcBow" and m.arms.t > 0.0, 15, "看得到%s拿著弓在拉" % names[1])
+		await sec(func(): return g.fx.shots.any(func(x): return x[3] > 0.0) and g.fx.flash <= 0.0, 15, "看得到他射的箭，沒有槍口火光")
+		await sec(func(): return m.arms.mag() == 0 and m.arms.rel <= 0.0, 5, "他沒箭了：弓上不會還搭著一支")
+	await sec(func(): return g.lv.ground.any(func(q): return q.id == "kitchenKnife" and q.mag == 7), 10, "丟在地上的菜刀，兩邊看到的耐久一樣")
 	var way := path(g.lv, g.lv.spawn, stair("hotel_2f"))   # 往樓梯路上的第一扇門
 	var o: Dictionary = {}
 	var k := 0

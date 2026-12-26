@@ -61,6 +61,7 @@ func _ready() -> void:
 	me.arms.bag = loot.bag
 	me.arms.said.connect(ui.say)
 	me.arms.acted.connect(func(): loot.job = {})
+	me.arms.broke.connect(loot.broke)
 	me.vit.said.connect(ui.say)
 	me.vit.hit.connect(func():
 		loot.job = {}
@@ -337,7 +338,7 @@ func find_acts() -> void:
 	b_act.dim = acts.is_empty() or me.busy()
 	var g := me.arms.w()
 	var jam := me.arms.jammed()   # 卡彈時「裝填」變成「檢查」、「排除」
-	b_rel.text = "裝填" if jam.is_empty() else "排除" if jam.known else "檢查"
+	b_rel.text = g.get("nock", "裝填") if jam.is_empty() else "排除" if jam.known else "檢查"
 	b_rel.on = not jam.is_empty()
 	b_rel.dim = g.is_empty() or jam.is_empty() and (me.arms.mag() >= int(g.cap) or loot.bag.count(g.ammo) == 0)
 	for b: Dictionary in [b_sneak, b_light, b_bag]: b.dim = me.vit.dead

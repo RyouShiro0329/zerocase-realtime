@@ -24,17 +24,17 @@ func quick(k: String) -> float: return 1.0 / up(k)             # 時間倍率
 func short(w: Dictionary) -> float: return maxf(0.0, w.get("str", 0) - pt("str"))          # 差幾點
 func lack(w: Dictionary) -> float: return 1.0 + d.short * short(w)                         # 沒達到：時間、後座加重
 func weak(w: Dictionary) -> float: return maxf(0.1, 1.0 - d.short * short(w))              # 沒達到：近戰傷害減少
-static func brawn(m: Dictionary) -> bool: return m.cls in ["unarmed", "heavyMelee"]        # 吃力量的近戰
+static func brawn(m: Dictionary) -> bool: return m.cls in ["unarmed", "heavyMelee", "polearm"]        # 吃力量的近戰
 func melee_dmg(m: Dictionary) -> float: return (up("str") if brawn(m) else 1.0) * weak(m)
 func melee_push(m: Dictionary) -> float: return up("str") if brawn(m) else 1.0
 func melee_cd(m: Dictionary) -> float:   # 徒手類力量、敏捷各算一半
-	var p: float = {"unarmed": (pt("str") + pt("agi")) / 2.0, "heavyMelee": pt("str"), "lightMelee": pt("agi")}.get(m.cls, 0)
+	var p: float = {"unarmed": (pt("str") + pt("agi")) / 2.0, "heavyMelee": pt("str"), "lightMelee": pt("agi"), "polearm": pt("agi")}.get(m.cls, 0)
 	return m.cd / (1.0 + d.step * p) * lack(m)
 func reload(w: Dictionary) -> float: return w.rt * quick("agi") * lack(w)
 func swap(sec: float, w: Dictionary) -> float: return sec * quick("agi") * lack(w)
 func cycle(w: Dictionary) -> float: return w.cycle * (quick("agi") if w.get("manual", false) else 1.0)   # 拉栓、泵動
 func recoil(w: Dictionary) -> float: return w.rec * lack(w) / up("str")
-func aim_time(w: Dictionary) -> float: return w.aimTime * quick("per")
+func aim_time(w: Dictionary) -> float: return w.aimTime * (quick("per") if not w.has("draw") else (quick("str") * lack(w) + quick("per")) / 2.0)   # 自己拉弦的弓：一半吃力量
 
 # ---------------- 身體、背包、醫療 ----------------
 func hp_max() -> int: return roundi(d.hp * up("con"))

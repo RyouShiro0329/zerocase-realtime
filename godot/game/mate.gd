@@ -3,7 +3,7 @@ extends Player
 # 隊友在這支手機上的樣子：位置、動作、手上的武器照他送來的擺。他的身體狀況只有他自己算，這裡被打就轉告他（Body）。
 const COLS := [0x34507a, 0x7a3434, 0x34704a, 0x7a6530]   # 上衣（照 src/mp.js）
 static func tint(i: int) -> Color: return Color.hex(COLS[i % COLS.size()] << 8 | 0xff).lightened(0.35)   # 名單、名牌用的同一個顏色，亮一點才看得清楚
-const RUN := 1; const SNEAK := 2; const LIGHT := 4; const AIM := 8; const DEAD := 16; const OUT := 32; const WORK := 64; const PUNCH := 128; const HURT := 256; const LOAD := 512; const HELP := 1024
+const RUN := 1; const SNEAK := 2; const LIGHT := 4; const AIM := 8; const DEAD := 16; const OUT := 32; const WORK := 64; const PUNCH := 128; const HURT := 256; const LOAD := 512; const HELP := 1024; const BARE := 2048
 var id := ""
 var title := ""
 var seat := 0                  # 第幾個位子：決定上衣顏色
@@ -54,7 +54,7 @@ class Body extends Vitals:   # 被打、被抱住、流血、感染：告訴本�
 static func brief(p: Player, gone := false) -> Array:   # 我（或房主自己）現在的樣子
 	var v := p.vit
 	var a := p.arms
-	var f := RUN * int(p.running) | SNEAK * int(p.sneak) | LIGHT * int(p.light) | AIM * int(a.on) | DEAD * int(v.dead) | OUT * int(gone) | WORK * int(not v.doing.is_empty()) | PUNCH * int(a.punch_t > 0.0) | HURT * int(v.hurt_t > 0.35) | LOAD * int(a.rel > 0.0) | HELP * int(v.doing.get("id", "") == "revive")
+	var f := RUN * int(p.running) | SNEAK * int(p.sneak) | LIGHT * int(p.light) | AIM * int(a.on) | DEAD * int(v.dead) | OUT * int(gone) | WORK * int(not v.doing.is_empty()) | PUNCH * int(a.punch_t > 0.0) | HURT * int(v.hurt_t > 0.35) | LOAD * int(a.rel > 0.0) | HELP * int(v.doing.get("id", "") == "revive") | BARE * int(a.mag() <= 0)
 	return [PackedInt32Array([roundi(p.at.x * 100), roundi(p.at.y * 100), roundi(p.dir.angle() * 1000), roundi(p.vel.x * 100), roundi(p.vel.y * 100), f, v.hp, v.hp_max, p.bunk.code if p.bunk and not p.needs.sleep.is_empty() else 0]), a.bag.firearm if a.bag.hand == "gun" else a.bag.melee]
 
 func take(a: Array) -> void:
@@ -84,6 +84,7 @@ func take(a: Array) -> void:
 	if Items.gun(a[1]):
 		g.firearm = a[1]
 		g.hand = "gun"
+		g.mags[a[1]] = 0 if f & (LOAD | BARE) > 0 else 1   # 只給 rig.gd 看：弦上有沒有箭
 	else:
 		g.melee = a[1]
 		g.hand = "melee"
@@ -102,6 +103,7 @@ func follow(dt: float, lv: Level) -> void:   # 兩包之間照原本的方向繼
 	net_t += dt
 	up_t = maxf(0.0, up_t - dt)
 	arms.punch_t = maxf(0.0, arms.punch_t - dt)
+	arms.t = arms.t + dt if arms.on and arms.rel <= 0.0 else 0.0   # 拉弓拉了多少：只用來擺動作
 	vit.hurt_t = maxf(0.0, vit.hurt_t - dt)
 	visible = not out
 	if net_at == Vector2.INF: return

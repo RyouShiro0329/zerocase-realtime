@@ -79,9 +79,9 @@ export function bakeParts(names) {
 }
 // 道具、武器、改裝、背包大小：舊版 src/gear.js 那一份原樣帶過來，不在 Godot 另外抄一張表
 export function bakeItems() {
-  const { ITEMS, WPN, MELEE, ICLS, PART, SLOT, INV } = GEAR, items = {};
+  const { ITEMS, WPN, RANGED, MELEE, ICLS, PART, SLOT, INV } = GEAR, items = {};
   for (const [k, d] of Object.entries(ITEMS)) items[k] = { name: d.name, cat: d.cat, w: d.w, stack: d.stack, desc: d.desc || '', icon: d.icon || '' };
-  return { items, wpn: WPN, melee: MELEE, icls: ICLS, iname: ICLS_NAME, wcls: WCLS, part: PART, slot: SLOT, cols: INV.cols, rows: INV.rows, fists: MELEE.fists.name };
+  return { items, wpn: { ...WPN, ...RANGED }, melee: MELEE, icls: ICLS, iname: ICLS_NAME, wcls: WCLS, part: PART, slot: SLOT, cols: INV.cols, rows: INV.rows, fists: MELEE.fists.name, door: GEAR.DOOR_K };
 }
 // 感染者與戰鬥的數值：能從舊版模組拿的都從模組拿，沒有匯出的小表由 bake.cjs 從原始碼讀出來
 export function bakeFoes() {
@@ -115,9 +115,10 @@ export function bakeMarks() {
     g.restore(); }
   return c.toDataURL('image/png');
 }
-// 屬性、經驗、開局物品的數字
+// 屬性、經驗、開局物品的數字。開局物品多了 T-037 的新近戰武器，照點數排；近戰武器的說明加上耐久
 export function bakeGrow() {
-  const { ATTRS, ATTR_NAME, STEP, SHORT, BASE_HP } = STATS, items = {}; for (const [k, L] of Object.entries(BD.LOADOUT)) if (GEAR.ITEMS[k]) items[k] = { c: L.c, d: L.d || GEAR.ITEMS[k].desc || '' };
+  const { ATTRS, ATTR_NAME, STEP, SHORT, BASE_HP } = STATS, items = {}, all = [...Object.entries(BD.LOADOUT).map(([k, L]) => [k, L.c, L.d]), ...Object.entries(BD.LOADOUT_MELEE)].sort((a, b) => a[1] - b[1]);
+  for (const [k, c, d] of all) if (GEAR.ITEMS[k]) items[k] = { c, d: GEAR.MELEE[k] ? BD.mel(k, `耐久 ${GEAR.MELEE[k].dur}。`) : d || GEAR.ITEMS[k].desc || '' };
   return { attrs: ATTRS, name: ATTR_NAME, tip: ATTR_TIP, step: STEP, short: SHORT, hp: BASE_HP, tier: XV.TIER, foe: XV.ENEMY_TIER, src: XV.SRC, pts: BD.STAT_PTS, max: BD.STAT_MAX, itemPts: BD.LOADOUT_PTS, itemMax: BD.LOADOUT_MAX, items };
 }
 Object.assign(window, { bakeFloor, bakeParts, bakeItems, bakeFoes, bakeLife, bakeGrow, bakeHeld, bakeMarks });

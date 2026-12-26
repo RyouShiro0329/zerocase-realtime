@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, WPN, AIM, MELEE, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, hasSnd, setSfx, sfxState, PLAYED, groan, rain as rainLoop, crow, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows, meleeTargets, PART, SLOT, fits, partIn, modsOf } from './gear.js';
+import { ITEMS, WPN, AIM, MELEE, DOOR_K, INV, add as invAdd, take as invTake, count as invCount, initAudio, play, hasSnd, setSfx, sfxState, PLAYED, groan, rain as rainLoop, crow, setListener, bindBag, openBag, closeBag, bagOpen, renderBag, audioCtx, ICLS, setRows, meleeTargets, PART, SLOT, fits, partIn, modsOf } from './gear.js';
 import * as ST from './stats.js';
 import * as JM from './jam.js';
 import * as SN from './sense.js';
@@ -468,7 +468,7 @@ function fire() {
 // 打破東西（主人 2026-12-16：門和窗戶玻璃都要能破壞）：子彈穿過玻璃就碎、繼續往前飛；木門吃傷害。隊友只送出去，房主結算
 function hitObj(o, dm) { const i = PANES.indexOf(o), a = i >= 0 ? ['p', i] : ['d', DOORS.indexOf(o)]; if (MP.client) { mpOut(['brk', ...a, Math.round(dm)]); if (a[0] === 'd' && doorTough(o)) toughHit(o); } else hitThing(...a, dm); }
 const shutDoorAt = (x, z) => DOORS.find(d => !d.open && d.x === Math.floor(x) && d.y === Math.floor(z));
-const doorK = m => m === MELEE.fireaxe ? 1.6 : m === MELEE.crowbar ? 1.2 : m.cls === 'unarmed' ? .5 : .35;   // 近戰砸木門的倍率：斧頭、鐵撬快，拳頭、小刀慢
+const doorK = m => m.door || DOOR_K;   // 近戰砸木門的倍率：斧頭、鐵撬快，小刀慢（寫在 gear.js 的 MELEE）
 function shoot() {
   if (P.srch) P.srch = null; stopRev();
   const w = W0(); if (!w || magOf() <= 0 || INV.jam[INV.firearm]) { P.burst = 0; play('dryfire', .7); return; }

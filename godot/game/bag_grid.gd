@@ -35,15 +35,15 @@ func _draw() -> void:
 	for p in bag.layout():
 		var r := rect_of(p)
 		for k: int in p.w: used[Vector2i(p.c + k, p.r)] = true
-		var eq := bag.equipped(p.it.id)
+		var eq := bag.in_use(p.it)
 		var on := is_same(p.it, sel) or is_same(p.it, hot)
 		draw_style_box(plate, r)
 		Ui.draw_item(self, r.grow(-3), p.it.id, font)
 		draw_rect(r, Ui.GOLD if on else Color("a8554a") if eq else Color("5a564a"), false, 2.0 if on else 1.0)
-		var badge := "%d/%d" % [bag.mags.get(p.it.id, 0), Items.wpn[p.it.id].cap] if Items.gun(p.it.id) else "×%d" % p.it.n if Items.defs[p.it.id].stack > 1 else ""
+		var badge := "%d/%d" % [bag.mags.get(p.it.id, 0), Items.wpn[p.it.id].cap] if Items.gun(p.it.id) else Items.wear(p.it.id, p.it.d) if p.it.has("d") else "×%d" % p.it.n if Items.defs[p.it.id].stack > 1 else ""
 		if badge != "":
 			var at := r.end - Vector2(Ui.fat.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 4, 4)
-			Ui.shadowed(self, Ui.fat, at, badge, 11, Color.WHITE)
+			Ui.shadowed(self, Ui.fat, at, badge, 11, Ui.RED if Items.worn(p.it.id, p.it.get("d", 0)) else Color.WHITE)
 		if eq:
 			draw_rect(Rect2(r.position, Vector2(38, 13)), Color("8c3a2e"))
 			draw_string(font, r.position + Vector2(4, 10), "裝備中", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)

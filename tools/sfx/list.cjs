@@ -93,6 +93,11 @@ const GAME = [
   G('boom', '爆炸', '手榴彈、巨噬者砸地', ['unfa2'], [one(O('609587__unfa__grenade-explosion-sfx-medium-sized-meaty-realistic', '.flac'), { t: 3.2 })], { same: 1, cat: '敵人' }),
   G('sg_pump', '霰彈槍拉泵', '雷明頓 870', ['philip'], [one(S('sgpump.mp3'))], { same: 1, cat: '槍械' }),
   G('sg_shell', '塞一發霰彈', '雷明頓 870、拿霰彈槍的敵人裝填', ['drink'], [one(S('sgshellbr.mp3'))], { same: 1, cat: '槍械' }),
+  G('bow_draw', '拉弓', '自製弓、複合弓拉弦，十字弓上弦（Godot 版）', ['bow'], [one(S('bowdraw.mp3'), { t: .92 })], { cat: '槍械' }),
+  G('bow_fire', '放箭', '自製弓、複合弓、彈弓（Godot 版）', ['bow'], [one(S('bowdraw.mp3'), { ss: .94 })], { cat: '槍械' }),
+  G('xbow_fire', '十字弓發射', '十字弓（Godot 版）', ['erdie'], [one(S('crossbowshot.wav'))], { cat: '槍械' }),
+  G('pipe_open', '鐵管霰彈槍拆開', '鐵管霰彈槍開始裝填（Godot 版）', ['sentry'], [one(S('sgopen.mp3'))], { cat: '槍械' }),
+  G('pipe_close', '鐵管霰彈槍裝好', '鐵管霰彈槍塞進一發、合上（Godot 版）', ['drink', 'sentry'], [[[S('sgshellbr.mp3'), {}], [S('sgclose.mp3'), { at: .55 }]]], { cat: '槍械' }),
   G('chain', '鐵鍊、車鎖', '查看被腳踏車鎖纏住的門', ['dark'], many('Environment/GateWoodChain', 1, 2, 3), { cat: '門窗' }),
   G('cough', '咳嗽', '你被感染時偶爾一次，越嚴重越常咳', ['dark'], [one(D('Human/HumanCough1'))], { cat: '人聲' }),
   G('crow', '遠處的烏鴉', '白天在街區（循環，很小聲）', ['dark'], [one(D('Environment/BirdsCrowsDistantAmbienceLoop'))], { loop: 1, cat: '環境' }),
@@ -110,8 +115,6 @@ const CAND = [
   ...C('戰鬥', 'decap', ['c_decap1', '斷頭加噴血 1', '重擊打死', F('580233__silverillusionist__decapitation-earlier-blood-spurt.wav')], ['c_decap2', '斷頭加噴血 2（更血腥）', '重擊打死', F('580232__silverillusionist__decapitation-more-gory.wav')]),
   ...C('戰鬥', 'iho', ['c_sheath', '刀入鞘', '換上軍刀、開山刀', F('395371__ihitokage__sword-sheathing.ogg')]),
   ...C('槍械', 'dark', ...num('c_pistol', '手槍', '貝瑞塔', 'Combat/DesignedGunshot_Pistol', 4), ...[1, 2, 3, 4].map(i => [`c_pistolr${i}`, `手槍（有回音）${i}`, '貝瑞塔，室內', D(`Combat/DesignedGunshot_Pistol${i}_Reverb`)]), ...num('c_gunhand', '拿槍、擺弄槍', '換槍、改裝、檢查卡彈', 'Equipment/DesignedGunSoundHandling', 4), ...num('c_gunload', '裝填', '換彈匣、拉滑套', 'Equipment/DesignedGunSoundReload', 4)),
-  ...C('槍械', 'sentry', ['c_sgopen', '單管霰彈槍折開', '鐵管霰彈槍（T-037）', S('sgopen.mp3')], ['c_sgclose', '單管霰彈槍合上', '鐵管霰彈槍（T-037）', S('sgclose.mp3')]),
-  ...C('槍械', 'bow', ['c_bow', '拉弓、放箭', '弓（T-037）', S('bowdraw.mp3')]), ...C('槍械', 'erdie', ['c_xbow', '十字弓發射', '十字弓（T-037）', S('crossbowshot.wav')]),
   ...C('人聲', 'dark', ...num('c_injured', '受傷悶哼', '你受傷', 'Human/HumanInjured', 5), ...num('c_breath', '吐氣', '跑累了、躲起來', 'Human/HumanBreathingOut', 4), ['c_exhaust', '上氣不接下氣', '體力用完', D('Human/HumanExhausted1')]),
   ...C('人聲', 'voice', ['c_radio02', '無線電台詞 02', 'A.C.R.U.（T-007）', S('radio02.mp3')], ['c_radio23', '無線電台詞 23', 'A.C.R.U.（T-007）', S('radio23.mp3')], ['c_radio24', '無線電台詞 24', 'A.C.R.U.（T-007）', S('radio24.mp3')]),
   ...C('搜索與使用', 'dark', ...num('c_bagzip', '背包拉鍊', '開背包', 'Equipment/LargeBagZip', 2), ...num('c_plastic', '塑膠袋', '撿東西、丟東西', 'Equipment/PlasticBagHandling', 3), ...num('c_lfluid', '打火機油', '燃燒瓶、生火', 'Equipment/LighterFluid', 3), ...num('c_match', '劃火柴', '生火', 'Equipment/MatchStrike', 3),),
@@ -121,7 +124,7 @@ const CAND = [
   ...C('環境', 'dark', ...num('c_rock', '碎石掉落', '建築崩塌', 'Environment/Rockfall', 3)),
 ];
 // 主人選了要加（2026-12-17），但遊戲裡還沒有那個系統：先留著代號，做到那一項時照這裡接上
-const RESERVE = { c_nail: '封窗、釘木板', c_sgopen: '鐵管霰彈槍（T-037）', c_sgclose: '鐵管霰彈槍（T-037）', c_bow: '弓（T-037）', c_xbow: '十字弓（T-037）', c_radio: 'A.C.R.U. 陣營（T-007）', c_genstart: '恢復供電', c_genloop: '恢復供電', c_pump: '恢復供電後的送菜升降機', c_pumpstop: '恢復供電後的送菜升降機', c_alarm: '警鈴類的陷阱、事件', c_rock: '建築崩塌' };
+const RESERVE = { c_nail: '封窗、釘木板', c_radio: 'A.C.R.U. 陣營（T-007）', c_genstart: '恢復供電', c_genloop: '恢復供電', c_pump: '恢復供電後的送菜升降機', c_pumpstop: '恢復供電後的送菜升降機', c_alarm: '警鈴類的陷阱、事件', c_rock: '建築崩塌' };
 // 主人說不好、但先擱置的（2026-12-17：找過幾個捕獸夾都不行，先用程式合成的）
 const FINDING = ['trap'];
 module.exports = { SRC, GAME, CAND, RESERVE, FINDING };

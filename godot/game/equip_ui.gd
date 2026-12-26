@@ -47,15 +47,17 @@ func refresh() -> void:
 	var g := bag.firearm
 	if g != "":
 		var w: Dictionary = Items.wpn[g]
-		var c: float = bag.cond.get(g, [100, 100])[0]
+		var c: float = bag.state(g)[0]
+		var bow := Items.bow(g)
 		var more := "　卡彈" if bag.jam.has(g) else "　過熱" if bag.heat.get(g, 0.0) > Jam.d.heatHot else ""
-		slot("gun", "槍", g, Items.title(g), "槍內 %d／%d　備用 %d" % [bag.mags.get(g, 0), w.cap, bag.count(w.ammo)], "狀態 %d%%%s" % [int(c), more], Ui.RED if more != "" else Jam.color(c), true)
+		slot("gun", "弓弩" if bow else "槍", g, Items.title(g), "%s %d／%d　備用 %d" % ["已裝" if bow else "槍內", bag.mags.get(g, 0), w.cap, bag.count(w.ammo)], "" if bow else "狀態 %d%%%s" % [int(c), more], Ui.RED if more != "" else Jam.color(c), true)
 	else: slot("gun", "槍", "", "沒有", "在背包點一把槍，按「裝備」。", "", Ui.MUTED, false)
 	var m: Dictionary = Items.melee[bag.melee]
-	slot("melee", "近戰", bag.melee, Items.title(bag.melee) if bag.melee != "fists" else str(Items.d.fists), "傷害 %d～%d" % [m.dmg[0], m.dmg[1]], "", Ui.MUTED, bag.melee != "fists")
+	var d: int = bag.blade().get("d", 0)
+	slot("melee", "近戰", bag.melee, Items.title(bag.melee) if bag.melee != "fists" else str(Items.d.fists), "傷害 %d～%d" % m.dmg.map(func(n): return roundi(n * loot.me.stats.melee_dmg(m))), "耐久 " + Items.wear(bag.melee, d) if d > 0 else "", Ui.RED if Items.worn(bag.melee, d) else Ui.INK, bag.melee != "fists")
 	var slots: Array = Items.wpn[g].get("slots", []) if g != "" else []
 	right.add_child(Ui.label("槍的改裝", 12, Ui.MUTED))
-	if slots.is_empty(): right.add_child(Ui.text("這把槍沒有可以改裝的地方。" if g != "" else "沒有裝備槍。", 13, Ui.MUTED))
+	if slots.is_empty(): right.add_child(Ui.text("%s沒有可以改裝的地方。" % Items.title(g) if g != "" else "沒有裝備槍。", 13, Ui.MUTED))
 	for s: String in slots:
 		var on: String = bag.mods.get(g, {}).get(s, "")
 		var p := PanelContainer.new()

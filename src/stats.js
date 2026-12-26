@@ -11,7 +11,7 @@ export const BASE_HP = 200; // 體質 0 的最大生命（主人 2026-12-12：�
 export const CHAR = { attr: { str: 0, agi: 0, con: 0, per: 0, int: 0 } };
 
 // 武器類別（DESIGN「武器與道具類別」）。手動上膛不是主類別，是另外的標記（武器資料的 manual）
-export const WCLS = { unarmed: '徒手類', lightMelee: '輕型近戰', heavyMelee: '重型近戰', lightGun: '輕型槍械', heavyGun: '重型槍械', bow: '弓弩', tech: '技術型', throw: '投擲' };
+export const WCLS = { unarmed: '徒手類', lightMelee: '輕型近戰', heavyMelee: '重型近戰', polearm: '長柄', lightGun: '輕型槍械', heavyGun: '重型槍械', bow: '弓弩', tech: '技術型', throw: '投擲' };
 // 道具類別
 export const ICLS_NAME = { medical: '醫療', tool: '工具', armor: '防護', relief: '紓解疲勞' };
 
@@ -23,9 +23,9 @@ export const lack = w => 1 + SHORT * short(w);            // 沒達到力量需�
 export const weak = w => Math.max(.1, 1 - SHORT * short(w));   // 沒達到力量需求：近戰傷害減少
 
 // 各屬性效果（DESIGN「各屬性效果」）
-// 力量：徒手類與重型近戰的傷害、揮速、打退；敏捷：徒手類與輕型近戰的出手速度。徒手類兩項都吃，各算一半。
-const meleeSpeedPt = m => m.cls === 'unarmed' ? (pt('str') + pt('agi')) / 2 : m.cls === 'heavyMelee' ? pt('str') : m.cls === 'lightMelee' ? pt('agi') : 0;
-const strMelee = m => m.cls === 'unarmed' || m.cls === 'heavyMelee';
+// 力量：徒手類與重型近戰的傷害、揮速、打退；敏捷：徒手類與輕型近戰的出手速度。徒手類兩項都吃，各算一半。長柄（矛）的傷害、打退吃力量，出手速度吃敏捷。
+const meleeSpeedPt = m => m.cls === 'unarmed' ? (pt('str') + pt('agi')) / 2 : m.cls === 'heavyMelee' ? pt('str') : m.cls === 'lightMelee' || m.cls === 'polearm' ? pt('agi') : 0;
+const strMelee = m => m.cls === 'unarmed' || m.cls === 'heavyMelee' || m.cls === 'polearm';
 export const meleeDmg = m => (strMelee(m) ? up('str') : 1) * weak(m);
 export const meleeCd = m => m.cd / (1 + STEP * meleeSpeedPt(m)) * lack(m);
 export const meleePush = m => strMelee(m) ? up('str') : 1;

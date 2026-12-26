@@ -78,6 +78,7 @@ func refresh() -> void:
 	t.size_flags_horizontal = SIZE_EXPAND_FILL
 	t.add_child(Ui.strong(Ui.label(Items.title(id), 17)))
 	t.add_child(Ui.text(about(bag, id), 12, Color("a8a090")))
+	if it.has("d"): t.add_child(Ui.label("耐久 " + Items.wear(id, it.d), 12, Ui.RED if Items.worn(id, it.d) else Ui.INK))
 	top.add_child(t)
 	side.add_child(top)
 	side.add_child(Ui.rule())
@@ -89,15 +90,16 @@ func refresh() -> void:
 	row.add_theme_constant_override("v_separation", 8)
 	side.add_child(row)
 	if Chore.label(id) != "": row.add_child(Ui.button(Chore.label(id), work.bind(chore.use.bind(id)), 15))
-	if bag.equipped(id):
+	if bag.in_use(it):
 		row.add_child(Ui.button("收起", act.bind(loot.unequip.bind(id)), 15))
 		if Items.gun(id): tune(row, id)
 	else:
-		if Items.gun(id) or Items.melee.has(id): row.add_child(Ui.button("裝備", act.bind(loot.equip.bind(id)), 15))
+		if Items.gun(id) or Items.melee.has(id): row.add_child(Ui.button("裝備", act.bind(loot.equip.bind(id, it)), 15))
 		if Items.gun(id): tune(row, id)
 		row.add_child(Ui.button("丟在地上", act.bind(loot.drop.bind(it)), 15))
 
 func tune(row: Control, id: String) -> void:   # 槍的保養與改裝
+	if Items.bow(id): return
 	if loot.bag.count("gunkit") > 0: row.add_child(Ui.button("保養", work.bind(chore.service.bind(id)), 15))
 	if not Items.wpn[id].get("slots", []).is_empty(): row.add_child(Ui.button("改裝", page.bind(id, ""), 15))
 
@@ -146,17 +148,19 @@ func act(cb: Callable) -> void:
 static func about(bag: Bag, id: String) -> String:   # 名字下面那幾行：類別、彈藥、狀態
 	if Items.gun(id):
 		var w: Dictionary = Items.wpn[id]
-		var c: Array = bag.cond.get(id, [100, 100])
+		var ammo := "%s %d / %d %s・備用 %d %s" % ["已裝" if Items.bow(id) else "槍內", bag.mags.get(id, 0), w.cap, w.get("unit", "發"), bag.count(w.ammo), w.get("unit", "發")]
+		if Items.bow(id): return "%s\n%s\n%s" % [Items.d.wcls[w.cls], ammo, "站著拉滿才射得出去" if w.has("draw") else "上好弦以後隨時可以射"]
+		var c := bag.state(id)
 		var more := ""
 		var on: Array = bag.mods.get(id, {}).values()
 		if not on.is_empty(): more += "\n改裝：" + "、".join(on.map(func(k): return Items.title(k)))
 		if bag.jam.has(id): more += "\n卡彈：" + Jam.kind[bag.jam[id].k].name if bag.jam[id].known else "\n卡彈（還沒檢查）"
 		if bag.heat.get(id, 0.0) > Jam.d.heatHot: more += "\n槍管過熱"
-		return "%s\n槍內 %d / %d 發・備用 %d 發\n%s・%s\n狀態 %d%%／最大 %d%%（%s）" % [Items.d.wcls[w.cls], bag.mags.get(id, 0), w.cap, bag.count(w.ammo), "%d 發點放" % w.burst if w.mode == "burst" else Items.MODE[w.mode], "逐發填彈" if w.reload == "single" else "更換彈匣", roundi(c[0]), roundi(c[1]), Jam.word(c[0])] + more
+		return "%s\n%s\n%s・%s\n狀態 %d%%／最大 %d%%（%s）" % [Items.d.wcls[w.cls], ammo, "%d 發點放" % w.burst if w.mode == "burst" else Items.MODE[w.mode], "逐發填彈" if w.reload == "single" else "更換彈匣", roundi(c[0]), roundi(c[1]), Jam.word(c[0])] + more
 	if Items.melee.has(id): return Items.d.wcls[Items.melee[id].cls]
 	if Items.defs[id].cat == "ammunition":
 		var who := Items.wpn.keys().filter(func(k): return Items.wpn[k].ammo == id).map(func(k): return Items.title(k))
-		return "%d 發・%s 使用" % [bag.count(id), "、".join(who)]
+		return "%d %s・%s 使用" % [bag.count(id), Items.wpn[Items.wpn.keys().filter(func(k): return Items.wpn[k].ammo == id)[0]].get("unit", "發"), "、".join(who)]
 	if Items.part.has(id): return "改裝零件（%s）・%d 個\n裝得上：%s" % [Items.d.slot[Items.part[id].slot], bag.count(id), "、".join(Items.part[id].guns.map(func(k): return Items.title(k)))]
 	var k: String = Items.d.iname.get(Items.d.icls.get(id, ""), "")
 	return "・".join([k, "%d 個" % bag.count(id)].filter(func(s): return s != ""))
