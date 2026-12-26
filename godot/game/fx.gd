@@ -4,6 +4,7 @@ extends Node3D
 # 會動的東西每張畫面合成兩塊網格一次畫完：flat 會被牆擋住、top 永遠看得到。
 const RED := Color("ff3948")
 const FAN := 16
+const ARROW := 60.0               # 箭每秒飛幾公尺
 const MARKS := 60                 # 每層樓最多留幾灘
 static var quads: Array[ArrayMesh] = []
 var mesh := ArrayMesh.new()
@@ -13,7 +14,7 @@ var fv := PackedVector3Array()
 var fc := PackedColorArray()
 var tv := PackedVector3Array()
 var tc := PackedColorArray()
-var shots: Array[Array] = []      # 彈道 [起點, 終點, 過了幾秒]
+var shots: Array[Array] = []      # 彈道 [起點, 終點, 過了幾秒, 箭多長（0＝子彈）]
 var cues: Array[Dictionary] = []  # 隔牆的聲音 {raw, a, t}
 var flash := 0.0
 var quake := 0.0
@@ -31,7 +32,7 @@ func _init() -> void:
 
 # ---------------- 一次性的效果（Battle、Arms 呼叫） ----------------
 func shake(v: float) -> void: quake = maxf(quake, v)
-func tracer(a: Vector2, b: Vector2) -> void: shots.append([a, b, 0.0])
+func tracer(a: Vector2, b: Vector2, fly := 0.0) -> void: shots.append([a, b, 0.0, fly])
 
 func muzzle(lv: Level, from: Vector2, v: Vector2) -> void:   # 貼牆開槍時火光不跑到牆後面
 	var o := 0.5
@@ -97,9 +98,15 @@ func tick(dt: float, lv: Level, me: Player, b: Battle, talk: bool) -> void:
 	tc.clear()
 	for i in range(shots.size() - 1, -1, -1):
 		var s := shots[i]
-		strip(false, s[0], s[1], 0.7, 0.06, Color(1.0, 0.847, 0.565, 1.0 - s[2] / 0.22))
+		var end := 0.22
+		if s[3] > 0.0:   # 箭、鋼珠：看得到它飛過去，到了停一下才不見
+			var l: float = s[0].distance_to(s[1])
+			var x := minf(l, s[2] * ARROW)
+			end = l / ARROW + 0.12
+			strip(false, s[0].move_toward(s[1], maxf(0.0, x - s[3])), s[0].move_toward(s[1], x), 0.75, 0.05, Color("b8a27a", 0.9))
+		else: strip(false, s[0], s[1], 0.7, 0.06, Color(1.0, 0.847, 0.565, 1.0 - s[2] / end))
 		s[2] += dt
-		if s[2] > 0.22: shots.remove_at(i)
+		if s[2] > end: shots.remove_at(i)
 	for f in lv.foes: if not f.dead: foe_marks(f, lv, me)
 	for i in range(cues.size() - 1, -1, -1):
 		cues[i].t += dt

@@ -63,7 +63,7 @@ func grant(s: Dictionary) -> String:
 	t += "\n\n你找到：" + "、".join(got.map(func(r): return Items.found_name(r.id) + (" ×%d" % r.n if r.n > 1 else ""))) + "。"
 	var lost := PackedStringArray()
 	for r in got:
-		var st := Bag.found_state() if Items.gun(r.id) else []
+		var st := Bag.found_state(r.id) if Items.gun(r.id) else []
 		var n := bag.add(r.id, r.n, r.mag)
 		if Items.gun(r.id) and n > 0: bag.set_gun(r.id, r.mag, st)
 		if n < r.n:
@@ -104,7 +104,7 @@ func no(text: String) -> bool:
 
 func take_ground(g: Dictionary) -> void:
 	var n := bag.add(g.id, g.n, g.mag)
-	if Items.gun(g.id) and n > 0: bag.set_gun(g.id, g.mag, g.st if g.st.size() == 5 else Bag.found_state())
+	if Items.gun(g.id) and n > 0: bag.set_gun(g.id, g.mag, g.st if g.st.size() == 5 else Bag.found_state(g.id))
 	if n < g.n: put(g.id, g.n - n, g.mag, g.st, g.at)
 	if n == 0:
 		no("背包放不下了。")

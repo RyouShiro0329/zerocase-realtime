@@ -113,11 +113,12 @@ func unequip(slot: String) -> void:
 static func found_wear(id: String) -> int: return roundi(Items.dur(id) * randf_range(0.4, 0.95))   # 搜到的近戰武器是舊的，跟槍一樣
 
 # ---------------- 槍的狀態：丟在地上、撿起來都跟著那把槍 ----------------
-static func found_state() -> Array:   # 撿到、搜到的槍（世界的骰子）：狀態 40～95%，最大狀態多 0～15%
-	var c := roundi(40.0 + randf() * 55.0)
-	return [c, mini(100, c + roundi(randf() * 15.0)), "", false, {}]
+static func top(id: String) -> int: return int(Items.wpn[id].get("top", 100))   # 最大狀態：鐵管霰彈槍只有 60
+static func found_state(id: String) -> Array:   # 撿到、搜到的槍（世界的骰子）：狀態 40～95%，最大狀態多 0～15%
+	var c := roundi((40.0 + randf() * 55.0) * top(id) / 100.0) if not Items.bow(id) else 100
+	return [c, mini(top(id), c + roundi(randf() * 15.0)), "", false, {}]
 
-func state(id: String) -> Array: return cond.get_or_add(id, [100.0, 100.0])   # [目前, 最大]，改它就是改那把槍
+func state(id: String) -> Array: return cond.get_or_add(id, [float(top(id)), float(top(id))])   # [目前, 最大]，改它就是改那把槍
 static func part_fits(p: String, id: String) -> bool: return Items.part.has(p) and Items.gun(id) and Items.part[p].slot in Items.wpn[id].get("slots", []) and id in Items.part[p].guns
 
 func gun_state(id: String) -> Array:

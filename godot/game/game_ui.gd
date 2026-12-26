@@ -116,7 +116,8 @@ func ammo(font: Font) -> void:   # 正下方：手上的武器、槍裡幾發、
 		if a.swap > 0.0: small += "　換槍中"
 		elif not a.fix.is_empty(): small += "　檢查中" if a.fix.k == "inspect" else "　排除中"
 		elif not a.jammed().is_empty(): warn[0] = "　卡彈"
-		elif a.rel > 0.0: small += "　裝填中"
+		elif a.rel > 0.0: small += "　%s中" % g.get("nock", "裝填")
+		elif g.has("draw") and a.on and a.t > 0.0: small += "　拉滿了" if a.t >= a.full(g) else "　拉開 %d%%" % int(a.tight(g) * 100.0)
 		elif a.bag.heat.get(id, 0.0) > Jam.d.heatHot: warn = ["　過熱", Ui.WARN]
 		elif a.cyc > 0.0 and g.has("cyc"): small += "　上膛" if g.mode == "pump" else "　拉槍機" if g.mode == "bolt" else ""
 	var w := 0.0

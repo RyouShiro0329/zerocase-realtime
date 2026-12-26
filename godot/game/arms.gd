@@ -2,6 +2,7 @@ class_name Arms
 extends RefCounted
 # 主角手上的東西：瞄準、開槍、換彈、換手、揮近戰（規則照 src/main.js 的射擊與近戰）。打中什麼、扣多少由 Battle 結算。
 # 瞄準進度 t（秒）和瞄準線寬度是同一件事：0＝腰射，full()＝合完（這一槍打中鎖定的目標必定爆頭），負的＝移動中比腰射還寬。
+# 弓弩（cls 是 bow）：搭箭、上弦的時候不能瞄準，射完一箭從頭來；弓和彈弓（draw）沒拉滿就放開＝慢慢放回去，箭不會射出去。
 # 卡彈（機率在 jam.gd）：卡住時「裝填」變成「檢查」→「排除」，可以邊走邊做。
 signal said(text: String, col: Color)
 signal acted                    # 開槍、揮擊：翻找到一半的事停下來
@@ -25,6 +26,7 @@ var rel := 0.0                  # 裝填了多久；0＝沒在裝
 var fix := {}                   # 正在檢查或排除卡彈 {k: "inspect"/"clear", t, dur}
 var punch_cd := 0.0
 var punch_t := 0.0
+var creak := false              # 這次拉弓的聲音播過了
 var last_off := 0.0             # 最近一槍偏了多少、有沒有爆頭（測試會讀）
 var last_head := false
 var roll := Jam.roll            # 測試可以換成固定的結果
@@ -102,8 +104,12 @@ func fire() -> void:   # 右搖桿放開。被抱住時還是可以開槍
 		if g.reload != "single" or mag() <= 0: return
 		rel = 0.0   # 一發一發裝的：隨時可以停下來打
 	if mag() <= 0:
-		say("沒子彈了，先裝填。" if bag.count(g.ammo) > 0 else "沒子彈了，背包裡也沒有這種彈藥。", Ui.WARN)
-		return Sfx.play("dryfire", 0.8)
+		var bow: bool = g.cls == "bow"
+		var what := Items.title(g.ammo) if bow else "子彈"
+		say("沒%s了，先%s。" % [what, g.get("nock", "裝填")] if bag.count(g.ammo) > 0 else "沒%s了，背包裡也沒有%s。" % [what, "" if bow else "這種彈藥"], Ui.WARN)
+		if not bow: Sfx.play("dryfire", 0.8)
+		return
+	if g.has("draw") and t < full(g): return say("還沒拉滿，慢慢放回去了。", Ui.MUTED)
 	burst = int(g.burst) if g.mode == "burst" else 1
 	burst_t = 0.0
 	shot_tgt = tgt
@@ -133,9 +139,9 @@ func shoot() -> void:
 	var done := t >= full(g)
 	last_off = randf_range(-1.0, 1.0) * spread(g)   # 子彈在兩條瞄準線之間平均分布
 	var v := dir.rotated(last_off)
-	Sfx.play(g.fire)
+	Sfx.play(g.fire, 1.0 if g.cls != "bow" else 0.5)
 	if g.has("shell"): Sfx.play(g.shell, 0.5, 0.25 + randf() * 0.2)
-	b.fx.muzzle(b.lv, me.at, v)
+	if not g.has("fly"): b.fx.muzzle(b.lv, me.at, v)
 	var ends := PackedVector2Array()
 	var hits := {}
 	var things := []   # [東西, 傷害]
@@ -155,7 +161,7 @@ func shoot() -> void:
 			var i := things.find_custom(func(x): return is_same(x[0], o))
 			if i < 0: things.append([o, dm])
 			else: things[i][1] += dm
-		b.fx.tracer(me.at + a * 0.4, h.at)
+		b.fx.tracer(me.at + a * 0.4, h.at, g.get("fly", 0.0))
 		ends.append(h.at)
 	b.share(["shot", id, me.at, v, ends])
 	for x: Array in things:
@@ -170,7 +176,7 @@ func shoot() -> void:
 		say("爆頭。%s%s。（-%d）" % [f.label, "直接倒下" if f.dead else "晃了一下", dm] if head else "命中%s。（-%d）" % [f.label, dm], Color("ffd0a0"))
 	b.noise(me.at, g.noise)
 	var kick := me.stats.recoil(g)   # 後座：瞄準線張開一段，鏡頭跟著震
-	t = maxf(widest(g), minf(t, full(g)) - Foe.d.rec.kick * kick / slope(g))
+	t = maxf(widest(g), minf(t, full(g) if g.cls != "bow" else 0.0) - Foe.d.rec.kick * kick / slope(g))   # 弓弩沒有後座，從頭瞄
 	b.fx.shake(minf(Foe.d.rec.shakeMax, Foe.d.rec.shake * kick))
 	if bad != "": return stuck(bad)   # 這發打出去了，但下一發卡住
 	if burst > 0: burst_t = g.bi
@@ -180,7 +186,7 @@ func shoot() -> void:
 
 # ---------------- 卡彈 ----------------
 func stuck(k: String) -> void:
-	var known: bool = me.stats.pt("int") >= Jam.d.skipInt   # 智力夠高：一看就知道卡在哪裡
+	var known: bool = me.stats.pt("int") >= Jam.d.skipInt or w().has("dud")   # 智力夠高，或只有一種可能：一看就知道卡在哪裡
 	bag.jam[bag.firearm] = {"k": k, "known": known}
 	burst = 0
 	rel = 0.0
@@ -195,7 +201,7 @@ func clear_jam() -> void:   # 先檢查、再排除
 	burst = 0
 	fix = {"k": "clear" if j.known else "inspect", "t": sec, "dur": sec}
 	Sfx.play(w().rl if j.known and big else "click", 0.7)
-	say("你低頭檢查槍膛……" if not j.known else "你拔掉彈匣，清空槍膛……" if big else "你用力拉了一下槍機……")
+	say("你低頭檢查槍膛……" if not j.known else w().said[1] if w().has("said") else "你拔掉彈匣，清空槍膛……" if big else "你用力拉了一下槍機……")
 
 func fixed() -> void:
 	var j := jammed()
@@ -220,9 +226,10 @@ func reload() -> void:
 	if bag.count(g.ammo) == 0: return say("背包裡沒有%s。" % Items.title(g.ammo), Ui.WARN)
 	rel = 0.001
 	burst = 0
-	if g.reload == "mag":
-		Sfx.play(g.rl, 0.9)
-		say("你換上新的彈匣。")
+	if g.has("rl"): Sfx.play(g.rl, 0.9 if g.cls != "bow" else 0.5)
+	if g.has("draw"): return   # 搭箭很快、每一箭都要，不用每次說
+	if g.has("said"): say(g.said[0])
+	elif g.reload == "mag": say("你換上新的彈匣。")
 	else: say("你一發一發把霰彈塞進管狀彈倉。" if g.mode == "pump" else "你一顆一顆把子彈壓進彈倉。")
 
 func reload_tick(dt: float) -> void:
@@ -239,7 +246,7 @@ func reload_tick(dt: float) -> void:
 	rel = 0.001
 	if mag() < int(g.cap) and bag.take(g.ammo, 1) > 0:
 		bag.mags[bag.firearm] = mag() + 1
-		Sfx.play(g.rlEach, 0.75)
+		if g.has("rlEach"): Sfx.play(g.rlEach, 0.75)
 	if mag() >= int(g.cap) or bag.count(g.ammo) == 0:
 		rel = 0.0
 		Sfx.play(g.rlEnd if g.has("rlEnd") else g.cyc, 0.7)
@@ -324,11 +331,15 @@ func tick(dt: float) -> void:
 	else:   # 移動時勻速張到最寬；站著瞄準勻速縮；沒在瞄準就退回腰射
 		var cap := full(g)
 		var lo := widest(g)
+		var free: bool = g.cls != "bow" or mag() > 0 and rel <= 0.0
 		if me.speed > 0.05: t = maxf(lo, minf(t, cap) - dt * (cap - lo) / Foe.d.aim.open)
-		elif on: t = minf(cap, t + dt / me.needs.slow())
+		elif on and free: t = minf(cap, t + dt / me.needs.slow())
 		elif t < 0.0: t = minf(0.0, t + dt)
 		elif burst <= 0: t = maxf(0.0, t - dt * cap / Foe.d.aim.drop)
 	if burst > 0:
 		burst_t -= dt
 		if burst_t <= 0.0: shoot()
+	if g.has("pull") and t > 0.0 and on and not creak: Sfx.play(g.pull, 0.4)
+	creak = t > 0.0 and (on or creak)
+	if g.has("draw") and mag() <= 0 and cyc <= 0.0 and rel <= 0.0 and bag.count(g.ammo) > 0 and not me.busy(): reload()   # 弓、彈弓射完自己搭下一發
 	if rel > 0.0: reload_tick(dt)

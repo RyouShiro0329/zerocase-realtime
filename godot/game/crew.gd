@@ -124,10 +124,12 @@ func play(m: Array) -> void:   # 別人的
 		"swing": Sfx.at(m[3], 0.8, m[4], 14.0)
 		"shot":
 			if not Items.gun(m[3]): return
-			Sfx.at(Items.wpn[m[3]].fire, 1.0, m[4], 40.0)
-			heard("shot", m[4], 40.0)
-			fx.muzzle(lv, m[4], m[5])
-			for e: Vector2 in m[6]: fx.tracer(m[4] + (m[4] as Vector2).direction_to(e) * 0.4, e)
+			var w: Dictionary = Items.wpn[m[3]]
+			var far := 40.0 if w.cls != "bow" else 10.0   # 弓弩很小聲
+			Sfx.at(w.fire, 1.0 if w.cls != "bow" else 0.5, m[4], far)
+			heard("shot", m[4], far)
+			if not w.has("fly"): fx.muzzle(lv, m[4], m[5])
+			for e: Vector2 in m[6]: fx.tracer(m[4] + (m[4] as Vector2).direction_to(e) * 0.4, e, w.get("fly", 0.0))
 
 # ---------------- 倒下、急救 ----------------
 func fell() -> void:   # 血量歸零：背包裡的東西全部掉在身邊，只能爬

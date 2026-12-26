@@ -34,7 +34,7 @@ func reload(w: Dictionary) -> float: return w.rt * quick("agi") * lack(w)
 func swap(sec: float, w: Dictionary) -> float: return sec * quick("agi") * lack(w)
 func cycle(w: Dictionary) -> float: return w.cycle * (quick("agi") if w.get("manual", false) else 1.0)   # 拉栓、泵動
 func recoil(w: Dictionary) -> float: return w.rec * lack(w) / up("str")
-func aim_time(w: Dictionary) -> float: return w.aimTime * quick("per")
+func aim_time(w: Dictionary) -> float: return w.aimTime * (quick("per") if not w.has("draw") else (quick("str") * lack(w) + quick("per")) / 2.0)   # 自己拉弦的弓：一半吃力量
 
 # ---------------- 身體、背包、醫療 ----------------
 func hp_max() -> int: return roundi(d.hp * up("con"))

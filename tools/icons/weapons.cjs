@@ -1,5 +1,5 @@
-// 平底鍋、開山刀、木矛的道具圖示：自己拍的 3D 模型（three.js，在無頭瀏覽器裡畫），64×64 透明背景，色調跟其他圖示（文字版搬來的）靠近。
-// 用法：node tools/icons/weapons.cjs   → assets/icons/pan.webp、machete.webp、woodSpear.webp
+// 平底鍋、開山刀、木矛、鐵管霰彈槍的道具圖示：自己拍的 3D 模型（three.js，在無頭瀏覽器裡畫），64×64 透明背景，色調跟其他圖示（文字版搬來的）靠近。
+// 用法：node tools/icons/weapons.cjs   → assets/icons/pan.webp、machete.webp、woodSpear.webp、pipeGun.webp
 const fs = require('fs'), path = require('path'), ROOT = path.resolve(__dirname, '../..'), { chromium } = require(path.join(ROOT, 'node_modules/playwright')), esbuild = require(path.join(ROOT, 'node_modules/esbuild'));
 const PAGE = `import * as THREE from 'three';
 const mat = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
@@ -24,11 +24,19 @@ const MAKE = {
     add(g, new THREE.CylinderGeometry(.024, .026, .95, 14), POLE, [-.1, 0, 0], [0, 0, -Math.PI / 2]);
     add(g, new THREE.CylinderGeometry(.003, .024, .2, 7), RAW, [.475, 0, 0], [0, 0, -Math.PI / 2]);
   },
+  pipeGun(g) {   // 槍口朝左，跟其他槍的圖示一樣
+    const R = [0, 0, Math.PI / 2], PIPE = mat(0xc4c2bc, .5, .25), TAPE = mat(0x3a3a3c, .8, 0);
+    add(g, new THREE.CylinderGeometry(.03, .03, .62, 24, 1, true), Object.assign(PIPE.clone(), { side: THREE.DoubleSide }), [-.3, .035, 0], R);
+    add(g, new THREE.CylinderGeometry(.022, .022, .6, 16), mat(0x0c0a09, 1, 0), [-.3, .035, 0], R);
+    add(g, new THREE.CylinderGeometry(.042, .042, .34, 24), PIPE, [.1, .035, 0], R); add(g, new THREE.CylinderGeometry(.052, .052, .06, 8), IRON, [.29, .035, 0], R); add(g, new THREE.CylinderGeometry(.05, .05, .035, 24), IRON, [-.07, .035, 0], R);
+    add(g, poly([[-.12, -.01], [.3, -.01], [.66, -.05], [.68, -.17], [.6, -.18], [.3, -.09], [.2, -.075], [.17, -.19], [.1, -.18], [.1, -.07], [-.12, -.06]], .05), DARKW, [0, 0, -.025]);
+    for (const x of [-.02, .22]) add(g, poly([[x, -.075], [x + .06, -.08], [x + .06, .085], [x, .085]], .1), TAPE, [0, 0, -.05]);
+  },
 };
 window.shot = (k, span) => {
   const N = 512, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(N, N, false); r.shadowMap.enabled = true;
   const s = new THREE.Scene(), g = new THREE.Group(); MAKE[k](g); s.add(g);
-  g.rotation.set(-.35, .3, Math.PI / 4, 'ZXY'); g.position.sub(new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()));
+  g.rotation.set(-.35, .3, k === 'pipeGun' ? -.12 : Math.PI / 4, 'ZXY'); g.position.sub(new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()));
   s.add(new THREE.HemisphereLight(0xfff0dc, 0x3a2a1c, 1.6)); const d = new THREE.DirectionalLight(0xffe2ba, 3.4); d.position.set(-1, 2, 2.2); d.castShadow = true; d.shadow.mapSize.set(1024, 1024); s.add(d);
   const h = span / 2, c = new THREE.OrthographicCamera(-h, h, h, -h, .1, 10); c.position.z = 3; r.render(s, c);
   const q = document.createElement('canvas'); q.width = q.height = N; const x = q.getContext('2d'); x.drawImage(r.domElement, 0, 0);
@@ -41,6 +49,6 @@ window.shot = (k, span) => {
 (async () => {
   const js = (await esbuild.build({ stdin: { contents: PAGE, resolveDir: ROOT }, bundle: true, format: 'iife', write: false })).outputFiles[0].text;
   const b = await chromium.launch(), pg = await b.newPage(); await pg.setContent('<html><body></body></html>'); await pg.addScriptTag({ content: js });
-  for (const [k, span] of [['pan', .94], ['machete', .94], ['woodSpear', .98]]) fs.writeFileSync(path.join(ROOT, 'assets/icons', k + '.webp'), Buffer.from((await pg.evaluate(([k, s]) => window.shot(k, s), [k, span])).split(',')[1], 'base64'));
+  for (const [k, span] of [['pan', .94], ['machete', .94], ['woodSpear', .98], ['pipeGun', 1.34]]) fs.writeFileSync(path.join(ROOT, 'assets/icons', k + '.webp'), Buffer.from((await pg.evaluate(([k, s]) => window.shot(k, s), [k, span])).split(',')[1], 'base64'));
   await b.close();
 })();

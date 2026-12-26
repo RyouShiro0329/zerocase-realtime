@@ -84,6 +84,7 @@ func take(a: Array) -> void:
 	if Items.gun(a[1]):
 		g.firearm = a[1]
 		g.hand = "gun"
+		g.mags[a[1]] = 0 if f & LOAD > 0 else 1   # 只給 rig.gd 看：弦上有沒有箭
 	else:
 		g.melee = a[1]
 		g.hand = "melee"
@@ -102,6 +103,7 @@ func follow(dt: float, lv: Level) -> void:   # 兩包之間照原本的方向繼
 	net_t += dt
 	up_t = maxf(0.0, up_t - dt)
 	arms.punch_t = maxf(0.0, arms.punch_t - dt)
+	arms.t = arms.t + dt if arms.on and arms.rel <= 0.0 else 0.0   # 拉弓拉了多少：只用來擺動作
 	vit.hurt_t = maxf(0.0, vit.hurt_t - dt)
 	visible = not out
 	if net_at == Vector2.INF: return
