@@ -501,7 +501,7 @@ func bows() -> void:   # 弓弩、鐵管霰彈槍（T-037）
 	ok("十字弓：不用拉滿就能射，射完要自己上弦，上弦時不能瞄準", empty and busy and a.mag() == 1 and a.bag.count("crossBolt") == 4, [empty, busy, a.mag(), a.bag.count("crossBolt")])
 	var bag := Bag.new()
 	bag.unpack(JSON.parse_string(JSON.stringify(a.bag.pack())))
-	ok("存檔：弓弩裝了幾發、拿在手上，讀回來一樣", bag.firearm == "crossbow" and bag.hand == "gun" and bag.mags.crossbow == 1 and bag.count("crossBolt") == 4, bag.pack())
+	ok("存檔：弓弩裝了幾發、拿在手上，讀回來一樣", bag.firearm == "crossbow" and bag.hand == "gun" and bag.mags.get("crossbow", 0) == 1 and bag.count("crossBolt") == 4, bag.pack())
 	fresh("hotel_2f")
 	give("pipeGun", 1)
 	a = me.arms

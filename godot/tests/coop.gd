@@ -256,6 +256,7 @@ func gun() -> void:   # 兩個人輪流開槍、揮擊、開門，另一個人�
 	else:
 		await sec(func(): return m.arms.bag.firearm == "pvcBow" and m.arms.t > 0.0, 15, "看得到%s拿著弓在拉" % names[1])
 		await sec(func(): return g.fx.shots.any(func(x): return x[3] > 0.0) and g.fx.flash <= 0.0, 15, "看得到他射的箭，沒有槍口火光")
+		await sec(func(): return m.arms.mag() == 0 and m.arms.rel <= 0.0, 5, "他沒箭了：弓上不會還搭著一支")
 	await sec(func(): return g.lv.ground.any(func(q): return q.id == "kitchenKnife" and q.mag == 7), 10, "丟在地上的菜刀，兩邊看到的耐久一樣")
 	var way := path(g.lv, g.lv.spawn, stair("hotel_2f"))   # 往樓梯路上的第一扇門
 	var o: Dictionary = {}

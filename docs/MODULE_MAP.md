@@ -57,3 +57,5 @@
 | `tools/trial/hotel.cjs` | 試玩工具設定：旅館 3 樓重做、打破門窗（給武器、移到各個地點、放一隻感染者） | — |
 | `tools/trial/hotel2.cjs` | 試玩工具設定：旅館 2 樓重做、打不破的門（移到各個房間、給武器、放一隻感染者） | — |
 | `tools/trial/maggie.cjs` | 試玩工具設定：看麥琪的模型（中午／晚上、去街區、鏡頭拉近） | — |
+| `tools/trial/melee.cjs` | 試玩工具設定：近戰傷害（T-037） | — |
+| `tools/icons/weapons.cjs` | 用自己的模型拍武器圖示（平底鍋、開山刀、木矛、鐵管霰彈槍） | — |
