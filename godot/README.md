@@ -8,8 +8,9 @@
 | `game/game.gd` | 遊戲主場景：每張畫面的流程、互動、換樓層 |
 | `game/level.gd` | 一層樓：模型、門窗、碰撞、視線（規則照舊版 `main.js`、`world.js`） |
 | `game/fog.gd`、`view.gd`、`mats.gd` | 迷霧；子視窗、鏡頭、燈、後製；共用材質 |
-| `game/player.gd`、`vitals.gd`、`arms.gd` | 麥琪的移動與體力；生命、流血、感染、重傷、用藥、被抱住、死亡；手上的武器（瞄準、開槍、裝填、近戰） |
+| `game/player.gd`、`vitals.gd`、`arms.gd` | 麥琪的移動與體力；生命、流血、感染、重傷、用藥、被抱住、死亡；手上的武器（瞄準、開槍、裝填、近戰、投擲） |
 | `game/foe.gd`、`battle.gd` | 感染者（看、聽、追、咬、撲抱、嘶吼、撞門）；打鬥結算：誰打中誰、扣多少、門窗破了沒、聲音傳多遠都集中在 `battle.gd`；連線時會不一樣的地方都是它的小函式，由 `host.gd`、`guest.gd` 覆寫 |
+| `game/blaze.gd` | 燃燒瓶燒出來的火：在哪裡、怎麼蔓延、長什麼樣子；燒到誰由 `battle.gd` 算 |
 | `game/fx.gd`、`rig.gd` | 彈道、火光、血跡、血條、瞄準線、感知箭頭；骨架與動作（麥琪和感染者共用） |
 | `game/needs.gd`、`jam.gd` | 時鐘、天色、疲勞、口渴、飢餓、睡覺；卡彈與過熱的機率。數值在 `pack/life.res`（轉檔時讀舊版 `src/fatigue.js`、`food.js`、`rest.js`、`jam.js`，不另外抄） |
 | `game/chore.gd`、`camp.gd` | 要停下來做幾秒的事（吃喝、用藥、裝水、生火、煮食、保養、改裝）；營火的模型與火光 |

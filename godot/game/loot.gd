@@ -57,7 +57,7 @@ func grant(s: Dictionary) -> String:
 		me.noisy.emit(float(s.ob.noise))
 	var got: Array[Dictionary] = []
 	for r: Dictionary in s.ob.get("rewards", []):
-		if not Items.has(r.kind) or ((Items.gun(r.kind) or Items.melee.has(r.kind)) and bag.count(r.kind) > 0): continue
+		if not Items.has(r.kind) or Items.gun(r.kind) and bag.count(r.kind) > 0: continue   # 一種槍只帶一把；近戰武器會壞，同一種照樣給
 		got.append({"id": r.kind, "n": int(r.get("quantity", 1)), "mag": Bag.found_wear(r.kind) if Items.melee.has(r.kind) else int(r.get("mag", 0))})
 	if got.is_empty(): return t if t != "" else "裡面沒有能用的東西。"
 	t += "\n\n你找到：" + "、".join(got.map(func(r): return Items.found_name(r.id) + (" ×%d" % r.n if r.n > 1 else ""))) + "。"
@@ -148,12 +148,13 @@ func index(it: Dictionary) -> int:   # 同一格（不是內容一樣的另一�
 func equip(id: String, it := {}) -> void:
 	if not bag.equip(id, it): return
 	if Items.gun(id): me.arms.drawn(0.6)
+	elif Items.toss.has(id): me.arms.drawn(0.4)
 	else: me.arms.swap = 0.6 * me.needs.slow()
 	Sfx.play("equip", 0.8)
-	said.emit("你換上%s。" % Items.title(id), Ui.INK)
+	said.emit("你%s%s。" % ["拿起" if Items.toss.has(id) else "換上", Items.title(id)], Ui.INK)
 
 func unequip(id: String) -> void:
-	bag.unequip("gun" if Items.gun(id) else "melee")
+	bag.unequip("gun" if Items.gun(id) else "throw" if Items.toss.has(id) else "melee")
 	me.arms.swap = 0.3
 	Sfx.play("equip", 0.5)
 	said.emit("你把%s收起來。" % Items.title(id), Ui.INK)
@@ -168,4 +169,5 @@ func broke() -> void:   # 手上的近戰武器壞了：剩下的東西收進背
 		var n := bag.add(a[0], a[1], d)
 		if n < a[1]: put(a[0], int(a[1]) - n, d)
 	Sfx.play("crack", 0.7)
-	said.emit("%s壞了，剩下%s。你只能用拳頭了。" % [Items.title(it.id), "、".join(left.map(func(a): return Items.amount(a[0], a[1])))], Ui.RED)
+	var spare := bag.items.any(func(x): return Items.melee.has(x.id))
+	said.emit("%s壞了，剩下%s。%s" % [Items.title(it.id), "、".join(left.map(func(a): return Items.amount(a[0], a[1]))), "你先用拳頭撐著，背包裡還有別把。" if spare else "你只能用拳頭了。"], Ui.RED)

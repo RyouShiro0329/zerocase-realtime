@@ -258,6 +258,7 @@ func gun() -> void:   # 兩個人輪流開槍、揮擊、開門，另一個人�
 		await sec(func(): return g.fx.shots.any(func(x): return x[3] > 0.0) and g.fx.flash <= 0.0, 15, "看得到他射的箭，沒有槍口火光")
 		await sec(func(): return m.arms.mag() == 0 and m.arms.rel <= 0.0, 5, "他沒箭了：弓上不會還搭著一支")
 	await sec(func(): return g.lv.ground.any(func(q): return q.id == "kitchenKnife" and q.mag == 7), 10, "丟在地上的菜刀，兩邊看到的耐久一樣")
+	await lobbing(m)
 	var way := path(g.lv, g.lv.spawn, stair("hotel_2f"))   # 往樓梯路上的第一扇門
 	var o: Dictionary = {}
 	var k := 0
@@ -270,6 +271,32 @@ func gun() -> void:   # 兩個人輪流開槍、揮擊、開門，另一個人�
 		if not o.open: await use("打開" + o.name)
 	await sec(func(): return o.open, 30, "隊友推開%s，兩邊都開了" % o.name)
 	same(await meet("opened"), "開門以後")
+
+func lobbing(m: Mate) -> void:   # 隊友丟石頭、燃燒瓶：另一個人看得到，落地由房主算
+	await meet("lob")
+	var f: Foe = g.lv.foes.filter(func(x): return not x.dead)[0]
+	if who == 0:
+		f.at = g.lv.collide(m.at + Vector2(-3, 0), Foe.RADIUS)
+		f.path.clear()
+		f.state = "idle"
+		f.stag = 999.0
+		f.hp = 1
+	for id: String in ["stone", "molotov"]:
+		await meet("lob_" + id)
+		if who == 1:
+			g.loot.bag.add(id)
+			g.loot.equip(id)
+			await hold(1.0)
+			var v: Vector2 = Vector2.UP if id == "stone" else f.at - g.me.at
+			g.me.dir = v.normalized()
+			g.shoot_or_not(v.normalized() * 0.5, true)
+		else:
+			await sec(func(): return m.arms.bag.held() == id, 8, "看得到%s手上拿著%s" % [names[1], Items.title(id)])
+			await sec(func(): return not g.fx.lobs.is_empty(), 8, "看得到丟出去的%s在飛" % Items.title(id))
+		if id == "stone": await sec(func(): return g.lv.ground.any(func(q): return q.id == "stone"), 8, "石頭掉在地上，兩邊都看得到")
+	await sec(func(): return g.lv.blazes.size() == 1, 8, "燃燒瓶燒起來，兩邊都看得到火")
+	await sec(func(): return f.dead, 8, "被火燒到的感染者倒下，兩邊一樣")
+	await sec(func(): return g.lv.blazes.is_empty(), 12, "火熄了")
 
 func fall() -> void:   # 隊友倒下時房主走了：他死亡、只能看；房主也倒下就結束
 	await meet("start")
@@ -605,8 +632,15 @@ func back() -> void:   # 房主離開、讀檔再開：麥琪先來，阿倫沒�
 	await sec(func(): return g.team.mates.size() == 2, 5, "已經出發了，他還是進得來")
 	same(await meet("late2"), "後來才進來的人")
 	await sec(func(): return net.roster.size() == 2, 20, "他離開")
+	if who == 0:   # 他還在載入時地上有一堆火（燒久一點，機器慢也等得到）
+		for i in 200:
+			var p: Vector2 = g.me.at + Vector2.from_angle(i * 2.4) * (2.5 + i * 0.02)
+			if not g.lv.roomy(p) or g.lv.foes.any(func(f): return f.at.distance_to(p) < 2.5) or ([g.me] + g.battle.others()).any(func(q): return q.at.distance_to(p) < 2.0): continue
+			g.lv.blaze_put(p, -90.0)
+			break
 	await sec(func(): return g.team.mates.size() == 2 and mate(2) != null and (who > 0 or mate(2).here), 60, "他用原本的手機再進來")
 	same(await meet("late3"), "他回來以後")
+	g.lv.douse()
 	var was := mate(2).id
 	await sec(func(): return mate(2) != null and mate(2).id != was and (who > 0 or mate(2).here), 60, "他的 App 被關掉，用原本的手機再進來")
 	ok("原本那個位子收掉了，沒有多出一個人：%s" % str(net.roster.map(func(r): return r.name)), net.roster.size() == 3 and g.team.mates.size() == 2)
@@ -628,7 +662,11 @@ func late(at: Vector2, had: int) -> void:   # 阿倫：第一次用別的手機�
 	Save.id = id
 	await join_room("code2")
 	await enter()
+	ok("火還在燒時才進來：看得到地上的火", g.lv.blazes.size() == 1 and g.lv.blazes[0].t < 0.0)
+	g.use_floor(g.lv.id, g.me.at)   # 載入時最後畫過的就是這一層（一樓）：進來時已經在這一層
+	ok("房主在一樓時才進來：火也不會被清掉", g.lv.blazes.size() == 1)
 	await meet("late3")
+	g.lv.douse()
 	net.free()   # App 被系統關掉：沒有機會說再見
 	Net.now = null
 	change_scene_to_file("res://game/menu.tscn")

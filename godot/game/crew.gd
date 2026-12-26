@@ -122,6 +122,10 @@ func play(m: Array) -> void:   # 別人的
 	match m[2]:
 		"mark": fx.mark(lv, m[3], m[4])
 		"swing": Sfx.at(m[3], 0.8, m[4], 14.0)
+		"lob":
+			if not Items.toss.has(m[3]): return
+			Sfx.at("whoosh", 0.7, m[4], 14.0)
+			fx.lob(m[3], m[4], m[5])
 		"shot":
 			if not Items.gun(m[3]): return
 			var w: Dictionary = Items.wpn[m[3]]
@@ -140,6 +144,7 @@ func fell() -> void:   # 血量歸零：背包裡的東西全部掉在身邊，�
 	var b := me.arms.bag
 	b.unequip("gun")
 	b.unequip("melee")
+	b.unequip("throw")
 	while not b.items.is_empty(): g.loot.drop(b.items[0], true)
 	for m: Dictionary in [b.mags, b.cond, b.jam, b.heat, b.mods]: m.clear()
 	me.vit.bleeding = false

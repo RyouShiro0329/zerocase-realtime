@@ -140,6 +140,7 @@ func handle(from: String, m: Array) -> void:
 			skip = from
 			damage(f, m[3], m[4], m[5], m[6], m[7])
 			skip = ""
+		"lob": if Items.toss.has(m[2]): launch(m[2], m[3], m[4], who)
 		"free":   # 他掙脫了
 			var f := who.vit.grab_by
 			who.vit.grab = 0.0
@@ -248,6 +249,7 @@ func wiped() -> void:
 	super()
 
 func part(m: Mate) -> void:
+	for q in lobs: if q.by == m: q.by = me
 	for f in lv.foes: if f.who == m: f.who = null
 
 # ---------------- 每張畫面 ----------------

@@ -105,19 +105,20 @@ func crew(font: Font) -> void:   # 目標下面：隊友的頭像、名字、生
 func ammo(font: Font) -> void:   # 正下方：手上的武器、槍裡幾發、背包幾發、正在做什麼
 	var a := me.arms
 	var g := a.w()
-	var id: String = a.bag.firearm if not g.is_empty() else a.bag.melee
+	var id := a.bag.held()
 	var icon := Items.icon(id) if Items.has(id) else null
-	var top := Items.title(id) if not g.is_empty() else "近戰"
+	var top := Items.title(id) if not g.is_empty() else "投擲" if a.bag.hand == "throw" else "近戰"
 	var big := str(a.mag()) if not g.is_empty() else Items.title(id) if Items.has(id) else str(Items.d.fists)
 	var small := ""
 	var warn := ["", Ui.RED]
+	if a.bag.hand == "throw": small = " ×%d" % a.bag.count(id)
 	if not g.is_empty():
 		small = " / %d" % a.bag.count(g.ammo)
 		if a.swap > 0.0: small += "　換槍中"
 		elif not a.fix.is_empty(): small += "　檢查中" if a.fix.k == "inspect" else "　排除中"
 		elif not a.jammed().is_empty(): warn[0] = "　卡彈"
 		elif a.rel > 0.0: small += "　%s中" % g.get("nock", "裝填")
-		elif g.has("draw") and a.on and a.t > 0.0: small += "　拉滿了" if a.t >= a.full(g) else "　拉開 %d%%" % int(a.tight(g) * 100.0)
+		elif g.has("draw") and a.on and a.pull > 0.0: small += "　拉滿了" if a.pull >= a.full(g) else "　拉開 %d%%" % int(a.taut(g) * 100.0)
 		elif a.bag.heat.get(id, 0.0) > Jam.d.heatHot: warn = ["　過熱", Ui.WARN]
 		elif a.cyc > 0.0 and g.has("cyc"): small += "　上膛" if g.mode == "pump" else "　拉槍機" if g.mode == "bolt" else ""
 	var w := 0.0

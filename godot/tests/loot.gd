@@ -93,6 +93,10 @@ func search_all(lvs: Dictionary) -> void:
 	var c: Array = l.bag.cond[guns[0][0]]
 	ok("搜索：搜到的槍是舊的（狀態 40～95%，最大不低於目前）", c[0] >= 40 and c[0] <= 95 and c[1] >= c[0] and c[1] <= 100, c)
 	l.me.free()
+	l = maker(lvs["hotel_3f"])   # 主人 2026-12-26（D-018）
+	for i in 2: l.grant({"text": "", "ob": {"rewards": [{"kind": "crowbar"}, {"kind": "pistol", "mag": 5}]}})
+	ok("搜索：身上已經有同一種近戰武器照樣拿得到，槍還是一種只帶一把", l.bag.count("crowbar") == 2 and l.bag.count("pistol") == 1, l.bag.pack())
+	l.me.free()
 
 func hands(lv: Level) -> void:
 	for g in lv.ground.duplicate(): lv.ground_remove(g.gid)

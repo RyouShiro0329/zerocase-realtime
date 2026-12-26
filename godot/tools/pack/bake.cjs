@@ -54,6 +54,14 @@ const SHAFTS = {   // 弦（1 公尺長，照兩點的距離拉長）、箭、�
   arrow: { parts: [['c', .006, .7, 0, 0, .35, 0x9a7a4e], ['c', .009, .04, 0, 0, .71, 0x9a9aa0], ['b', .04, .004, .09, 0, 0, .08, 0x8a3a2a], ['b', .004, .04, .09, 0, 0, .08, 0xc8c0ac]] },
   crossBolt: { parts: [['c', .008, .36, 0, 0, .18, 0x4a4038], ['c', .011, .04, 0, 0, .37, 0x9a9aa0], ['b', .04, .004, .07, 0, .002, .05, 0x8a3a2a]] },
 };
+// T-037 第 3 批的投擲物：原點在手握的地方，+z 是上面（瓶口）
+const BROWN = 0x3e2410, LABEL = 0x9c8a62, FLASK = [['c', .036, .15, 0, 0, 0, BROWN], ['c', .0368, .07, 0, 0, -.012, LABEL], ['c', .027, .022, 0, 0, .085, BROWN], ['c', .014, .07, 0, 0, .128, BROWN]];
+const TOSS = {
+  stone: { parts: [['b', .078, .06, .084, 0, 0, 0, 0x6a665e], ['b', .06, .074, .06, .006, 0, .006, 0x59554e, .5], ['b', .086, .044, .056, -.004, .004, -.004, 0x615d55, -.4]] },
+  tin: { parts: [['c', .037, .1, 0, 0, 0, 0x85857f], ['c', .0378, .062, 0, 0, 0, 0x6e2c22], ['c', .039, .006, 0, 0, .049, 0xa2a29c], ['c', .039, .006, 0, 0, -.049, 0xa2a29c], ['c', .031, .003, 0, 0, .0515, DARK]] },
+  glassBottle: { parts: [...FLASK, ['c', .017, .012, 0, 0, .158, BROWN]] },
+  molotov: { parts: [...FLASK, ['b', .026, .026, .04, 0, 0, .172, 0xb0a282], ['b', .022, .012, .07, 0, -.024, .16, 0x9c8e70, .5]] },
+};
 const inputs = ['src/main.js', 'src/gear.js', 'src/stats.js', 'src/jam.js', 'src/gamedata.json', 'src/sounds.json', 'src/world.js', 'src/glint.js', 'src/enemies.js', 'src/body.js', 'src/sense.js', 'src/fatigue.js', 'src/food.js', 'src/rest.js', 'src/xp.js', 'src/build.js', 'src/charui.js', 'data/furn.json', 'data/floors.json', 'data/face.json', 'docs/CREDITS.md', 'assets/models/mh-maggie.json', 'assets/models/mh-male_a.json', 'assets/models/mh-female_b.json', 'assets/models/mh-male_b.json', 'assets/models/quaternius-ual-anims.glb', 'package.json', ...Object.keys(COPY), ...['entry.js', 'bake.cjs', 'import.gd'].map(f => 'godot/tools/pack/' + f)];
 const h = crypto.createHash('sha256'); for (const f of inputs) h.update(f).update(fs.readFileSync(P(f)));
 const stamp = h.digest('hex').slice(0, 16), SF = path.join(OUT, 'stamp.txt');
@@ -75,7 +83,7 @@ if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF
   const foes = await pg.evaluate(() => window.bakeFoes()); foes.bash = eval('(' + cut('src/enemies.js', 'BASH') + ')').infected; foes.door = eval('(' + cut('src/enemies.js', 'DOOR_HP') + ')'); foes.tough = eval('(' + cut('src/enemies.js', 'TOUGH') + ')');
   foes.guns = Object.fromEntries(Object.entries({ ...GUNS, ...RANGED }).map(([k, g]) => [k, { fore: g.fore, short: !!g.short, ...(g.cord && { cord: g.cord, back: g.back, shaft: g.shaft }) }])); foes.hold = eval('(' + cut('src/body.js', 'HOLD') + ')'); fs.writeFileSync(path.join(RAW, 'foes.json'), JSON.stringify(foes));
   for (const [k, f] of [['life', 'bakeLife'], ['grow', 'bakeGrow']]) fs.writeFileSync(path.join(RAW, k + '.json'), JSON.stringify(await pg.evaluate(n => window[n](), f)));
-  fs.writeFileSync(path.join(RAW, 'held.json'), JSON.stringify(await pg.evaluate(d => window.bakeHeld(d), { ...GUNS, ...BLADES, ...RANGED, ...SHAFTS })));
+  fs.writeFileSync(path.join(RAW, 'held.json'), JSON.stringify(await pg.evaluate(d => window.bakeHeld(d), { ...GUNS, ...BLADES, ...RANGED, ...SHAFTS, ...TOSS })));
   // 「製作與授權」頁：內容直接取自 docs/CREDITS.md（和網頁版 tools/build.cjs 一樣）
   fs.writeFileSync(path.join(RAW, 'credits.json'), JSON.stringify({ lines: fs.readFileSync(P('docs/CREDITS.md'), 'utf8').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const h = l.match(/^#+\s*(.*)$/); return [!!h, (h ? h[1] : l.replace(/^-\s*/, '')).replace(/[`*]/g, '').replace(/<(https?:[^>]+)>/g, '$1')]; }) }));
   fs.writeFileSync(path.join(OUT, 'marks.png'), Buffer.from((await pg.evaluate(() => window.bakeMarks())).split(',')[1], 'base64'));
