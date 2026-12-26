@@ -86,6 +86,16 @@ func settings(g: Node) -> void:
 	ok("音效關得掉", AudioServer.is_bus_mute(0) and not Opts.on("sound"))
 	await tap_at(g.set_ui.grid.get_child(0), "關")
 	ok("音效開得回來", not AudioServer.is_bus_mute(0))
+	var loud := AudioServer.get_bus_volume_db(0)
+	for i in 5: await tap_at(g.set_ui.grid.get_child(2), "−")
+	Opts.d = {}   # 重開遊戲：從手機裡的檔案讀回來
+	Opts.apply()
+	var half := AudioServer.get_bus_volume_db(0)
+	ok("音量按「−」變小聲、寫著幾 %%，重開還記得（%d%%、小 %.0f 分貝）" % [Opts.all().vol, loud - half], Opts.all().vol == 50 and find_text(g.set_ui.grid.get_child(2), "50%") and absf(loud - half - 10.0) < 0.5)
+	for i in 5: await tap_at(g.set_ui.grid.get_child(2), "−")
+	ok("音量最小 10%：不會調到沒聲音", Opts.all().vol == 10 and find_btn(g.set_ui.grid.get_child(2), "−").disabled)
+	for i in 10: await tap_at(g.set_ui.grid.get_child(2), "＋")
+	ok("音量按「＋」調得回 100%，不會再往上", Opts.all().vol == 100 and is_equal_approx(AudioServer.get_bus_volume_db(0), loud) and find_btn(g.set_ui.grid.get_child(2), "＋").disabled)
 	var was: Vector2i = g.view.vp.size
 	await tap_at(g.set_ui.grid.get_child(1), "高")
 	ok("畫質調低：3D 畫面的像素變少（%s → %s）" % [was, g.view.vp.size], g.view.vp.size.y < was.y)

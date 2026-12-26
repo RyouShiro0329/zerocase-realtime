@@ -53,6 +53,7 @@ func refresh() -> void:
 		c.queue_free()
 	row("音效", "sound", "開", "關", "所有聲音，包含雨聲。")
 	row("畫質", "fine", "高", "低", "畫面卡的時候改成低，像素會變粗。")
+	volume()
 	row("張數", "fps", "開", "關", "左下角顯示每秒幾張。")
 	add("授權", Ui.button("製作與授權", func(): credits(true), 14), "用到的字型、模型、音效的作者與授權。")
 	if in_game: add("離開", Ui.button(leave[0], quit.emit, 14), leave[1])
@@ -67,7 +68,27 @@ func row(name_text: String, k: String, yes: String, no: String, tip: String) -> 
 	Ui.lit(b, on)
 	add(name_text, b, tip)
 
-func add(name_text: String, b: Button, tip: String) -> void:
+func volume() -> void:   # 音量：－、＋，中間寫幾 %。音效關掉時不能按
+	var n: int = Opts.all().vol
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	var mid := VBoxContainer.new()
+	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.add_theme_constant_override("separation", 4)
+	var l := Ui.strong(Ui.label("%d%%" % n, 14, Ui.INK if Opts.on("sound") else Ui.MUTED))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for c: Control in [l, Ui.Bar.new(n / 100.0, Ui.GOLD if Opts.on("sound") else Ui.MUTED, 56)]: mid.add_child(c)
+	for d: int in [-Opts.STEP, Opts.STEP]:
+		var b := Ui.button("−" if d < 0 else "＋", func():
+			Opts.put("vol", n + d)
+			refresh(), 17)
+		b.custom_minimum_size = Vector2(46, 38)
+		b.disabled = not Opts.on("sound") or n + d < Opts.STEP or n + d > 100
+		h.add_child(b)
+		if d < 0: h.add_child(mid)
+	add("音量", h, "所有聲音一起變大、變小。" if Opts.on("sound") else "音效打開才能調。")
+
+func add(name_text: String, b: Control, tip: String) -> void:
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 9)
