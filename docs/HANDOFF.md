@@ -2,7 +2,7 @@
 
 ## 1. 目前版本
 - 網址 https://ryoushiro0329.github.io/zerocase-realtime/ ，畫面上的版本號是「v版本・Build 號・commit 前 7 碼」（版本與 Build 在 `src/version.json`，升版用 `node tools/release.cjs`，RULES 第三節）；最後那 7 碼＝main 最新的合併 commit，發布完會自動核對（RULES 第六節第 6 步），也可以看第二頁標題列或開背包核對。
-- 寫這份時 main 最新合併的是 PR #51（v0.8.0，決定搬到 Godot 的文件）。原型期流程見 RULES 第一、六節。更早的經過看 `更新說明.txt`。
+- 寫這份時 main 最新合併的是 PR #52（v0.9.0，旅館 1 樓新家具、Godot 版旅館三層）。原型期流程見 RULES 第一、六節。更早的經過看 `更新說明.txt`。
 - **Godot 版**（安卓 APK，目前只有旅館 3、2、1 樓）：下載與更新都在 https://ryoushiro0329.github.io/zerocase-play/ ，網站的 `app/version.txt` 是最新內容包的 commit 與版本代碼，遊戲的更新頁也看得到。它和網頁版的版本號分開算。
 
 ## 2. 進行中的 PR
@@ -41,12 +41,11 @@
 - **T-038**：合成（主人 2026-12-15 定的方向，`docs/DESIGN.md` 同一節）：背包裡隨時能用的三格合成（配方照現實邏輯，像 Project Zomboid）；複雜、高級的要用藏身處的工作臺（例如製作彈藥，接 D-005；藏身處的設備要出去找、帶回去才能用）。還沒定：配方怎麼知道（清單、說明書或自己試）、工具佔不佔三格、鐵管霰彈槍放哪一邊、第一批配方（草稿：木矛、長矛、釘棒、燃燒瓶、繃帶、夾板、單兵急救包 D-014）。
 - **T-039**：關鍵道具（鑰匙、門卡、劇情文件）：不佔背包格子、連線全隊共用（主人 2026-12-15）。等 T-013 做鎖著的客房時放第一把鑰匙。
 - **T-040**：從戰術版搬來的道具說明還寫「行動值、回合」（繃帶、止痛藥、夾板、抗生素、急救敷料包等），改成即時版的寫法；鐵撬的說明寫「能撬開卡住的門」但撬門還沒做（T-013）。主人 2026-12-15：到時候也要改掉，先處理武器。
-- **T-041（旅館三層已搬完，進行中）**：即時版搬到 Godot 4.8。計畫 `docs/proposals/PLAN_godot_migration.md`（照 5.0 節做），程式與指令看 `godot/README.md`，連線看 `docs/proposals/PROPOSAL_godot_net.md`。
+- **T-041（旅館三層已搬完，進行中）**：即時版搬到 Godot 4.8。計畫 `docs/proposals/PLAN_godot_migration.md`（照 5.0 節做），規則看 `docs/RULES.md` 第十節，程式與指令看 `godot/README.md`，連線看 `docs/proposals/PROPOSAL_godot_net.md`。
   - **已做**：旅館 3、2、1 樓從 312 玩到 1 樓西側門；搜索、背包、存檔、戰鬥、時間與疲勞、飢渴、休息、卡彈與改裝、建立倖存者與升級、2～4 人連線、一起過夜、連線存檔、頭像、床位上限。
   - **還沒搬**：街區、地下室、頂樓；一般感染者以外的敵人；帳號與雲端存檔；Windows 版與網頁版；GitHub 自動打包；正式站換成 Godot 版。下一段做什麼由主人決定，開工前先列完成標準。
   - **暫時的做法**：連線時每人開局多帶一份單兵急救包，合成（T-038）做好就拿掉（`godot/game/crew.gd` 的 `kit`）。
   - **新開工作階段**：選雲端環境「零號病例（即時版）」，設定腳本會自動裝好 Godot、匯出範本、安卓工具（紀錄在 `/opt/zc-setup.log`）。要發布時另外用 Google Drive 連接器從主人的雲端硬碟取回 `zerocase-release-keystore.tar.gz`、`zerocase-pack-signing-key.tar.gz`，解到 `/opt/zc-keys/`（找不到就停，不准另外產生）；成品倉庫 `zerocase-play` 用 `add_repo` 接上，clone 到 `/home/user/zerocase-play`。
-- **T-042**：規則文件（`AGENTS.md`、`docs/RULES.md`）加 Godot 必要的章節：測試、建置、發布、什麼時候要重裝 APK。主人 2026-12-18：保持精簡、單獨一個 PR，先貼內容給主人看。
 - **T-025**：輕量防弱化檢查（健康檢查 R3，主人 2026-12-11 的檢查流程健康檢查）：比對測試的檢查數量、`tests/run.sh` 的步驟數、用語檢查的禁用詞清單，都不能比 main 少。不急，排在 T-018（已完成）之後（主人 2026-12-12 確認）；開工前先提方案，做的時候 `AGENTS.md` 硬規則第 3 條要一起改。
 
 ## 5. 已知問題
