@@ -103,7 +103,8 @@ func follow(dt: float, lv: Level) -> void:   # 兩包之間照原本的方向繼
 	net_t += dt
 	up_t = maxf(0.0, up_t - dt)
 	arms.punch_t = maxf(0.0, arms.punch_t - dt)
-	arms.t = arms.t + dt if arms.on and arms.rel <= 0.0 else 0.0   # 拉弓拉了多少：只用來擺動作
+	arms.t = arms.t + dt if arms.on and arms.rel <= 0.0 else 0.0
+	arms.pull = arms.t   # 拉弓拉了多少：只用來擺動作
 	vit.hurt_t = maxf(0.0, vit.hurt_t - dt)
 	visible = not out
 	if net_at == Vector2.INF: return

@@ -57,7 +57,7 @@ func grant(s: Dictionary) -> String:
 		me.noisy.emit(float(s.ob.noise))
 	var got: Array[Dictionary] = []
 	for r: Dictionary in s.ob.get("rewards", []):
-		if not Items.has(r.kind) or ((Items.gun(r.kind) or Items.melee.has(r.kind)) and bag.count(r.kind) > 0): continue
+		if not Items.has(r.kind) or Items.gun(r.kind) and bag.count(r.kind) > 0: continue   # 一種槍只帶一把；近戰武器會壞，同一種照樣給
 		got.append({"id": r.kind, "n": int(r.get("quantity", 1)), "mag": Bag.found_wear(r.kind) if Items.melee.has(r.kind) else int(r.get("mag", 0))})
 	if got.is_empty(): return t if t != "" else "裡面沒有能用的東西。"
 	t += "\n\n你找到：" + "、".join(got.map(func(r): return Items.found_name(r.id) + (" ×%d" % r.n if r.n > 1 else ""))) + "。"

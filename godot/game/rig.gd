@@ -195,7 +195,7 @@ func string(a: Arms, of: Dictionary) -> Vector3:   # 擺弦和箭，回傳弦的
 	var g := a.w()
 	var p: Array[Vector3] = [Vector3(of.cord[0][0], of.cord[0][1], of.cord[0][2]), Vector3(of.cord[1][0], of.cord[1][1], of.cord[1][2])]
 	var m := (p[0] + p[1]) / 2.0
-	m.z = lerpf(of.back[0], of.back[1], a.tight(g) if g.has("draw") else 1.0 if a.mag() > 0 else clampf(a.rel / a.reload_time(g), 0.0, 1.0))   # 十字弓：上好了就一直扣在後面
+	m.z = lerpf(of.back[0], of.back[1], a.taut(g) if g.has("draw") else 1.0 if a.mag() > 0 else clampf(a.rel / a.reload_time(g), 0.0, 1.0))   # 十字弓：上好了就一直扣在後面
 	for i in 2: cord[i].transform = pose(p[i], m - p[i]) * Transform3D(Basis.from_scale(Vector3(1, 1, p[i].distance_to(m))), Vector3.ZERO)
 	cord[2].position = m
 	cord[2].visible = a.mag() > 0
