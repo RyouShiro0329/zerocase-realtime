@@ -259,7 +259,7 @@ func loadout() -> void:
 	fresh()
 	Build.apply(Build.normal(null), me, l)
 	ok("什麼都不配：叫倖存者，屬性 0，背包空的", me.stats.name == Stats.NOBODY and me.vit.hp_max == 200 and bag.items.is_empty())
-	ok("開局物品的清單裡沒有槍、沒有角色專屬武器", Stats.d.items.size() == 15 and Stats.d.items.keys().all(func(k): return Items.has(k) and not Items.gun(k)) and not Stats.d.items.has("fieldKnife"), Stats.d.items.keys())
+	ok("開局物品的清單裡沒有槍、沒有角色專屬武器", Stats.d.items.size() == 22 and Stats.d.items.keys().all(func(k): return Items.has(k) and not Items.gun(k)) and not Stats.d.items.has("fieldKnife"), Stats.d.items.keys())
 
 # ---------------- 五、存檔 ----------------
 func saves() -> void:

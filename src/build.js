@@ -10,7 +10,7 @@ import { ITEMS, MELEE } from './gear.js';
 export const STAT_PTS = 8, STAT_MAX = 5, KEY = 'zc-rt-build';
 // 開局物品：c 點數；d 說明（沒寫就用道具本身的說明）。只放即時版已經有的道具
 export const LOADOUT_PTS = 10, LOADOUT_MAX = 3;
-const mel = (id, more) => `${MELEE[id].cls === 'heavyMelee' ? '重型' : '輕型'}近戰武器，傷害 ${MELEE[id].dmg[0]}～${MELEE[id].dmg[1]}${MELEE[id].str ? `，力量需求 ${MELEE[id].str}` : ''}。${more || ''}`;
+export const mel = (id, more) => `${MELEE[id].cls === 'heavyMelee' ? '重型' : '輕型'}近戰武器，傷害 ${MELEE[id].dmg[0]}～${MELEE[id].dmg[1]}${MELEE[id].str ? `，力量需求 ${MELEE[id].str}` : ''}。${more || ''}`;
 export const LOADOUT = {
   water: { c: 1 }, bar: { c: 1 }, coffee: { c: 1 }, can_stew: { c: 1 }, lighter: { c: 1 }, firewood: { c: 1 },
   bandage: { c: 1, d: '止血，生命回復一點點。' }, painkiller: { c: 1, d: '服用後 90 秒內體力恢復比較快。' },
@@ -18,6 +18,8 @@ export const LOADOUT = {
   med: { c: 2, d: '恢復大約 45 點生命（智力越高回復越多）。' }, splint: { c: 2, d: '固定手腳的重傷。' }, gunkit: { c: 2 }, pot: { c: 2 },
   fireaxe: { c: 3, d: mel('fireaxe') }, antibiotic: { c: 3, d: '感染降低大約 30。' },
 };
+// 新近戰武器（T-037，主人 2026-12-26 同意）：各花幾點。只有 Godot 版能帶，網頁版沒有這些武器，所以不寫進 LOADOUT；轉檔時才併進去（godot/tools/pack/entry.js 的 bakeGrow）
+export const LOADOUT_MELEE = { screwdriver: 1, kitchenKnife: 1, pan: 1, hammer: 2, baton: 2, pipe: 2, bat: 2 };
 export const loadUsed = b => Object.entries(b.items || {}).reduce((a, [k, q]) => a + (LOADOUT[k] ? LOADOUT[k].c * q : 0), 0);
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[<>&"']/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[m]));

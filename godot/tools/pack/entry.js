@@ -115,9 +115,10 @@ export function bakeMarks() {
     g.restore(); }
   return c.toDataURL('image/png');
 }
-// 屬性、經驗、開局物品的數字
+// 屬性、經驗、開局物品的數字。開局物品多了 T-037 的新近戰武器，照點數排；近戰武器的說明加上耐久
 export function bakeGrow() {
-  const { ATTRS, ATTR_NAME, STEP, SHORT, BASE_HP } = STATS, items = {}; for (const [k, L] of Object.entries(BD.LOADOUT)) if (GEAR.ITEMS[k]) items[k] = { c: L.c, d: L.d || GEAR.ITEMS[k].desc || '' };
+  const { ATTRS, ATTR_NAME, STEP, SHORT, BASE_HP } = STATS, items = {}, all = [...Object.entries(BD.LOADOUT).map(([k, L]) => [k, L.c, L.d]), ...Object.entries(BD.LOADOUT_MELEE)].sort((a, b) => a[1] - b[1]);
+  for (const [k, c, d] of all) if (GEAR.ITEMS[k]) items[k] = { c, d: GEAR.MELEE[k] ? BD.mel(k, `耐久 ${GEAR.MELEE[k].dur}。`) : d || GEAR.ITEMS[k].desc || '' };
   return { attrs: ATTRS, name: ATTR_NAME, tip: ATTR_TIP, step: STEP, short: SHORT, hp: BASE_HP, tier: XV.TIER, foe: XV.ENEMY_TIER, src: XV.SRC, pts: BD.STAT_PTS, max: BD.STAT_MAX, itemPts: BD.LOADOUT_PTS, itemMax: BD.LOADOUT_MAX, items };
 }
 Object.assign(window, { bakeFloor, bakeParts, bakeItems, bakeFoes, bakeLife, bakeGrow, bakeHeld, bakeMarks });

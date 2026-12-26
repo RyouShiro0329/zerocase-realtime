@@ -37,7 +37,7 @@
 | `tools/hotel/gen.cjs` | 把 plan＋spec 產生成 floors.json 的旅館樓層 | — |
 | `godot/` | Godot 版（搬遷中）：檔案說明在 `godot/README.md` | — |
 | `tools/hotel/render-plan.cjs` | 畫平面圖 PNG（給主人看格局） | — |
-| `src/build.js` | 建立倖存者（第二頁）：角色資料（名字、屬性配點、開局帶的物品，存在裝置上）、配點與物品點數規則、建立倖存者頁的畫面 | `normalize` `used` `bump` `LOADOUT` `loadUsed` `bumpItem` `loadout` `apply` `charName` `reload` `bindCreate` `openCreate` |
+| `src/build.js` | 建立倖存者（第二頁）：角色資料（名字、屬性配點、開局帶的物品，存在裝置上）、配點與物品點數規則、建立倖存者頁的畫面 | `normalize` `used` `bump` `LOADOUT` `LOADOUT_MELEE` `loadUsed` `bumpItem` `loadout` `apply` `charName` `reload` `bindCreate` `openCreate` |
 | `src/avatar.js` | 頭像（第二頁，T-015）：選圖片、切成正方形縮小、存在裝置上；自己的與連線時其他人的頭像（主頁與遊戲左上角的接線在 main.js 的 `avDraw`、`faceSync`，連線訊息在 mp.js 的 `onAv`、`avHello`） | `AV`、`avOk`、`setMine`、`setPeer`、`avHtml`、`fromFile` |
 | `src/version.json` | 版本號的唯一來源（`v`、`b`、`t`），建置時由 `tools/build.cjs` 寫進網頁 | — |
 | `tools/release.cjs` | 升版：`node tools/release.cjs patch\|minor\|major` 改 `src/version.json` | — |
