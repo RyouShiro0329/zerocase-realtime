@@ -12,6 +12,7 @@ uniform float u_tired = 0.0;   // 太累：畫面邊緣變暗
 uniform float u_shut = 0.0;   // 眼睛閉了多少：半閉時畫面是糊的、暗一點
 uniform vec2 u_res = vec2(640.0, 360.0);
 uniform vec4 u_rect = vec4(0.0, 0.0, 1.0, 1.0);   // 這個畫面是主畫面的哪一塊（左上角、大小；角色的小畫面才用，lens.gd）
+uniform float u_fine = 0.0;   // 顏色不分階、不加網點的程度（角色的小畫面才用）
 uniform float u_pen = 1.0;   // 外框線多粗（低畫素的點）
 float dz(vec2 uv, vec2 o) { return (1.0 - texture(dep, uv + o * u_pen / u_res).x) * u_range; }   // 深度是反過來存的（近 1、遠 0）；正交鏡頭的深度是線性的
 void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
@@ -35,5 +36,5 @@ void fragment() {
 	col = rich(mix(mem * smoothstep(0.04, 0.3, f), col, smoothstep(0.45, 0.95, f)));
 	uv = u_rect.xy + uv * u_rect.zw; col = vignette(col, uv); float q = length(uv - 0.5); col = mix(col, col * vec3(1.0, 0.35, 0.3) + vec3(0.25, 0.0, 0.0) * q, u_hurt * smoothstep(0.2, 0.7, q));
 	col *= 1.0 - u_tired * smoothstep(0.18, 0.62, q);
-	ALBEDO = store(grade(col, FRAGCOORD.xy));
+	ALBEDO = store(mix(grade(col, FRAGCOORD.xy), pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)), u_fine));
 }

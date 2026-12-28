@@ -1,6 +1,6 @@
 class_name BagUi
 extends Control
-# 背包頁：左邊格子，右邊是選到的東西與可以做的事。打開時角色停下、時間照走。
+# 背包頁：左邊格子，中間是選到的東西與可以做的事，右邊是自己（doll.gd）。打開時角色停下、時間照走。
 signal to_equip
 var loot: Loot
 var chore: Chore
@@ -9,6 +9,7 @@ var slot := ""         # 展開了哪一欄
 var grid: BagGrid
 var cap := Ui.label("", 13, Ui.MUTED)
 var side := VBoxContainer.new()
+var doll: Doll
 
 func _init(l: Loot) -> void:
 	loot = l
@@ -40,6 +41,9 @@ func _ready() -> void:
 	side.size_flags_horizontal = SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 8)
 	sc.add_child(side)
+	doll = Doll.new(loot)
+	doll.size_flags_vertical = SIZE_EXPAND_FILL
+	h.add_child(doll)
 
 func open(mod := "") -> void:   # mod：直接看這把槍的改裝欄位（裝備頁的「改裝」）
 	grid.sel = {}
@@ -60,12 +64,15 @@ func refresh() -> void:
 	for c in side.get_children():
 		side.remove_child(c)
 		c.queue_free()
-	if gun != "" and (grid.sel.is_empty() or grid.sel.id == gun): return mods(gun)
+	var mod: bool = gun != "" and (grid.sel.is_empty() or grid.sel.id == gun)
+	doll.visible = not mod   # 改裝頁要用整排的寬度
+	doll.custom_minimum_size.x = minf(180.0, size.x * 0.2)
+	if mod: return mods(gun)
 	if grid.sel.is_empty():
 		side.add_child(Ui.label("點一個物品查看。" if not bag.items.is_empty() else "背包是空的。", 14, Ui.MUTED))
 		side.add_child(Ui.rule())
 		side.add_child(StatusCard.new(loot.me))
-		side.add_child(Ui.label("狀況　%s" % StatusCard.ills(loot.me), 12, Color("a8a090")))
+		side.add_child(Ui.text("狀況　%s" % StatusCard.ills(loot.me), 12, Color("a8a090")))
 		return
 	var it := grid.sel
 	var id: String = it.id
@@ -76,7 +83,7 @@ func refresh() -> void:
 	top.add_child(pic)
 	var t := VBoxContainer.new()
 	t.size_flags_horizontal = SIZE_EXPAND_FILL
-	t.add_child(Ui.strong(Ui.label(Items.title(id), 17)))
+	t.add_child(Ui.strong(Ui.text(Items.title(id), 17)))
 	t.add_child(Ui.text(about(bag, id), 12, Color("a8a090")))
 	if it.has("d"): t.add_child(Ui.label("耐久 " + Items.wear(id, it.d), 12, Ui.RED if Items.worn(id, it.d) else Ui.INK))
 	top.add_child(t)
@@ -98,6 +105,7 @@ func refresh() -> void:
 		if Items.gun(id) or Items.melee.has(id): row.add_child(Ui.button("裝備", act.bind(loot.equip.bind(id, it)), 15))
 		if Items.gun(id): tune(row, id)
 		row.add_child(Ui.button("丟在地上", act.bind(loot.drop.bind(it)), 15))
+	for b: Button in row.get_children(): b.custom_minimum_size.x = 112   # 旁邊站著人，窄一點才排得下兩個
 
 func tune(row: Control, id: String) -> void:   # 槍的保養與改裝
 	if Items.bow(id): return
@@ -157,7 +165,7 @@ static func about(bag: Bag, id: String) -> String:   # 名字下面那幾行：�
 		if not on.is_empty(): more += "\n改裝：" + "、".join(on.map(func(k): return Items.title(k)))
 		if bag.jam.has(id): more += "\n卡彈：" + Jam.kind[bag.jam[id].k].name if bag.jam[id].known else "\n卡彈（還沒檢查）"
 		if bag.heat.get(id, 0.0) > Jam.d.heatHot: more += "\n槍管過熱"
-		return "%s\n%s\n%s・%s\n狀態 %d%%／最大 %d%%（%s）" % [Items.d.wcls[w.cls], ammo, "%d 發點放" % w.burst if w.mode == "burst" else Items.MODE[w.mode], "逐發填彈" if w.reload == "single" else "更換彈匣", roundi(c[0]), roundi(c[1]), Jam.word(c[0])] + more
+		return "%s\n%s\n%s・%s\n狀態 %d／%d%%（%s）" % [Items.d.wcls[w.cls], ammo, "%d 發點放" % w.burst if w.mode == "burst" else Items.MODE[w.mode], "逐發填彈" if w.reload == "single" else "更換彈匣", roundi(c[0]), roundi(c[1]), Jam.word(c[0])] + more
 	if Items.toss.has(id):
 		var x: Dictionary = Items.toss[id]
 		return "%s・%d 個\n砸中 %d～%d%s" % [Items.d.wcls.throw, bag.count(id), x.dmg[0], x.dmg[1], "，之後身上著火" if x.has("fire") else ""]

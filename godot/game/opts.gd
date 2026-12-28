@@ -1,12 +1,12 @@
 class_name Opts
-# 設定（音效、音量、畫質、角色畫得多清楚、每秒張數），存在這支手機 user://settings.json。另外記開過幾局、走出去幾次。
+# 設定（音效、音量、畫質、角色畫得多清楚、鏡頭遠近、每秒張數），存在這支手機 user://settings.json。另外記開過幾局、走出去幾次。
 const PATH := "user://settings.json"
 const STEP := 10                 # 音量按一下調幾 %；最小就是一格，要完全沒聲音就關掉音效
 static var d := {}
 
 static func all() -> Dictionary:
 	if d.is_empty():
-		d = {"sound": true, "vol": 100, "fine": true, "sharp": true, "fps": true, "runs": 0, "wins": 0}
+		d = {"sound": true, "vol": 100, "fine": true, "sharp": true, "smooth": true, "near": false, "fps": true, "runs": 0, "wins": 0}
 		var j := JSON.new()
 		if FileAccess.file_exists(PATH) and j.parse(FileAccess.get_file_as_string(PATH)) == OK and j.data is Dictionary:
 			for k: String in d: if typeof(j.data.get(k)) == typeof(d[k]) or k in ["vol", "runs", "wins"] and j.data.get(k) is float: d[k] = j.data[k]

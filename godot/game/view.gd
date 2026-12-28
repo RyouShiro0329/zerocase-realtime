@@ -4,6 +4,7 @@ extends TextureRect
 const PIXN := 340.0
 const ROUGH := 230.0                      # 設定把畫質調低時
 const HEIGHT := 7.5                       # 畫面高度涵蓋幾格
+const CLOSE := 5.8                        # 設定把鏡頭拉近時
 const CAMDIR := Vector3(0.529999, 0.662499, 0.529999)   # (1, 1.25, 1) 的單位向量，同 common.gdshaderinc 的 TO_CAM
 static var FACING := Basis.looking_at(-CAMDIR)          # 面向鏡頭的方向
 const FLASH := 9.0 / PI                   # 手電筒多亮。three.js 的強度 ÷ π＝Godot 的 energy
@@ -103,12 +104,13 @@ func fit() -> void:
 	vp.size = Vector2i((phys / pix).ceil())
 	size = Vector2(vp.size) * pix / w.content_scale_factor
 	post.set_shader_parameter("u_res", Vector2(vp.size))
+	cam.size = CLOSE if Opts.on("near") else HEIGHT
 	cam.cull_mask = WORLD | SHEET | HEROES
 	Mats.put("u_solo", sharp())
 
 func sharp() -> bool: return Opts.on("sharp") and pix > 1
 
-func people() -> void:   # 角色的小畫面：有人加入、離開就跟著增減（lens.gd）
+func people(dt: float) -> void:   # 角色的小畫面：有人加入、離開就跟著增減（lens.gd）
 	var all: Array[Node] = []
 	if sharp(): all = get_tree().get_nodes_in_group("heroes")
 	for l: Lens in lens.duplicate():
@@ -121,7 +123,7 @@ func people() -> void:   # 角色的小畫面：有人加入、離開就跟著�
 		while lens.any(func(l: Lens) -> bool: return l.slot == slot): slot += 1
 		lens.append(Lens.new(r, slot))
 		add_child(lens[-1])
-	for l in lens: l.tick(self)
+	for l in lens: l.tick(self, dt)
 
 func rest(on: bool) -> void:   # 睡覺快轉：整個 3D 都不用畫
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
@@ -156,7 +158,7 @@ func tick(dt: float, me: Player, lv: Level, shake := 0.0, own := true) -> void: 
 	target = target.lerp(me.at + me.dir * far, minf(1.0, dt * 4.0))
 	cam.position = Vector3(target.x, 0, target.y) + CAMDIR * DIST
 	if shake > 0.01: cam.position += Vector3(randf() - 0.5, 0, randf() - 0.5) * shake
-	people()
+	people(dt)
 	hurt += dt
 	feel("u_hurt", me.vit.hurt_t / 0.6 + (0.35 + 0.15 * sin(hurt * 4.0) if me.vit.hp < 60 else 0.0))
 	tired += (me.needs.tier().get("vig", 0.0) - tired) * minf(1.0, dt * 1.5)   # 太累：慢慢暗下來，微微起伏

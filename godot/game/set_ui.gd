@@ -54,7 +54,8 @@ func refresh() -> void:
 	row("音效", "sound", "開", "關", "所有聲音，包含雨聲。")
 	row("畫質", "fine", "高", "低", "畫面卡的時候改成低，像素會變粗。")
 	volume()
-	row("角色", "sharp", "清楚", "像素", "清楚：角色用螢幕原本的解析度畫。畫面會卡就改成像素。")
+	hero()
+	row("鏡頭", "near", "近", "遠", "近：人物大三成，四周少看到兩成多。")
 	row("張數", "fps", "開", "關", "左下角顯示每秒幾張。")
 	add("授權", Ui.button("製作與授權", func(): credits(true), 14), "用到的字型、模型、音效的作者與授權。")
 	if in_game: add("離開", Ui.button(leave[0], quit.emit, 14), leave[1])
@@ -68,6 +69,16 @@ func row(name_text: String, k: String, yes: String, no: String, tip: String) -> 
 		refresh(), 14)
 	Ui.lit(b, on)
 	add(name_text, b, tip)
+
+func hero() -> void:   # 角色：最細 → 清楚 → 像素，按一下換一種
+	var now := 0 if not Opts.on("sharp") else 2 if Opts.on("smooth") else 1
+	var b := Ui.button(["像素", "清楚", "最細"][now], func():
+		Opts.put("smooth", now != 2)
+		Opts.put("sharp", now != 1)
+		changed.emit()
+		refresh(), 14)
+	Ui.lit(b, now > 0)
+	add("角色", b, "主角和隊友畫得多細。畫面會卡就換成清楚或像素。")
 
 func volume() -> void:   # 音量：－、＋，中間寫幾 %。音效關掉時不能按
 	var n: int = Opts.all().vol
