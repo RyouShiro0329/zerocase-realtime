@@ -2,7 +2,7 @@
 
 ## 1. 目前版本
 - 網址 https://ryoushiro0329.github.io/zerocase-realtime/ ，畫面上的版本號是「v版本・Build 號・commit 前 7 碼」（版本與 Build 在 `src/version.json`，升版用 `node tools/release.cjs`，RULES 第三節）；最後那 7 碼＝main 最新的合併 commit，發布完會自動核對（RULES 第六節第 6 步），也可以看第二頁標題列或開背包核對。
-- 寫這份時 main 最新合併的是 PR #57（修自動測試「走完全程」）；這一批只修自動測試 `godot/tests/fight.gd`，遊戲沒有變，不升版。原型期流程見 RULES 第一、六節。更早的經過看 `更新說明.txt`。
+- 寫這份時 main 最新合併的是 PR #57（修自動測試「走完全程」）。原型期流程見 RULES 第一、六節。更早的經過看 `更新說明.txt`。
 - **Godot 版**（安卓 APK，目前只有旅館 3、2、1 樓）：下載與更新都在 https://ryoushiro0329.github.io/zerocase-play/ ，網站的 `app/version.txt` 是最新內容包的 commit 與版本代碼，遊戲的更新頁也看得到。它和網頁版的版本號分開算。
 
 ## 2. 進行中的 PR
