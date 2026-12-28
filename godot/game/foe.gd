@@ -269,7 +269,7 @@ func tick(dt: float, b: Battle) -> void:
 		if wind <= 0.0: b.foe_bite(self, l)
 	elif state == "chase" or state == "investigate":
 		var o := door_ahead(b)
-		if state == "chase" and me.vit.dead and (l < FEAST or l < 1.3 and b.lv.foes.filter(func(f): return f.feeding).size() >= 3):   # 圍上去的先啃，擠不進去的站在旁邊
+		if state == "chase" and me.vit.dead and (l < FEAST or l < 1.3 and b.lv.foes.filter(func(f): return f.feeding).size() >= 3) and b.lv.reachable(at, me.at):   # 圍上去的先啃，擠不進去的站在旁邊；隔著門、玻璃咬不到
 			dir = v / l
 			if l < FEAST: gnaw(b, dt)
 		elif not o.is_empty(): work_door(b, o, dt)
@@ -429,7 +429,7 @@ func echo(dt: float, b: Battle) -> void:   # 兩包之間照原本的方向繼�
 	stag = maxf(0.0, stag - dt)
 	burn = maxf(0.0, burn - dt)
 	gnaw_a += dt
-	feeding = state == "chase" and speed < 0.1 and b.me.vit.dead and at.distance_to(b.me.at) < FEAST
+	feeding = state == "chase" and speed < 0.1 and b.me.vit.dead and at.distance_to(b.me.at) < FEAST and b.lv.reachable(at, b.me.at)
 	bash_t -= dt
 	bashing = bash_t > 0.0 and speed < 0.3   # 隊友的手機：聽到撞門聲才知道牠在撞（guest.gd），之後照同樣的間隔
 	dir = Vector2.from_angle(lerp_angle(dir.angle(), net_dir.angle(), minf(1.0, dt * 10.0)))
