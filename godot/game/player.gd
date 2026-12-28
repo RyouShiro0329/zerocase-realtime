@@ -20,13 +20,13 @@ var vit := Vitals.new()
 var needs := Needs.new()
 var stats := Stats.new()
 var arms := Arms.new()
-var rig: Rig
+var rig: Hero
 var vel := Vector2.ZERO  # 這張畫面真的走了多快（連線時送給隊友）
 var lying := 0.0         # 躺下的程度 0～1（睡覺）
 var bunk: Lie            # 躺在哪裡、怎麼躺；站著時是空的
 
-func _init(body: Rig = null) -> void:   # body：連線時隊友用別的模型（mate.gd）
-	rig = body if body else Rig.new()
+func _init(body: Hero = null) -> void:   # body：連線時隊友用別的模型（mate.gd）
+	rig = body if body else Hero.new()
 	arms.me = self
 	needs.vit = vit
 	vit.stats = stats

@@ -6,7 +6,7 @@ const TALL := 1.0                # 畫面高度涵蓋幾格（人高 0.9 格）
 const LIFT := -0.24              # 待機的動作低著頭，會被前面的頭毛遮住眼睛：抬平
 const FAR := 5.0                 # 鏡頭離人多遠
 var loot: Loot                   # 自己是 loot.me：換樓層、讀檔都不用重設
-var rig: Rig
+var rig: Hero
 var vp := SubViewport.new()
 var cam := Camera3D.new()
 var pic := TextureRect.new()
@@ -21,7 +21,7 @@ func _init(l: Loot) -> void:
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vp)
-	rig = Rig.new()
+	rig = Hero.new()
 	rig.remove_from_group("heroes")   # 不是場景裡的人
 	vp.add_child(rig)
 	var body := ShaderMaterial.new()

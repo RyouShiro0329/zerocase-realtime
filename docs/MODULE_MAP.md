@@ -44,6 +44,7 @@
 | `tools/font/subset.py` | 產生楷體子集 `assets/fonts/zc-kai.woff2`（遊戲用到的字） | — |
 | `tools/blender/gen.py` | 用 Blender＋MPFB（MakeHuman）產生人物模型的 JSON（8 種人物的設定在 `CFG`）；安裝步驟在同資料夾的 README.md | — |
 | `tools/blender/maggie/gen.py` | 照主人的三視圖產生麥琪的模型與兩張貼圖（同資料夾的 `lib.py`、`heads.py`、`drape.py`、`ref.webp`）；說明在 `tools/blender/README.md` | — |
+| `tools/motion/make.py` | 把真人動作整理成 Godot 版麥琪和隊友的動作（同資料夾的 `motion.py`、`bvh.py`、`ual.py`；`fingers.py` 加手指骨頭）；說明在 `tools/motion/README.md` | — |
 | `tools/blender/hotel.py` | 產生旅館的家具、門窗、樓梯（`data/furn.json`，單位公尺、頂點色已含陰影）；可以只重做指定的幾個零件 | — |
 | `tools/build.cjs` | 建置 `dist/` | — |
 | `src/sounds.json` | 從文字版搬來的音效：代號 → 檔案（好幾個版本隨機播）。由 `tools/sfx/make.cjs` 產生，不手改 | — |

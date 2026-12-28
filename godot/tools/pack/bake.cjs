@@ -63,7 +63,7 @@ const TOSS = {
   glassBottle: { parts: [...FLASK, ['c', .017, .012, 0, 0, .158, BROWN]] },
   molotov: { parts: [...FLASK, ['b', .026, .026, .04, 0, 0, .172, 0xb0a282], ['b', .022, .012, .07, 0, -.024, .16, 0x9c8e70, .5]] },
 };
-const inputs = ['src/main.js', 'src/gear.js', 'src/stats.js', 'src/jam.js', 'src/gamedata.json', 'src/sounds.json', 'src/world.js', 'src/glint.js', 'src/enemies.js', 'src/body.js', 'src/sense.js', 'src/fatigue.js', 'src/food.js', 'src/rest.js', 'src/xp.js', 'src/build.js', 'src/charui.js', 'data/furn.json', 'data/floors.json', 'data/face.json', 'docs/CREDITS.md', 'godot/tools/pack/maggie/model.json', 'godot/tools/pack/maggie/skin.webp', 'assets/models/mh-male_a.json', 'assets/models/mh-female_b.json', 'assets/models/mh-male_b.json', 'assets/models/quaternius-ual-anims.glb', 'package.json', ...Object.keys(COPY), ...['entry.js', 'bake.cjs', 'import.gd'].map(f => 'godot/tools/pack/' + f)];
+const inputs = ['src/main.js', 'src/gear.js', 'src/stats.js', 'src/jam.js', 'src/gamedata.json', 'src/sounds.json', 'src/world.js', 'src/glint.js', 'src/enemies.js', 'src/body.js', 'src/sense.js', 'src/fatigue.js', 'src/food.js', 'src/rest.js', 'src/xp.js', 'src/build.js', 'src/charui.js', 'data/furn.json', 'data/floors.json', 'data/face.json', 'docs/CREDITS.md', 'godot/tools/pack/maggie/model.json', 'godot/tools/pack/maggie/motion.json', 'godot/tools/pack/maggie/skin.webp', 'assets/models/mh-male_a.json', 'assets/models/mh-female_b.json', 'assets/models/mh-male_b.json', 'assets/models/quaternius-ual-anims.glb', 'package.json', ...Object.keys(COPY), ...['entry.js', 'bake.cjs', 'import.gd'].map(f => 'godot/tools/pack/' + f)];
 const h = crypto.createHash('sha256'); for (const f of inputs) h.update(f).update(fs.readFileSync(P(f)));
 const stamp = h.digest('hex').slice(0, 16), SF = path.join(OUT, 'stamp.txt');
 if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF, 'utf8') === stamp) { console.log('素材沒有變，不用重做'); process.exit(0); }
@@ -89,7 +89,7 @@ if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF
   fs.writeFileSync(path.join(RAW, 'credits.json'), JSON.stringify({ lines: fs.readFileSync(P('docs/CREDITS.md'), 'utf8').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const h = l.match(/^#+\s*(.*)$/); return [!!h, (h ? h[1] : l.replace(/^-\s*/, '')).replace(/[`*]/g, '').replace(/<(https?:[^>]+)>/g, '$1')]; }) }));
   fs.writeFileSync(path.join(OUT, 'marks.png'), Buffer.from((await pg.evaluate(() => window.bakeMarks())).split(',')[1], 'base64'));
   await b.close(); if (errs.length) throw new Error('瀏覽器裡有錯誤：' + errs.join('\n'));
-  for (const [a, b] of [['model.json', 'maggie.json'], ['skin.webp', 'maggie.webp']]) fs.copyFileSync(path.join(__dirname, 'maggie', a), path.join(RAW, b));
+  for (const [a, b] of [['model.json', 'maggie.json'], ['motion.json', 'motion.json'], ['skin.webp', 'maggie.webp']]) fs.copyFileSync(path.join(__dirname, 'maggie', a), path.join(RAW, b));
   for (const n of ['male_a', 'female_b', 'male_b']) fs.copyFileSync(P(`assets/models/mh-${n}.json`), path.join(RAW, n + '.json'));
   for (const [a, d] of Object.entries(COPY)) fs.copyFileSync(P(a), path.join(OUT, d));
   fs.writeFileSync(path.join(OUT, 'face.webp'), Buffer.from(JSON.parse(fs.readFileSync(P('data/face.json'), 'utf8')).split(',')[1], 'base64'));   // 麥琪的頭像

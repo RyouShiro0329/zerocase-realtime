@@ -25,7 +25,7 @@ var torch := SpotLight3D.new()
 
 func _init(i: int, who: String, name_: String) -> void:
 	var layer := View.HERO_LAYER << (i + 1)
-	super(Rig.new("male_b", [COLS[i % COLS.size()], 0x262626], layer))
+	super(Hero.new("male_b", [COLS[i % COLS.size()], 0x262626], layer))
 	id = who
 	title = name_
 	seat = i
