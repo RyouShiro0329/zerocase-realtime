@@ -61,11 +61,20 @@ static func free_one(list: Array) -> Node:   # 空的播放器；全都在播就
 		if best == null or p.get_playback_position() > best.get_playback_position(): best = p
 	return best
 
-static func hush(p: AudioStreamPlayer, s: AudioStream) -> void:   # 動作做完或中斷了，聲音還沒播完：很快收掉。s 是當初播的那個檔，這個播放器已經拿去播別的就不管
+static func hush(p: Node, s: AudioStream, sec := 0.12) -> void:   # 動作做完或中斷了，聲音還沒播完：很快收掉。s 是當初播的那個檔，這個播放器已經拿去播別的就不管
 	if s == null or not is_instance_valid(p) or not p.playing or p.stream != s: return
+	unfade(p)
 	var w := p.create_tween()
-	w.tween_property(p, "volume_linear", 0.0, 0.12)
+	p.set_meta("fade", w)
+	w.tween_property(p, "volume_linear", 0.0, sec)
 	w.tween_callback(func(): if p.stream == s: p.stop())
+
+static func unfade(p: Node) -> void:   # 收到一半的播放器拿去播別的：不要再收
+	if not p.has_meta("fade"): return
+	(p.get_meta("fade") as Tween).kill()
+	p.remove_meta("fade")
+
+static func still() -> void: for p in far: hush(p, p.stream, 0.8)   # 別人發出來的聲音全部慢慢收掉：倒下的那一刻、結束畫面出來時
 
 static func soon(delay: float, f: Callable) -> void: (Engine.get_main_loop() as SceneTree).create_timer(delay).timeout.connect(f)
 
@@ -76,6 +85,7 @@ static func play(k: String, vol := 1.0, delay := 0.0, rate := 0.0) -> AudioStrea
 	var s := pick(k)
 	var p: AudioStreamPlayer = free_one(pool) if s else null
 	if p == null: return null
+	unfade(p)
 	p.stream = s
 	p.volume_linear = vol
 	p.pitch_scale = rate if rate > 0.0 else randf_range(0.96, 1.04)
@@ -100,6 +110,7 @@ static func send(s: AudioStream, vol: float, p: Vector2, rate: float) -> void:
 	if n == null: return
 	var v := n.get_viewport_rect().size
 	n.position = Vector2(v.x * (0.5 + 0.5 * clampf(((p.x - ear.x) - (p.y - ear.y)) * 0.07, -1.0, 1.0)), v.y / 2)
+	unfade(n)
 	n.stream = s
 	n.volume_linear = vol
 	n.pitch_scale = rate

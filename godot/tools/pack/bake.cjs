@@ -10,7 +10,7 @@ const COPY = { 'assets/fonts/zc-kai.woff2': 'zc-kai.woff2', 'assets/fonts/zc-lat
 const SFX = ['step', 'step_hard', 'stairs', 'door_open', 'door_close', 'door_locked', 'chain', 'rain_in', 'switch_on', 'switch_off', 'click', 'thunder',
   'rummage', 'search_bag', 'search_cloth', 'search_paper', 'search_metal', 'search_bottle', 'search_box', 'pickup', 'equip', 'zipper', 'iron_hit',
   'm70_fire', 'm70_bolt', 'casing', 'casing9', 'pistol_fire', 'pistol_reload', 'mp5_fire', 'mp5_reload', 'fal_fire', 'fal_reload', 'm500_fire', 'm500_reload', 'sg_fire', 'sg_pump', 'sg_shell', 'bow_draw', 'bow_fire', 'xbow_fire', 'pipe_open', 'pipe_close', 'dryfire',
-  'fist', 'stab', 'axe', 'whoosh', 'claw', 'bite', 'flesh', 'headshot', 'zstep', 'roar', 'thud', 'heal', 'bandage', 'pills', 'blister',
+  'fist', 'stab', 'axe', 'whoosh', 'claw', 'bite', 'gnaw', 'flesh', 'headshot', 'zstep', 'roar', 'thud', 'heal', 'bandage', 'pills', 'blister',
   'drink', 'eat', 'unwrap', 'water', 'fire_on', 'wood_add', 'cough', 'glass', 'glass_hit', 'wood_hit', 'door_bang', 'crack', 'jam_crack', 'glassstep'];
 const SOUNDS = JSON.parse(fs.readFileSync(P('src/sounds.json')));   // 有指定版本的只帶那幾個（照 src/gear.js）：沒有編號的是舊檔，長度對不上動作
 for (const f of fs.readdirSync(P('assets/sfx'))) if (SFX.includes(f.replace(/(_\d+)?\.mp3$/, '')) && (SOUNDS[f.replace(/(_\d+)?\.mp3$/, '')] || ['assets/sfx/' + f]).includes('assets/sfx/' + f)) COPY['assets/sfx/' + f] = 'sfx/' + f;

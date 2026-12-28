@@ -529,10 +529,12 @@ func halt() -> void:   # 把開著的頁面、卡片都收掉
 
 func die() -> void:   # 死了：從上次躺下的地方再來，存檔不刪。一起玩的時候是倒下，等隊友來救
 	halt()
+	Sfx.still()   # 還沒播完的攻擊聲收掉
 	if team:
 		team.fell()
 		return
-	await get_tree().create_timer(2.2).timeout
+	await get_tree().create_timer(3.8).timeout   # 倒下、感染者圍上來啃
+	battle.curtain()
 	var s := Save.read()
 	var t := "雨水沖淡了地上的血。\n\n旅館裡的東西慢慢圍了過來。\n\n" + ("上次存檔：%s" % Save.summary(s) if not s.is_empty() else "你還沒有躺下休息過，沒有存檔。")
 	if await ui.ask(me.stats.name + "倒下了", t, ["從上次躺下的地方繼續" if not s.is_empty() else "從頭開始", "回主選單"], false) == 1: return to_menu()

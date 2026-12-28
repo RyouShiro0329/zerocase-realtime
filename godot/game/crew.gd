@@ -11,6 +11,11 @@ var box: Array = []            # 收到、還沒處理的 [誰, 訊息]
 var fn := 0                    # 第幾次換樓層
 var out := false               # 我死亡了，只能看
 var over := false              # 這一局結束了
+var prowl := false             # 換樓層的那一刻，倒下的我旁邊有沒有感染者
+var bites := 0                 # 死亡畫面還開著：還要啃幾口（按下觀戰就停）
+var bite_t := 0.0
+var bite_p: AudioStreamPlayer
+var bite_s: AudioStream
 var send_t := 0.0
 var down_card := false
 var ff := false                # 還站著的人全都睡著了：房主快轉，隊友的時鐘跟著跳
@@ -104,6 +109,12 @@ func tick(dt: float) -> void:
 	super(dt)
 	for m: Mate in mates.values(): m.follow(dt, lv)
 	aid(dt)
+	bite_t -= dt
+	if bites > 0 and bite_t <= 0.0:
+		bites -= 1
+		bite_t = randf_range(1.8, 2.4)
+		bite_p = Sfx.play("gnaw", 0.8)
+		bite_s = bite_p.stream if bite_p else null
 
 func draw(dt: float) -> void:   # 每一盞有影子的手電筒都要整個畫面多畫一次：太遠的不點；畫質調低時只點最近的那一盞
 	var e := eye()
@@ -169,7 +180,11 @@ func pass_away() -> void:   # 倒下的時候隊伍換了樓層：死亡，只�
 	me.vit.crawl = false
 	me.visible = false
 	g.ui.picked.emit(-1)
-	g.ui.ask("你死了", "隊伍往別的樓層走了，沒有人能把你帶上。你在原地斷了氣。\n\n接下來你只能看著隊友。", ["觀戰"])
+	bites = 5 if prowl else 0
+	bite_t = 0.0
+	await g.ui.ask("你死了", "隊伍往別的樓層走了，沒有人能把你帶上。%s\n\n接下來你只能看著隊友。" % ("旅館裡的東西圍了過來。" if prowl else "你在原地斷了氣。"), ["觀戰"])
+	bites = 0
+	Sfx.hush(bite_p, bite_s, 0.4)
 
 func left_behind(m: Mate) -> void:
 	m.out = true
@@ -202,6 +217,7 @@ func thanked(done: bool, name_: String) -> void:   # 房主說救成功了才用
 func finish(title: String, text: String) -> void:   # 出現一張卡片，按了就回主選單
 	if over: return
 	over = true
+	curtain()
 	g.halt()
 	await g.ui.ask(title, text, ["回到選單"], false)
 	g.to_menu()

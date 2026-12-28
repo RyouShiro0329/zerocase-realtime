@@ -127,6 +127,7 @@ func change(m: Array) -> void:   # 樓層變了
 	elif done.is_valid(): say("隊友先搜走了。" if k == "spot" else "東西已經被拿走了。", Ui.WARN)
 
 func arrive(m: Array) -> void:
+	prowl = not waiting and me.vit.dead and lv.foes.any(func(f): return not f.dead and f.at.distance_to(me.at) < 10.0)
 	claims.clear()
 	held = -1
 	if me.vit.grab > 0.0: me.vit.let_go()

@@ -46,15 +46,15 @@ Godot Engine 4.8，Copyright © 2014-present Godot Engine contributors、2007-20
 ## 從文字版搬來的音效（主人 2026-12-17 指示）
 取自文字版（RyouShiro0329/zerocase）的 `sfx/` 與 `audio-library/files/`，檔名與用途的對照在 `tools/sfx/list.cjs`。修改：裁切、幾段接在一起或疊在一起、轉單聲道、統一音量、轉成 MP3。授權照文字版的紀錄（`docs/audio/LICENSES_AND_ORIGINS.md`、`audio-library/`），2026-12-17 逐一打開下面列出網址的每個原頁（Darkworld 是下載音效包、讀裡面的 License Agreement.pdf）核對過授權與作者，都跟這裡寫的一致；文字版標「待查核」的一律沒有搬。CC BY 3.0：https://creativecommons.org/licenses/by/3.0/ ；CC BY 4.0：https://creativecommons.org/licenses/by/4.0/ 。作者未參與或替本遊戲背書。
 - **RangoAnimations**〈window breaking〉，CC0，https://freesound.org/people/RangoAnimations/sounds/613879/。用在：玻璃碎掉。
-- **Darkworld Audio**〈Darkworld Survival 音效包〉，Darkworld Audio 自訂授權（音效包裡的 License Agreement.pdf：可用在遊戲、可修改、不用署名；不可單獨販售音效、不可冒稱自己做的），https://darkworldaudio.itch.io/sound-effects-survival-i 。用在：砍在木門上、腳步：磁磚、水泥、腳步：泥土、草地、翻找：行李、屍體、翻找：紙張、翻找：衣物、翻找：瓶罐、翻找：鐵櫃、吃東西、拿起水瓶、拆食物包裝、翻找：撕開紙箱、補血完成、藥罐、鋁箔藥片、堆木柴、點著火、手電筒：開、手電筒：關、鐵鍊、車鎖、咳嗽、遠處的烏鴉。
+- **Darkworld Audio**〈Darkworld Survival 音效包〉，Darkworld Audio 自訂授權（音效包裡的 License Agreement.pdf：可用在遊戲、可修改、不用署名；不可單獨販售音效、不可冒稱自己做的），https://darkworldaudio.itch.io/sound-effects-survival-i 。用在：砍在木門上、腳步：磁磚、水泥、腳步：泥土、草地、翻找：行李、屍體、翻找：紙張、翻找：衣物、翻找：瓶罐、翻找：鐵櫃、吃東西、拿起水瓶、拆食物包裝、翻找：撕開紙箱、啃食（咀嚼、撕扯聲放慢）、補血完成、藥罐、鋁箔藥片、堆木柴、點著火、手電筒：開、手電筒：關、鐵鍊、車鎖、咳嗽、遠處的烏鴉。
 - **qubodup**〈Kicking/Forcing/Breaking Wooden Door〉，CC0，https://freesound.org/people/qubodup/sounds/160213/。用在：木門被打爛。
 - **RoyalRose**〈Echo Bang〉，CC0，https://freesound.org/people/RoyalRose/sounds/560295/。用在：感染者撞門。
 - **LukaCafuka**〈踩碎玻璃（757830）〉，CC0，https://freesound.org/people/LukaCafuka/sounds/757830/。用在：踩到碎玻璃。
 - **戰術版**〈處理傷口（heal.mp3）〉，見下面「音效、圖示」。用在：包紮。
 - **qubodup**〈Swish - bamboo stick weapon swhoshes〉，CC0，https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes。用在：揮空、閃過。
 - **Dylan Kelk/SilverIllusionist**〈Heavy Impact〉，CC BY 4.0，https://freesound.org/people/SilverIllusionist/sounds/470587/。用在：重重摔倒。
-- **-GeorgeDiamond-**〈Sword Stab Body Hit〉，CC BY 4.0，https://freesound.org/people/-GeorgeDiamond-/sounds/718259/。用在：軍刀刺中。
-- **SilverIllusionist**〈Brutal Impalement 2〉，CC BY 4.0，https://freesound.org/people/SilverIllusionist/sounds/685363/。用在：消防斧劈中。
+- **-GeorgeDiamond-**〈Sword Stab Body Hit〉，CC BY 4.0，https://freesound.org/people/-GeorgeDiamond-/sounds/718259/。用在：軍刀刺中、啃食（放慢後和咀嚼聲疊在一起）。
+- **SilverIllusionist**〈Brutal Impalement 2〉，CC BY 4.0，https://freesound.org/people/SilverIllusionist/sounds/685363/。用在：消防斧劈中、啃食（放慢後和咀嚼聲疊在一起）。
 - **TotallyPhilip**〈雷明頓 870 拉機（755495）〉，CC0，https://freesound.org/people/TotallyPhilip/sounds/755495/。用在：霰彈槍拉泵。
 - **DrinkingWindGames**〈Load Shotgun 1〉，CC BY 4.0，https://freesound.org/people/DrinkingWindGames/sounds/789642/。用在：塞一發霰彈、鐵管霰彈槍裝好。
 - **sentryx86**〈霰彈槍折開、合上（52202）〉，CC0，https://freesound.org/people/sentryx86/sounds/52202/。用在：鐵管霰彈槍拆開、裝好。

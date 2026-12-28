@@ -16,7 +16,7 @@ function render(ZC, segs, out, o = {}) {
   const tmp = path.join(require('os').tmpdir(), `zcsfx-${process.pid}.wav`), args = [], fl = [];
   segs.forEach(([f, q], i) => { const p = f.startsWith('repo:') ? path.join(ROOT, f.slice(5)) : f.startsWith('own:') ? path.join(process.env.OWN || '（沒有設定 OWN）', f.slice(4)) : path.join(ZC, f); if (!fs.existsSync(p)) throw new Error('找不到原始檔：' + f); if (q.ss) args.push('-ss', String(q.ss)); if (q.t) args.push('-t', String(q.t)); args.push('-i', p);
     const fade = q.t && q.t > .25 ? `,afade=in:d=0.004,afade=out:st=${(q.t - Math.min(.35, q.t * .3)).toFixed(3)}:d=${Math.min(.35, q.t * .3).toFixed(3)}` : '';
-    fl.push(`[${i}:a]aformat=sample_rates=44100:channel_layouts=mono,volume=${q.v ?? 1}${fade},adelay=${Math.round((q.at || 0) * 1000)}[s${i}]`); });
+    fl.push(`[${i}:a]aformat=sample_rates=44100:channel_layouts=mono,volume=${q.v ?? 1}${fade}${q.r ? `,asetrate=${Math.round(44100 * q.r)},aresample=44100` : ''},adelay=${Math.round((q.at || 0) * 1000)}[s${i}]`); });
   ff([...args, '-filter_complex', fl.join(';') + ';' + segs.map((_, i) => `[s${i}]`).join('') + `amix=inputs=${segs.length}:normalize=0:duration=longest[m]`, '-map', '[m]', '-c:a', 'pcm_f32le', tmp]);
   const [m, p] = level(tmp), g = Math.max(-24, Math.min(30, -14 - m, -1 - p + 6));
   ff(['-i', tmp, '-af', `volume=${g.toFixed(1)}dB` + (o.loop ? '' : ',alimiter=limit=0.89:level=false'), '-b:a', o.loop || o.long ? '64k' : '96k', out]); fs.unlinkSync(tmp);

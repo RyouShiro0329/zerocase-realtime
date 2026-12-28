@@ -303,6 +303,19 @@ func lie_down() -> void:   # 讀檔時已經倒在地上
 	ap.advance(9.0)
 	t = 99.0
 
+func eat(dt: float, f: Foe) -> void:   # 趴在倒下的人身上啃：低頭咬住，每一口往後扯一下（對準聲音）
+	stride = -1.0
+	trod = false
+	play("Crouch_Idle_Loop", 1.0, 0.4)
+	ap.advance(dt)
+	rear += (1.0 - rear) * (1.0 - exp(-dt * 5.0))   # 慢慢彎下去
+	var tug := sin(PI * clampf(f.gnaw_a / 0.6, 0.0, 1.0))
+	turn("spine_02", Quaternion(Vector3.RIGHT, (0.75 - 0.4 * tug) * rear))
+	turn("Head", Quaternion(Vector3(0.6, 0.0, sin(f.gnaw_a * 17.0) * tug).normalized(), (0.35 - 0.3 * tug) * rear))
+	for s: String in ["l", "r"]:
+		var side := 1.0 if s == "l" else -1.0
+		reach(s, at("hand_" + s).lerp(Vector3(0.15 * side, 0.24 + 0.05 * tug, 0.55), rear), Vector3(0.7 * side, -0.3, -0.6))
+
 func foe_tick(dt: float, f: Foe) -> void:
 	if f.dead:
 		if t > 90.0: return   # 倒好了，不用再算
@@ -310,6 +323,7 @@ func foe_tick(dt: float, f: Foe) -> void:
 		collapse(dt, f.at)
 		if f.dead_t > ap.current_animation_length + 0.3: t = 99.0
 		return
+	if f.feeding: return eat(dt, f)
 	phase += f.speed * dt * 9.0
 	if f.stag > 0.0: play("Hit_Chest")
 	else: gait(dt, f.speed, f.speed > (0.9 if f.running else 1.2), false, "Idle_Loop")   # 1.2 以上：撲過來的時候

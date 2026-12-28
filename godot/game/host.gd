@@ -63,7 +63,10 @@ func prey(f: Foe) -> Player:   # 最近的那個人；已經在追的，要近�
 		if up(p) and l < bl:
 			bl = l
 			best = p
-	if best == null: return me
+	if best == null:   # 沒有活人了：找最近的那個倒下的
+		best = me
+		for p: Player in fallen(): if p.at.distance_to(f.at) < best.at.distance_to(f.at): best = p
+		return best
 	return cur if cur and f.state == "chase" and best != cur and bl >= cur.at.distance_to(f.at) * 0.6 - 0.5 else best
 
 func tell_body(x: Array, m: Mate) -> void:
@@ -264,7 +267,7 @@ func tick(dt: float) -> void:
 	super(dt)
 	var alive: bool = not me.vit.dead or mates.values().any(func(m): return not m.vit.dead and not m.out and net.links.has(m.id) and net.links[m.id].silence() < LOST)
 	down_t = 0.0 if alive else down_t + dt
-	if down_t < 1.0 or over: return
+	if down_t < 2.5 or over: return   # 留一點時間讓感染者圍上來
 	for m: Mate in crowd(): net.send(m.id, ["over"])
 	wiped()
 
