@@ -301,6 +301,7 @@ func give_up() -> void:   # 到了，沒找到人：在附近晃
 
 func walk(b: Battle, mv: Vector2, spd: float, dt: float) -> void:
 	var was := at
+	if dir.dot(mv) < -0.99: dir = dir.rotated(0.15)   # 要去的地方在正背後：先偏一點，不然前後抵消，轉不過來
 	dir += (mv - dir) * minf(1.0, dt * 6.0)
 	dir = dir.normalized() if dir.length() > 0.001 else mv
 	at = b.lv.move(at, dir * spd * dt, RADIUS)

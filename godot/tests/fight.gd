@@ -22,6 +22,7 @@ func _initialize() -> void:
 	runs()
 	bites()
 	furniture()
+	about_face()
 	doors()
 	guns()
 	melee()
@@ -328,6 +329,19 @@ func furniture() -> void:   # K-024：小件家具壓在兩格的交界，兩格
 		var t := step(70.0, func(): return f.at.distance_to(me.at) < f.t.melee.reach)   # 看不到人時走得慢，最遠的那條大約 50 秒
 		if t >= 70.0: slow.append("%s 停在 %s" % [q, f.at])
 	ok("家具：真的追一次，1 樓、2 樓原本會卡住的 6 條路都追得到人", slow.is_empty(), "、".join(slow.slice(0, 3)))
+
+func about_face() -> void:   # 要去的地方在正背後：前後兩個方向剛好抵消，以前會一直往反方向走
+	var bad := []
+	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2(0.8, 0.6)]:
+		fresh("hotel_3f")
+		var f := foe(Vector2(12.5, 14.5), d)
+		var from := f.at
+		var n := 0
+		while n < 30 and f.dir.dot(d) > -0.9:   # 一秒內要轉過去
+			f.walk(b, -d, 1.0, 1.0 / 30.0)
+			n += 1
+		if n >= 30 or f.at.distance_to(from) > 0.6: bad.append("面向 %s：%d 格畫面、離原地 %.1f" % [d, n, f.at.distance_to(from)])
+	ok("轉身：目標在正背後，一秒內轉得過去", bad.is_empty(), "、".join(bad))
 
 func squeeze(a: Vector2, to: Vector2) -> bool:   # 照感染者走路的方式，從這一格的中央走到隔壁
 	var p := a
