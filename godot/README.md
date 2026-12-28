@@ -7,7 +7,7 @@
 | `boot/` | 開機、遊戲內更新。屬於「殼」，改了主人要重新安裝 APK。字型、封面自己帶一份（內容包還沒掛上去）；改了那一頁的字要跑 `tools/boot_font.py` |
 | `game/game.gd` | 遊戲主場景：每張畫面的流程、互動、換樓層 |
 | `game/level.gd` | 一層樓：模型、門窗、碰撞、視線（規則照舊版 `main.js`、`world.js`） |
-| `game/fog.gd`、`view.gd`、`mats.gd` | 迷霧；子視窗、鏡頭、燈、後製；共用材質 |
+| `game/fog.gd`、`view.gd`、`lens.gd`、`mats.gd` | 迷霧；子視窗、鏡頭、燈、後製；主角與隊友用螢幕原本的解析度畫；共用材質 |
 | `game/player.gd`、`vitals.gd`、`arms.gd` | 麥琪的移動與體力；生命、流血、感染、重傷、用藥、被抱住、死亡；手上的武器（瞄準、開槍、裝填、近戰、投擲） |
 | `game/foe.gd`、`battle.gd` | 感染者（看、聽、追、咬、撲抱、嘶吼、撞門）；打鬥結算：誰打中誰、扣多少、門窗破了沒、聲音傳多遠都集中在 `battle.gd`；連線時會不一樣的地方都是它的小函式，由 `host.gd`、`guest.gd` 覆寫 |
 | `game/blaze.gd` | 燃燒瓶燒出來的火：在哪裡、怎麼蔓延、長什麼樣子；燒到誰由 `battle.gd` 算 |

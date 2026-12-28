@@ -54,6 +54,7 @@ func refresh() -> void:
 	row("音效", "sound", "開", "關", "所有聲音，包含雨聲。")
 	row("畫質", "fine", "高", "低", "畫面卡的時候改成低，像素會變粗。")
 	volume()
+	row("角色", "sharp", "清楚", "像素", "清楚：角色用螢幕原本的解析度畫。畫面會卡就改成像素。")
 	row("張數", "fps", "開", "關", "左下角顯示每秒幾張。")
 	add("授權", Ui.button("製作與授權", func(): credits(true), 14), "用到的字型、模型、音效的作者與授權。")
 	if in_game: add("離開", Ui.button(leave[0], quit.emit, 14), leave[1])

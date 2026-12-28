@@ -10,7 +10,10 @@ const FLASH := 9.0 / PI                   # 手電筒多亮。three.js 的強度
 const DIST := 20.0                        # 鏡頭離目標多遠；遠近只留需要的範圍，深度與月光的影子才夠細
 const NEAR := 8.0
 const FAR := 32.0
-const HERO_LAYER := 2                     # 主角在這一層：自己不擋自己的手電筒
+const HERO_LAYER := 2                     # 主角在這一層：自己不擋自己的手電筒。隊友接著往後排（mate.gd）
+const HEROES := HERO_LAYER * 0x1F         # 主角和隊友的那幾層
+const WORLD := 1
+const SHEET := 1 << 19                    # 主畫面的後製
 
 var vp := SubViewport.new()
 var cam := Camera3D.new()
@@ -19,6 +22,7 @@ var moon := DirectionalLight3D.new()
 var post: ShaderMaterial
 var target := Vector2.ZERO
 var pix := 1
+var lens: Array[Lens] = []
 var hurt := 0.0
 var tired := 0.0
 var shut := 0.0                           # 眼睛閉了多少（game.gd 每張畫面給）
@@ -29,13 +33,7 @@ func _init() -> void:
 	stretch_mode = TextureRect.STRETCH_SCALE
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vp.use_hdr_2d = true                  # 存得下超過 1 的亮度，多盞燈相加才正確（shaders/common.gdshaderinc）
-	vp.gui_disable_input = true
-	vp.msaa_3d = Viewport.MSAA_DISABLED
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vp.positional_shadow_atlas_size = 2048
-	vp.positional_shadow_atlas_16_bits = false
-	for i in 4: vp.set_positional_shadow_atlas_quadrant_subdiv(i, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)   # 四個人的手電筒各佔一格
+	screen(vp, 2048)
 	add_child(vp)
 	texture = vp.get_texture()
 	var env := Environment.new()
@@ -47,12 +45,7 @@ func _init() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	vp.add_child(we)
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.keep_aspect = Camera3D.KEEP_HEIGHT
-	cam.size = HEIGHT
-	cam.near = NEAR
-	cam.far = FAR
-	cam.basis = FACING
+	aim(cam)
 	vp.add_child(cam)
 	beam(flash)
 	flash.shadow_caster_mask = 0xFFFFF & ~HERO_LAYER
@@ -66,16 +59,37 @@ func _init() -> void:
 	vp.add_child(moon)
 	Mats.ensure()
 	post = Mats.make("post", {"u_range": FAR - NEAR}, 100)
+	cam.add_child(sheet(post, SHEET))
+	sky(20.0)
+
+static func screen(v: SubViewport, shadow: int) -> void:
+	v.use_hdr_2d = true                  # 存得下超過 1 的亮度，多盞燈相加才正確（shaders/common.gdshaderinc）
+	v.gui_disable_input = true
+	v.msaa_3d = Viewport.MSAA_DISABLED
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	v.positional_shadow_atlas_size = shadow
+	v.positional_shadow_atlas_16_bits = false
+	for i in 4: v.set_positional_shadow_atlas_quadrant_subdiv(i, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)   # 四個人的手電筒各佔一格
+
+static func aim(c: Camera3D) -> void:
+	c.projection = Camera3D.PROJECTION_ORTHOGONAL
+	c.keep_aspect = Camera3D.KEEP_HEIGHT
+	c.size = HEIGHT
+	c.near = NEAR
+	c.far = FAR
+	c.basis = FACING
+
+static func sheet(m: Material, layer: int) -> MeshInstance3D:   # 鋪滿畫面的四邊形，放在鏡頭前面
 	var q := MeshInstance3D.new()
 	var qm := QuadMesh.new()
 	qm.size = Vector2(2, 2)
 	q.mesh = qm
-	q.material_override = post
+	q.material_override = m
+	q.layers = layer
 	q.extra_cull_margin = 16384.0
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cam.add_child(q)
 	q.position.z = -NEAR - 1.0
-	sky(20.0)
+	return q
 
 func _ready() -> void:
 	cam.make_current()
@@ -89,6 +103,33 @@ func fit() -> void:
 	vp.size = Vector2i((phys / pix).ceil())
 	size = Vector2(vp.size) * pix / w.content_scale_factor
 	post.set_shader_parameter("u_res", Vector2(vp.size))
+	cam.cull_mask = WORLD | SHEET | HEROES
+	Mats.put("u_solo", sharp())
+
+func sharp() -> bool: return Opts.on("sharp") and pix > 1
+
+func people() -> void:   # 角色的小畫面：有人加入、離開就跟著增減（lens.gd）
+	var all: Array[Node] = []
+	if sharp(): all = get_tree().get_nodes_in_group("heroes")
+	for l: Lens in lens.duplicate():
+		if is_instance_valid(l.who) and l.who in all: continue
+		lens.erase(l)
+		l.queue_free()
+	for r: Rig in all:
+		if lens.any(func(l: Lens) -> bool: return l.who == r): continue
+		var slot := 0
+		while lens.any(func(l: Lens) -> bool: return l.slot == slot): slot += 1
+		lens.append(Lens.new(r, slot))
+		add_child(lens[-1])
+	for l in lens: l.tick(self)
+
+func rest(on: bool) -> void:   # 睡覺快轉：整個 3D 都不用畫
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+	for l in lens: l.vp.render_target_update_mode = vp.render_target_update_mode
+
+func feel(k: String, x: Variant) -> void:   # 後製的參數：主畫面和每個角色的小畫面都要給
+	post.set_shader_parameter(k, x)
+	for l in lens: l.post.set_shader_parameter(k, x)
 
 # 天色跟著時鐘走，日出日落前後偏橘（室內只亮一點，照 main.js 的 skyLight）
 func sky(hour: float) -> void:
@@ -115,11 +156,12 @@ func tick(dt: float, me: Player, lv: Level, shake := 0.0, own := true) -> void: 
 	target = target.lerp(me.at + me.dir * far, minf(1.0, dt * 4.0))
 	cam.position = Vector3(target.x, 0, target.y) + CAMDIR * DIST
 	if shake > 0.01: cam.position += Vector3(randf() - 0.5, 0, randf() - 0.5) * shake
+	people()
 	hurt += dt
-	post.set_shader_parameter("u_hurt", me.vit.hurt_t / 0.6 + (0.35 + 0.15 * sin(hurt * 4.0) if me.vit.hp < 60 else 0.0))
+	feel("u_hurt", me.vit.hurt_t / 0.6 + (0.35 + 0.15 * sin(hurt * 4.0) if me.vit.hp < 60 else 0.0))
 	tired += (me.needs.tier().get("vig", 0.0) - tired) * minf(1.0, dt * 1.5)   # 太累：慢慢暗下來，微微起伏
-	post.set_shader_parameter("u_tired", tired * (0.8 + 0.08 * sin(hurt / 0.9)))
-	post.set_shader_parameter("u_shut", shut)
+	feel("u_tired", tired * (0.8 + 0.08 * sin(hurt / 0.9)))
+	feel("u_shut", shut)
 	Mats.put("u_me", me.at)
 	flash.visible = own and me.light and not me.vit.dead
 	shine(flash, me, lv)

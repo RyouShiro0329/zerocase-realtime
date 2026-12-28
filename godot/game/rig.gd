@@ -60,18 +60,20 @@ func _init(mesh_name := "maggie", dress := [], layer := 0) -> void:   # layer：
 		skel.set_bone_pose_position(i, r.origin)
 	if not skins.has(mesh_name):
 		var skin := Skin.new()
-		for bn: String in BONES: skin.add_named_bind(bn, skel.get_bone_global_rest(bone[bn]).affine_inverse() * inv)
+		var G: Array = mesh.get_meta("binds", [])   # 模型不是 T 字的：每根骨頭先把頂點擺成 T 字
+		for i in BONES.size(): skin.add_named_bind(BONES[i], skel.get_bone_global_rest(bone[BONES[i]]).affine_inverse() * inv * (G[i] if G else Transform3D.IDENTITY))
 		skins[mesh_name] = skin
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = Mats.make("hero", {"u_face": load("res://pack/maggie-face.webp"), "u_cloth": load("res://pack/maggie-cloth.webp")}) if hero else Mats.body(dress, layer > 0)
+	mi.material_override = Mats.make("hero", {"u_skin": load("res://pack/maggie-skin.res")}, 1, null, Mats.HERO) if hero else Mats.body(dress, layer > 0)
 	mi.skin = skins[mesh_name]
 	skel.add_child(mi)
 	mi.skeleton = NodePath("..")
 	if layer > 0:
 		mi.layers = layer
+		add_to_group("heroes")   # lens.gd 用螢幕原本的解析度畫
 		gun.layers = layer
-		gun.material_override = Mats.gun
+		gun.material_override = Mats.held
 		model.add_child(gun)
 		wick = Blaze.tongue(Vector3.ZERO, 0.22)
 		wick.visible = false
@@ -79,7 +81,7 @@ func _init(mesh_name := "maggie", dress := [], layer := 0) -> void:   # layer：
 		for i in 3:
 			var c := MeshInstance3D.new()
 			c.layers = layer
-			c.material_override = Mats.gun
+			c.material_override = Mats.held
 			cord.append(c)
 			gun.add_child(c)
 		var back := rigid(S * skel.get_bone_global_rest(bone.spine_03)).affine_inverse()

@@ -273,7 +273,7 @@ func nod(on: bool) -> void:   # 睡著、醒來的那一刻。睡著時存檔；
 	if not on and me.bunk: me.dir = me.bunk.out   # 起身時面向床外。畫面還是黑的，看不到轉身
 	fx.clear()
 	lv.fog.active(not on)
-	view.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+	view.rest(on)
 
 func fast(dt: float) -> void:   # 睡覺快轉：每張畫面最多花一點點時間，慢的手機就睡久一點
 	var R: Dictionary = Needs.d.rest
