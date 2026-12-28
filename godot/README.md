@@ -11,7 +11,8 @@
 | `game/player.gd`、`vitals.gd`、`arms.gd` | 麥琪的移動與體力；生命、流血、感染、重傷、用藥、被抱住、死亡；手上的武器（瞄準、開槍、裝填、近戰、投擲） |
 | `game/foe.gd`、`battle.gd` | 感染者（看、聽、追、咬、撲抱、嘶吼、撞門）；打鬥結算：誰打中誰、扣多少、門窗破了沒、聲音傳多遠都集中在 `battle.gd`；連線時會不一樣的地方都是它的小函式，由 `host.gd`、`guest.gd` 覆寫 |
 | `game/blaze.gd` | 燃燒瓶燒出來的火：在哪裡、怎麼蔓延、長什麼樣子；燒到誰由 `battle.gd` 算 |
-| `game/fx.gd`、`rig.gd` | 彈道、火光、血跡、血條、瞄準線、感知箭頭；骨架與動作（麥琪和感染者共用） |
+| `game/fx.gd` | 彈道、火光、血跡、血條、瞄準線、感知箭頭 |
+| `game/rig.gd`、`hero.gd` | 人物的骨架與播動作、感染者的動作；麥琪和隊友用自己的骨架，每種武器怎麼拿、手怎麼握、換彈與做事的手都在 `hero.gd`（動作的來源見 `tools/motion/README.md`） |
 | `game/needs.gd`、`jam.gd` | 時鐘、天色、疲勞、口渴、飢餓、睡覺；卡彈與過熱的機率。數值在 `pack/life.res`（轉檔時讀舊版 `src/fatigue.js`、`food.js`、`rest.js`、`jam.js`，不另外抄） |
 | `game/chore.gd`、`camp.gd` | 要停下來做幾秒的事（吃喝、用藥、裝水、生火、煮食、保養、改裝）；營火的模型與火光 |
 | `game/items.gd`、`bag.gd` | 道具資料表（轉檔時讀舊版 `src/gear.js`，不另外抄）；背包與裝備的規則，不碰畫面 |
@@ -31,7 +32,7 @@
 | `game/pad.gd`、`game_ui.gd`、`asker.gd`、`sfx.gd` | 雙搖桿與圓按鈕；遊戲中的介面；清單與卡片；音效 |
 | `shaders/` | 打光、牆的剖切與半透明、細像素後製。相容模式的顏色規則寫在 `common.gdshaderinc` 開頭 |
 | `tools/pack/` | 素材轉檔：在瀏覽器裡跑舊版的 `src/world.js`，把蓋好的樓層、道具表讀成 Godot 檔，放在 `pack/`（不進倉庫） |
-| `tools/pack/maggie/` | 麥琪模型與貼圖的正本（由 `tools/blender/maggie/` 產生） |
+| `tools/pack/maggie/` | 麥琪的模型、貼圖、動作的正本（出處見 `docs/CREDITS.md`；動作由 `tools/motion/` 產生） |
 
 **地圖、家具、碰撞只有一份**：改 `tools/hotel/spec.cjs` → `data/floors.json`，Godot 版重新轉檔就跟上，不在這裡另外擺。
 

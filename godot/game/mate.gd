@@ -25,7 +25,7 @@ var torch := SpotLight3D.new()
 
 func _init(i: int, who: String, name_: String) -> void:
 	var layer := View.HERO_LAYER << (i + 1)
-	super(Rig.new("male_b", [COLS[i % COLS.size()], 0x262626], layer))
+	super(Hero.new("male_b", [COLS[i % COLS.size()], 0x262626], layer))
 	id = who
 	title = name_
 	seat = i
@@ -73,7 +73,7 @@ func take(a: Array) -> void:
 	help = f & HELP > 0
 	out = out or f & OUT > 0
 	if up_t <= 0.0: vit.dead = f & DEAD > 0
-	vit.doing = {"id": "x"} if f & WORK > 0 else {}
+	vit.doing = {"id": "revive" if help else "x"} if f & WORK > 0 else {}   # 救人的要蹲下
 	if f & PUNCH > 0 and arms.punch_t <= 0.0: arms.punch_t = 0.3
 	if f & HURT > 0 and vit.hurt_t <= 0.35: vit.hurt_t = 0.6
 	arms.rel = maxf(arms.rel, 0.001) if f & LOAD > 0 else 0.0

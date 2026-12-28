@@ -2,6 +2,7 @@ extends SceneTree
 # 戰鬥規則的檢查，不開畫面。用法：node godot/tests/fight_ops.cjs /tmp/fight.json; godot --headless --path godot -s tests/fight.gd -- --ops=/tmp/fight.json
 # 一、和舊版的函式比對：瞄準線、後座、裝填、鎖定誰、近戰打到誰、找路　二、感染者：位置、看、聽、追、咬、撲抱、嘶吼、撞門
 # 三、開槍、換彈、近戰、玻璃、門、耐久、弓弩與鐵管霰彈槍、投擲與地上的火　四、流血、用藥、死亡　五、存檔讀回來一樣，第 2 段的舊存檔也讀得進來
+# 六、麥琪和隊友的骨架：手握得住每一種武器、垂著的手不會埋進外套、手肘不會翻面、腳步聲對得上腳
 var fails := 0
 var msgs: Array = []
 var lv: Level
@@ -34,6 +35,8 @@ func _initialize() -> void:
 	blaze()
 	body()
 	saves()
+	await process_frame   # 骨架要放進場景樹才會算
+	grips()
 	lv.free()
 	print("戰鬥規則 全部通過" if fails == 0 else "戰鬥規則 有 %d 項失敗" % fails)
 	quit(mini(fails, 1))
@@ -887,3 +890,125 @@ func saves() -> void:
 	v2.unpack(JSON.parse_string(JSON.stringify(v.pack())))
 	ok("存檔：生命、感染、重傷讀回來一樣；舊存檔當成健康的", full and v2.hp == 77 and v2.infect == 12.0 and v2.limb == "leg")
 	for l: Level in [a, c, e]: l.free()
+
+# ---------------- 六、麥琪和隊友自己的骨架（hero.gd） ----------------
+func grips() -> void:   # 同一個人一直換武器，每種拿法看 1.5 秒
+	fresh("hotel_2f")
+	var pal := Mate.new(0, "d0000000test", "阿倫")
+	var f := foe(me.at + Vector2(3, 0))
+	f.build()
+	root.add_child(me)
+	var r := me.rig
+	r.hero_tick(0.1, me)
+	ok("麥琪和隊友用自己的骨架（有手指），感染者用原本的", r.bone.has("index_01_r") and pal.rig.bone.has("index_01_r") and not f.rig.bone.has("index_01_r"))
+	pal.free()
+	var ids: Array = (Foe.d.guns.keys() + Items.melee.keys() + Items.toss.keys()).filter(func(id: String) -> bool: return Rig.held.has(id))
+	var miss := []   # 手離該握的地方多遠（公分）
+	var flip := []   # 手肘一張畫面動了多少（公分）
+	var lift := []   # 腳步聲響的那一刻：[動作, 響幾次, 踩下去的腳比最低的時候高多少（公分）, 兩腳前後分開幾成]
+	var a := me.arms
+	for id: String in ids + [""]:
+		var gun: bool = Foe.d.guns.has(id)
+		var bag := Bag.new()
+		if id != "":
+			bag.add(id, 1)
+			bag.hand = "gun" if gun else "throw" if Items.toss.has(id) else "melee"
+			bag.set({"gun": "firearm", "throw": "toss", "melee": "melee"}[bag.hand], id)
+			bag.mags[id] = 1
+		a.bag = bag
+		var bow: bool = gun and Items.wpn[id].has("draw")
+		for how: String in ["站", "走", "跑", "蹲著走", "用", "裝填"]:
+			if how == "裝填" and not gun or how == "用" and id == "": continue
+			me.speed = {"走": 0.95, "跑": 1.75, "蹲著走": 0.55}.get(how, 0.0)
+			me.running = how == "跑"
+			me.sneak = how == "蹲著走"
+			a.on = how == "用"
+			var old := []
+			var far := 0.0
+			var jump := 0.0
+			var low := 9.0
+			var land := []
+			var wide := 0.0
+			var open := []
+			for i in 150:
+				var x := maxf(0.0, (i - 60) / 90.0)
+				a.punch_t = 0.3 * (1.0 - fposmod(x * 3.0, 1.0)) if how == "用" and not gun and i > 60 else 0.0
+				a.rel = maxf(0.01, a.reload_time(a.w()) * x) if how == "裝填" else 0.0
+				r.hero_tick(1.0 / 60.0, me)
+				if i < 60: continue   # 先讓拿法換好
+				if id != "": far = maxf(far, off_grip(r, id, bow, how) * 100.0)
+				var arm := ["lowerarm_l", "lowerarm_r"].map(func(n: String) -> Vector3: return r.at(n) - r.at("spine_03"))
+				if me.speed > 0.0 and old: for k in 2: jump = maxf(jump, (arm[k] as Vector3).distance_to(old[k]) * 100.0)
+				old = arm
+				var l := r.at("ball_l").y
+				var rr := r.at("ball_r").y
+				low = minf(low, minf(l, rr))
+				var gap := absf(r.at("foot_l").z - r.at("foot_r").z)
+				wide = maxf(wide, gap)
+				if r.trod: open.append(gap)
+				if r.trod: land.append(minf(l, r.at("foot_l").y - 0.09) if r.at("foot_l").z > r.at("foot_r").z else minf(rr, r.at("foot_r").y - 0.09))   # 腳跟或腳掌，看哪個先碰到
+			if far > 6.0: miss.append([id, how, snappedf(far, 0.1)])
+			if jump > 15.0: flip.append([id, how, snappedf(jump, 0.1)])
+			if id == "" and me.speed > 0.0: lift.append([how, land.size(), snappedf((land.max() - low) * 100.0, 0.1) if land else 99.0, snappedf(open.min() / wide, 0.01) if open else 0.0])
+	a.rel = 0.0
+	a.on = false
+	sleeves()
+	ok("%d 種武器，站、走、跑、蹲、使用、裝填：手都握在武器上" % ids.size(), ids.size() > 25 and miss.is_empty(), miss)
+	ok("走、跑、蹲著走：手肘不會突然翻到另一邊", flip.is_empty(), flip)
+	ok("腳步聲響的時候，腳正好跨出去踩到地", lift.size() == 3 and lift.all(func(v: Array) -> bool: return v[1] >= 2 and v[2] < 6.0 and v[3] > 0.55), lift)
+
+func off_grip(r: Hero, id: String, bow: bool, how: String) -> float:   # 該握著武器的手，手心離握的地方最遠幾公尺
+	var g := r.gun.transform
+	var hand := func(s: String) -> Vector3: return r.skel.get_bone_global_pose(r.bone["hand_" + s]) * Vector3(0.082 if s == "l" else -0.082, -0.035, 0)
+	var far: float = (g.orthonormalized() * (r.handle(id)[0] as Vector3)).distance_to(hand.call("l" if bow else "r"))
+	if bow: return maxf(far, (g * r.cord[2].position).distance_to(hand.call("r"))) if how in ["用", "裝填"] else far
+	var gun: bool = Foe.d.guns.has(id)
+	var box := r.gun.mesh.get_aabb()
+	var two: bool = how != "裝填" and (how != "跑" or not Foe.d.guns[id].short) if gun else how == "用" and not Items.toss.has(id) and (Items.melee[id].cls == "polearm" or box.end.z > 0.54)
+	if not two: return far
+	var l: Vector3 = hand.call("l")
+	return maxf(far, l.distance_to(g * (g.affine_inverse() * l).clamp(box.position, box.end)))   # 左手：離武器最近的地方
+
+func sleeves() -> void:   # 麥琪腰上綁著外套：從手往身體外側看過去，不能被外套擋住
+	var r := me.rig
+	me.arms.bag = Bag.new()
+	var mi: MeshInstance3D = r.skel.get_children().filter(func(c: Node) -> bool: return c is MeshInstance3D and c.skin != null)[0]
+	var d := mi.mesh.surface_get_arrays(0)
+	var pos: PackedVector3Array = d[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = d[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = d[Mesh.ARRAY_WEIGHTS]
+	var idx: PackedInt32Array = d[Mesh.ARRAY_INDEX]
+	var name := range(mi.skin.get_bind_count()).map(func(i: int) -> String: return mi.skin.get_bind_name(i))
+	var part := name.map(func(b: String) -> int: return 0 if b.right(2) not in ["_l", "_r"] or b.begins_with("thigh") or b.begins_with("calf") or b.begins_with("foot") or b.begins_with("ball") else 1 if b.contains("arm_") or b.begins_with("clavicle") else 2 if b.ends_with("l") else 3)   # 0 身體和腿、1 手臂、2 左手、3 右手
+	var hid := []
+	for how: String in ["站", "走", "蹲著走"]:
+		me.speed = {"走": 0.95, "蹲著走": 0.55}.get(how, 0.0)
+		me.running = false
+		me.sneak = how == "蹲著走"
+		for i in 60: r.hero_tick(1.0 / 60.0, me)
+		var n := [0, 0, 0, 0]
+		var under := [0, 0, 0, 0]
+		for k in 8:
+			for i in 7: r.hero_tick(1.0 / 60.0, me)
+			var m := range(name.size()).map(func(i: int) -> Transform3D: return r.skel.get_bone_global_pose(r.bone[name[i]]) * mi.skin.get_bind_pose(i))
+			var at := PackedVector3Array()
+			var of := PackedByteArray()
+			for i in pos.size():
+				var q := Vector3.ZERO
+				var top := 0
+				for c in 4:
+					var u := i * 4 + c
+					if w[u] > 0.0: q += (m[bones[u]] as Transform3D) * pos[i] * w[u]
+					if w[u] > w[i * 4 + top]: top = c
+				at.append(q)
+				of.append(part[bones[i * 4 + top]])
+			var body := PackedVector3Array()
+			for i in range(0, idx.size(), 3): if of[idx[i]] + of[idx[i + 1]] + of[idx[i + 2]] == 0: body.append_array([at[idx[i]], at[idx[i + 1]], at[idx[i + 2]]])
+			var solid := TriangleMesh.new()
+			solid.create_from_faces(body)
+			for i in range(0, pos.size(), 3):
+				if of[i] < 2: continue
+				n[of[i]] += 1
+				under[of[i]] += int(not solid.intersect_ray(at[i], Vector3.RIGHT if of[i] == 2 else Vector3.LEFT).is_empty())
+		for c in [2, 3]: hid.append([how, "左手" if c == 2 else "右手", roundi(100.0 * under[c] / n[c])])
+	ok("空手站、走、蹲著走：手垂著也看得到，沒有埋進外套", hid.all(func(v: Array) -> bool: return v[2] < 15), hid)

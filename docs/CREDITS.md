@@ -21,7 +21,12 @@ Godot Engine 4.8，Copyright © 2014-present Godot Engine contributors、2007-20
 - **Universal Animation Library（Standard）**（`assets/models/quaternius-ual-anims.glb`）：作者 Quaternius（https://quaternius.com ）。來源：https://quaternius.itch.io/universal-animation-library 的 `Unreal-Godot/UAL1_Standard.glb`，主人 2026-12-11 下載後提供。授權：CC0 1.0 Universal（壓縮檔內的 `License.txt` 標示）。修改：只保留骨架與 13 個動作（站、走、慢跑、衝刺、蹲著站／走、手槍瞄準、裝填、出拳兩種、互動、受擊、倒地），拿掉假人模型與手指骨頭（7.6 MB → 0.32 MB）。遊戲開始時讀取。
 - **MakeHuman 人物**（`assets/models/mh-*.json`，8 個：male_a、male_b、boss、female_b、hunter、brute、thin、fat）：用 MPFB 2.0.18（MakeHuman 的 Blender 外掛，https://extensions.blender.org/add-ons/mpfb/ ，程式本身 GPL-3.0，只在產生模型時使用、沒有放進遊戲）加上 MakeHuman system assets（https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip ，CC0）產生。用到的素材：皮膚 young／middleage／old_caucasian_male、young_caucasian_female、young_caucasian_female2；衣服 female_casualsuit01、male_casualsuit01～06、fedora01、shoes01、shoes04；頭毛 long01、short01～04；眼 low-poly。每個人物的組合寫在 `tools/blender/gen.py` 的 `CFG`。修改：擺成 T 字站姿、手指握起、減面（麥琪約 5,000、其他約 3,000 個三角形）、貼圖色轉成頂點色、輸出成 JSON；麥琪的頭毛改金色、上衣改白色；其他人物的衣服與頭毛在遊戲裡換色。
 - **麥琪**（`assets/models/mh-maggie.json`、`maggie-cloth.webp`、`maggie-face.webp`、`tools/blender/maggie/ref.webp`）：照主人提供的麥琪三視圖做的（主人 2026-12-16 在對話中提供並指示做成模型），衣服貼圖直接取自三視圖；模型由 `tools/blender/maggie/` 產生，沒有用其他外部素材。
-- **麥琪（Godot 版，`godot/tools/pack/maggie/` 的 `model.json`、`skin.webp`）**：照主人的麥琪設定圖做的，包含上面的三視圖，以及主人 2026-12-28 在對話中提供並指示做成模型的頭部四視圖、右側全身圖（主人用 AI 生成，主人擁有）。形狀先由 TripoSG（VAST-AI，MIT License，https://github.com/VAST-AI-Research/TripoSG ，只在產生模型時使用、沒有放進遊戲）從圖片算出，再用自己寫的程式整理、減面、接上骨架；貼圖直接取自設定圖。背心的領口改高、肩帶改寬，因為遊戲鏡頭從上往下看，照原圖幾乎看不到衣服。
+- **麥琪（Godot 版，`godot/tools/pack/maggie/` 的 `model.json`、`skin.webp`）**：照主人的麥琪設定圖做的，包含上面的三視圖，以及主人 2026-12-28 在對話中提供並指示做成模型的頭部四視圖、右側全身圖（主人用 AI 生成，主人擁有）。形狀先由 TripoSG（VAST-AI，MIT License，https://github.com/VAST-AI-Research/TripoSG ，只在產生模型時使用、沒有放進遊戲）從圖片算出，再用自己寫的程式把各部位熔成連續的一整隻、補上脖子、減面、接上骨架；貼圖直接取自設定圖，設定圖看不到的地方用旁邊的顏色補。背心照設定圖，領口略高一點。
+- **麥琪和隊友的動作（Godot 版，`godot/tools/pack/maggie/motion.json`）**：真人動作資料，用 `tools/motion/` 整理成遊戲的骨架。修改：只取用到的段落、多步平均、左右對稱、頭尾接起來、照麥琪的腿長重新擺腳。
+  - 走、跑、瞄準走、蹲走：The Open Motion Project，ACCAD, The Ohio State University（https://accad.osu.edu/research/motion-lab/mocap-system-and-data ，Female 1 的 `B03_Walk1`、`C05_WalkToRun`），CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ）。
+  - 站著、拿槍站著、蹲著：100STYLE，Ian Mason、Sebastian Starke、Taku Komura（https://doi.org/10.5281/zenodo.8127870 ，`Neutral_ID`、`Swat_ID`），CC BY 4.0（https://creativecommons.org/licenses/by/4.0/ ）。
+  - 出拳、被打、倒下：上面的 Universal Animation Library（CC0）。
+  - 作者未替遊戲背書。
 - **旅館的家具、門窗、樓梯**（`data/furn.json`）：由 `tools/blender/hotel.py` 用 Blender 產生，沒有用任何外部素材。
 - 六把槍的外型、背包、感染者身上的骨刺／肉塊／囊、刀與瓶子沒有用任何外部素材，由 `src/body.js` 用程式產生。
 

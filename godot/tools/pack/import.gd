@@ -4,6 +4,10 @@ const RAW := "res://pack/raw/"
 const OUT := "res://pack/"
 const LOOPS := ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Pistol_Aim_Neutral", "Crouch_Idle_Loop", "Crouch_Fwd_Loop"]
 
+const PARENT := {"spine_01": "pelvis", "spine_02": "spine_01", "spine_03": "spine_02", "neck_01": "spine_03", "Head": "neck_01", "clavicle_l": "spine_03", "upperarm_l": "clavicle_l", "lowerarm_l": "upperarm_l", "hand_l": "lowerarm_l", "clavicle_r": "spine_03", "upperarm_r": "clavicle_r", "lowerarm_r": "upperarm_r", "hand_r": "lowerarm_r", "thigh_l": "pelvis", "calf_l": "thigh_l", "foot_l": "calf_l", "ball_l": "foot_l", "thigh_r": "pelvis", "calf_r": "thigh_r", "foot_r": "calf_r", "ball_r": "foot_r"}
+
+const BONES := ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r"]   # 和 game/rig.gd 一樣。這裡不能直接用 Rig：全新下載的倉庫要先轉檔，Godot 才認得遊戲裡的類別
+
 func _initialize() -> void:
 	for id: String in ["hotel_3f", "hotel_2f", "hotel_1f"]: floor_scene(id)
 	parts("parts")
@@ -13,6 +17,7 @@ func _initialize() -> void:
 	body("female_b")
 	body("male_b")
 	anims()
+	own()
 	leads()
 	for k: String in ["items", "foes", "life", "grow", "credits"]:   # 數值表存成資源檔：json 要改匯出設定才會進內容包，那會動到殼
 		var it := Resource.new()
@@ -118,6 +123,7 @@ func maggie() -> void:
 	var m := build(pos, nor, col, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_BONES: PackedInt32Array(Array(raw(d.skinIndex))), Mesh.ARRAY_WEIGHTS: w}, 0)
 	m.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 3, 3))   # 動作會讓身體超出原本的範圍
 	m.set_meta("joints", d.joints)
+	m.set_meta("bones", BONES + d.joints.keys().filter(func(b: String) -> bool: return b not in BONES))   # 後面接手指
 	m.set_meta("binds", d.binds.map(func(r: Array) -> Transform3D: return Transform3D(Basis(Vector3(r[0], r[3], r[6]), Vector3(r[1], r[4], r[7]), Vector3(r[2], r[5], r[8])), Vector3(r[9], r[10], r[11]))))
 	keep(m, "maggie.res")
 	var im := Image.load_from_file(ProjectSettings.globalize_path(RAW + "maggie.webp"))
@@ -190,6 +196,52 @@ func anims() -> void:
 	if sk.is_empty(): print("失敗 動作檔沒有骨架")
 	print("轉檔：動作 ", ap.get_animation_list(), "，骨頭 ", sk[0].get_bone_count())
 	pack(root, "anims.scn")
+
+# 麥琪和隊友自己的骨架與動作（tools/motion/ 產生的 motion.json）：T 字站姿，每根骨頭的座標方向都跟人一樣（左手 +x、上 +y、前 +z），擺動作時不用換算
+func own() -> void:
+	var d := read("motion")
+	var J: Dictionary = read("maggie").joints
+	var names: Array = BONES + J.keys().filter(func(b: String) -> bool: return b not in BONES)
+	var root := Node3D.new()
+	root.name = "own"
+	root.set_meta("gait", d.gait)
+	var sk := Skeleton3D.new()
+	sk.name = "Skeleton3D"
+	root.add_child(sk)
+	for b: String in names:
+		var i := sk.add_bone(b)
+		var up: String = PARENT.get(b, "") if b in BONES else "hand" + b.right(2) if b.contains("_01_") else b.replace("_02_", "_01_")
+		var o := Vector3(J[b][0], J[b][1], J[b][2])
+		if up != "":
+			sk.set_bone_parent(i, names.find(up))
+			o -= Vector3(J[up][0], J[up][1], J[up][2])
+		sk.set_bone_rest(i, Transform3D(Basis.IDENTITY, o))
+	sk.reset_bone_poses()
+	var ap := AnimationPlayer.new()
+	ap.name = "AnimationPlayer"
+	root.add_child(ap)
+	var lib := AnimationLibrary.new()
+	for k: String in d.clips:
+		var c: Dictionary = d.clips[k]
+		var an := Animation.new()
+		var n := int(c.n)
+		an.length = (n - 1) / 30.0
+		an.loop_mode = Animation.LOOP_LINEAR if c.loop else Animation.LOOP_NONE
+		var q := raw(c.rot)
+		var p := raw(c.pos)
+		for j in BONES.size():
+			var t := an.add_track(Animation.TYPE_ROTATION_3D)
+			an.track_set_path(t, "Skeleton3D:" + BONES[j])
+			for i in n:
+				var a := (i * BONES.size() + j) * 8
+				an.rotation_track_insert_key(t, i / 30.0, Quaternion(q.decode_s16(a), q.decode_s16(a + 2), q.decode_s16(a + 4), q.decode_s16(a + 6)).normalized())
+		var t := an.add_track(Animation.TYPE_POSITION_3D)
+		an.track_set_path(t, "Skeleton3D:pelvis")
+		for i in n: an.position_track_insert_key(t, i / 30.0, Vector3(p.decode_s16(i * 6), p.decode_s16(i * 6 + 2), p.decode_s16(i * 6 + 4)) / 10000.0)
+		lib.add_animation(k, an)
+	ap.add_animation_library("", lib)
+	print("轉檔：自己的動作 ", ap.get_animation_list(), "，骨頭 ", sk.get_bone_count())
+	pack(root, "own.scn")
 
 # 每個音檔開頭有幾秒是空的（手槍 0.22 秒、撕咬 0.2 秒……）：播的時候跳過，聲音才對得上動作（sfx.gd）
 func leads() -> void:
