@@ -426,6 +426,7 @@ func tick(dt: float) -> void:
 		var mine := bag.hand == "throw"
 		bag.unequip("throw")
 		if mine: drawn(0.3)
+	if me.vit.dead: drop_work()   # 倒下了：手上的事和聲音都停
 	if not fix.is_empty():
 		fix.t -= dt
 		if fix.t <= 0.0: fixed()

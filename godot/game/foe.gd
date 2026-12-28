@@ -429,7 +429,7 @@ func echo(dt: float, b: Battle) -> void:   # 兩包之間照原本的方向繼�
 	stag = maxf(0.0, stag - dt)
 	burn = maxf(0.0, burn - dt)
 	gnaw_a += dt
-	feeding = state == "chase" and speed < 0.1 and b.me.vit.dead and at.distance_to(b.me.at) < FEAST and b.lv.reachable(at, b.me.at)
+	feeding = state == "chase" and speed < 0.1 and b.me.vit.dead and b.others().is_empty() and at.distance_to(b.me.at) < FEAST and b.lv.reachable(at, b.me.at)
 	bash_t -= dt
 	bashing = bash_t > 0.0 and speed < 0.3   # 隊友的手機：聽到撞門聲才知道牠在撞（guest.gd），之後照同樣的間隔
 	dir = Vector2.from_angle(lerp_angle(dir.angle(), net_dir.angle(), minf(1.0, dt * 10.0)))

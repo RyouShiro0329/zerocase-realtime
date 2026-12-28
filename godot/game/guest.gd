@@ -89,6 +89,7 @@ func handle(_from: String, m: Array) -> void:
 		"snd": if m[1] == fn:
 			sound(m[2], m[3], m[4], m[5], 0.0, m[6])
 			if m[2] in BANG: for f: Foe in lv.foes: if not f.dead and f.at.distance_to(m[4]) < 1.3: f.bash_t = Foe.d.bash.cd   # 站在門前的那隻撞的：接著擺撞門的動作
+			if m[2] == "gnaw": for f: Foe in lv.foes: if f.at.distance_to(m[4]) < 0.4: f.gnaw_a = 0.0   # 聽到啃的聲音，那一隻往後扯一下
 		"groan": if m[1] == fn: groan(m[2], m[3])
 		"thud": if m[1] == fn: thud(m[2], m[3], m[4], m[5])
 		"say": say(m[1], m[2])

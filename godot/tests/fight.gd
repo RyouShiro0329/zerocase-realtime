@@ -24,6 +24,7 @@ func _initialize() -> void:
 	furniture()
 	about_face()
 	feast()
+	fallen()
 	doors()
 	guns()
 	melee()
@@ -358,8 +359,12 @@ func feast() -> void:   # 主人 2026-12-28：人倒下以後不再攻擊，改�
 		return false)
 	ok("人倒下以後：感染者走過來啃，不再攻擊", f.feeding and not hit[0], [t, hit[0], f.feeding])
 	b.curtain()
-	step(1.0)
-	ok("死亡畫面出來後：感染者不再出聲", b.calm)
+	Sfx.played.clear()
+	b.sound("gnaw", 0.8, f.at, 12.0)
+	b.groan(0.8, f.at)
+	b.thud("flesh", 0.8, f.at)
+	step(4.0)
+	ok("死亡畫面出來後：感染者不再出聲", b.calm and f.feeding and Sfx.played.is_empty(), Sfx.played)
 	fresh("hotel_2f")
 	var o: Dictionary = lv.doors.filter(func(d): return d.look.begins_with("door") and side(d, 0.36) != Vector2.INF)[0]
 	lv.set_door(o, false)
@@ -374,6 +379,60 @@ func feast() -> void:   # 主人 2026-12-28：人倒下以後不再攻擊，改�
 		if f.feeding: through[0] = true
 		return o.open)
 	ok("隔著關著的門：貼在門上也啃不到倒下的人（%s）" % o.name, not through[0] and not o.open and f.at.distance_to(me.at) < Foe.FEAST, f.at.distance_to(me.at))
+
+class Two extends Battle:   # 還有一位隊友站著
+	var pal: Player
+	func others() -> Array[Player]: return [pal] if pal and not pal.vit.dead else []
+
+func fallen() -> void:   # 倒下的那一刻：手上的事、腳步聲都要停；隊友還站著就不啃
+	fresh("hotel_2f")
+	me.vit.crawl = true
+	me.arms.bag.add("remington870", 1)
+	me.arms.bag.add(Items.wpn["remington870"].ammo, 20)
+	me.arms.bag.firearm = "remington870"
+	me.arms.bag.hand = "gun"
+	me.arms.bag.mags["remington870"] = 0
+	me.arms.reload()
+	step(1.0)
+	var some: int = me.arms.bag.mags["remington870"]
+	me.vit.hurt(9999, "測試")
+	step(4.0)
+	ok("裝填到一半倒下：不再繼續塞子彈", me.arms.rel == 0.0 and me.arms.bag.mags["remington870"] == some, [some, me.arms.bag.mags["remington870"], me.arms.rel])
+	fresh("hotel_2f", Vector2(14, 13.5))
+	me.vit.crawl = true
+	lv.add_child(me)
+	var n := 0
+	while n < 600 and not me.rig.trod:   # 走到有一隻腳落地的那一張
+		me.tick(1.0 / 60.0, Vector2.RIGHT if (n / 40) % 2 == 0 else Vector2.LEFT, lv)
+		me.show_body(1.0 / 60.0)
+		n += 1
+	me.vit.hurt(9999, "測試")
+	var steps := 0
+	for i in 120:   # 倒下後爬 2 秒
+		Sfx.played.clear()
+		me.tick(1.0 / 60.0, Vector2.RIGHT if (i / 40) % 2 == 0 else Vector2.LEFT, lv)
+		me.show_body(1.0 / 60.0)
+		steps += Sfx.played.size()
+	lv.remove_child(me)
+	ok("腳落地的那一刻倒下：爬行時不會每張畫面都響一次", n < 600 and steps < 10, [n, steps])
+	fresh("hotel_2f")
+	me.vit.dead = true
+	var two := Two.new()
+	two.me = me
+	two.lv = lv
+	two.fx = b.fx
+	two.pal = Player.new()
+	two.pal.at = me.at + Vector2(0.4, 0.4)
+	var f := foe(me.at + Vector2(0.45, 0))
+	var told := PackedInt32Array([roundi(f.at.x * 100), roundi(f.at.y * 100), 0, 0, 100, 3 | 8])   # 房主說：正在追、站著、正要咬
+	f.obey(told, 0, two)
+	f.echo(1.0 / 30.0, two)
+	var early := f.feeding
+	two.pal.vit.dead = true
+	f.obey(told, 0, two)
+	f.echo(1.0 / 30.0, two)
+	ok("隊友的手機：還有人站著時，不演成趴在我身上啃", not early and f.feeding, [early, f.feeding])
+	two.pal.free()
 
 func squeeze(a: Vector2, to: Vector2) -> bool:   # 照感染者走路的方式，從這一格的中央走到隔壁
 	var p := a

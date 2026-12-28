@@ -13,6 +13,7 @@ var slot := 0
 var vp := SubViewport.new()
 var cam := Camera3D.new()
 var post: ShaderMaterial
+var mine: Array[ShaderMaterial] = []
 var span := SPANS[-1]
 var box := Rect2()               # 貼在主畫面的哪裡。不用元件自己的位置：那會被取成整數，人和地板會差一兩點，走動時抖
 var small := 0.0                 # 用不到這麼寬多久了
@@ -30,9 +31,11 @@ func _init(r: Rig, i: int) -> void:
 	cam.cull_mask = View.WORLD | View.HEROES | 1 << (BIT + slot)
 	vp.add_child(cam)
 	post = Mats.make("post", {"u_range": View.FAR - View.NEAR}, 100, null, "read, compare_equal, 1")
-	for m: ShaderMaterial in [post, Mats.make("key", {}, 127, null, "read, compare_not_equal, 1")]: cam.add_child(View.sheet(m, 1 << (BIT + slot)))
+	mine = [post, Mats.make("key", {}, 127, null, "read, compare_not_equal, 1")]
+	for m in mine: cam.add_child(View.sheet(m, 1 << (BIT + slot)))
 
 func _ready() -> void: cam.make_current()
+func _exit_tree() -> void: for m in mine: Mats.all.erase(m)   # 自己的材質自己收掉，不然開關幾次就越積越多
 
 func _draw() -> void: draw_texture_rect(vp.get_texture(), box, false)
 

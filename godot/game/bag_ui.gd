@@ -165,7 +165,7 @@ static func about(bag: Bag, id: String) -> String:   # 名字下面那幾行：�
 		if not on.is_empty(): more += "\n改裝：" + "、".join(on.map(func(k): return Items.title(k)))
 		if bag.jam.has(id): more += "\n卡彈：" + Jam.kind[bag.jam[id].k].name if bag.jam[id].known else "\n卡彈（還沒檢查）"
 		if bag.heat.get(id, 0.0) > Jam.d.heatHot: more += "\n槍管過熱"
-		return "%s\n%s\n%s・%s\n狀態 %d／%d%%（%s）" % [Items.d.wcls[w.cls], ammo, "%d 發點放" % w.burst if w.mode == "burst" else Items.MODE[w.mode], "逐發填彈" if w.reload == "single" else "更換彈匣", roundi(c[0]), roundi(c[1]), Jam.word(c[0])] + more
+		return "%s\n%s\n%s・%s\n狀態 %d／最大 %d%%（%s）" % [Items.d.wcls[w.cls], ammo, "%d 發點放" % w.burst if w.mode == "burst" else Items.MODE[w.mode], "逐發填彈" if w.reload == "single" else "更換彈匣", roundi(c[0]), roundi(c[1]), Jam.word(c[0])] + more
 	if Items.toss.has(id):
 		var x: Dictionary = Items.toss[id]
 		return "%s・%d 個\n砸中 %d～%d%s" % [Items.d.wcls.throw, bag.count(id), x.dmg[0], x.dmg[1], "，之後身上著火" if x.has("fire") else ""]

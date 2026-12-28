@@ -168,6 +168,7 @@ func hero_tick(dt: float, me: Player) -> void:
 	var a := me.arms
 	var v := me.vit
 	if v.dead:
+		trod = false   # 倒下以後不走路；不歸零的話，爬行時每張畫面都會響一次腳步
 		lie = []
 		gun.visible = false
 		wick.visible = false
