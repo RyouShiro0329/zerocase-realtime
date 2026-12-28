@@ -243,6 +243,7 @@ func _process(dt: float) -> void:
 			ui.meet(f)
 	fx.tick(dt, lv, e, battle, talk)
 	if ui.popup == null: loot.tick(dt, mv.length() > 0.12 or me.busy())
+	me.rummage = 0.0 if loot.job.is_empty() else clampf(1.1 / loot.job.dur, 1.0, 2.2)   # 撿東西只有半秒，手要伸得快
 	pick_ui.tick()
 	var job: Dictionary = me.vit.doing if not me.vit.doing.is_empty() else me.arms.fix
 	ui.progress = -1.0 if page else loot.progress() if job.is_empty() or not loot.job.is_empty() else 1.0 - job.t / job.dur
@@ -273,7 +274,7 @@ func nod(on: bool) -> void:   # 睡著、醒來的那一刻。睡著時存檔；
 	if not on and me.bunk: me.dir = me.bunk.out   # 起身時面向床外。畫面還是黑的，看不到轉身
 	fx.clear()
 	lv.fog.active(not on)
-	view.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+	view.rest(on)
 
 func fast(dt: float) -> void:   # 睡覺快轉：每張畫面最多花一點點時間，慢的手機就睡久一點
 	var R: Dictionary = Needs.d.rest
@@ -528,10 +529,12 @@ func halt() -> void:   # 把開著的頁面、卡片都收掉
 
 func die() -> void:   # 死了：從上次躺下的地方再來，存檔不刪。一起玩的時候是倒下，等隊友來救
 	halt()
+	Sfx.still()   # 還沒播完的攻擊聲收掉
 	if team:
 		team.fell()
 		return
-	await get_tree().create_timer(2.2).timeout
+	await get_tree().create_timer(3.8).timeout   # 倒下、感染者圍上來啃
+	battle.curtain()
 	var s := Save.read()
 	var t := "雨水沖淡了地上的血。\n\n旅館裡的東西慢慢圍了過來。\n\n" + ("上次存檔：%s" % Save.summary(s) if not s.is_empty() else "你還沒有躺下休息過，沒有存檔。")
 	if await ui.ask(me.stats.name + "倒下了", t, ["從上次躺下的地方繼續" if not s.is_empty() else "從頭開始", "回主選單"], false) == 1: return to_menu()

@@ -3,6 +3,7 @@ extends Node3D
 # 感染者：察覺、追人、撞門、撕咬、撲抱、嘶吼（規則與數字照 src/enemies.js；數字在 pack/foes.res，由舊版程式讀出來）。
 # 傷害、門、聲音一律交給 Battle 結算，這裡只決定「牠要做什麼」。
 const RADIUS := 0.22
+const FEAST := RADIUS + Player.RADIUS + 0.16   # 離倒下的人這麼近就趴下去啃
 const TOUCH := RADIUS * 2 - 0.02   # 兩隻靠到這麼近就互相推開
 const DRESS := [[0x4a4a3e, 0x2a2a30], [0x6a2a24, 0x30302c], [0x3a4a5a, 0x222428], [0x8a8070, 0x3a3428], [0x2a3a2a, 0x2a2622], [0x7a7a80, 0x1a1a22]]   # 上衣、褲子
 const SKILL := {
@@ -49,6 +50,11 @@ var wander_stop := false
 var groan_t := randf_range(2.0, 8.0)
 var step_t := 0.0
 var bash_t := 0.3
+var bashing := false            # 這張畫面正對著門
+var feeding := false            # 正趴在倒下的人身上啃（沒有活人可追的時候）
+var gnaw_t := 0.9               # 離下一口幾秒；第一口等人倒到地上
+var gnaw_a := 9.0               # 上一口過了幾秒（擺動作用）
+var meal := 0.0                 # 啃了多久
 var who: Player                 # 現在盯著誰（連線時是最近的那個人，見 host.gd）
 var puppet := false             # 隊友的手機上：自己不決定、不動，照房主送來的走（obey、echo）
 var net_at := Vector2.ZERO
@@ -106,7 +112,7 @@ func think(b: Battle, v: Vector2, l: float) -> void:
 	if b.lv.lit(me.at): r *= 1.5
 	if me.light and -v.dot(me.dir) / l > 0.7: r = maxf(r, 13.0)   # 手電筒照著牠：很遠就看到
 	if me.sneak or not me.needs.sleep.is_empty(): r *= 0.6   # 躺著睡覺的人跟潛行一樣不顯眼
-	var vis := l < r and (v.dot(dir) / l > -0.2 or l < 1.2) and b.lv.los(at, me.at)
+	var vis := not me.vit.dead and l < r and (v.dot(dir) / l > -0.2 or l < 1.2) and b.lv.los(at, me.at)
 	if vis:
 		if state == "chase":
 			tgt = me.at
@@ -117,7 +123,8 @@ func think(b: Battle, v: Vector2, l: float) -> void:
 			elif alert > 0.3: dir = v / l
 	else:
 		alert = maxf(0.0, alert - 0.08)
-		if state == "chase":
+		if state == "chase" and me.vit.dead: tgt = me.at   # 人已經倒下：不再攻擊，走過去啃
+		elif state == "chase":
 			lost += 0.25
 			if lost > 5.0: state = "investigate"
 	sees = vis and state == "chase"
@@ -130,7 +137,7 @@ func think(b: Battle, v: Vector2, l: float) -> void:
 		path_t -= 0.25
 		if path_t <= 0.0 or path.is_empty() or (path.size() == 1 and force_a <= 0.0):
 			path_t = 0.75
-			var p := b.lv.route(at, to)
+			var p := b.lv.way(at, to)
 			if not p.is_empty(): path = p
 			elif force_a <= 0.0:
 				path.clear()
@@ -243,7 +250,17 @@ func tick(dt: float, b: Battle) -> void:
 	var mv := Vector2.ZERO
 	var spd := 0.0
 	speed = 0.0
+	bashing = false
 	running = false
+	feeding = false
+	gnaw_a += dt
+	if me.vit.dead:
+		sees = false
+		wind = 0.0
+		if not skill.is_empty(): end_skill()
+	else:
+		gnaw_t = 0.9 + fmod(absf(at.x) * 7.3, 0.9)   # 每一隻錯開
+		meal = 0.0
 	if not skill.is_empty(): run_skill(b, dt)
 	elif stag > 0.0: pass
 	elif wind > 0.0:
@@ -252,7 +269,10 @@ func tick(dt: float, b: Battle) -> void:
 		if wind <= 0.0: b.foe_bite(self, l)
 	elif state == "chase" or state == "investigate":
 		var o := door_ahead(b)
-		if not o.is_empty(): work_door(b, o, dt)
+		if state == "chase" and me.vit.dead and (l < FEAST or l < 1.3 and b.lv.foes.filter(func(f): return f.feeding).size() >= 3) and b.lv.reachable(at, me.at):   # 圍上去的先啃，擠不進去的站在旁邊；隔著門、玻璃咬不到
+			dir = v / l
+			if l < FEAST: gnaw(b, dt)
+		elif not o.is_empty(): work_door(b, o, dt)
 		elif state == "chase" and sees and l < t.melee.reach and cd <= 0.0:
 			wind = t.melee.wind
 			b.sound(t.melee.snd, 0.8, at)
@@ -274,7 +294,7 @@ func tick(dt: float, b: Battle) -> void:
 	steps(dt, b)
 	crowd(b, v, l)
 	at = b.lv.collide(at, RADIUS)
-	if state == "chase":
+	if state == "chase" and not me.vit.dead:
 		groan_t -= dt
 		if groan_t <= 0.0:
 			groan_t = randf_range(3.0, 7.0)
@@ -282,9 +302,13 @@ func tick(dt: float, b: Battle) -> void:
 
 func steps(dt: float, b: Battle) -> void:
 	if speed <= 0.3: return
-	step_t -= dt * speed
-	if step_t > 0.0: return
-	step_t = 0.45
+	if visible and rig:   # 看得到：腳落地才有聲音（rig.gd 的 go）
+		if not rig.trod: return
+		rig.trod = false
+	else:   # 看不到，沒有在擺動作：用同樣的快慢
+		step_t -= dt * Rig.beat(speed, running)
+		if step_t > 0.0: return
+		step_t = 1.0
 	b.sound("zstep", 0.6 if running else 0.4, at, d.step.run if speed > t.walk * d.step.runK else d.step.walk)
 
 func follow() -> Vector2:
@@ -301,6 +325,7 @@ func give_up() -> void:   # 到了，沒找到人：在附近晃
 
 func walk(b: Battle, mv: Vector2, spd: float, dt: float) -> void:
 	var was := at
+	if dir.dot(mv) < -0.99: dir = dir.rotated(0.15)   # 要去的地方在正背後：先偏一點，不然前後抵消，轉不過來
 	dir += (mv - dir) * minf(1.0, dt * 6.0)
 	dir = dir.normalized() if dir.length() > 0.001 else mv
 	at = b.lv.move(at, dir * spd * dt, RADIUS)
@@ -317,7 +342,7 @@ func walk(b: Battle, mv: Vector2, spd: float, dt: float) -> void:
 		stuck = 0.0
 		force_a = 2.0
 		path_t = 0.0
-		var p := b.lv.route(at, who.at if sees or tgt == Vector2.INF else tgt)
+		var p := b.lv.way(at, who.at if sees or tgt == Vector2.INF else tgt)
 		if not p.is_empty(): path = p
 
 func crowd(b: Battle, v: Vector2, l: float) -> void:   # 不和別隻、主角疊在一起
@@ -333,6 +358,15 @@ func crowd(b: Battle, v: Vector2, l: float) -> void:   # 不和別隻、主角�
 		var n := p.at.distance_to(at)
 		if p != who and n < mn and n > 1e-4: at -= at.direction_to(p.at) * (mn - n)
 
+func gnaw(b: Battle, dt: float) -> void:   # 啃：一口一口，啃夠了就不再出聲
+	feeding = true
+	meal += dt
+	gnaw_t -= dt
+	if gnaw_t > 0.0 or meal > 12.0: return
+	gnaw_t = randf_range(1.7, 2.6)
+	gnaw_a = 0.0
+	b.sound("gnaw", 0.8, at, 12.0)
+
 # ---------------- 撞門 ----------------
 func door_ahead(b: Battle) -> Dictionary:
 	var to := path[0] if not path.is_empty() else who.at if sees else tgt
@@ -345,10 +379,13 @@ func door_ahead(b: Battle) -> Dictionary:
 
 func work_door(b: Battle, o: Dictionary, dt: float) -> void:
 	dir = (o.at - at).normalized()
+	bashing = true
 	bash_t -= dt
 	if bash_t > 0.0: return
 	bash_t = d.bash.cd
 	b.foe_bash(self, o)
+
+func next_blow() -> float: return wind if wind > 0.0 else skill.bite if skill.get("hold", false) else bash_t if bashing else 9.0   # 還有幾秒打到人、咬下去、撞到門（只用來擺動作）
 
 func die() -> void:
 	dead = true
@@ -374,7 +411,7 @@ func obey(a: PackedInt32Array, k: int, b: Battle) -> void:
 	var f := a[k + 5]
 	state = STATES[f & 3]
 	running = f & 4 > 0
-	wind = 0.25 if f & 8 > 0 else 0.0
+	wind = 0.25 if f & 8 > 0 else minf(wind, 0.04)   # 房主那邊剛打出去：馬上接著打
 	stag = 0.25 if f & 16 > 0 else 0.0
 	burn = 1.0 if f & 64 > 0 else 0.0
 	if f & 32 == 0: return
@@ -391,6 +428,10 @@ func echo(dt: float, b: Battle) -> void:   # 兩包之間照原本的方向繼�
 	wind = maxf(0.0, wind - dt)
 	stag = maxf(0.0, stag - dt)
 	burn = maxf(0.0, burn - dt)
+	gnaw_a += dt
+	feeding = state == "chase" and speed < 0.1 and b.me.vit.dead and b.others().is_empty() and at.distance_to(b.me.at) < FEAST and b.lv.reachable(at, b.me.at)
+	bash_t -= dt
+	bashing = bash_t > 0.0 and speed < 0.3   # 隊友的手機：聽到撞門聲才知道牠在撞（guest.gd），之後照同樣的間隔
 	dir = Vector2.from_angle(lerp_angle(dir.angle(), net_dir.angle(), minf(1.0, dt * 10.0)))
 	steps(dt, b)
 

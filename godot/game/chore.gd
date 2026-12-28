@@ -4,6 +4,10 @@ extends RefCounted
 # 一次一件，做的時候不能走動；做完才用掉東西，被打就中斷、東西還在。正在做的那件記在 vit.doing。
 signal said(text: String, col: Color)
 # t 要幾秒、label 背包裡的按鈕、snd 一開始的聲音、wrap 期間一直有纏繃帶的聲音
+# 做的時候手怎麼動：hand（wrap 纏繃帶、mouth 送到嘴邊），第一下在第 first 秒，之後每 every 秒一下，每下播一次 again。動作在 rig.gd 的 work
+const WRAP := {"hand": "wrap", "again": "bandage", "first": 0.0, "every": 0.95}
+const RUMMAGE := {"again": "rummage", "first": 0.0, "every": 2.3}   # 保養、煮東西：手一直在動，聲音也一直有
+const SWALLOW := {"hand": "mouth", "first": 0.65, "every": 9.0}
 const MED := {
 	"med": {"t": 3.0, "label": "使用"},
 	"bandage": {"t": 2.0, "label": "包紮", "wrap": true},
@@ -15,6 +19,8 @@ const WRAPPED := ["bar", "nuts", "cookie", "noodle", "chips"]   # 有包裝的�
 var loot: Loot
 var b: Battle
 var wrap_t := 0.0
+var voice: AudioStreamPlayer   # 手上這件事的聲音：做完或中斷就收掉
+var tape: AudioStream
 var bag: Bag:
 	get: return loot.bag
 var me: Player:
@@ -31,24 +37,33 @@ static func num(t: float) -> String: return str(snappedf(t, 0.1)).trim_suffix(".
 
 func start(id: String, t: float, text: String, snd := "", vol := 0.8, more := {}) -> bool:
 	loot.job = {}
-	me.vit.doing = {"id": id, "t": t, "dur": t}.merged(more)
+	me.vit.doing = {"id": id, "t": t, "dur": t, "vol": vol}.merged(more)
 	me.arms.drop_work()
-	wrap_t = 0.0
-	if snd != "": Sfx.play(snd, vol)
+	wrap_t = more.get("first", 0.0)
+	if snd != "": hum(snd, vol)
 	say("%s……（%s 秒，不能移動）" % [text, num(t)])
 	return true
 
+func hum(k: String, vol: float) -> void:
+	voice = Sfx.play(k, vol)
+	tape = voice.stream if voice else null
+
+func quiet() -> void:
+	Sfx.hush(voice, tape)
+	tape = null
+
 func tick(dt: float) -> void:
 	var j := me.vit.doing
-	if j.is_empty(): return
+	if j.is_empty(): return quiet()
 	j.t -= dt
-	if MED.get(j.id, {}).get("wrap", false) or j.id == "revive":
+	if j.has("again"):
 		wrap_t -= dt
 		if wrap_t <= 0.0 and j.t > 0.35:
-			wrap_t = 0.95
-			Sfx.play("bandage", 0.8)
+			wrap_t += j.every
+			hum(j.again, j.vol)
 	if j.t > 0.0: return
 	me.vit.doing = {}
+	quiet()
 	match j.id:
 		"sink": say("你喝了幾口自來水，有一股鐵鏽味。" + me.needs.gain(d.sink.thi, 0.0, d.sink.inf), Ui.OK)
 		"cook": cooked(j.k)
@@ -79,14 +94,12 @@ func use(id: String) -> bool:
 	if not idle() or label(id) == "" or bag.count(id) == 0: return false
 	var w := why_not(id)
 	if w != "": return no(w)
-	if MED.has(id): return start(id, snappedf(MED[id].t * me.stats.quick("int") * me.needs.work(), 0.1), "你停下來處理傷勢", MED[id].get("snd", ""))
+	if MED.has(id): return start(id, snappedf(MED[id].t * me.stats.quick("int") * me.needs.work(), 0.1), "你停下來處理傷勢", MED[id].get("snd", ""), 0.8, WRAP if MED[id].get("wrap", false) else SWALLOW if MED[id].has("snd") else {})
 	if id == d.camp.fuel: return start(id, d.camp.build, "你蹲下來堆柴、點火", "wood_add")
 	var f: Dictionary = d.food[id]
 	var snd := "drink" if f.verb == "喝" else "eat"
-	if id in WRAPPED:
-		Sfx.play(snd, 0.8, 1.1)
-		snd = "unwrap"
-	return start(id, f.t, "你停下來%s%s" % [f.verb, Items.title(id)], snd)
+	var pack_: bool = id in WRAPPED
+	return start(id, f.t, "你停下來%s%s" % [f.verb, Items.title(id)], "unwrap" if pack_ else "", 0.8, {"hand": "mouth", "again": snd, "first": 1.1 if pack_ else 0.35, "every": 1.3})
 
 func used(id: String) -> void:
 	var v := me.vit
@@ -128,7 +141,7 @@ func sink_drink() -> void:
 		no("你不渴。")
 		return
 	me.noisy.emit(1.5)
-	start("sink", d.sink.t, "你轉開水龍頭，用手捧著喝", "water", 0.5)
+	start("sink", d.sink.t, "你轉開水龍頭，用手捧著喝", "water", 0.5, {"hand": "mouth", "first": 0.6, "every": 1.0})
 
 func can_fill() -> bool: return d.sink.fill.keys().any(func(k): return bag.count(k) > 0)
 func sink_fill() -> void:   # 空瓶裝成沒消毒的自來水
@@ -189,7 +202,7 @@ func cook(k: String) -> bool:
 	var r := can_cook(k)
 	if r.why != "": return no(r.why + "，煮不了。")
 	if not by_fire(): return no("火已經熄了。")
-	return start("cook", r.t, "你蹲在火邊" + d.cook[k].name, "rummage", 0.6, {"k": k})
+	return start("cook", r.t, "你蹲在火邊" + d.cook[k].name, "", 0.6, RUMMAGE.merged({"k": k}))
 
 func cooked(k: String) -> void:
 	var r := can_cook(k)
@@ -212,7 +225,7 @@ func service(id: String) -> bool:   # 狀態恢復到最大，最大狀態降一
 	if not idle() or bag.count(id) == 0 or bag.count("gunkit") == 0: return false
 	var c := bag.state(id)
 	if c[0] >= c[1] - 0.5 and not bag.jam.has(id): return no("這把槍的狀態已經是最好的了。")
-	return start("service", snappedf(Jam.d.serviceT * me.stats.quick("int") * me.needs.work(), 0.1), "你停下來拆開%s保養" % Items.title(id), "rummage", 0.7, {"gun": id})
+	return start("service", snappedf(Jam.d.serviceT * me.stats.quick("int") * me.needs.work(), 0.1), "你停下來拆開%s保養" % Items.title(id), "", 0.7, RUMMAGE.merged({"gun": id}))
 
 func serviced(id: String) -> void:
 	if bag.count(id) == 0: return say("那把槍已經不在背包裡，保養中斷了（保養組沒有用掉）。", Ui.WARN)
@@ -235,7 +248,7 @@ func mod(id: String, slot: String, part: String) -> bool:   # part 空的＝拆�
 	if part == "" and cur == "": return false
 	if part == "" and not bag.room_for(cur): return no("背包滿了，拆下來的%s放不下。" % Items.title(cur))
 	var p := part if part != "" else cur
-	return start("mod", mod_time(p, part != ""), ("你停下來把%s裝到%s上" if part != "" else "你停下來把%s從%s上拆下來") % [Items.title(p), Items.title(id)], "click", 0.7, {"gun": id, "slot": slot, "part": part})
+	return start("mod", mod_time(p, part != ""), ("你停下來把%s裝到%s上" if part != "" else "你停下來把%s從%s上拆下來") % [Items.title(p), Items.title(id)], "", 0.7, {"again": "click", "first": 0.3, "every": 1.0, "gun": id, "slot": slot, "part": part})
 
 func modded(id: String, slot: String, part: String) -> void:
 	if bag.count(id) == 0: return say("那把槍已經不在背包裡，改裝中斷了。", Ui.WARN)

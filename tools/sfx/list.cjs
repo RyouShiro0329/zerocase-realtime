@@ -1,6 +1,6 @@
 // 從文字版（RyouShiro0329/zerocase）搬過來的音效清單：遊戲用的（GAME）與還沒用、放在音效錄給主人挑的（CAND）。
 // 換音效就改這裡，再照 make.cjs 開頭的步驟做。只收來源與授權查得到的（SRC）；文字版標「待查核」的不收（RULES 第二節）。
-// 一段：[檔案, { ss 從第幾秒開始, t 取幾秒, at 疊在第幾秒（混在一起時） }]；一個聲音可以有好幾個版本，遊戲隨機播。
+// 一段：[檔案, { ss 從第幾秒開始, t 取幾秒, at 疊在第幾秒（混在一起時） }]；一個聲音可以有好幾個版本，遊戲隨機播。r：放慢幾倍（音調跟著變低），t 算的是放慢之前的長度。
 const S = f => 'sfx/' + f, D = f => 'audio-library/files/darkworld-survival/' + f + '.wav', F = f => 'audio-library/files/freesound/' + f;
 const O = (f, x = '.wav') => 'own:' + f + x;   // 主人從 freesound 下載上傳的
 const one = (f, o) => [[f, o || {}]], many = (p, ...n) => n.map(i => one(D(p + i)));
@@ -49,6 +49,7 @@ const SRC = {
 };
 // 遊戲用的：[代號, 名稱, 用在哪裡, 來源, 版本…]；same：蓋掉原本同代號的聲音（原本的還留著，音效錄可以比較）
 const G = (id, name, use, src, v, o) => ({ id, name, use, src, v, ...o });
+const IMPALE = F('685363__silverillusionist__brutal-impalment-2.wav'), EAT = n => D('Food/EatingFood' + n), RIP = n => D('Environment/GrassRip' + n);   // 啃食用的材料
 const GAME = [
   G('glass', '玻璃碎掉', '窗戶、玻璃門打破', ['rango'], [one(S('glassbreak.mp3'), { ss: .26 })], { same: 1, cat: '門窗' }),
   G('glass_hit', '打在玻璃上（還沒破）', '玻璃門被打、被撞', ['krampf'], [one(O('376607__soundkrampf__window-hit-without-breaking'), { ss: .08, t: .9 }), one(O('376607__soundkrampf__window-hit-without-breaking'), { ss: 4.06, t: 1.1 })], { cat: '門窗' }),
@@ -87,6 +88,11 @@ const GAME = [
   G('m70_bolt', '獵槍拉栓', 'Model 70 上膛', ['mauser'], [one(O('802673__walkingwithmicrophones__mauser-98k-bolt-action-mechanism-sound'), { ss: .04, t: .7 }), one(O('802673__walkingwithmicrophones__mauser-98k-bolt-action-mechanism-sound'), { ss: .98, t: .64 })], { same: 1, cat: '槍械' }),
   G('hunt_fire', '老獵人開槍', '敵人的獵槍', ['lilmati'], [one(O('411567__lilmati__centerfire-rifle-gun-shot-01'), { t: 2.4 })], { same: 1, cat: '敵人' }),
   G('hunt_bolt', '老獵人拉栓', '敵人的獵槍', ['mauser'], [one(O('802673__walkingwithmicrophones__mauser-98k-bolt-action-mechanism-sound'), { ss: .04, t: .7 }), one(O('802673__walkingwithmicrophones__mauser-98k-bolt-action-mechanism-sound'), { ss: .98, t: .64 })], { same: 1, cat: '敵人' }),
+  G('gnaw', '啃食', '你倒下以後，感染者趴在你身上啃（Godot 版）', ['dark', 'impale', 'george'], [
+    [[IMPALE, { t: .3, r: .55, v: .7 }], [EAT(1), { r: .62, at: .5 }], [RIP(1), { t: .45, r: .5, at: 1.1, v: .5 }]],
+    [[EAT(2), { r: .66 }], [IMPALE, { t: .22, r: .6, at: .42, v: .35 }], [S('piercehit.mp3'), { ss: .12, t: .35, r: .6, at: 1.1, v: .6 }]],
+    [[D('Destruction/ClothRip1'), { ss: .25, t: .65, r: .7, v: .35 }], [RIP(2), { t: .5, r: .5, at: .3, v: .5 }], [EAT(3), { r: .62, at: .95 }]],
+    [[EAT(3), { ss: .36, r: .58 }], [EAT(1), { r: .55, at: .5 }], [IMPALE, { t: .3, r: .5, at: 1.35, v: .6 }]]], { cat: '敵人' }),
   G('roar', '嘶吼', '感染者發招', ['waker'], [one(O('435651__wakerone__zombie-demon-scream'), { ss: .04 })], { same: 1, cat: '敵人' }),
   G('casing9', '手槍彈殼落地', '貝瑞塔、MP5', ['gryff'], [one(O('318964__gryffdavid__bouncing-shell-casings-various-sizes'), { ss: 4.49, t: 0.8 }), one(O('318964__gryffdavid__bouncing-shell-casings-various-sizes'), { ss: 8.3, t: 0.7 }), one(O('318964__gryffdavid__bouncing-shell-casings-various-sizes'), { ss: 11.17, t: 0.78 })], { same: 1, cat: '槍械' }),
   G('bang', '悶響', '巨噬者撞牆、手榴彈彈跳', ['trident'], [one(O('128103__project_trident__wooden-floor-body-slams'), { ss: 0.46, t: 0.5 }), one(O('128103__project_trident__wooden-floor-body-slams'), { ss: 18.8, t: 0.45 }), one(O('128103__project_trident__wooden-floor-body-slams'), { ss: 21.17, t: 0.6 })], { same: 1, cat: '敵人' }),

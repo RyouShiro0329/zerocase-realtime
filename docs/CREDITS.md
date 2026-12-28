@@ -21,6 +21,7 @@ Godot Engine 4.8，Copyright © 2014-present Godot Engine contributors、2007-20
 - **Universal Animation Library（Standard）**（`assets/models/quaternius-ual-anims.glb`）：作者 Quaternius（https://quaternius.com ）。來源：https://quaternius.itch.io/universal-animation-library 的 `Unreal-Godot/UAL1_Standard.glb`，主人 2026-12-11 下載後提供。授權：CC0 1.0 Universal（壓縮檔內的 `License.txt` 標示）。修改：只保留骨架與 13 個動作（站、走、慢跑、衝刺、蹲著站／走、手槍瞄準、裝填、出拳兩種、互動、受擊、倒地），拿掉假人模型與手指骨頭（7.6 MB → 0.32 MB）。遊戲開始時讀取。
 - **MakeHuman 人物**（`assets/models/mh-*.json`，8 個：male_a、male_b、boss、female_b、hunter、brute、thin、fat）：用 MPFB 2.0.18（MakeHuman 的 Blender 外掛，https://extensions.blender.org/add-ons/mpfb/ ，程式本身 GPL-3.0，只在產生模型時使用、沒有放進遊戲）加上 MakeHuman system assets（https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip ，CC0）產生。用到的素材：皮膚 young／middleage／old_caucasian_male、young_caucasian_female、young_caucasian_female2；衣服 female_casualsuit01、male_casualsuit01～06、fedora01、shoes01、shoes04；頭毛 long01、short01～04；眼 low-poly。每個人物的組合寫在 `tools/blender/gen.py` 的 `CFG`。修改：擺成 T 字站姿、手指握起、減面（麥琪約 5,000、其他約 3,000 個三角形）、貼圖色轉成頂點色、輸出成 JSON；麥琪的頭毛改金色、上衣改白色；其他人物的衣服與頭毛在遊戲裡換色。
 - **麥琪**（`assets/models/mh-maggie.json`、`maggie-cloth.webp`、`maggie-face.webp`、`tools/blender/maggie/ref.webp`）：照主人提供的麥琪三視圖做的（主人 2026-12-16 在對話中提供並指示做成模型），衣服貼圖直接取自三視圖；模型由 `tools/blender/maggie/` 產生，沒有用其他外部素材。
+- **麥琪（Godot 版，`godot/tools/pack/maggie/` 的 `model.json`、`skin.webp`）**：照主人的麥琪設定圖做的，包含上面的三視圖，以及主人 2026-12-28 在對話中提供並指示做成模型的頭部四視圖、右側全身圖（主人用 AI 生成，主人擁有）。形狀先由 TripoSG（VAST-AI，MIT License，https://github.com/VAST-AI-Research/TripoSG ，只在產生模型時使用、沒有放進遊戲）從圖片算出，再用自己寫的程式整理、減面、接上骨架；貼圖直接取自設定圖。背心的領口改高、肩帶改寬，因為遊戲鏡頭從上往下看，照原圖幾乎看不到衣服。
 - **旅館的家具、門窗、樓梯**（`data/furn.json`）：由 `tools/blender/hotel.py` 用 Blender 產生，沒有用任何外部素材。
 - 六把槍的外型、背包、感染者身上的骨刺／肉塊／囊、刀與瓶子沒有用任何外部素材，由 `src/body.js` 用程式產生。
 
@@ -45,15 +46,15 @@ Godot Engine 4.8，Copyright © 2014-present Godot Engine contributors、2007-20
 ## 從文字版搬來的音效（主人 2026-12-17 指示）
 取自文字版（RyouShiro0329/zerocase）的 `sfx/` 與 `audio-library/files/`，檔名與用途的對照在 `tools/sfx/list.cjs`。修改：裁切、幾段接在一起或疊在一起、轉單聲道、統一音量、轉成 MP3。授權照文字版的紀錄（`docs/audio/LICENSES_AND_ORIGINS.md`、`audio-library/`），2026-12-17 逐一打開下面列出網址的每個原頁（Darkworld 是下載音效包、讀裡面的 License Agreement.pdf）核對過授權與作者，都跟這裡寫的一致；文字版標「待查核」的一律沒有搬。CC BY 3.0：https://creativecommons.org/licenses/by/3.0/ ；CC BY 4.0：https://creativecommons.org/licenses/by/4.0/ 。作者未參與或替本遊戲背書。
 - **RangoAnimations**〈window breaking〉，CC0，https://freesound.org/people/RangoAnimations/sounds/613879/。用在：玻璃碎掉。
-- **Darkworld Audio**〈Darkworld Survival 音效包〉，Darkworld Audio 自訂授權（音效包裡的 License Agreement.pdf：可用在遊戲、可修改、不用署名；不可單獨販售音效、不可冒稱自己做的），https://darkworldaudio.itch.io/sound-effects-survival-i 。用在：砍在木門上、腳步：磁磚、水泥、腳步：泥土、草地、翻找：行李、屍體、翻找：紙張、翻找：衣物、翻找：瓶罐、翻找：鐵櫃、吃東西、拿起水瓶、拆食物包裝、翻找：撕開紙箱、補血完成、藥罐、鋁箔藥片、堆木柴、點著火、手電筒：開、手電筒：關、鐵鍊、車鎖、咳嗽、遠處的烏鴉。
+- **Darkworld Audio**〈Darkworld Survival 音效包〉，Darkworld Audio 自訂授權（音效包裡的 License Agreement.pdf：可用在遊戲、可修改、不用署名；不可單獨販售音效、不可冒稱自己做的），https://darkworldaudio.itch.io/sound-effects-survival-i 。用在：砍在木門上、腳步：磁磚、水泥、腳步：泥土、草地、翻找：行李、屍體、翻找：紙張、翻找：衣物、翻找：瓶罐、翻找：鐵櫃、吃東西、拿起水瓶、拆食物包裝、翻找：撕開紙箱、啃食（咀嚼、撕扯聲放慢）、補血完成、藥罐、鋁箔藥片、堆木柴、點著火、手電筒：開、手電筒：關、鐵鍊、車鎖、咳嗽、遠處的烏鴉。
 - **qubodup**〈Kicking/Forcing/Breaking Wooden Door〉，CC0，https://freesound.org/people/qubodup/sounds/160213/。用在：木門被打爛。
 - **RoyalRose**〈Echo Bang〉，CC0，https://freesound.org/people/RoyalRose/sounds/560295/。用在：感染者撞門。
 - **LukaCafuka**〈踩碎玻璃（757830）〉，CC0，https://freesound.org/people/LukaCafuka/sounds/757830/。用在：踩到碎玻璃。
 - **戰術版**〈處理傷口（heal.mp3）〉，見下面「音效、圖示」。用在：包紮。
 - **qubodup**〈Swish - bamboo stick weapon swhoshes〉，CC0，https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes。用在：揮空、閃過。
 - **Dylan Kelk/SilverIllusionist**〈Heavy Impact〉，CC BY 4.0，https://freesound.org/people/SilverIllusionist/sounds/470587/。用在：重重摔倒。
-- **-GeorgeDiamond-**〈Sword Stab Body Hit〉，CC BY 4.0，https://freesound.org/people/-GeorgeDiamond-/sounds/718259/。用在：軍刀刺中。
-- **SilverIllusionist**〈Brutal Impalement 2〉，CC BY 4.0，https://freesound.org/people/SilverIllusionist/sounds/685363/。用在：消防斧劈中。
+- **-GeorgeDiamond-**〈Sword Stab Body Hit〉，CC BY 4.0，https://freesound.org/people/-GeorgeDiamond-/sounds/718259/。用在：軍刀刺中、啃食（放慢後和咀嚼聲疊在一起）。
+- **SilverIllusionist**〈Brutal Impalement 2〉，CC BY 4.0，https://freesound.org/people/SilverIllusionist/sounds/685363/。用在：消防斧劈中、啃食（放慢後和咀嚼聲疊在一起）。
 - **TotallyPhilip**〈雷明頓 870 拉機（755495）〉，CC0，https://freesound.org/people/TotallyPhilip/sounds/755495/。用在：霰彈槍拉泵。
 - **DrinkingWindGames**〈Load Shotgun 1〉，CC BY 4.0，https://freesound.org/people/DrinkingWindGames/sounds/789642/。用在：塞一發霰彈、鐵管霰彈槍裝好。
 - **sentryx86**〈霰彈槍折開、合上（52202）〉，CC0，https://freesound.org/people/sentryx86/sounds/52202/。用在：鐵管霰彈槍拆開、裝好。

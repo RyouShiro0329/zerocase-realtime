@@ -76,7 +76,7 @@ func take(a: Array) -> void:
 	vit.doing = {"id": "x"} if f & WORK > 0 else {}
 	if f & PUNCH > 0 and arms.punch_t <= 0.0: arms.punch_t = 0.3
 	if f & HURT > 0 and vit.hurt_t <= 0.35: vit.hurt_t = 0.6
-	arms.rel = 0.5 if f & LOAD > 0 else 0.0
+	arms.rel = maxf(arms.rel, 0.001) if f & LOAD > 0 else 0.0
 	vit.hp = q[6]
 	vit.hp_max = maxi(1, q[7])
 	lay = q[8]
@@ -122,10 +122,13 @@ func follow(dt: float, lv: Level) -> void:   # 兩包之間照原本的方向繼
 	dir = Vector2.from_angle(lerp_angle(dir.angle(), net_dir.angle(), minf(1.0, dt * 14.0)))
 	speed = net_vel.length() if moving else 0.0
 	step -= dt * speed
-	if step <= 0.0 and speed > 0.05:
+	ground(lv)
+	if step <= 0.0 and speed > 0.05:   # 倒下在爬：沒有腳步的動作，照爬了多遠
 		step = 0.55
-		var c := lv.cell(clampi(floori(at.x), 0, lv.W - 1), clampi(floori(at.y), 0, lv.H - 1))
-		Sfx.at("step_hard" if lv.d.hard[c] == 1 else "step", 0.6 if running else 0.2 if sneak else 0.4, at, 12.0)
+		if vit.dead: footstep()
+	if arms.rel > 0.0: arms.rel = fmod(arms.rel + dt, arms.reload_time(arms.w())) if not arms.w().is_empty() else 0.0   # 裝填的動作自己往前走
+
+func footstep() -> void: Sfx.at(tile, loud(), at, 12.0)
 
 func draw(dt: float, lv: Level, lit: bool) -> void:
 	show_body(dt)

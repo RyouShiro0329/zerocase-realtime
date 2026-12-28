@@ -13,6 +13,7 @@ func _initialize() -> void:
 	body("female_b")
 	body("male_b")
 	anims()
+	leads()
 	for k: String in ["items", "foes", "life", "grow", "credits"]:   # 數值表存成資源檔：json 要改匯出設定才會進內容包，那會動到殼
 		var it := Resource.new()
 		it.set_meta("d", read(k))
@@ -91,47 +92,40 @@ func parts(name: String) -> void:
 		root.add_child(mi)
 	pack(root, name + ".scn")
 
-# 麥琪：頂點色已乘上遮蔽陰影；貼圖位置、材質種類放在自訂欄位給 hero.gdshader 用（照 src/body.js 的 heroMesh）
+# 麥琪：照設定圖做的模型（docs/CREDITS.md）。頂點停在設定圖的站姿，binds＝站姿 → 動作檔的 T 字；COLOR 是遠看用的顏色（附近 1.6 公分的平均）
 func maggie() -> void:
 	var d := read("maggie")
 	var n := int(d.verts)
 	var pb := raw(d.position)
 	var nb := raw(d.normal)
+	var ub := raw(d.uv)
 	var cb := raw(d.color)
-	var tb := raw(d.tex)
-	var ib := raw(d.info)
 	var pos := PackedVector3Array(); pos.resize(n)
 	var nor := PackedVector3Array(); nor.resize(n)
+	var uv := PackedVector2Array(); uv.resize(n)
 	var col := PackedColorArray(); col.resize(n)
-	var c0 := PackedFloat32Array(); c0.resize(n * 4)
-	var c1 := PackedFloat32Array(); c1.resize(n * 4)
 	for i in n:
-		pos[i] = Vector3(pb.decode_s16(i * 6), pb.decode_s16(i * 6 + 2), pb.decode_s16(i * 6 + 4)) / 4000.0
+		pos[i] = Vector3(pb.decode_s16(i * 6), pb.decode_s16(i * 6 + 2), pb.decode_s16(i * 6 + 4)) / 16000.0
 		nor[i] = Vector3(s8(nb, i * 3), s8(nb, i * 3 + 1), s8(nb, i * 3 + 2)).normalized()
-		var kd := ib[i * 3 + 1]
-		var ao := ib[i * 3 + 2] / 255.0
-		ao = 1.0 if kd == 3 else 0.8 + 0.2 * ao if kd == 18 else 0.3 + 0.7 * ao
-		col[i] = Color(cb[i * 3] / 255.0 * ao, cb[i * 3 + 1] / 255.0 * ao, cb[i * 3 + 2] / 255.0 * ao)
-		c0[i * 4] = tb.decode_u16(i * 6) / 65535.0
-		c0[i * 4 + 1] = tb.decode_u16(i * 6 + 2) / 65535.0
-		c0[i * 4 + 2] = tb.decode_u16(i * 6 + 4)
-		c0[i * 4 + 3] = ib[i * 3]
-		c1[i * 4] = kd
-		c1[i * 4 + 1] = pos[i].x
-		c1[i * 4 + 2] = pos[i].y
-		c1[i * 4 + 3] = nor[i].z
+		uv[i] = Vector2(ub.decode_u16(i * 4), ub.decode_u16(i * 4 + 2)) / 65535.0
+		col[i] = Color8(cb[i * 3], cb[i * 3 + 1], cb[i * 3 + 2])
 	var xb := raw(d.index)
 	var idx := PackedInt32Array(); idx.resize(xb.size() / 2)
 	for i in idx.size(): idx[i] = xb.decode_u16(i * 2)
-	var bones := PackedInt32Array(Array(raw(d.skinIndex)))
 	var w := PackedFloat32Array(); w.resize(n * 4)
 	var wb := raw(d.skinWeight)
 	for i in n * 4: w[i] = wb[i] / 255.0
-	var fl := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
-	var m := build(pos, nor, col, idx, {Mesh.ARRAY_CUSTOM0: c0, Mesh.ARRAY_CUSTOM1: c1, Mesh.ARRAY_BONES: bones, Mesh.ARRAY_WEIGHTS: w}, fl)
+	var m := build(pos, nor, col, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_BONES: PackedInt32Array(Array(raw(d.skinIndex))), Mesh.ARRAY_WEIGHTS: w}, 0)
 	m.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 3, 3))   # 動作會讓身體超出原本的範圍
 	m.set_meta("joints", d.joints)
+	m.set_meta("binds", d.binds.map(func(r: Array) -> Transform3D: return Transform3D(Basis(Vector3(r[0], r[3], r[6]), Vector3(r[1], r[4], r[7]), Vector3(r[2], r[5], r[8])), Vector3(r[9], r[10], r[11]))))
 	keep(m, "maggie.res")
+	var im := Image.load_from_file(ProjectSettings.globalize_path(RAW + "maggie.webp"))
+	im.generate_mipmaps()
+	var t := PortableCompressedTexture2D.new()
+	t.keep_compressed_buffer = true   # 不設的話存檔時是空的
+	t.create_from_image(im, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSY, false, 0.9)
+	keep(t, "maggie-skin.res")
 
 # 感染者：換色在 body.gdshader 做，兩個模型就夠。CUSTOM0＝(明暗, 部位, 血管紋, 胸口血跡)，算法照 src/body.js 的 variantGeo
 func body(name: String) -> void:
@@ -191,8 +185,35 @@ func anims() -> void:
 			var ty := an.track_get_type(i)
 			var bone := str(an.track_get_path(i)).get_slice(":", 1)
 			if ty == Animation.TYPE_SCALE_3D or (ty == Animation.TYPE_POSITION_3D and bone != "root" and bone != "pelvis"): an.remove_track(i)
-		an.loop_mode = Animation.LOOP_LINEAR if nm in LOOPS or nm + "_Loop" in LOOPS else Animation.LOOP_NONE
+		an.loop_mode = Animation.LOOP_PINGPONG if nm == "Interact" else Animation.LOOP_LINEAR if nm in LOOPS or nm + "_Loop" in LOOPS else Animation.LOOP_NONE
 	var sk: Array = root.find_children("*", "Skeleton3D", true, false)
 	if sk.is_empty(): print("失敗 動作檔沒有骨架")
 	print("轉檔：動作 ", ap.get_animation_list(), "，骨頭 ", sk[0].get_bone_count())
 	pack(root, "anims.scn")
+
+# 每個音檔開頭有幾秒是空的（手槍 0.22 秒、撕咬 0.2 秒……）：播的時候跳過，聲音才對得上動作（sfx.gd）
+func leads() -> void:
+	var o := {}
+	for f in DirAccess.get_files_at(OUT + "sfx"):
+		if not f.ends_with(".mp3"): continue
+		var s := AudioStreamMP3.load_from_file(OUT + "sfx/" + f)
+		if s == null or s.get_length() > 5.0: continue   # 雨聲、雷聲、音樂不用
+		var p := s.instantiate_playback()
+		p.start()
+		var a := p.mix_audio(1.0, int(s.get_length() * AudioServer.get_mix_rate()))
+		var e := PackedFloat32Array()   # 每 2 毫秒最大多大聲
+		var n := int(AudioServer.get_mix_rate() / 500.0)
+		for i in range(0, a.size() - n, n):
+			var m := 0.0
+			for q in a.slice(i, i + n): m = maxf(m, maxf(absf(q.x), absf(q.y)))
+			e.append(m)
+		var top := 0.0
+		for v in e: top = maxf(top, v)
+		var i := 0
+		var low := 0.4 if f.get_slice(".", 0).get_slice("_", 0) in ["step", "zstep", "stab", "bite"] else 0.12   # 前面先有一段悶悶的摩擦聲，真正那一下在後面：對準那一下
+		while i < e.size() and e[i] < top * low: i += 1
+		o[f] = snappedf(maxf(0.0, i / 500.0 - 0.004), 0.001)
+	print("音檔開頭空白最多：", o.values().max(), " 秒，共 ", o.size(), " 個")
+	var it := Resource.new()
+	it.set_meta("d", o)
+	keep(it, "leads.res")

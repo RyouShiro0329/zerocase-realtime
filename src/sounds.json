@@ -35,6 +35,7 @@
 "m70_bolt": ["assets/sfx/m70_bolt_1.mp3","assets/sfx/m70_bolt_2.mp3"],
 "hunt_fire": ["assets/sfx/hunt_fire_1.mp3"],
 "hunt_bolt": ["assets/sfx/hunt_bolt_1.mp3","assets/sfx/hunt_bolt_2.mp3"],
+"gnaw": ["assets/sfx/gnaw_1.mp3","assets/sfx/gnaw_2.mp3","assets/sfx/gnaw_3.mp3","assets/sfx/gnaw_4.mp3"],
 "roar": ["assets/sfx/roar_1.mp3"],
 "casing9": ["assets/sfx/casing9_1.mp3","assets/sfx/casing9_2.mp3","assets/sfx/casing9_3.mp3"],
 "bang": ["assets/sfx/bang_1.mp3","assets/sfx/bang_2.mp3","assets/sfx/bang_3.mp3"],
