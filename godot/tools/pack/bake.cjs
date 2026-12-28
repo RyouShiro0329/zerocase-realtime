@@ -12,7 +12,8 @@ const SFX = ['step', 'step_hard', 'stairs', 'door_open', 'door_close', 'door_loc
   'm70_fire', 'm70_bolt', 'casing', 'casing9', 'pistol_fire', 'pistol_reload', 'mp5_fire', 'mp5_reload', 'fal_fire', 'fal_reload', 'm500_fire', 'm500_reload', 'sg_fire', 'sg_pump', 'sg_shell', 'bow_draw', 'bow_fire', 'xbow_fire', 'pipe_open', 'pipe_close', 'dryfire',
   'fist', 'stab', 'axe', 'whoosh', 'claw', 'bite', 'flesh', 'headshot', 'zstep', 'roar', 'thud', 'heal', 'bandage', 'pills', 'blister',
   'drink', 'eat', 'unwrap', 'water', 'fire_on', 'wood_add', 'cough', 'glass', 'glass_hit', 'wood_hit', 'door_bang', 'crack', 'jam_crack', 'glassstep'];
-for (const f of fs.readdirSync(P('assets/sfx'))) if (SFX.includes(f.replace(/(_\d+)?\.mp3$/, ''))) COPY['assets/sfx/' + f] = 'sfx/' + f;
+const SOUNDS = JSON.parse(fs.readFileSync(P('src/sounds.json')));   // 有指定版本的只帶那幾個（照 src/gear.js）：沒有編號的是舊檔，長度對不上動作
+for (const f of fs.readdirSync(P('assets/sfx'))) if (SFX.includes(f.replace(/(_\d+)?\.mp3$/, '')) && (SOUNDS[f.replace(/(_\d+)?\.mp3$/, '')] || ['assets/sfx/' + f]).includes('assets/sfx/' + f)) COPY['assets/sfx/' + f] = 'sfx/' + f;
 for (const f of ['infected', 'infected_1']) COPY[`assets/enemies/${f}.webp`] = f + '.webp';
 for (const f of fs.readdirSync(P('assets/icons'))) COPY['assets/icons/' + f] = 'icons/' + f;
 // 寫在 main.js 裡的兩張小表（搜到東西時的叫法、翻找聲音）：直接從原始碼讀，找不到就停

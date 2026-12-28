@@ -11,10 +11,12 @@ var bag := Bag.new()
 var me: Player
 var lv: Level
 var b := Battle.new()    # game.gd 會換成這一局的
+var voice: AudioStreamPlayer   # 翻找的聲音：找完或停下來就收掉
+var tape: AudioStream
 var job := {}            # {k: "spot"/"gi", ref, t, dur}
 
 func tick(dt: float, moving: bool) -> void:
-	if job.is_empty(): return
+	if job.is_empty(): return quiet()
 	var gone: bool = job.lv != lv or (job.ref.done if job.k == "spot" else lv.ground_find(job.ref.gid).is_empty())
 	if gone or moving:
 		var same: bool = job.lv == lv
@@ -27,12 +29,21 @@ func tick(dt: float, moving: bool) -> void:
 	if job.t < job.dur: return
 	var j := job
 	job = {}
+	quiet()
 	if j.k == "spot": b.claim(lv, "spot", j.ref.i, func(_g: Dictionary) -> void:
 		card.emit(j.ref.name, grant(j.ref))
 		me.stats.earn("search"))
 	else: b.claim(lv, "gi", j.ref.gid, take_ground)
 
 func progress() -> float: return -1.0 if job.is_empty() else clampf(job.t / job.dur, 0.0, 1.0)
+
+func rustle(k: String, vol: float) -> void:
+	voice = Sfx.fit(k, vol, job.dur)
+	tape = voice.stream if voice else null
+
+func quiet() -> void:
+	Sfx.hush(voice, tape)
+	tape = null
 
 # ---------------- 搜索 ----------------
 static func spot_near(s: Dictionary, p: Vector2) -> Vector2:   # 離人最近的地方：長櫃檯從哪一段都搜得到
@@ -46,7 +57,7 @@ static func spot_dist(s: Dictionary, p: Vector2) -> float:
 func search(s: Dictionary) -> void:
 	if not job.is_empty() or s.done: return
 	job = {"k": "spot", "ref": s, "lv": lv, "t": 0.0, "dur": SEARCH * me.stats.quick("int") * me.needs.work()}
-	Sfx.play(Items.search_sound(s.ob), 0.8)
+	rustle(Items.search_sound(s.ob), 0.8)
 	me.noisy.emit(2.0)
 
 # 拿到東西，回傳卡片上的文字。放不下的放在腳邊；第一次拿到槍或近戰武器就直接裝備
@@ -95,7 +106,7 @@ func pick(g: Dictionary) -> bool:
 	if Items.gun(g.id) and bag.count(g.id) > 0: return no("你已經有一把%s了。" % Items.title(g.id))
 	if not bag.room_for(g.id): return no("背包放不下了。把東西拖到背包裡的某一樣上可以互換。")
 	job = {"k": "gi", "ref": g, "lv": lv, "t": 0.0, "dur": PICK}
-	Sfx.play("rummage", 0.5)
+	rustle("rummage", 0.5)
 	return true
 
 func no(text: String) -> bool:

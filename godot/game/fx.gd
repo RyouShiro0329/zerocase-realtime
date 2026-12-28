@@ -49,6 +49,7 @@ func lob(id: String, a: Vector2, b: Vector2) -> void:   # 丟出去的東西在�
 		n.add_child(Blaze.tongue(Vector3(0, 0.1, 0), 0.34))
 	add_child(n)
 	lobs.append({"node": n, "body": m, "a": a, "b": b, "t": 0.0, "dur": Battle.fly_time(a, b)})
+	n.visible = false
 
 func muzzle(lv: Level, from: Vector2, v: Vector2) -> void:   # 貼牆開槍時火光不跑到牆後面
 	var o := 0.5
@@ -135,7 +136,8 @@ func tick(dt: float, lv: Level, me: Player, b: Battle, talk: bool) -> void:
 			q.node.queue_free()
 			lobs.remove_at(i)
 			continue
-		q.node.position = arc(q.a, q.b, q.t / q.dur)
+		q.node.visible = q.t >= Arms.STRIKE   # 手揮到前面才離手；落地的時間不變
+		q.node.position = arc(q.a, q.b, maxf(0.0, q.t - Arms.STRIKE) / maxf(0.01, q.dur - Arms.STRIKE))
 		q.body.rotation = Vector3(q.t * 11.0, (q.b - q.a).angle_to(Vector2.DOWN), 0.0)
 	for f in lv.foes: if not f.dead: foe_marks(f, lv, me)
 	for i in range(cues.size() - 1, -1, -1):

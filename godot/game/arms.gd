@@ -8,6 +8,7 @@ extends RefCounted
 signal said(text: String, col: Color)
 signal acted                    # 開槍、揮擊：翻找到一半的事停下來
 signal broke                    # 手上的近戰武器耐久用完了（loot.gd 處理）
+const STRIKE := 0.08             # 揮下去到打中幾秒：聲音、動作（rig.gd）都對這一刻
 var bag: Bag
 var me: Player
 var b: Battle
@@ -26,6 +27,10 @@ var burst_t := 0.0
 var swap := 0.0
 var rel := 0.0                  # 裝填了多久；0＝沒在裝
 var fix := {}                   # 正在檢查或排除卡彈 {k: "inspect"/"clear", t, dur}
+var rack := 0.0                 # 這次拉槍機、拉泵總共幾秒；0＝沒在拉（只給動作和聲音用，能不能開槍看 cyc）
+var rack_t := 0.0               # 還剩幾秒
+var voice: AudioStreamPlayer    # 換彈匣的聲音：中斷時要停掉
+var tape: AudioStream
 var punch_cd := 0.0
 var punch_t := 0.0
 var creak := false              # 這次拉弓的聲音播過了
@@ -106,7 +111,8 @@ func fire() -> void:   # 右搖桿放開。被抱住時還是可以開槍
 	var j := jammed()
 	if not j.is_empty():
 		say("槍卡住了（%s），按「排除」。" % Jam.kind[j.k].name if j.known else "槍卡住了，按「檢查」看是哪裡卡住。", Ui.WARN)
-		return Sfx.play("dryfire", 0.8)
+		Sfx.play("dryfire", 0.8)
+		return
 	if rel > 0.0:
 		if g.reload != "single" or mag() <= 0: return
 		rel = 0.0   # 一發一發裝的：隨時可以停下來打
@@ -125,7 +131,8 @@ func shoot() -> void:
 	var g := w()
 	if g.is_empty() or mag() <= 0 or not jammed().is_empty():
 		burst = 0
-		return Sfx.play("dryfire", 0.7)
+		Sfx.play("dryfire", 0.7)
+		return
 	acted.emit()
 	var id := bag.firearm
 	var c := bag.state(id)
@@ -147,7 +154,7 @@ func shoot() -> void:
 	last_off = randf_range(-1.0, 1.0) * spread(g)   # 子彈在兩條瞄準線之間平均分布
 	var v := dir.rotated(last_off)
 	Sfx.play(g.fire, 1.0 if g.cls != "bow" else 0.5)
-	if g.has("shell"): Sfx.play(g.shell, 0.5, 0.25 + randf() * 0.2)
+	if g.has("shell"): Sfx.play(g.shell, 0.5, (g.get("cycDelay", 0.0) + 0.15 if g.has("cyc") else 0.0) + 0.45 + randf() * 0.12)   # 彈殼從胸口高的地方往上彈再掉到地上，大約半秒；手動槍機要拉開才會掉
 	if not g.has("fly"): b.fx.muzzle(b.lv, me.at, v)
 	var ends := PackedVector2Array()
 	var hits := {}
@@ -190,7 +197,11 @@ func shoot() -> void:
 	if burst > 0: burst_t = g.bi
 	else:
 		cyc = me.stats.cycle(g)
-		if g.has("cyc"): Sfx.play(g.cyc, 0.8, g.get("cycDelay", 0.0) * cyc / g.cycle)
+		if g.has("cyc"):
+			rack = cyc
+			rack_t = cyc
+			var k: float = g.cycle / cyc   # 動作快，聲音也跟著快
+			Sfx.soon(maxf(0.01, g.get("cycDelay", 0.0) / k - Sfx.lag()), func(): if rack > 0.0: Sfx.play(g.cyc, 0.8, 0.0, clampf(k, 0.8, 1.35)))
 
 # ---------------- 卡彈 ----------------
 func stuck(k: String) -> void:
@@ -208,7 +219,8 @@ func clear_jam() -> void:   # 先檢查、再排除
 	rel = 0.0
 	burst = 0
 	fix = {"k": "clear" if j.known else "inspect", "t": sec, "dur": sec}
-	Sfx.play(w().rl if j.known and big else "click", 0.7)
+	if j.known and big: sound_work(w().rl, 0.7, sec)
+	else: Sfx.play("click", 0.7)
 	say("你低頭檢查槍膛……" if not j.known else w().said[1] if w().has("said") else "你拔掉彈匣，清空槍膛……" if big else "你用力拉了一下槍機……")
 
 func fixed() -> void:
@@ -222,7 +234,8 @@ func fixed() -> void:
 		return say("%s：%s" % [m.name, m.tip], Ui.WARN)
 	bag.jam.erase(bag.firearm)
 	if m.lose > 0 and mag() > 0: bag.mags[bag.firearm] = mag() - 1
-	Sfx.play(w().get("cyc", "equip"), 0.7)
+	if w().has("cyc"): slam(w())
+	else: Sfx.play("equip", 0.7)
 	say("排除了。退掉一發子彈。（槍內 %d 發）" % mag() if m.lose > 0 else "排除了，槍可以用了。", Ui.OK)
 	me.stats.earn("jam")
 
@@ -234,11 +247,22 @@ func reload() -> void:
 	if bag.count(g.ammo) == 0: return say("背包裡沒有%s。" % Items.title(g.ammo), Ui.WARN)
 	rel = 0.001
 	burst = 0
-	if g.has("rl"): Sfx.play(g.rl, 0.9 if g.cls != "bow" else 0.5)
+	if g.has("rl") and g.reload == "mag":
+		sound_work(g.rl, 0.9, reload_time(g))
+	elif g.has("rl"): Sfx.play(g.rl, 0.9 if g.cls != "bow" else 0.5)
 	if g.has("draw"): return   # 搭箭很快、每一箭都要，不用每次說
 	if g.has("said"): say(g.said[0])
 	elif g.reload == "mag": say("你換上新的彈匣。")
 	else: say("你一發一發把霰彈塞進管狀彈倉。" if g.mode == "pump" else "你一顆一顆把子彈壓進彈倉。")
+
+func sound_work(k: String, vol: float, sec: float) -> void:   # 換彈匣的聲音：跟動作一起做完，中斷就跟著停
+	voice = Sfx.fit(k, vol, sec)
+	tape = voice.stream if voice else null
+
+func slam(g: Dictionary) -> void:   # 裝完、排除完，拉一下槍機
+	rack = g.cycle
+	rack_t = g.cycle - g.get("cycDelay", 0.0)
+	Sfx.play(g.cyc, 0.7)
 
 func reload_tick(dt: float) -> void:
 	var g := w()
@@ -257,7 +281,8 @@ func reload_tick(dt: float) -> void:
 		if g.has("rlEach"): Sfx.play(g.rlEach, 0.75)
 	if mag() >= int(g.cap) or bag.count(g.ammo) == 0:
 		rel = 0.0
-		Sfx.play(g.rlEnd if g.has("rlEnd") else g.cyc, 0.7)
+		if g.has("cyc"): slam(g)
+		else: Sfx.play(g.rlEnd, 0.7)
 
 func hands() -> Array[String]:   # 切換鈕輪得到哪些：槍、近戰、投擲物（從背包拿到手上的才算）
 	var a: Array[String] = ["melee"]
@@ -278,6 +303,8 @@ func swap_hand(to := "") -> void:   # to：直接換成這一個（裝備頁）�
 	say("你改用拳頭。" if bag.held() == "fists" else "你%s%s。" % ["改用" if to == "melee" else "拿起", Items.title(bag.held())])
 
 func drop_work() -> void:   # 裝填、排除到一半的停下來
+	if rel > 0.0 or not fix.is_empty(): Sfx.hush(voice, tape)
+	tape = null
 	rel = 0.0
 	fix = {}
 	burst = 0
@@ -301,7 +328,9 @@ func punch() -> void:
 	me.stamina -= x.st
 	me.needs.swing()
 	var hits := Battle.swing(x, me.at, me.dir, b.lv.foes, func(f): return b.lv.reachable(me.at, f.at))
-	Sfx.play(x.snd if not hits.is_empty() else "whoosh", 1.0 if not hits.is_empty() else 0.6)
+	b.wait = maxf(0.0, STRIKE - Sfx.lag())   # 打中的聲音等武器真的揮到
+	if hits.is_empty(): Sfx.play("whoosh", 0.6, b.wait * 0.4)
+	else: Sfx.play(x.snd, 1.0, b.wait)
 	b.share(["swing", x.snd if not hits.is_empty() else "whoosh", me.at])
 	var base := randi_range(int(x.dmg[0]), int(x.dmg[1])) * me.stats.melee_dmg(x) * me.needs.melee()   # 餓壞了：傷害、打退都少一成
 	for h: Array in hits:
@@ -310,6 +339,7 @@ func punch() -> void:
 		b.damage(h[0], dm, me.dir, false, x.stag * k, 0.4 * k)
 		say("%s%s身上。（-%d）" % [x.verb, h[0].label, dm], Color("ffd0a0"))
 	if smash(x, base) if hits.is_empty() else true: wear()
+	b.wait = 0.0
 	b.noise(me.at, 3.5)
 
 func wear() -> void:   # 打中東西才扣耐久，一揮打中幾隻都只扣 1
@@ -371,7 +401,7 @@ func toss() -> void:
 	bag.take(id)
 	cyc = Items.toss[id].cd * me.needs.slow()
 	punch_t = 0.3
-	Sfx.play("whoosh", 0.8)
+	Sfx.play("whoosh", 0.8, maxf(0.0, STRIKE - Sfx.lag()) * 0.4)
 	b.lob(id, me.at, p)
 
 # ---------------- 每張畫面 ----------------
@@ -388,6 +418,8 @@ func tick(dt: float) -> void:
 	punch_cd = maxf(0.0, punch_cd - dt)
 	punch_t = maxf(0.0, punch_t - dt)
 	cyc = maxf(0.0, cyc - dt)
+	rack_t = maxf(0.0, rack_t - dt)
+	if rack_t <= 0.0: rack = 0.0
 	swap = maxf(0.0, swap - dt)
 	for id: String in bag.heat: bag.heat[id] = maxf(0.0, bag.heat[id] - Jam.d.cool * dt)
 	if bag.toss != "" and cyc <= 0.0 and bag.count(bag.toss) == 0:   # 丟完了（或放到地上了）：換回原本拿的

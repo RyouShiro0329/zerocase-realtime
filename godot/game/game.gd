@@ -243,6 +243,7 @@ func _process(dt: float) -> void:
 			ui.meet(f)
 	fx.tick(dt, lv, e, battle, talk)
 	if ui.popup == null: loot.tick(dt, mv.length() > 0.12 or me.busy())
+	me.rummage = 0.0 if loot.job.is_empty() else clampf(1.1 / loot.job.dur, 1.0, 2.2)   # 撿東西只有半秒，手要伸得快
 	pick_ui.tick()
 	var job: Dictionary = me.vit.doing if not me.vit.doing.is_empty() else me.arms.fix
 	ui.progress = -1.0 if page else loot.progress() if job.is_empty() or not loot.job.is_empty() else 1.0 - job.t / job.dur

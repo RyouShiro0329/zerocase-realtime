@@ -121,7 +121,7 @@ func mark(kind: String, p: Vector2) -> void:
 func play(m: Array) -> void:   # 別人的
 	match m[2]:
 		"mark": fx.mark(lv, m[3], m[4])
-		"swing": Sfx.at(m[3], 0.8, m[4], 14.0)
+		"swing": Sfx.at(m[3], 0.8, m[4], 14.0, 0.0, Arms.STRIKE * (0.4 if m[3] == "whoosh" else 1.0))
 		"lob":
 			if not Items.toss.has(m[3]): return
 			Sfx.at("whoosh", 0.7, m[4], 14.0)
@@ -179,7 +179,7 @@ func nap_text() -> String: return "" if ff else "%d／%d 個人睡著了。全�
 
 func rescue(m: Mate) -> void:   # 互動鈕「急救」
 	if me.arms.bag.count(REV.item) == 0: return say("要有單兵急救包才能救%s。" % m.title, Ui.WARN)
-	g.chore.start("revive", snappedf(REV.t * me.stats.quick("int") * me.needs.work(), 0.1), "你蹲到%s旁邊，打開單兵急救包" % m.title, "", 0.8, {"who": m.id})
+	g.chore.start("revive", snappedf(REV.t * me.stats.quick("int") * me.needs.work(), 0.1), "你蹲到%s旁邊，打開單兵急救包" % m.title, "", 0.8, {"again": "bandage", "first": 0.0, "every": 0.95, "who": m.id})
 
 func aid(_dt: float) -> void:   # 救到一半：自己推搖桿、對方離開或已經起來，就停下
 	var j := me.vit.doing

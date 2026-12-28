@@ -13,6 +13,7 @@ func _initialize() -> void:
 	body("female_b")
 	body("male_b")
 	anims()
+	leads()
 	for k: String in ["items", "foes", "life", "grow", "credits"]:   # 數值表存成資源檔：json 要改匯出設定才會進內容包，那會動到殼
 		var it := Resource.new()
 		it.set_meta("d", read(k))
@@ -184,8 +185,35 @@ func anims() -> void:
 			var ty := an.track_get_type(i)
 			var bone := str(an.track_get_path(i)).get_slice(":", 1)
 			if ty == Animation.TYPE_SCALE_3D or (ty == Animation.TYPE_POSITION_3D and bone != "root" and bone != "pelvis"): an.remove_track(i)
-		an.loop_mode = Animation.LOOP_LINEAR if nm in LOOPS or nm + "_Loop" in LOOPS else Animation.LOOP_NONE
+		an.loop_mode = Animation.LOOP_PINGPONG if nm == "Interact" else Animation.LOOP_LINEAR if nm in LOOPS or nm + "_Loop" in LOOPS else Animation.LOOP_NONE
 	var sk: Array = root.find_children("*", "Skeleton3D", true, false)
 	if sk.is_empty(): print("失敗 動作檔沒有骨架")
 	print("轉檔：動作 ", ap.get_animation_list(), "，骨頭 ", sk[0].get_bone_count())
 	pack(root, "anims.scn")
+
+# 每個音檔開頭有幾秒是空的（手槍 0.22 秒、撕咬 0.2 秒……）：播的時候跳過，聲音才對得上動作（sfx.gd）
+func leads() -> void:
+	var o := {}
+	for f in DirAccess.get_files_at(OUT + "sfx"):
+		if not f.ends_with(".mp3"): continue
+		var s := AudioStreamMP3.load_from_file(OUT + "sfx/" + f)
+		if s == null or s.get_length() > 5.0: continue   # 雨聲、雷聲、音樂不用
+		var p := s.instantiate_playback()
+		p.start()
+		var a := p.mix_audio(1.0, int(s.get_length() * AudioServer.get_mix_rate()))
+		var e := PackedFloat32Array()   # 每 2 毫秒最大多大聲
+		var n := int(AudioServer.get_mix_rate() / 500.0)
+		for i in range(0, a.size() - n, n):
+			var m := 0.0
+			for q in a.slice(i, i + n): m = maxf(m, maxf(absf(q.x), absf(q.y)))
+			e.append(m)
+		var top := 0.0
+		for v in e: top = maxf(top, v)
+		var i := 0
+		var low := 0.4 if f.get_slice(".", 0).get_slice("_", 0) in ["step", "zstep", "stab", "bite"] else 0.12   # 前面先有一段悶悶的摩擦聲，真正那一下在後面：對準那一下
+		while i < e.size() and e[i] < top * low: i += 1
+		o[f] = snappedf(maxf(0.0, i / 500.0 - 0.004), 0.001)
+	print("音檔開頭空白最多：", o.values().max(), " 秒，共 ", o.size(), " 個")
+	var it := Resource.new()
+	it.set_meta("d", o)
+	keep(it, "leads.res")

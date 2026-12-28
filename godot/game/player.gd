@@ -14,6 +14,8 @@ var sneak := false
 var light := true
 var speed := 0.0
 var step := 0.0
+var tile := "step"      # 腳下地板的腳步聲
+var rummage := 0.0        # 正在翻找、撿東西：手的動作要多快；0＝沒有
 var vit := Vitals.new()
 var needs := Needs.new()
 var stats := Stats.new()
@@ -52,16 +54,19 @@ func tick(dt: float, mv: Vector2, lv: Level) -> String:
 		if not aiming: turn(v, dt * 12.0)
 		step -= dt * speed
 		if step <= 0.0:
-			step = 0.55
-			var x := clampi(floori(at.x), 0, lv.W - 1)
-			var y := clampi(floori(at.y), 0, lv.H - 1)
-			Sfx.play("step_hard" if lv.d.hard[lv.cell(x, y)] == 1 else "step", 0.6 if running else 0.2 if sneak or crawl else 0.4)
+			step = 0.55   # 感染者聽到的動靜照走了多遠算；玩家聽到的腳步聲照動作（footstep）
+			if crawl: footstep()
 			noisy.emit(5.0 if running else 0.9 if sneak or crawl else 2.2)
+	ground(lv)
 	if aiming: turn(arms.dir, dt * 16.0)
 	if not running: stamina = minf(100.0, stamina + (15.0 if vit.pain > 0.0 else 9.0) * (0.5 if vit.limb == "torso" else 1.0) * dt)
 	if winded and stamina >= WINDED: winded = false
 	vel = (at - was) / maxf(dt, 1e-4)
 	return msg
+
+func ground(lv: Level) -> void: tile = "step_hard" if lv.d.hard[lv.cell(clampi(floori(at.x), 0, lv.W - 1), clampi(floori(at.y), 0, lv.H - 1))] == 1 else "step"
+func loud() -> float: return 0.6 if running else 0.2 if sneak or vit.dead else 0.4
+func footstep() -> void: Sfx.play(tile, loud())   # 腳落地的那一刻（rig.gd 的 go）
 
 func grown() -> void:   # 屬性變了：最大生命（傷勢照比例）、背包排數
 	var m := stats.hp_max()
@@ -82,6 +87,7 @@ func show_body(dt: float) -> void:   # 這張畫面的位置都算好以後才�
 		position = Vector3(at.x, 0.0, at.y)
 		rotation = Vector3(0.0, atan2(dir.x, dir.y), 0.0)
 	rig.hero_tick(dt, self)
+	if rig.trod and speed > 0.05: footstep()
 
 func lie(b: Lie) -> void:   # 躺下：動作從頭開始
 	bunk = b

@@ -455,7 +455,7 @@ func tick(dt: float) -> void:
 			o.leaf.rotation.z = randf_range(-0.04, 0.04) if o.shake > 0.0 else 0.0
 		var t := 1.0 if o.open else 0.0
 		if absf(o.a - t) < 0.001: continue
-		o.a += (t - o.a) * minf(1.0, dt * 8.0)
+		o.a = o.a + (t - o.a) * minf(1.0, dt * 8.0) if o.open else maxf(0.0, o.a - dt * (6.2 - 4.5 * o.a))   # 關門：越甩越快，0.29 秒撞上門框，剛好是「碰」那一聲
 		pose_door(o)
 	for s in spots: s.glint.tick(dt)
 

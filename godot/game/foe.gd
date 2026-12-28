@@ -49,6 +49,7 @@ var wander_stop := false
 var groan_t := randf_range(2.0, 8.0)
 var step_t := 0.0
 var bash_t := 0.3
+var bashing := false            # 這張畫面正對著門
 var who: Player                 # 現在盯著誰（連線時是最近的那個人，見 host.gd）
 var puppet := false             # 隊友的手機上：自己不決定、不動，照房主送來的走（obey、echo）
 var net_at := Vector2.ZERO
@@ -243,6 +244,7 @@ func tick(dt: float, b: Battle) -> void:
 	var mv := Vector2.ZERO
 	var spd := 0.0
 	speed = 0.0
+	bashing = false
 	running = false
 	if not skill.is_empty(): run_skill(b, dt)
 	elif stag > 0.0: pass
@@ -282,9 +284,13 @@ func tick(dt: float, b: Battle) -> void:
 
 func steps(dt: float, b: Battle) -> void:
 	if speed <= 0.3: return
-	step_t -= dt * speed
-	if step_t > 0.0: return
-	step_t = 0.45
+	if visible and rig:   # 看得到：腳落地才有聲音（rig.gd 的 go）
+		if not rig.trod: return
+		rig.trod = false
+	else:   # 看不到，沒有在擺動作：用同樣的快慢
+		step_t -= dt * Rig.beat(speed, running)
+		if step_t > 0.0: return
+		step_t = 1.0
 	b.sound("zstep", 0.6 if running else 0.4, at, d.step.run if speed > t.walk * d.step.runK else d.step.walk)
 
 func follow() -> Vector2:
@@ -346,10 +352,13 @@ func door_ahead(b: Battle) -> Dictionary:
 
 func work_door(b: Battle, o: Dictionary, dt: float) -> void:
 	dir = (o.at - at).normalized()
+	bashing = true
 	bash_t -= dt
 	if bash_t > 0.0: return
 	bash_t = d.bash.cd
 	b.foe_bash(self, o)
+
+func next_blow() -> float: return wind if wind > 0.0 else skill.bite if skill.get("hold", false) else bash_t if bashing else 9.0   # 還有幾秒打到人、咬下去、撞到門（只用來擺動作）
 
 func die() -> void:
 	dead = true
@@ -392,6 +401,8 @@ func echo(dt: float, b: Battle) -> void:   # 兩包之間照原本的方向繼�
 	wind = maxf(0.0, wind - dt)
 	stag = maxf(0.0, stag - dt)
 	burn = maxf(0.0, burn - dt)
+	bash_t -= dt
+	bashing = bash_t > 0.0 and speed < 0.3   # 隊友的手機：聽到撞門聲才知道牠在撞（guest.gd），之後照同樣的間隔
 	dir = Vector2.from_angle(lerp_angle(dir.angle(), net_dir.angle(), minf(1.0, dt * 10.0)))
 	steps(dt, b)
 

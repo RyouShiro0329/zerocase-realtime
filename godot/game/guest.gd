@@ -55,7 +55,7 @@ func near_say(_p: Vector2, _r: float, _text: String, _col: Color) -> void: pass 
 
 func damage(f: Foe, dm: int, v: Vector2, head := false, stag := 0.45, push := 0.0) -> void:
 	if f.dead: return
-	Sfx.at("headshot" if head else "flesh", 0.95 if head else 0.85, f.at)
+	Sfx.at("headshot" if head else "flesh", 0.95 if head else 0.85, f.at, 18.0, 0.0, wait)
 	ask(["hit", fn, lv.foes.find(f), dm, v, head, stag, push])
 	f.hp -= dm   # 血只會變少，先扣不會錯
 	if f.hp > 0: return
@@ -86,7 +86,9 @@ func handle(_from: String, m: Array) -> void:
 		"floor": arrive(m)
 		"lv": if m[1] == fn: change(m.slice(2))
 		"fx": if m[1] == fn: play(m)
-		"snd": if m[1] == fn: sound(m[2], m[3], m[4], m[5], 0.0, m[6])
+		"snd": if m[1] == fn:
+			sound(m[2], m[3], m[4], m[5], 0.0, m[6])
+			if m[2] in BANG: for f: Foe in lv.foes: if not f.dead and f.at.distance_to(m[4]) < 1.3: f.bash_t = Foe.d.bash.cd   # 站在門前的那隻撞的：接著擺撞門的動作
 		"groan": if m[1] == fn: groan(m[2], m[3])
 		"thud": if m[1] == fn: thud(m[2], m[3], m[4], m[5])
 		"say": say(m[1], m[2])

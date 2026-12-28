@@ -23,7 +23,8 @@ func eye() -> Player: return me                                                 
 func fallen() -> Array[Player]: return []                                           # 倒下、等人救的隊友
 func tell(_p: Player, text: String, col := Ui.INK) -> void: say(text, col)          # 只跟這個人說
 func share(_m: Array) -> void: pass                                                 # 讓隊友也看到、聽到：開槍、揮擊
-func thud(k: String, vol: float, p: Vector2, r := 18.0) -> void: Sfx.at(k, vol, p, r)   # 打中的聲音：不會在腳邊指方向
+var wait := 0.0   # 打中的聲音晚幾秒：揮近戰時等武器揮到（arms.gd 的 punch）
+func thud(k: String, vol: float, p: Vector2, r := 18.0) -> void: Sfx.at(k, vol, p, r, 0.0, wait)   # 打中的聲音：不會在腳邊指方向
 func mark(kind: String, p: Vector2) -> void: fx.mark(lv, kind, p)                   # 地上留下血跡、碎玻璃
 func turn(o: Dictionary, open: bool) -> void: lv.set_door(o, open)                  # 開關門
 func place(l: Level, g: Dictionary) -> void: l.ground_add(g)                        # 放到地上
@@ -72,7 +73,7 @@ func noise(p: Vector2, r: float, src: Foe = null) -> void:   # 引來感染者
 func sound(k: String, vol: float, p: Vector2, r := 18.0, _delay := 0.0, rate := 0.0) -> void:   # 播給玩家聽；隔著牆就在腳邊指個大概方向
 	var quiet := Sfx.mute   # 快轉時只播撞門、破門聲
 	if k in BANG: Sfx.mute = false
-	Sfx.at(k, vol, p, r, rate)
+	Sfx.at(k, vol, p, r, rate, wait)
 	Sfx.mute = quiet
 	heard(k, p, r)
 	if k in BANG and me.at.distance_to(p) <= Needs.d.rest.bangWake: me.needs.rise(true, "撞門的聲音把你吵醒了。")
