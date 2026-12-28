@@ -32,7 +32,14 @@ var panes := {}                             # 格子編號 → 窗玻璃 {i, c, 
 var foes: Array[Foe] = []
 var marks: Array[MeshInstance3D] = []       # 地上的血跡、碎玻璃（fx.gd 放的，不存檔）
 var nav := AStarGrid2D.new()                # 感染者找路用：關著的門當成走得過去（到了再撞），又鎖又打不破的才算牆
+var cut := {}                               # 過不去的一步：[從哪一格, 到哪一格]。小件家具壓在兩格的交界，兩格都站得住，中間卻擠不過去
+var detour := Detour.new(cut)               # 同一張路網，但是會避開 cut；比較慢，nav 找的路要硬擠時才用
 static var gid := 1
+
+class Detour extends AStarGrid2D:
+	var no: Dictionary
+	func _init(cut: Dictionary) -> void: no = cut
+	func _compute_cost(a: Vector2i, b: Vector2i) -> float: return 1e6 if no.has([a, b]) else Vector2(a).distance_to(b)
 
 func _init(floor_id: String) -> void:
 	id = floor_id
@@ -302,7 +309,7 @@ func set_door(o: Dictionary, open: bool) -> void:
 	o.open = open
 	paint(o.wall, 255 if opaque_door(o) else 0)
 	occ_tex.update(occ_image())
-	nav.set_point_solid(Vector2i(o.x, o.y), shut_for_good(o))
+	nav_wall(Vector2i(o.x, o.y), shut_for_good(o))
 	if not o.broken: changed.emit(["door", o.i, open])
 
 # 打不打得破，看門就知道（docs/DESIGN.md）：鐵門、鐵捲門、裡面頂住的、卡死的都打不破
@@ -346,22 +353,70 @@ func glass_on(a: Vector2, b: Vector2) -> Array[Dictionary]:   # 一條線上還�
 
 # ---------------- 感染者找路（規則照 main.js 的 astar：8 方向、不切牆角） ----------------
 func build_nav() -> void:
-	nav.region = Rect2i(0, 0, W, H)
-	nav.offset = Vector2(0.5, 0.5)
-	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	nav.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
-	nav.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
-	nav.update()
-	for i in W * H: if d.solid[i] == 1 and not door_at.has(i): nav.set_point_solid(Vector2i(i % W, i / W))
-	for o in doors: nav.set_point_solid(Vector2i(o.x, o.y), shut_for_good(o))
+	for g: AStarGrid2D in [nav, detour]:
+		g.region = Rect2i(0, 0, W, H)
+		g.offset = Vector2(0.5, 0.5)
+		g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		g.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+		g.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+		g.update()
+	for i in W * H: if d.solid[i] == 1 and not door_at.has(i): nav_wall(Vector2i(i % W, i / W), true)
+	for o in doors: nav_wall(Vector2i(o.x, o.y), shut_for_good(o))
+	var was := doors.map(func(o): return o.open)
+	for o in doors: o.open = true   # 這裡只量家具：門會開、會被撞破，關著也不算過不去
+	var done := {}
+	for q: Array in d.solids:
+		var box := Rect2(q[0] - 0.2, q[1] - 0.2, q[2] - q[0] + 0.4, q[3] - q[1] + 0.4)
+		for y in range(floori(q[1]) - 1, floori(q[3]) + 2):
+			for x in range(floori(q[0]) - 1, floori(q[2]) + 2):
+				for k in 9:   # 旁邊 8 格
+					var a := Vector2i(x, y)
+					var c := a + Vector2i(k % 3 - 1, k / 3 - 1)
+					if done.has([a, c]) or not box.intersects(Rect2(Vector2(a) + nav.offset, Vector2.ZERO).expand(Vector2(c) + nav.offset), true): continue
+					done[[a, c]] = true
+					if not nav_solid(a.x, a.y) and not nav_solid(c.x, c.y) and not fits(Vector2(a) + nav.offset, Vector2(c) + nav.offset): cut[[a, c]] = true
+	for i in doors.size(): doors[i].open = was[i]
+
+func nav_wall(c: Vector2i, solid: bool) -> void: for g: AStarGrid2D in [nav, detour]: g.set_point_solid(c, solid)
+
+func fits(a: Vector2, b: Vector2) -> bool:   # 感染者的身體從 a 走到隔壁格的 b 過不過得去：擦到邊會滑開，頂住就是過不去
+	if bare(a, b): return true
+	for i in 60:
+		if a.distance_to(b) < 0.2: return true   # 跟 foe.gd 的 follow 一樣：這麼近就算到了
+		var p := move(a, (b - a).limit_length(0.05), Foe.RADIUS)
+		if p.distance_to(a) < 0.005: return false
+		a = p
+	return false
+
+func bare(a: Vector2, b: Vector2) -> bool:   # 沿直線走過去，身體不會碰到家具
+	var n := ceili(a.distance_to(b) / 0.1)
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / n)
+		for y in range(floori(p.y - 0.2), floori(p.y + 0.2) + 1):
+			for x in range(floori(p.x - 0.2), floori(p.x + 0.2) + 1):
+				if not inb(x, y): continue
+				var f := furn[cell(x, y)]
+				for k in range(0, f.size(), 4): if p.distance_to(Vector2(clampf(p.x, f[k], f[k + 2]), clampf(p.y, f[k + 1], f[k + 3]))) < 0.19: return false
+	return true
 
 func nav_solid(x: int, y: int) -> bool: return not inb(x, y) or nav.is_point_solid(Vector2i(x, y))
 
-func route(a: Vector2, b: Vector2) -> PackedVector2Array:   # 不含起點那一格；找不到路是空的
+func way(a: Vector2, b: Vector2) -> PackedVector2Array:   # 感染者走的路：格子走得通，家具之間也擠得過去；找不到路是空的
+	for g: AStarGrid2D in [nav, detour]:
+		var p := route(a, b, g)
+		var c := nav_near(a)
+		var ok := true
+		for q in p:
+			ok = ok and not cut.has([c, Vector2i(q.floor())])
+			c = Vector2i(q.floor())
+		if ok: return p
+	return PackedVector2Array()
+
+func route(a: Vector2, b: Vector2, g: AStarGrid2D = nav) -> PackedVector2Array:   # 只看格子。不含起點那一格；找不到路是空的
 	var s := nav_near(a)
 	var t := nav_near(b)
 	if nav_solid(t.x, t.y) or not inb(s.x, s.y): return PackedVector2Array()
-	return nav.get_point_path(s, t).slice(1)
+	return g.get_point_path(s, t).slice(1)
 
 func nav_near(p: Vector2) -> Vector2i:   # 站在算是擋住的格子（貼著家具）：改用旁邊最近的空格
 	var c := Vector2i(p.floor())
@@ -384,7 +439,7 @@ func walk_clear(a: Vector2, b: Vector2, r: float) -> bool:   # 用身體寬度�
 		for o: Vector2 in [Vector2(r, r), Vector2(r, -r), Vector2(-r, r), Vector2(-r, -r)]:
 			var c := Vector2i((p + o).floor())
 			if c != t and nav_solid(c.x, c.y): return false
-	return true
+	return bare(a, b)
 
 func lit(p: Vector2) -> bool:   # 亮處：本來就有燈，或營火、燒起來的地板照得到
 	return inb(floori(p.x), floori(p.y)) and (d.lit[cell(floori(p.x), floori(p.y))] == 1 or camps.any(func(c): return c.on and c.at.distance_to(p) <= Needs.d.camp.lit and los(c.at, p)) or blazes.any(func(z): return z.at.distance_to(p) <= Needs.d.camp.lit and los(z.at, p)))

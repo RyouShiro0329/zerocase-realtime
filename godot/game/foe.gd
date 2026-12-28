@@ -130,7 +130,7 @@ func think(b: Battle, v: Vector2, l: float) -> void:
 		path_t -= 0.25
 		if path_t <= 0.0 or path.is_empty() or (path.size() == 1 and force_a <= 0.0):
 			path_t = 0.75
-			var p := b.lv.route(at, to)
+			var p := b.lv.way(at, to)
 			if not p.is_empty(): path = p
 			elif force_a <= 0.0:
 				path.clear()
@@ -317,7 +317,7 @@ func walk(b: Battle, mv: Vector2, spd: float, dt: float) -> void:
 		stuck = 0.0
 		force_a = 2.0
 		path_t = 0.0
-		var p := b.lv.route(at, who.at if sees or tgt == Vector2.INF else tgt)
+		var p := b.lv.way(at, who.at if sees or tgt == Vector2.INF else tgt)
 		if not p.is_empty(): path = p
 
 func crowd(b: Battle, v: Vector2, l: float) -> void:   # 不和別隻、主角疊在一起

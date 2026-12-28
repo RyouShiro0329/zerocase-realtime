@@ -21,6 +21,7 @@ func _initialize() -> void:
 	senses()
 	runs()
 	bites()
+	furniture()
 	doors()
 	guns()
 	melee()
@@ -286,6 +287,56 @@ func bites() -> void:
 	f.tgt = Vector2(-5, -5)
 	step(1.0)
 	ok("要去查看的地方走不到：不會一直呆站著", f.state == "wander", f.state)
+
+func furniture() -> void:   # K-024：小件家具壓在兩格的交界，兩格的正中央都站得住，中間卻擠不過去
+	var bad := []
+	var lost := []
+	for id: String in ["hotel_3f", "hotel_2f", "hotel_1f"]:
+		fresh(id)
+		for o in lv.doors: lv.set_door(o, true)
+		var from := Vector2i(lv.collide(lv.stairs[0].at, Foe.RADIUS).floor())
+		var free := []
+		for i in lv.W * lv.H: if not lv.nav_solid(i % lv.W, i / lv.W): free.append(Vector2i(i % lv.W, i / lv.W))
+		var got := {from: true}   # 只看格子、不管家具，從樓梯走得到的每一格
+		var todo := [from]
+		while not todo.is_empty():
+			var c: Vector2i = todo.pop_back()
+			for v: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if got.has(c + v) or lv.nav_solid(c.x + v.x, c.y + v.y): continue
+				got[c + v] = true
+				todo.append(c + v)
+		for c: Vector2i in got:
+			var a := Vector2(c) + Vector2(0.5, 0.5)
+			if c != from and lv.way(Vector2(from) + Vector2(0.5, 0.5), a).is_empty(): lost.append("%s %s" % [id, a])
+			for n: Vector2i in free:
+				if n == c or maxi(absi(n.x - c.x), absi(n.y - c.y)) > 1: continue
+				var to := Vector2(n) + Vector2(0.5, 0.5)
+				if lv.way(a, to).size() == 1 and not squeeze(a, to): bad.append("%s %s→%s" % [id, a, to])
+	ok("家具：路網叫感染者直接走過去的每一步，身體都過得去", bad.is_empty(), "%d 處　" % bad.size() + "、".join(bad.slice(0, 4)))
+	ok("家具：沒有哪一格因此變成走不到", lost.is_empty(), "%d 格　" % lost.size() + "、".join(lost.slice(0, 4)))
+	var slow := []
+	for q: Array in [["hotel_1f", 21.5, 6.5, 17.5, 3.5], ["hotel_1f", 17.5, 8.5, 20.5, 8.5], ["hotel_1f", 22.5, 24.5, 20.5, 12.5], ["hotel_1f", 15.5, 26.5, 10.5, 15.5], ["hotel_2f", 29.5, 25.5, 20.5, 23.5], ["hotel_2f", 19.5, 23.5, 25.5, 24.5]]:
+		if lv.id != q[0]: fresh(q[0])
+		for f in lv.foes: f.free()
+		lv.foes.clear()
+		for o in lv.doors: lv.set_door(o, true)
+		me.at = Vector2(q[3], q[4])
+		var f := foe(Vector2(q[1], q[2]), Vector2(0.8, 0.6))
+		f.state = "chase"
+		f.tgt = me.at
+		f.skill_cd = {"grab": 99.0, "call": 99.0}
+		var t := step(70.0, func(): return f.at.distance_to(me.at) < f.t.melee.reach)   # 看不到人時走得慢，最遠的那條大約 50 秒
+		if t >= 70.0: slow.append("%s 停在 %s" % [q, f.at])
+	ok("家具：真的追一次，1 樓、2 樓原本會卡住的 6 條路都追得到人", slow.is_empty(), "、".join(slow.slice(0, 3)))
+
+func squeeze(a: Vector2, to: Vector2) -> bool:   # 照感染者走路的方式，從這一格的中央走到隔壁
+	var p := a
+	for i in 120:
+		if p.distance_to(to) < 0.2: return true
+		var was := p
+		p = lv.move(p, (to - p).limit_length(0.04), Foe.RADIUS)
+		if p.distance_to(was) < 0.004: return false
+	return false
 
 func doors() -> void:   # 把感染者放在門的一邊、主角放在另一邊
 	fresh("hotel_2f")
