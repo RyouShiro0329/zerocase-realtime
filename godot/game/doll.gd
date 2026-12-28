@@ -3,7 +3,7 @@ extends Control
 # 背包頁的立體人物（主人 2026-12-28）：跟遊戲裡同一個模型、同樣的站法、手上拿著同一把武器，用螢幕原本的解析度畫。左右拖可以轉。
 # 自己一個小場景、光不跟著遊戲裡的時間變，天黑也看得清楚；背包沒開就完全不畫。
 const TALL := 1.0                # 畫面高度涵蓋幾格（人高 0.9 格）
-const LIFT := -0.24              # 待機的動作低著頭，會被前面的頭毛遮住眼睛：抬平
+const LIFT := -0.07              # 下巴抬高多少：低著頭眼睛會被前面的頭毛遮住，拿槍時也不能仰頭
 const FAR := 5.0                 # 鏡頭離人多遠
 var loot: Loot                   # 自己是 loot.me：換樓層、讀檔都不用重設
 var rig: Hero
@@ -62,7 +62,7 @@ func _process(dt: float) -> void:
 	if me.vit.dead or size.y < 1.0: return
 	vp.size = Vector2i((size * Ui.root().content_scale_factor).ceil())
 	rig.hero_tick(dt, me)
-	rig.turn("Head", Quaternion(Vector3.RIGHT, LIFT))
+	rig.face("Head", rig.now("Head").slerp(Basis(Vector3.RIGHT, LIFT), 0.8))
 	rig.rotation.y = yaw
 
 func _draw() -> void:   # 腳下的影子

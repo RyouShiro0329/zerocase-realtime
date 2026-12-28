@@ -6,6 +6,8 @@ const LOOPS := ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Pistol
 
 const PARENT := {"spine_01": "pelvis", "spine_02": "spine_01", "spine_03": "spine_02", "neck_01": "spine_03", "Head": "neck_01", "clavicle_l": "spine_03", "upperarm_l": "clavicle_l", "lowerarm_l": "upperarm_l", "hand_l": "lowerarm_l", "clavicle_r": "spine_03", "upperarm_r": "clavicle_r", "lowerarm_r": "upperarm_r", "hand_r": "lowerarm_r", "thigh_l": "pelvis", "calf_l": "thigh_l", "foot_l": "calf_l", "ball_l": "foot_l", "thigh_r": "pelvis", "calf_r": "thigh_r", "foot_r": "calf_r", "ball_r": "foot_r"}
 
+const BONES := ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r"]   # 和 game/rig.gd 一樣。這裡不能直接用 Rig：全新下載的倉庫要先轉檔，Godot 才認得遊戲裡的類別
+
 func _initialize() -> void:
 	for id: String in ["hotel_3f", "hotel_2f", "hotel_1f"]: floor_scene(id)
 	parts("parts")
@@ -121,7 +123,7 @@ func maggie() -> void:
 	var m := build(pos, nor, col, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_BONES: PackedInt32Array(Array(raw(d.skinIndex))), Mesh.ARRAY_WEIGHTS: w}, 0)
 	m.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 3, 3))   # 動作會讓身體超出原本的範圍
 	m.set_meta("joints", d.joints)
-	m.set_meta("bones", Rig.BONES + d.joints.keys().filter(func(b: String) -> bool: return b not in Rig.BONES))   # 後面接手指
+	m.set_meta("bones", BONES + d.joints.keys().filter(func(b: String) -> bool: return b not in BONES))   # 後面接手指
 	m.set_meta("binds", d.binds.map(func(r: Array) -> Transform3D: return Transform3D(Basis(Vector3(r[0], r[3], r[6]), Vector3(r[1], r[4], r[7]), Vector3(r[2], r[5], r[8])), Vector3(r[9], r[10], r[11]))))
 	keep(m, "maggie.res")
 	var im := Image.load_from_file(ProjectSettings.globalize_path(RAW + "maggie.webp"))
@@ -199,7 +201,7 @@ func anims() -> void:
 func own() -> void:
 	var d := read("motion")
 	var J: Dictionary = read("maggie").joints
-	var names: Array = Rig.BONES + J.keys().filter(func(b: String) -> bool: return b not in Rig.BONES)
+	var names: Array = BONES + J.keys().filter(func(b: String) -> bool: return b not in BONES)
 	var root := Node3D.new()
 	root.name = "own"
 	root.set_meta("gait", d.gait)
@@ -208,7 +210,7 @@ func own() -> void:
 	root.add_child(sk)
 	for b: String in names:
 		var i := sk.add_bone(b)
-		var up: String = PARENT.get(b, "") if b in Rig.BONES else "hand" + b.right(2) if b.contains("_01_") else b.replace("_02_", "_01_")
+		var up: String = PARENT.get(b, "") if b in BONES else "hand" + b.right(2) if b.contains("_01_") else b.replace("_02_", "_01_")
 		var o := Vector3(J[b][0], J[b][1], J[b][2])
 		if up != "":
 			sk.set_bone_parent(i, names.find(up))
@@ -224,14 +226,14 @@ func own() -> void:
 		var an := Animation.new()
 		var n := int(c.n)
 		an.length = (n - 1) / 30.0
-		an.loop_mode = Animation.LOOP_PINGPONG if k == "Interact" else Animation.LOOP_LINEAR if c.loop else Animation.LOOP_NONE
+		an.loop_mode = Animation.LOOP_LINEAR if c.loop else Animation.LOOP_NONE
 		var q := raw(c.rot)
 		var p := raw(c.pos)
-		for j in Rig.BONES.size():
+		for j in BONES.size():
 			var t := an.add_track(Animation.TYPE_ROTATION_3D)
-			an.track_set_path(t, "Skeleton3D:" + Rig.BONES[j])
+			an.track_set_path(t, "Skeleton3D:" + BONES[j])
 			for i in n:
-				var a := (i * Rig.BONES.size() + j) * 8
+				var a := (i * BONES.size() + j) * 8
 				an.rotation_track_insert_key(t, i / 30.0, Quaternion(q.decode_s16(a), q.decode_s16(a + 2), q.decode_s16(a + 4), q.decode_s16(a + 6)).normalized())
 		var t := an.add_track(Animation.TYPE_POSITION_3D)
 		an.track_set_path(t, "Skeleton3D:pelvis")

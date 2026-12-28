@@ -5,17 +5,22 @@ from motion import *; from ual import U
 D=sys.argv[1]+'/'; A=D+'Female1_'; out={}; raw={}
 LAND={'Walk_Loop':[.45,.95],'Aim_Walk_Loop':[.45,.95],'Crouch_Fwd_Loop':[.47,.97],'Jog_Fwd_Loop':[.625,.125]}   # 右、左腳踩到地的時刻（下面印出來的數字）
 def put(name,c,loop=True): raw[name]=c; out[name]=pack(c,loop)
+def hang(c,out,fwd=0,bend=0):   # 手垂著的時候：上臂往外、往前幾度，手肘多彎幾度。麥琪腰上綁著外套，照原本的動作手會埋進外套裡
+    for s,b in((1,7),(-1,11)):
+        R=rot('Z',np.radians(out)*s)@rot('X',-np.radians(fwd)); E=rot('X',-np.radians(bend)); c['G'][:,b]=R@c['G'][:,b]
+        for j in(b+1,b+2): c['G'][:,j]=R@E@c['G'][:,j]
+    return c
 def fit(c,step,**k): s=step/(c['step']*LEG); print('   跨步拉長',round(s,2),'倍'); return dress(c,stride=s,**k)
-put('Idle_Loop',dress(still(D+'Neutral_ID.bvh',STYLE,2,300,120),head=-.25,flat=True))
-put('Walk_Loop',fit(even(gait(A+'B03_Walk1.bvh',ACC,1,32)),.83))
-put('Jog_Fwd_Loop',fit(even(gait(A+'C05_WalkToRun.bvh',ACC,1,24,lo=14,hi=30,straight=.25)),1.35))
-w0=even(gait(A+'B03_Walk1.bvh',ACC,1,32)); put('Aim_Walk_Loop',fit(w0,.58,low=.04))
+put('Idle_Loop',hang(dress(still(D+'Neutral_ID.bvh',STYLE,2,300,120),head=-.25,flat=True),6,6,14))
+put('Walk_Loop',hang(fit(even(gait(A+'B03_Walk1.bvh',ACC,1,32)),.83),11))
+put('Jog_Fwd_Loop',hang(fit(even(gait(A+'C05_WalkToRun.bvh',ACC,1,24,lo=14,hi=30,straight=.25)),1.35),4))
+w0=even(gait(A+'B03_Walk1.bvh',ACC,1,32)); put('Aim_Walk_Loop',hang(fit(w0,.58,low=.04),11))
 sw=still(D+'Swat_ID.bvh',STYLE,2,250,120); sw['G'][:,1:14]=still(D+'Neutral_ID.bvh',STYLE,2,300,120)['G'][:,1:14]   # 腳是持槍站姿，上半身放鬆：手由程式去握武器
-put('Aim_Idle_Loop',dress(sw,flat=True,head=-.25))
-put('Crouch_Idle_Loop',dress(sw,flat=True,low=.24,arm=-.3,lean=.45,head=-.6))
-put('Crouch_Fwd_Loop',fit(w0,.55,low=.25,arm=-.25,lean=.4,head=-.35))
+put('Aim_Idle_Loop',hang(dress(sw,flat=True,head=-.25),8,6,14))
+put('Crouch_Idle_Loop',hang(dress(sw,flat=True,low=.24,arm=-.3,lean=.45,head=-.6),2,6,12))
+put('Crouch_Fwd_Loop',hang(fit(w0,.55,low=.25,arm=-.25,lean=.4,head=-.35),10,5,12))
 u=U(ROOT+'/assets/models/quaternius-ual-anims.glb')
-for n in('Interact','Punch_Jab','Punch_Cross','Hit_Chest','Death01'):
+for n in('Punch_Jab','Hit_Chest','Death01'):
     g,r=u.anim(n); G=np.stack([g[b][0] for b in BONES],1); lg=r['thigh_l'][1]-r['foot_l'][1]; P=lambda b:g[b][1]/lg
     c=dict(G=G,hip=(P('thigh_l')+P('thigh_r'))/2,foot=np.stack([P('foot_l'),P('foot_r')],1),drop=r['foot_l'][1]/lg); m=(P('foot_l')+P('foot_r'))[0]/2*[1,0,1]; c['hip']=c['hip']-m; c['foot']=c['foot']-m; put(n,dress(c,ground=n!='Death01'),False)
 g={k:[*LAND[k],c['step']] for k,c in out.items() if c['step']}; json.dump(dict(gait=g,clips=out),open(PACK+'motion.json','w')); print('麥琪腿長',round(LEG,3),'檔案',os.path.getsize(PACK+'motion.json')//1024,'KB')

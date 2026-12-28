@@ -82,7 +82,7 @@ if (!process.argv.includes('--force') && fs.existsSync(SF) && fs.readFileSync(SF
   fs.writeFileSync(path.join(RAW, 'parts.json'), JSON.stringify(await pg.evaluate(n => window.bakeParts(n), PARTS)));
   const items = await pg.evaluate(() => window.bakeItems()); items.found = table('RW'); items.sound = table('SRCH_SND'); fs.writeFileSync(path.join(RAW, 'items.json'), JSON.stringify(items)); console.log(`道具 ${Object.keys(items.items).length} 種、槍 ${Object.keys(items.wpn).length} 把`);
   const foes = await pg.evaluate(() => window.bakeFoes()); foes.bash = eval('(' + cut('src/enemies.js', 'BASH') + ')').infected; foes.door = eval('(' + cut('src/enemies.js', 'DOOR_HP') + ')'); foes.tough = eval('(' + cut('src/enemies.js', 'TOUGH') + ')');
-  foes.guns = Object.fromEntries(Object.entries({ ...GUNS, ...RANGED }).map(([k, g]) => [k, { fore: g.fore, short: !!g.short, ...(g.cord && { cord: g.cord, back: g.back, shaft: g.shaft }) }])); foes.hold = eval('(' + cut('src/body.js', 'HOLD') + ')'); fs.writeFileSync(path.join(RAW, 'foes.json'), JSON.stringify(foes));
+  foes.guns = Object.fromEntries(Object.entries({ ...GUNS, ...RANGED }).map(([k, g]) => [k, { fore: g.fore, short: !!g.short, ...(g.cord && { cord: g.cord, back: g.back, shaft: g.shaft }) }])); fs.writeFileSync(path.join(RAW, 'foes.json'), JSON.stringify(foes));
   for (const [k, f] of [['life', 'bakeLife'], ['grow', 'bakeGrow']]) fs.writeFileSync(path.join(RAW, k + '.json'), JSON.stringify(await pg.evaluate(n => window[n](), f)));
   fs.writeFileSync(path.join(RAW, 'held.json'), JSON.stringify(await pg.evaluate(d => window.bakeHeld(d), { ...GUNS, ...BLADES, ...RANGED, ...SHAFTS, ...TOSS })));
   // 「製作與授權」頁：內容直接取自 docs/CREDITS.md（和網頁版 tools/build.cjs 一樣）

@@ -4,10 +4,10 @@
 
 | 檔案 | 做什麼 |
 |---|---|
-| `make.py` | 產生 `godot/tools/pack/maggie/motion.json`：要哪些動作、一步多長、蹲多低都寫在這裡 |
+| `make.py` | 產生 `godot/tools/pack/maggie/motion.json`：要哪些動作、一步多長、蹲多低、手垂著時離身體多遠（`hang`）都寫在這裡 |
 | `motion.py` | 整理動作：對齊方向、找出走路循環、多步平均、左右對稱、頭尾接起來、照麥琪的腿長用 IK 擺腳 |
 | `bvh.py`、`ual.py` | 讀真人動作檔（BVH）、讀 Quaternius 的動作檔 |
-| `fingers.py` | 替麥琪的 `model.json` 加手指骨頭：`python3 fingers.py 只有 22 根骨頭的原檔 輸出`（只有重做模型時才要跑） |
+| `fingers.py` | 替麥琪的 `model.json` 加手指骨頭：`python3 fingers.py 只有 22 根骨頭的原檔 輸出`（只有重做模型時才要跑；原檔是 commit 3e67c1f 的 `godot/tools/pack/maggie/model.json`） |
 
 重做動作（需要 numpy；`fingers.py` 另外要 scipy）：
 

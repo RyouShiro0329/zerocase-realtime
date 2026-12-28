@@ -15,8 +15,7 @@ const STANCE := {
 	"load1": {"at": Vector3(-0.06, -0.1, 0.29), "dir": Vector3(0.3, 0.35, 0.88), "turn": 0.0, "lean": 0.05, "tilt": 0.0, "firm": 0.8, "el": Vector3(0.5, -1, -0.2), "er": Vector3(-0.7, -1, -0.2)},
 	"aimb": {"at": Vector3(0.05, 0.06, 0.52), "dir": Vector3(0, 0.05, 1), "turn": 0.9, "lean": 0.03, "tilt": 0.0, "firm": 1.0, "el": Vector3(0.6, -1, 0.0), "er": Vector3(-1, 0.1, -0.5)},
 	"nock": {"at": Vector3(0.1, -0.27, 0.34), "dir": Vector3(0.35, -0.3, 0.85), "turn": 0.3, "lean": 0.05, "tilt": 0.0, "firm": 0.8, "el": Vector3(0.6, -1, -0.1), "er": Vector3(-1, -0.4, -0.3)},
-	"pole": {"at": Vector3(-0.23, -0.4, 0.2), "dir": Vector3(0.06, 0.92, 0.38), "turn": 0.0, "lean": 0.0, "tilt": 0.0, "firm": 0.3, "el": Vector3(0.5, -1, -0.3), "er": Vector3(-0.5, -1, -0.5)},
-	"toss": {"at": Vector3(-0.2, -0.36, 0.24), "dir": Vector3(0.1, 0.95, 0.25), "turn": 0.0, "lean": 0.0, "tilt": 0.0, "firm": 0.3, "el": Vector3(0.5, -1, -0.3), "er": Vector3(-0.4, -1, -0.5)}}
+	"pole": {"at": Vector3(-0.23, -0.4, 0.2), "dir": Vector3(0.06, 0.92, 0.38), "turn": 0.0, "lean": 0.0, "tilt": 0.0, "firm": 0.3, "el": Vector3(0.5, -1, -0.3), "er": Vector3(-0.5, -1, -0.5)}}
 # 揮：舉過肩、砸中、收勢；刺：往後拉、刺出去、收回來。[握的地方（從兩肩中間算起）, 尖端的方向, 胸口往右轉多少]
 const SWING2 := [[Vector3(-0.22, 0.08, 0.1), Vector3(-0.2, 0.85, -0.45), 0.55], [Vector3(-0.06, -0.08, 0.42), Vector3(0.1, 0.4, 0.9), -0.15], [Vector3(0.1, -0.34, 0.34), Vector3(0.6, -0.5, 0.6), -0.45]]
 const CHOP2 := [[Vector3(-0.17, 0.02, 0.14), Vector3(-0.3, 0.8, -0.5), 0.65], [Vector3(-0.02, -0.1, 0.4), Vector3(0.05, 0.35, 0.93), -0.1], [Vector3(0.1, -0.32, 0.32), Vector3(0.55, -0.5, 0.65), -0.4]]   # 兩手握的長武器
@@ -35,7 +34,6 @@ var step := 0.0                  # 這張畫面過了幾秒
 var lie := []                    # 坐下、躺下的程度與動作（lie.gd）；站著時是空的
 var brace := 0.0                 # 被抱住時兩手撐著幾成
 var mid := Vector3.ZERO          # 兩肩中間現在在哪裡
-var bent := {"l": 0.0, "r": 0.0, "missl": 0.0, "missr": 0.0}   # 手掌根彎多少（檢查用）
 
 func _init(mesh_name := "maggie", dress := [], layer := 0) -> void:
 	super(mesh_name, dress, layer if layer > 0 else View.HERO_LAYER)
@@ -82,7 +80,6 @@ func wrist(side: String, to: Basis) -> void:   # 手掌朝向 to；前臂跟著�
 	var y := to.y - b.x * to.y.dot(b.x)
 	if y.length() > 0.1: face("lowerarm_" + side, b.rotated(b.x, clampf(b.y.signed_angle_to(y, b.x), -2.0, 2.0) * 0.5))
 	face("hand_" + side, to)
-	bent[side] = rad_to_deg(now("lowerarm_" + side).x.angle_to(to.x))
 
 # 握住一根桿子：p＝握的地方，u＝大指那一頭的方向，palm＝手心朝哪裡（不給就照前臂自然的角度），thick＝桿子中心離手掌多遠，skew＝手可以斜多少
 func grasp(side: String, p: Vector3, u: Vector3, palm: Vector3, pole: Vector3, thick: float, skew: float, w: float) -> void:
@@ -100,7 +97,6 @@ func grasp(side: String, p: Vector3, u: Vector3, palm: Vector3, pole: Vector3, t
 		h = Basis(g * s, -n, (g * s).cross(-n))
 		to = p - g * 0.082 - n * thick
 	wrist(side, h)
-	bent["miss" + side] = (at("hand_" + side) - to).length() * 100.0
 	for i in 3:
 		var b: int = bone[["upperarm_", "lowerarm_", "hand_"][i] + side]
 		skel.set_bone_pose_rotation(b, was[i].slerp(skel.get_bone_pose_rotation(b), w))
@@ -121,7 +117,7 @@ func gait(dt: float, speed: float, want_run: bool, sneak: bool, still: String) -
 	run_f += ((1.0 if want_run else 0.0) - run_f) * minf(1.0, dt * 10.0)
 	run = run_f > 0.7 if run else run_f > 0.9
 	if v <= 0.05: return play("Crouch_Idle_Loop" if sneak else still, 1.0, 0.25)
-	var n := "Crouch_Fwd_Loop" if sneak else "Jog_Fwd_Loop" if run else "Aim_Walk_Loop" if v < 0.62 else "Walk_Loop"
+	var n := "Crouch_Fwd_Loop" if sneak else "Jog_Fwd_Loop" if run else "Aim_Walk_Loop" if v < (0.66 if cur == "Aim_Walk_Loop" else 0.6) else "Walk_Loop"
 	if cur != n: play(n, 1.0, 0.2, fposmod(ap.current_animation_position / ap.current_animation_length + gaits[n][0] - gaits[cur][0], 1.0) if gaits.has(cur) else 0.1)   # 走換成跑：接著同一隻腳，不會重踩
 	ap.speed_scale = v / (gaits[n][2] * skel.motion_scale * model.scale.x) * ap.current_animation_length / 2.0   # 一步多長就走多遠，腳才不會在地上滑
 
@@ -193,7 +189,6 @@ func hero_tick(dt: float, me: Player) -> void:
 	var z := ""
 	if bow: z = "nock" if a.rel > 0.0 else "aimb" if aiming else ""
 	elif pole: z = "pole"
-	elif toss: z = "toss" if a.on else ""
 	elif shoot and short: z = "load1" if rel else "aim1" if aiming else "" if jog else "duck1" if me.sneak else "low1"
 	elif shoot: z = "load" if rel else "aim" if aiming else "port" if jog else "duck" if me.sneak else "low"
 	if not lie.is_empty(): z = ""
@@ -215,7 +210,7 @@ func hero_tick(dt: float, me: Player) -> void:
 		fist("l", k, k)
 		fist("r", k, k)
 		wl = 0.0
-		if v.doing.has("hand"): work(v.doing)
+		if v.doing.has("hand"): work(v.doing, "l")
 		else: rummage(me, "r")
 		rummage(me, "l")
 		shove(v, "l")
@@ -264,7 +259,9 @@ func hero_tick(dt: float, me: Player) -> void:
 		grab += ((1.0 if (a.rel > 0.0 or aiming and a.mag() > 0) and v.doing.is_empty() else 0.0) - grab) * (1.0 - exp(-dt * 18.0))
 		grasp("r", gun.transform * nock + B.z * 0.03, B.y, (B.x - B.z * 0.4).normalized(), st.er, 0.03, 0.6, grab)
 		fist("r", 0.1 if grab > 0.5 else -0.35, 0.1 if grab > 0.5 else -0.4)
-		return
+		if v.doing.has("hand"): work(v.doing, "r")   # 左手拿著弓：吃喝、包紮、翻找、掙扎都用右手
+		rummage(me, "r")
+		return shove(v, "r")
 	var w: Dictionary = Items.wpn.get(id, {})
 	var pull := 0.0
 	if a.rack > 0.0 and RACK.has(w.get("mode", "")):
@@ -284,7 +281,7 @@ func hero_tick(dt: float, me: Player) -> void:
 			var far := minf(fore[2], extent(g, fore[1] * 1.25 - 0.04))
 			grasp("l", g * Vector3(0, fore[1] * 1.25 + 0.025, far - (0.09 * pull if w.mode == "pump" else 0.0)), B.z, (B * Vector3(-0.45, 0.9, 0)).normalized(), st.el, 0.045, 0.9, wl)
 	fist("l", -0.1 if wl > 0.5 else -0.35, -0.1 if wl > 0.5 else -0.4)
-	if v.doing.has("hand"): work(v.doing)
+	if v.doing.has("hand"): work(v.doing, "l")
 	rummage(me, "l")
 	shove(v, "l")
 
@@ -318,17 +315,19 @@ func shove(v: Vitals, side: String) -> void:   # 被抱住：手撐在感染者�
 	var s := 1.0 if side == "l" else -1.0
 	palm(side, mid + Vector3(0.12 * s, -0.08, 0.24 + (0.2 * sin(PI * sqrt(1.0 - clampf(v.wig_cd / 0.18, 0.0, 1.0))) if v.wig_cd > 0.0 else 0.0)), Vector3(0.6 * s, -1, -0.2), brace, true)
 
-func work(j: Dictionary) -> void:   # 包紮、吃喝：手跟著聲音動（聲音每 every 秒一次，見 chore.gd）
+func work(j: Dictionary, side: String) -> void:   # 包紮、吃喝：side 那隻手跟著聲音動（聲音每 every 秒一次，見 chore.gd）
+	var s := 1.0 if side == "l" else -1.0
+	var o := "r" if side == "l" else "l"
 	var x: float = (j.dur - j.t - j.first) / j.every
-	if j.hand == "wrap":   # 左手繞著右前臂，一次聲音一圈
+	if j.hand == "wrap":   # 繞著另一隻手的前臂，一次聲音一圈
 		if gun_id == "": palm("r", mid + Vector3(0.06, -0.26, 0.3), Vector3(-0.6, -1, -0.2), 1.0)
-		var p := at("lowerarm_r").lerp(at("hand_r"), 0.6)
-		var d := at("lowerarm_r").direction_to(at("hand_r"))
+		var p := at("lowerarm_" + o).lerp(at("hand_" + o), 0.6)
+		var d := at("lowerarm_" + o).direction_to(at("hand_" + o))
 		var u := d.cross(Vector3.UP).normalized()
-		return palm("l", p + (u * cos(TAU * x) + d.cross(u) * sin(TAU * x)) * 0.05, Vector3(0.6, -1, -0.2), 1.0)
+		return palm(side, p + (u * cos(TAU * x) + d.cross(u) * sin(TAU * x)) * 0.05, Vector3(0.6 * s, -1, -0.2), 1.0)
 	var f := fposmod(x * j.every + 0.3, j.every)   # 送到嘴邊：聲音響的前 0.3 秒開始舉手，響的時候剛好到
 	var k := smoothstep(0.0, 0.27, f) - smoothstep(0.65, 0.95, f)
-	palm("l", (mid + Vector3(0.08, -0.26, 0.3)).lerp(at("Head") + now("Head") * Vector3(0.015, 0.0, 0.13), k), Vector3(0.7, -1, 0.0), 1.0)
+	palm(side, (mid + Vector3(0.08 * s, -0.26, 0.3)).lerp(at("Head") + now("Head") * Vector3(0.015 * s, 0.0, 0.13), k), Vector3(0.7 * s, -1, 0.0), 1.0)
 
 func load_hand(a: Arms, g: Dictionary, short: bool) -> Vector3:   # 裝填、排除卡彈時左手在哪裡（槍的座標）
 	var port := Vector3(0, -0.13, -0.01 if short else 0.1)
