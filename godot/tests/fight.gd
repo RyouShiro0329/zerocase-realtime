@@ -696,6 +696,7 @@ func blaze() -> void:   # 燃燒瓶與地上的火（T-037）
 	twin.unpack(JSON.parse_string(JSON.stringify(lv.pack(false))))
 	ok("地上的火：燒到一半才加入的隊友拿到一樣的火，存檔不會記", twin.blazes.size() == 1 and twin.blazes[0].spots == z.spots and absf(twin.blazes[0].t - z.t) < 0.01 and not lv.pack().has("fire"), [twin.blazes.size(), z.spots.size()])
 	twin.free()
+	f.die()   # 後面只量火：感染者先退場，免得牠走過來咬人，分不出是誰傷的
 	me.at = z.at
 	var hp := me.vit.hp
 	step(D.end - z.t - 0.2)
