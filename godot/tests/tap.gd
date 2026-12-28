@@ -112,6 +112,21 @@ func settings(g: Node) -> void:
 	ok("畫質調低：3D 畫面的像素變少（%s → %s）" % [was, g.view.vp.size], g.view.vp.size.y < was.y)
 	await tap_at(g.set_ui.grid.get_child(1), "低")
 	ok("畫質調回來", g.view.vp.size == was)
+	var far: float = g.view.cam.size
+	await tap_at(g.set_ui.grid.get_child(4), "遠")
+	Opts.d = {}   # 重開遊戲：從手機裡的檔案讀回來
+	ok("鏡頭拉近：看到的範圍變小，重開還記得", g.view.cam.size < far and Opts.on("near"))
+	await tap_at(g.set_ui.grid.get_child(4), "近")
+	ok("鏡頭拉遠：跟原來一樣", g.view.cam.size == far and not Opts.on("near"))
+	var sizes := []
+	for t: String in ["最細", "清楚", "像素"]:
+		await tap_at(g.set_ui.grid.get_child(3), t)
+		for i in 2: await process_frame
+		sizes.append(g.view.lens.size())
+	ok("角色換三種畫法：清楚、像素、最細，按得動、不會壞（%s）" % [sizes], sizes == [1, 0, 1])
+	var l: Lens = g.view.lens[0]
+	var corner: Vector2 = l.get_global_transform() * l.box.position * root.content_scale_factor / g.view.pix
+	ok("角色的小畫面對齊場景的像素格，走動不會抖", corner.distance_to(corner.round()) < 0.01)
 	await tap("製作與授權")
 	await expect("看得到授權", func(): return find_text(g.set_ui, "Source Serif 4"))
 	await tap("回設定")
@@ -131,11 +146,23 @@ func bag_and_pick(g: Node) -> void:
 	press(pad_button("bag"))
 	await expect("按得到「背包」", func(): return g.bag_ui.visible)
 	for i in 3: await process_frame
+	var doll: Doll = g.bag_ui.doll
+	var yaw := doll.yaw
+	var mid := doll.get_global_rect().get_center()
+	touch(0, mid, true)
+	var e := InputEventScreenDrag.new()   # 真的手指會帶「移動了多少」
+	e.position = root.get_final_transform() * (mid + Vector2(40, 0))
+	e.relative = root.get_final_transform().basis_xform(Vector2(40, 0))
+	Input.parse_input_event(e)
+	for i in 2: await process_frame
+	touch(0, mid + Vector2(40, 0), false)
+	ok("背包頁看得到自己，手指左右拖會轉", doll.is_visible_in_tree() and doll.vp.size.y > 100 and doll.yaw != yaw)
 	press(g.bag_ui.grid.global_position + Vector2(30, 30))
 	await tap("丟在地上")
 	ok("背包裡點得到東西，「丟在地上」有用", l.bag.items.is_empty() and g.lv.ground.size() == 1)
 	await tap("關閉")
 	await expect("背包關得掉", func(): return not g.bag_ui.visible)
+	ok("背包關掉後，背包的人物不再畫", doll.vp.render_target_update_mode == SubViewport.UPDATE_DISABLED)
 	for i in 3: await process_frame
 	ok("互動提示變成撿起地上的東西", not g.acts.is_empty() and g.acts.any(func(a): return a.k == "pick"))
 	g.do(g.acts.filter(func(a): return a.k == "pick")[0])

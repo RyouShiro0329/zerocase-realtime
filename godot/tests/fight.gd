@@ -23,6 +23,7 @@ func _initialize() -> void:
 	bites()
 	furniture()
 	about_face()
+	feast()
 	doors()
 	guns()
 	melee()
@@ -342,6 +343,37 @@ func about_face() -> void:   # 要去的地方在正背後：前後兩個方向�
 			n += 1
 		if n >= 30 or f.at.distance_to(from) > 0.6: bad.append("面向 %s：%d 格畫面、離原地 %.1f" % [d, n, f.at.distance_to(from)])
 	ok("轉身：目標在正背後，一秒內轉得過去", bad.is_empty(), "、".join(bad))
+
+func feast() -> void:   # 主人 2026-12-28：人倒下以後不再攻擊，改成圍過來啃；隔著門咬不到
+	fresh("hotel_2f")
+	var f := foe(me.at + Vector2(3, 0))
+	f.provoke(b)
+	me.vit.hurt(999, "測試")
+	var hit := [false]
+	var t := step(12.0, func():
+		if f.wind > 0.0 or not f.skill.is_empty(): hit[0] = true
+		return f.feeding)
+	step(3.0, func():
+		if f.wind > 0.0 or not f.skill.is_empty(): hit[0] = true
+		return false)
+	ok("人倒下以後：感染者走過來啃，不再攻擊", f.feeding and not hit[0], [t, hit[0], f.feeding])
+	b.curtain()
+	step(1.0)
+	ok("死亡畫面出來後：感染者不再出聲", b.calm)
+	fresh("hotel_2f")
+	var o: Dictionary = lv.doors.filter(func(d): return d.look.begins_with("door") and side(d, 0.36) != Vector2.INF)[0]
+	lv.set_door(o, false)
+	var v := side(o, 0.36).normalized() * 0.28   # 近到咬得到的距離，中間只隔著門
+	me.at = o.at - v
+	f = foe(o.at + v, -v.normalized())
+	f.state = "chase"
+	f.tgt = me.at
+	me.vit.hurt(999, "測試")
+	var through := [false]
+	step(2.0, func():
+		if f.feeding: through[0] = true
+		return o.open)
+	ok("隔著關著的門：貼在門上也啃不到倒下的人（%s）" % o.name, not through[0] and not o.open and f.at.distance_to(me.at) < Foe.FEAST, f.at.distance_to(me.at))
 
 func squeeze(a: Vector2, to: Vector2) -> bool:   # 照感染者走路的方式，從這一格的中央走到隔壁
 	var p := a
