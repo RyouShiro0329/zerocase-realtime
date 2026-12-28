@@ -92,6 +92,48 @@ func parts(name: String) -> void:
 		root.add_child(mi)
 	pack(root, name + ".scn")
 
+# 身體表面離中心多遠：每根骨頭一張表，高度每 3 公分一列、一圈 Rig.SIDES 格（從正前方開始往左手邊轉）。rig.gd 用它把手和槍推到身體外面。手臂和頭不算
+func hull(pos: PackedVector3Array, idx: PackedInt32Array, bones: PackedByteArray, w: PackedByteArray) -> Dictionary:
+	var out := {}
+	var arms := Rig.BONES.filter(func(b: String) -> bool: return b.contains("arm") or b.contains("hand") or b in ["Head", "neck_01"]).map(func(b: String) -> int: return Rig.BONES.find(b))
+	for b: String in ["pelvis", "spine_01", "spine_02", "spine_03", "thigh_l", "thigh_r"]:
+		var me := Rig.BONES.find(b)
+		var mid := Vector2(0.0, -0.06) if not b.begins_with("thigh") else Vector2(0.1 if b == "thigh_l" else -0.1, -0.03)   # 中心靠後面一點，手才會往前推
+		var got := {}   # 列 → 一圈
+		for t in range(0, idx.size(), 3):
+			var mine := false
+			var other := false
+			for c in 3:
+				for k in 4:
+					var j := idx[t + c] * 4 + k
+					if bones[j] == me and w[j] > 76: mine = true
+					if bones[j] in arms and w[j] > 100: other = true
+			if not mine or other: continue
+			for u in 5:
+				for v in 5 - u:   # 三角形裡取 15 個點
+					var p := pos[idx[t]] * (u / 4.0) + pos[idx[t + 1]] * (v / 4.0) + pos[idx[t + 2]] * ((4 - u - v) / 4.0)
+					var q := Vector2(p.x, p.z) - mid
+					if p.z < -0.15: continue   # 背後的長頭毛不算
+					var y := roundi(p.y / 0.03)
+					if not got.has(y): got[y] = PackedFloat32Array(); got[y].resize(Rig.SIDES)
+					var a := roundi(atan2(q.x, q.y) / TAU * Rig.SIDES)
+					a = posmod(a, Rig.SIDES)
+					got[y][a] = maxf(got[y][a], q.length())
+		var ys := got.keys()
+		var lo: int = ys.min() - 1   # 上下各留一列 0，才會慢慢變成沒有
+		var n: int = ys.max() - lo + 2
+		var r := PackedFloat32Array(); r.resize(n * Rig.SIDES)
+		for y: int in ys:
+			var row: PackedFloat32Array = got[y]
+			for n2 in 8:   # 空格用旁邊的補
+				var old := row.duplicate()
+				for a in Rig.SIDES: if old[a] == 0.0: row[a] = maxf(old[a - 1], old[(a + 1) % Rig.SIDES])
+			for a in Rig.SIDES: r[(y - lo) * Rig.SIDES + a] = row[a]
+		var far := 0.0
+		for x in r: far = maxf(far, x)
+		out[b] = {"mid": mid, "lo": lo * 0.03, "n": n, "r": r, "far": far}
+	return out
+
 # 麥琪：照設定圖做的模型（docs/CREDITS.md）。頂點停在設定圖的站姿，binds＝站姿 → 動作檔的 T 字；COLOR 是遠看用的顏色（附近 1.6 公分的平均）
 func maggie() -> void:
 	var d := read("maggie")
@@ -118,6 +160,7 @@ func maggie() -> void:
 	var m := build(pos, nor, col, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_BONES: PackedInt32Array(Array(raw(d.skinIndex))), Mesh.ARRAY_WEIGHTS: w}, 0)
 	m.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 3, 3))   # 動作會讓身體超出原本的範圍
 	m.set_meta("joints", d.joints)
+	m.set_meta("hull", hull(pos, idx, raw(d.skinIndex), wb))
 	m.set_meta("binds", d.binds.map(func(r: Array) -> Transform3D: return Transform3D(Basis(Vector3(r[0], r[3], r[6]), Vector3(r[1], r[4], r[7]), Vector3(r[2], r[5], r[8])), Vector3(r[9], r[10], r[11]))))
 	keep(m, "maggie.res")
 	var im := Image.load_from_file(ProjectSettings.globalize_path(RAW + "maggie.webp"))
@@ -168,6 +211,7 @@ func body(name: String) -> void:
 	var m := build(pos, nor, col, idx, {Mesh.ARRAY_CUSTOM0: c0, Mesh.ARRAY_BONES: PackedInt32Array(Array(raw(d.skinIndex))), Mesh.ARRAY_WEIGHTS: w}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	m.custom_aabb = AABB(Vector3(-2, -0.5, -2), Vector3(4, 3, 4))
 	m.set_meta("joints", J)
+	if name == "male_b": m.set_meta("hull", hull(pos, idx, raw(d.skinIndex), wb))   # 隊友也拿武器
 	keep(m, name + ".res")
 
 # 動作只管轉動（和骨盆的位置）：骨頭的縮放、長度由每個人物自己設
